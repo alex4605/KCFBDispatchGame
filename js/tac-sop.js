@@ -15,7 +15,7 @@ function tacSopStep(inc,B,dt){
  for(const q of B.sq){if(q.seen===undefined)q.seen=S.t;
   if(!q.pc)continue;
   if(q.task==='idle'&&!q.prev&&!q.down&&!tacIn(q)){q.pcI=(q.pcI||0)+dt;
-   if(q.pcI>30&&B.sop===1){q.pc=0;q.pcI=0;radio(inc,'指揮官',q.cs+' 待命逾 30 秒，依標準作業（SOP）接手。')}}
+   if(q.pcI>30&&B.sop===1){q.pc=0;q.pcI=0;radio(inc,'指揮官',q.cs+' 待命逾 '+tacRS(30)+'，依標準作業（SOP）接手。')}}
   else q.pcI=0}}
 // 建議任務：[指令, 樓層, 空間, 說明]；沒有合適的回傳 null
 function tacSuggest(inc,B,q){

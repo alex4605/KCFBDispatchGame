@@ -34,9 +34,9 @@ function tacDcoolStep(inc,B,q,dt){
  if(tacDGone(B,key)){q.dpK=null;q.task='hold';radio(inc,q.cs,'通往'+nm+'的門已燒毀，無法門控，原地守線。');return}
  if(!(q.line&&q.pf>0)){q.dpO=0;return}
  if(y.h<.25&&y.s<.7){q.dpK=null;q.dpO=0;B.cd.add(key);q.task='hold';radio(inc,q.cs,nm+'已冷卻壓制（約 '+tacParam(B,y).temp+' °C），門關上守住；火點仍需入室撲滅。');return}
- q.dkT+=dt;const ph=q.dkT%3;q.dpK=key;q.dpO=ph<1;q.dpN=Math.floor(q.dkT/3);q.dpI={f:q.f,a:q.c,b:T2.c};
+ q.dkT+=dt;const ph=q.dkT%TAC_DP.cyc;q.dpK=key;q.dpO=ph<TAC_DP.open;q.dpN=Math.floor(q.dkT/TAC_DP.cyc);q.dpI={f:q.f,a:q.c,b:T2.c};
  if(!q.dcS){q.dcS=1;radio(inc,q.cs,'門控冷卻開始：開門、短促射水、關門，冷卻'+nm+'（約 '+tacParam(B,y).temp+' °C）。');tacSay(q,'dcool')}
- if(ph<1){const pw=dt*q.pf*Math.min(1.2,q.n/3);
+ if(ph<TAC_DP.open){const pw=dt/TAC_DP.open*q.pf*Math.min(1.2,q.n/3);
   y.h=Math.max(y.fu>.05?.18:0,y.h-pw*.09); // 只打得到門口附近：不會撲滅火點
   if(y.h>.3)y.lay=Math.min(1,tacLayV(y)+pw*.1);else{y.lay=Math.max(0,tacLayV(y)-pw*.08);y.s=Math.min(1,y.s+pw*.04)}
   y.o2=Math.min(20.9,y.o2+pw*.4);

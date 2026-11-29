@@ -44,7 +44,7 @@ function tacExtrStep(inc,B,q,cl,dt){
  if(n>1&&!cl.coW){cl.coW=1;radio(inc,q.cs,'兩組協同破壞救援'+tacNm(B,q.f,q.c)+'，一組撐開、一組剪切，進度加快。')}
  // 擠壓症候群的風險：長時間受壓又還沒醫療處置。玩家指揮的組只提醒；SOP／AI 的組在釋放前暫停等輸液（沒人來處置就由本組先給），最多等 60 秒
  const risk=tacHeavy(B,cl)&&(cl.pT||0)>75&&!tacCared(cl);
- if(risk&&q.pc&&cl.exP>.7&&!cl.crW){cl.crW=1;radio(inc,'安全官',tacNm(B,q.f,q.c)+'受困者已受壓 '+fmt(cl.pT)+'，快要釋放了：釋放前先「醫療處置」（輸液），否則可能擠壓症候群。')}
+ if(risk&&q.pc&&cl.exP>.7&&!cl.crW){cl.crW=1;radio(inc,'安全官',tacNm(B,q.f,q.c)+'受困者已受壓 '+tacRF(cl.pT)+'，快要釋放了：釋放前先「醫療處置」（輸液），否則可能擠壓症候群。')}
  if(risk&&!q.pc&&cl.exP>=.9){cl.exP=.9;cl.holdT=(cl.holdT||0)+dt;
   if(!cl.holdW){cl.holdW=1;radio(inc,q.cs,tacNm(B,q.f,q.c)+'破壞完成、暫不釋放：受困者受壓已久，等醫療處置（輸液）後再頂開。')}
   const care=B.sq.some(y=>y.task==='care'&&y.tf===q.f&&y.tc===q.c&&!y.down);
@@ -73,11 +73,11 @@ function tacRescAI(inc,B,free,take){
 const tacVicCond=vh=>vh<.45?['紅（危急）','#ff6a5a']:vh<.8?['黃（嚴重）','#e9a13b']:['綠（輕傷）','#5dcaa5'];
 function tacRescRows(B,x){
  if(!(x.pin>0)||!(x.vic>0))return[];const c=tacVicCond(x.vh);
- return[['受困 '+x.vic+' 名（夾住 '+x.pin+'）· '+c[0]+' · 受困 '+fmt(x.pT||0)+(tacCared(x)?' · 醫療處置中':''),c[1]]].concat(tacHeavy(B,x)&&(x.pT||0)>60&&!tacCared(x)?[['⚠ 長時間受壓：釋放前要先醫療處置（擠壓症候群）','#ff6a5a']]:[])}
+ return[['受困 '+x.vic+' 名（夾住 '+x.pin+'）· '+c[0]+' · 受困 '+tacRF(x.pT||0)+(tacCared(x)?' · 醫療處置中':''),c[1]]].concat(tacHeavy(B,x)&&(x.pT||0)>60&&!tacCared(x)?[['⚠ 長時間受壓：釋放前要先醫療處置（擠壓症候群）','#ff6a5a']]:[])}
 function tacRescHTML(B){
  const xs=B.cells.filter(x=>x.pin>0&&x.vic>0);if(!xs.length)return'';
  return'<div class="hd mt">受困者（被夾、被壓）</div><div class="twater">'+xs.map(x=>{const c=tacVicCond(x.vh);
-  return'<div class="row"><span>'+tacNm(B,x.f,x.c)+'</span><span><b style="color:'+c[1]+'">'+c[0]+'</b> · 夾住 '+x.pin+' · '+fmt(x.pT||0)+(tacCared(x)?' · <b style="color:var(--grn)">醫療處置中</b>':'')+(x.rub?(x.shore?' · 已支撐':' · 未支撐'):(x.stab?' · 已穩固':' · 未穩固'))+(x.exP?' · 破壞 '+Math.round(x.exP*100)+'%':'')+'</span></div>'}).join('')+'</div>'}
+  return'<div class="row"><span>'+tacNm(B,x.f,x.c)+'</span><span><b style="color:'+c[1]+'">'+c[0]+'</b> · 夾住 '+x.pin+' · '+tacRF(x.pT||0)+(tacCared(x)?' · <b style="color:var(--grn)">醫療處置中</b>':'')+(x.rub?(x.shore?' · 已支撐':' · 未支撐'):(x.stab?' · 已穩固':' · 未穩固'))+(x.exP?' · 破壞 '+Math.round(x.exP*100)+'%':'')+'</span></div>'}).join('')+'</div>'}
 function tacRescRep(B,sc,notes){const v=B.viol||{};
  if(v.crush){sc.safe-=10;notes.push('長時間受壓的受困者釋放前沒有醫療處置，發生擠壓症候群')}
  if(v.airbag){sc.safe-=5;notes.push('破壞前沒有穩固、斷電，未爆氣囊爆開')}

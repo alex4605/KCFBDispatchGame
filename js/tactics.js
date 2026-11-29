@@ -57,6 +57,11 @@ const tacHas=inc=>inc.k==='forest'?!!(inc.tac||inc.wf&&wfWuiTodo(inc.wf).length)
 // 時間尺度：場內動作（移動、氣瓶、火勢）約以 1:10 模擬（1 秒＝現實 10 秒）。
 // spd 為戰術畫面開著時的時間倍率：0.2／0.3／0.5／1 分別等於現實時間的 1:2／1:3／1:5／1:10，預設 1:3
 const TAC_RT=10,TAC_SPDS=[.2,.3,.5,1];
+// 顯示用：模擬秒數換算成現場時間（說明、無線電、側欄、報告一律用現場時間，和頂列「現場」時鐘一致）
+const tacRF=s=>fmt(s*TAC_RT); // 時鐘 mm:ss
+function tacRS(s){const r0=s*TAC_RT,r=r0<10?Math.max(1,Math.round(r0)):Math.round(r0/5)*5;return r<60?r+' 秒':r%60===0?r/60+' 分鐘':r<600?Math.round(r/6)/10+' 分鐘':Math.round(r/60)+' 分鐘'}
+// 文字中的「N 秒」「A～B 秒」（模擬秒）改寫成現場時間
+const tacRStr=t=>String(t).replace(/(\d+(?:\.\d+)?)～(\d+(?:\.\d+)?) 秒/g,(m,a,b)=>{const x=tacRS(+a),y=tacRS(+b);return(x.split(' ')[1]===y.split(' ')[1]?x.split(' ')[0]:x)+'～'+y}).replace(/(\d+(?:\.\d+)?) 秒/g,(m,a)=>tacRS(+a));
 // 戰術畫面開著時，其他案件的時限暫停
 const tacFrozen=inc=>TAC.open&&inc.id!==TAC.id;
 const TAC={open:false,id:null,sq:null,ord:null,hits:[],spd:.3,autoPause:true,ms:[]};
@@ -641,9 +646,9 @@ function tacSquad(inc,B,q,dt,eff){
  if(ns&&ns[0]>=0&&q.ty!=='robot'&&!q.mt&&q.task!=='exit'&&q.task!=='carry'&&q.task!=='ritgo'&&q.task!=='fwdref'&&!tacCovered(q,eff)&&tacHx(B,tacCel(B,ns[0],ns[1]))>tacHotLim(q)){
   const y=tacCel(B,ns[0],ns[1]);radio(inc,q.cs,'前方'+tacNm(B,ns[0],ns[1])+'溫度約 '+tacTmp(B,y)+'°C，'+(TAC_WET[q.task]?'水線還沒出水':'沒有水線掩護')+'，無法前進'+(inside?'，撤出。':'，屋外待命。'));
   q.prev=null;if(inside){q.task='exit';q.tf=-1;q.tc=0}else{q.task='idle';q.tf=-1;q.tc=0}q.nf=q.f;q.nc=q.c;return}
-  // 接上肺力閥：在安全區邊界（燃燒門外、高樓起火層的直下層）停下來戴面罩約 6 秒
+  // 接上肺力閥：在安全區邊界（燃燒門外、高樓起火層的直下層）停下來戴面罩、接肺力閥 3 秒（現場約 30 秒）
  if(ns&&ns[0]>=0&&!q.mt&&tacMaskNeed(B,q,ns)){q.mkT=(q.mkT||0)+dt;q.nf=q.f;q.nc=q.c;
-  if(q.mkT<6)return;q.mkT=0;q.mk=1;q.mkF=q.f;
+  if(q.mkT<3)return;q.mkT=0;q.mk=1;q.mkF=q.f;
   if(tacHiR(B)&&q.f>=0)radio(inc,q.cs,'於'+tacFlr(B,q.f)+'安全區接上肺力閥，進入作業區。');return}
  if(ns){q.nf=ns[0];q.nc=ns[1];
   const lockE=q.f<0&&ns[0]>=0&&q.ent&&q.ent.lock?q.ent:null;

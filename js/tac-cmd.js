@@ -89,7 +89,7 @@ function tacReinf(inc,B,k){
  if(send(inc,u,k==='amb'?(u.tp?'ALS':'BLS'):null)){reindex();radio(inc,'受理','現場請求增援'+r[1]+'，'+u.cs+' 出動。');tacEvt(inc,B,'milestone','請求增援 '+u.cs)}}
 // ===== 結案報告 =====
 function tacReport(inc,B){
- const T0=B.t0||0,tm=t=>t===undefined?'—':fmt(t);
+ const T0=B.t0||0,tm=t=>t===undefined?'—':tacRF(t);
  const tw=B.tWater,tc=B.tCtrl,dur=S.t-T0;
  const sc={};
  // 時效：首次出水與控火時間
@@ -123,12 +123,12 @@ function tacShowRep(r){
  const bar=(k,n)=>'<div class="rrow"><span>'+k+'</span><span class="tbar"><i style="width:'+Math.round(n)+'%;background:'+(n>=80?'var(--grn)':n>=60?'var(--amb)':'var(--red)')+'"></i></span><b>'+Math.round(n)+'</b></div>';
  const col={milestone:'var(--blu)',mayday:'var(--red)',struct:'var(--amb)',collapse:'var(--red)',danger:'var(--red)',victim:'var(--grn)',warn:'var(--amb)'};
  el.innerHTML='<div class="rbox"><div class="row" style="padding:0"><b style="font-size:16px">結案報告</b><button data-rclose="1">關閉</button></div>'+
-  '<div class="sub" style="margin:4px 0 10px">'+esc(r.nm)+' · 戰術指揮 '+fmt(r.dur)+'</div>'+
+  '<div class="sub" style="margin:4px 0 10px">'+esc(r.nm)+' · 戰術指揮 '+tacRF(r.dur)+'（現場時間）</div>'+
   '<div class="rgrade">'+r.grade+'<span>'+r.avg+' 分</span></div>'+
   '<div class="rgrid"><div>'+bar('時效',r.sc.time)+bar('救援',r.sc.resc)+bar('安全',r.sc.safe)+bar('財損控制',r.sc.loss)+'</div>'+
   '<div class="kv" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+r.sum.map(s=>'<div><b>'+s[0]+'</b>'+s[1]+'</div>').join('')+'</div></div>'+
   '<div class="hd mt">檢討</div>'+r.notes.map(n=>'<div class="sub">・'+esc(n)+'</div>').join('')+
-  '<div class="hd mt">時間軸</div><div class="rev">'+r.ev.map(e=>'<div><span class="mono">'+fmt(e.t)+'</span><span style="color:'+(col[e.ty]||'var(--fg2)')+'">'+esc(e.s)+'</span></div>').join('')+'</div></div>';
+  '<div class="hd mt">時間軸</div><div class="rev">'+r.ev.map(e=>'<div><span class="mono">'+tacRF(e.t)+'</span><span style="color:'+(col[e.ty]||'var(--fg2)')+'">'+esc(e.s)+'</span></div>').join('')+'</div></div>';
  el.hidden=false}
 document.addEventListener('click',e=>{if(e.target.closest('[data-rclose]')){document.getElementById('tacRep').hidden=true}});
 // ===== 防火門 =====

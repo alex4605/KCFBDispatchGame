@@ -24,7 +24,7 @@ function tacPPE(inc,B,q,lv,quiet){
   if(av<2)return say(TAC_PPE[lv].n+'防護衣已用完（共 '+cap+' 套）');
   if(av<q.n){q.n0=q.n;q.n=av;if(!quiet)radio(inc,q.cs,TAC_PPE[lv].n+'防護衣只剩 '+av+' 套，以 '+av+' 人編組，其餘人員車邊待命。')}}
  q.prev=null;q.task='dress';q.wk=0;q.ppeT=lv;q.tf=-1;q.tc=0;
- if(!quiet)radio(inc,q.cs,'收到，換穿'+TAC_PPE[lv].n+(lv==='F'?'帽鞋':'防護')+'，約 '+tacDressT(q,lv)+' 秒。');
+ if(!quiet)radio(inc,q.cs,'收到，換穿'+TAC_PPE[lv].n+(lv==='F'?'帽鞋':'防護')+'，約 '+tacRS(tacDressT(q,lv))+'。');
  return true}
 const tacDressT=(q,lv)=>q.epa?(lv==='A'?20:10):lv==='A'?40:lv==='B'?25:lv==='C'?15:15;
 // 化學品洩漏：濃度 cz（0～1）由洩漏源向相鄰空間擴散，室外順風擴散較快；止漏後慢慢消散

@@ -3,7 +3,7 @@
 // 站點：需要的車種（u 為擔任的單位；media 可由到場警方擔任）、名稱、效果說明
 const TAC_STN=[
  {k:'icp',n:'指揮站',need:'指揮車或行動指揮車',codes:['指','41'],fx:'作業效率 +15%；每輛指揮車提供 2 名幕僚、行動指揮車（MCV）提供 4 名幕僚可指派職務'},
- {k:'stage',n:'待命集結區',need:'指揮站已開設，由一名幕僚開設（佔用一個幕僚名額）',codes:[],staff:1,fx:'新到小組直接在集結區整裝報到，約 3 秒即可派用；沒有集結區時，小組要先自行整裝、找入口交 passkey，約 20 秒後才能進入建物；幫浦組不足時自動請求增援'},
+ {k:'stage',n:'待命集結區',need:'指揮站已開設，由一名幕僚開設（佔用一個幕僚名額）',codes:[],staff:1,fx:'新到小組直接在集結區整裝報到，約 3 秒即可派用；沒有集結區時，小組要先自行整裝、找入口交 passkey，約 12 秒後才能進入建物；幫浦組不足時自動請求增援'},
  {k:'air',n:'氣瓶充填區',need:'救助器材車（氣瓶灌充機）',codes:['71'],drv:1,fx:'任一輛救助器材車到場即由司機自動開設（不佔用救助組）；換瓶 3 秒、不限數量。未開設前每組只有車上 2 支備用瓶，用完就無法再換瓶'},
  {k:'rehab',n:'後勤照護區',need:'救護車一輛',codes:['91'],fx:'隊員休息、補水與生命徵象監測，疲勞恢復快 5 倍'},
  {k:'triage',n:'救護檢傷站',need:'救護車一輛',codes:['91'],fx:'依傷勢優先後送；裝載較快；紅色傷患惡化減緩'},
@@ -89,7 +89,7 @@ function tacStnStep(inc,B,dt){
   B.chatT=(B.chatT===undefined?45:B.chatT)-dt;
   if(B.chatT<=0&&!B.chat){B.chatT=50+Math.random()*50;
    const qs=B.sq.filter(q=>tacIn(q)&&!q.down&&q.inT&&S.t-q.inT>60&&q.ty!=='robot'&&(!q.chatAt||S.t-q.chatAt>120));
-   if(qs.length){const q=qs[Math.floor(Math.random()*qs.length)],m=Math.floor((S.t-q.inT)/60),sec=Math.floor((S.t-q.inT)%60);q.chatAt=S.t;
+   if(qs.length){const q=qs[Math.floor(Math.random()*qs.length)],m=Math.floor((S.t-q.inT)*TAC_RT/60),sec=0;q.chatAt=S.t;
     radio(inc,'安全官',q.cs+'，你們已入室 '+m+' 分'+(sec?' '+sec+' 秒':'')+'，請回報殘餘氣量。');B.chat={t:S.t+3+Math.random()*3,u:q.u}}}}
  // 氣瓶充填區：任一輛救助器材車到場即由司機自動開設（指揮官手動撤除後不再自動開設）
  if(!B.st.air&&!B.airOff&&onScene(inc).some(u=>u.code==='71'&&u.st==='work'))tacStnOpen(inc,B,'air',1);

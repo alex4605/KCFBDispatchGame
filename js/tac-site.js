@@ -103,7 +103,7 @@ function tacTruck(inc,B,q,s,quiet){
  if(q.tside===s&&!q.tmv)return true;
  if(q.tmv&&q.tgt===s)return true;
  q.tgt=s;q.tmv=12;q.side=q.tside;
- if(!quiet)radio(inc,q.cs,'收到，移車至'+TAC_SDN[s]+'側'+B.sd[s].nm+'，約 12 秒。');
+ if(!quiet)radio(inc,q.cs,'收到，移車至'+TAC_SDN[s]+'側'+B.sd[s].nm+'，約 '+tacRS(12)+'。');
  return true}
 // 正壓排煙的作用範圍：從送風入口經門與樓梯通往各排煙開口（破窗、屋頂）的路徑；沒有開口就沒有效果
 function tacPpvSet(B){
@@ -187,12 +187,14 @@ function tacParkModel(inc,B){
    for(let r=0;r<rows&&!done;r++)for(let d=0;d<=F&&!done;d+=.5)for(const sg of[1,-1]){const a=-it.len/2+sg*d;if(free(r,a,a+it.len)){put(it,r,a);done=true;break}}
    if(!done){over+=it.len+TAC_VGAP;out.slots[it.u.id]={s,off:1,d:over,len:it.len,ghost:it.ghost}}}}
  return out}
-// 每秒更新停放模型；新到小組依停車位置設定整裝完成時間（停車整裝約 30 秒，畫面外每 12 公尺再加 1 秒＝現實約 10 秒步行）
+// 停車整裝（背空氣呼吸器、取器材、交 passkey）：沒有集結區 12 秒＝現場約 2 分鐘；有集結區 3 秒＝約 30 秒（已整裝報到）
+const TAC_DRESS=12;
+// 每秒更新停放模型；新到小組依停車位置設定整裝完成時間（畫面外每 12 公尺再加 1 秒＝現場約 10 秒步行）
 function tacParkStep(inc,B,dt){
  B.parkT=(B.parkT||0)-dt;if(B.parkT>0&&B.park)return;B.parkT=1;
  B.park=tacParkModel(inc,B);
  for(const q of B.sq){const sl=B.park.slots[q.u];
   q.off=sl&&sl.off?1:0;q.offD=sl&&sl.off?sl.d:0;q.xh=q.off?Math.ceil(q.offD/20):0;
   // 有集結區：在集結區整裝報到即可派用；沒有集結區：要自行整裝、找入口交 passkey，較慢
-  if(q.rdy===undefined)q.rdy=S.t+(q.epa?0:(B.st.stage?3:20)+(q.off?q.offD/(B.st.stage?18:12):0))}}
+  if(q.rdy===undefined)q.rdy=S.t+(q.epa?0:(B.st.stage?3:TAC_DRESS)+(q.off?q.offD/(B.st.stage?18:12):0))}}
 const tacReady=q=>q.rdy===undefined||S.t>=q.rdy;
