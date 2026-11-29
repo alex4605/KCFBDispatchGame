@@ -72,7 +72,7 @@ function placeLandmarks(){
  if(h){let x=h.x0+Math.floor(h.w/2);for(let y=h.y0-1;y>=0;y--){if(y<h.y0-6&&y%9===0&&x>h.x0-6)x--;THSR.push([x,y])}}}
 // 放大後的地標俯視圖（一格）
 function lmkDetail(L,px,py,c){
- const m=L.m,i=L.i,j=L.j,hz=m.w>=m.h,first=hz?i===0:j===0,last=hz?i===m.w-1:j===m.h-1;
+ const m=L.m,i=L.i,j=L.j,hz=m.w>=m.h,first=hz?i===0:j===0;
  ctx.fillStyle='#3a3833';ctx.fillRect(px,py,c+.6,c+.6);
 if(m.k==='lake'){ // 湖泊（澄清湖、金獅湖、蓮池潭）：湖面、湖岸步道，中間一列是九曲橋
   ctx.fillStyle='#24402c';ctx.fillRect(px,py,c+.6,c+.6);

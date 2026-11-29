@@ -12,7 +12,7 @@ function tacSdbInit(inc,B){
  const p=tr?[0,1]:TAC_SDBK[inc.k];if(!p||B.sc||(inc.train&&!tr))return;
  const r=Math.random(),lv=r<p[0]?'good':r<p[0]+p[1]?'avg':'poor';
 const S2=B.sdb={tr:tr?1:0,lv,n:lv==='good'?tacRint(4,6):lv==='avg'?tacRint(3,4):tacRint(2,3),acc:lv==='good'?1:lv==='avg'?.5:0,act:[]};
- const W=B.W,burn=B.cells.filter(x=>x.h>.05&&x.ty==='room');
+ const burn=B.cells.filter(x=>x.h>.05&&x.ty==='room');
  const doors=x=>B.L.N[x.c].nb.filter(o=>!tacOpn(B,x.c,o)).map(o=>tacDK(B,x.f,x.c,o));
  if(lv==='good'){
   for(const x of burn){for(const k of doors(x))B.cd.add(k);x.h*=.85}

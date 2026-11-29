@@ -44,7 +44,6 @@ function drawTerrain(c,x0,x1,y0,y1){
 // 放大後的街廓細節：建物量體、道路標線、港區貨櫃、綠地樹冠（以格子雜湊決定，畫面穩定不閃動）
 function hsh(k,i){let h=(k*2654435761+i*40503)>>>0;h^=h>>>15;h=Math.imul(h,2246822519)>>>0;h^=h>>>13;return(h>>>0)/4294967296}
 function terrainDetail(x,y,k,t,r,s,px,py,c){
- const rd=(a,b)=>a>=0&&b>=0&&a<N&&b<N&&RD[K(a,b)];
  if(r){// 道路本身由 roadPass 依等級繪製；市區道路格底下鋪人行道色
   if(inCity(x,y)&&!isSub(x,y)&&t===0){ctx.fillStyle='rgba(120,118,110,.13)';ctx.fillRect(px,py,c+.6,c+.6)}
   return}
@@ -69,7 +68,7 @@ function terrainDetail(x,y,k,t,r,s,px,py,c){
   ctx.fillStyle='#163a46';ctx.fillRect(px+c*.1,py+c*.1,c*.8,c*.8);
   if(CROP[k]===7){ctx.fillStyle='#24344a';for(let i=0;i<4;i++)ctx.fillRect(px+c*.14,py+c*(.14+i*.19),c*.72,c*.13);
    ctx.fillStyle='rgba(160,190,230,.18)';for(let i=0;i<4;i++)ctx.fillRect(px+c*.14,py+c*(.14+i*.19),c*.72,c*.025);return}
-  if(hsh(k,3)>.45){const ax=px+c*(.3+.4*hsh(k,4)),ay=py+c*(.3+.4*hsh(k,5)),sp=S?S.t*4:0;
+  if(hsh(k,3)>.45){const ax=px+c*(.3+.4*hsh(k,4)),ay=py+c*(.3+.4*hsh(k,5));
    ctx.strokeStyle='rgba(220,235,240,.55)';ctx.lineWidth=Math.max(1,c*.03);ctx.beginPath();ctx.arc(ax,ay,c*.09,0,TAU);ctx.stroke();
    ctx.fillStyle='rgba(220,235,240,.25)';ctx.beginPath();ctx.arc(ax,ay,c*.16,0,TAU);ctx.fill()}}
   else if(t===0){// 郊區與鄉鎮：低矮透天與三合院，偶有廟宇、學校、鐵皮工廠
@@ -487,7 +486,7 @@ function roadSeg(px,py,c,ds,fill){
  ctx.stroke();
  if(fill){const w=ctx.lineWidth;ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(cx-w/2,cy-w/2,w,w)}}
 function roadPass(c,x0,x1,y0,y1){
- const sd=[],hd=[];       // 每格的地面連線方向、高速公路連線方向
+ const hd=[];       // 每格的高速公路連線方向
  const buck={};
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=K(x,y);
   if(surf(k)){const ds=[];

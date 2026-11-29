@@ -208,8 +208,7 @@ $('zIn').onclick=()=>setZoom(zoom*1.35);
 $('zOut').onclick=()=>setZoom(zoom/1.35);
 $('zFit').onclick=fit;
 // 全市圖收合：只在現場畫面放大（地圖在右欄）時可用，把空間讓給案件詳情與 ARR 派遣
-let mapMin=false;
-function setMapMin(v){mapMin=v;document.querySelector('main').classList.toggle('mapc',v);size()}
+function setMapMin(v){document.querySelector('main').classList.toggle('mapc',v);size()}
 $('zMin').onclick=()=>setMapMin(true);
 $('zMax').onclick=()=>setMapMin(false);
 // 現場顯示方式循環切換：地圖現場 → 現場面板放大 → 現場小窗

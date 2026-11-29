@@ -15,7 +15,7 @@ function tacSopStep(inc,B,dt){
  for(const q of B.sq){if(q.seen===undefined)q.seen=S.t;
   if(!q.pc)continue;
   if(q.task==='idle'&&!q.prev&&!q.down&&!tacIn(q)){q.pcI=(q.pcI||0)+dt;
-   if(q.pcI>30&&B.sop===1){q.pc=0;q.pcI=0;radio(inc,'指揮官',q.cs+' 待命逾 30 秒，依標準作業（SOP）接手。')}}
+   if(q.pcI>30&&B.sop===1){q.pc=0;q.pcI=0;radio(inc,'指揮官',q.cs+' 待命逾 '+tacRS(30)+'，依標準作業（SOP）接手。')}}
   else q.pcI=0}}
 // 建議任務：[指令, 樓層, 空間, 說明]；沒有合適的回傳 null
 function tacSuggest(inc,B,q){
@@ -49,7 +49,7 @@ function tacFinish(inc,B){
  return{emb,un,left,pts:B.pts.length,leak:tacLeakOn(B)}}
 function tacFinishGo(inc,B,k){
  const idle=B.sq.filter(q=>q.task==='idle'&&!q.prev&&!q.down&&q.ty!=='robot'&&q.ty!=='ladder'&&!q.sdb&&tacReady(q)&&q.air>.5);let n=0;
- for(const q of idle){const used=new Set(B.sq.filter(y=>y.task===k).map(y=>y.tf*B.W+y.tc));
+ for(const q of idle){
   // 搜索：先初搜還沒搜的；都搜過但還有人沒找到，改次級搜索（浴室、儲藏室、臥室優先）
   const k2=k==='search'&&!B.cells.some(x=>x.ty==='room'&&x.sl<1&&x.h<.45)?'search2':k;
   const u2=new Set(B.sq.filter(y=>y.task===k2).map(y=>y.tf*B.W+y.tc));

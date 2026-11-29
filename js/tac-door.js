@@ -60,23 +60,25 @@ function tacDoorBrk(B,key){const d=B.dm&&B.dm.get(key);if(d&&d.st!=='melt'&&d.st
 // 變形的鐵門破壞較久
 const tacDoorHard=(B,key)=>{const d=B.dm&&B.dm.get(key);return d&&d.st==='warp'?2:d&&d.m==='steel'?1.3:1};
 // ===== 門控進入（脈衝射水）=====
-// 門後有熱或濃煙：在門口反覆「開門 → 短促射水冷卻煙層 → 關門」（每輪約 3 秒，開門約 1 秒），
+// 門後有熱或濃煙：在門口反覆「開門 → 短促射水冷卻煙層 → 關門」（每輪 1.5 秒＝現場約 15 秒，開門 0.3 秒＝約 3 秒），
+// 門後溫度（以天花板附近煙層計）降到該組耐熱上限的 75%（正職約 340 °C、義消約 275 °C）且至少打過一輪才進去；最多 28 輪（現場約 7 分鐘）仍降不下來就直接入室攻擊。
 // 門後溫度降到可進入攻擊才進去；開門時間短，火吃不到大量新鮮空氣。沒有水線只能觀察約 3 秒。
 // 短促射水冷卻上方的熱煙、煙層升高；門後已經不熱還繼續打，會產生蒸汽、破壞熱平衡讓煙層掉下來
+const TAC_DP={cyc:1.5,open:.3,max:28}; // 一輪、開門時間（模擬秒）、最多輪數；開門射水的冷卻量與原本一輪 1 秒開門相同
 function tacDPulse(inc,B,q,y,key,dt,info){
  if(q.ty==='robot'||q.task==='exit'||q.sdb)return false;
  if(!(y.h>.2||y.s>.5)){q.dpK=null;return false}
  if(q.dpK!==key){q.dpK=key;q.dpT=0;q.dpN=0;q.dpI=info;q.dpS=0}
  q.dpT+=dt;q.mt=0;
  const wet=q.line&&q.pf>0,goal=tacHotLim(q)*.75;
- if(!wet){q.dpO=q.dpT<3;if(q.dpT<3)return true;q.dpK=null;q.dpO=0;return false}
- const ph=q.dpT%3,cyc=Math.floor(q.dpT/3);q.dpO=ph<1;
+ if(!wet){q.dpO=q.dpT<TAC_DP.cyc*2;if(q.dpT<TAC_DP.cyc*2)return true;q.dpK=null;q.dpO=0;return false}
+ const ph=q.dpT%TAC_DP.cyc,cyc=Math.floor(q.dpT/TAC_DP.cyc);q.dpO=ph<TAC_DP.open;
  if(!q.dpS){q.dpS=1;radio(inc,q.cs,'門控進入：在'+tacNm(B,y.f,y.c)+'門口反覆開關門、短促射水冷卻煙層（門後約 '+tacParam(B,y).temp+' °C）。');tacSay(q,'dpulse')}
  if(cyc>q.dpN){q.dpN=cyc;
   if(y.h<=goal&&q.dpN>=1){q.dpK=null;q.dpO=0;y.dpc=S.t;radio(inc,q.cs,tacNm(B,y.f,y.c)+'溫度降到約 '+tacParam(B,y).temp+' °C，可以進入，入室。');return false}
-  if(q.dpN>=14){q.dpK=null;q.dpO=0;y.dpc=S.t;radio(inc,q.cs,tacNm(B,y.f,y.c)+'脈衝射水溫度降不下來，火點還在燒，直接入室攻擊。');return false}
+  if(q.dpN>=TAC_DP.max){q.dpK=null;q.dpO=0;y.dpc=S.t;radio(inc,q.cs,tacNm(B,y.f,y.c)+'脈衝射水溫度降不下來，火點還在燒，直接入室攻擊。');return false}
   if(Math.random()<.4)tacSay(q,'dpulse')}
- if(ph<1){const pw=dt*q.pf*Math.min(1.2,q.n/3);
+ if(ph<TAC_DP.open){const pw=dt/TAC_DP.open*q.pf*Math.min(1.2,q.n/3);
   y.h=Math.max(0,y.h-pw*.11);
   if(y.h>.3)y.lay=Math.min(1,tacLayV(y)+pw*.12);        // 冷卻熱煙：煙層升高
   else{y.lay=Math.max(0,tacLayV(y)-pw*.1);y.s=Math.min(1,y.s+pw*.05)} // 不熱了還打：蒸汽擾亂煙層

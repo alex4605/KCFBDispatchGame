@@ -13,7 +13,7 @@ function tacDecPick(inc,B,i,auto){const d=B.dec;if(!d)return;const o=d.opts[i];i
 function tacDecStep(inc,B,dt){const d=B.dec;if(!d)return;d.w=(d.w||0)+dt;if(d.w>=30)tacDecPick(inc,B,d.def,1)}
 function tacDecHTML(B){const d=B.dec;if(!d)return'';
  return'<div class="tdec"><b>⚠ 決策：'+esc(d.title)+'</b><div class="sub">'+esc(d.desc)+'</div>'+d.opts.map((o,i)=>'<button data-tdec="'+i+'" title="'+esc(o[1])+'">'+(i+1)+'. '+esc(o[0])+'<span>'+esc(o[1])+'</span></button>').join('')+
-  '<div class="sub">'+(paused?'遊戲已暫停，選擇後繼續':'約 '+Math.max(0,Math.ceil(30-(d.w||0)))+' 秒內未選，採用方案 '+(d.def+1))+'</div></div>'}
+  '<div class="sub">'+(paused?'遊戲已暫停，選擇後繼續':'約 '+tacRS(Math.max(.5,30-(d.w||0)))+'內未選，採用方案 '+(d.def+1))+'</div></div>'}
 // 挑一組：優先待命、在屋外的；排除倒地、RIT、搬運、破壞中
 function tacDecQ(B,ok){const c=B.sq.filter(q=>!q.down&&!q.gone&&q.ty!=='robot'&&!/^(rit|ritgo|carry|extr|station|care)$/.test(q.task)&&ok(q));
  const r=c.filter(q=>q.decT!==S.t).sort((a,b)=>(a.task==='idle'?0:1)-(b.task==='idle'?0:1)||(tacIn(a)?1:0)-(tacIn(b)?1:0))[0]||null;if(r)r.decT=S.t;return r}
@@ -32,7 +32,7 @@ function tacDecPool(inc,B,x){
    for(const q of B.sq)if(!q.down&&q.f>=0&&nb.has(q.c))tacOrder(inc,q,'exit',-1,0);if(!B.foamReq){B.foamReq=1;tacReinf(inc,B,'foam')}}]],0)}
 // ===== 受困者轉危急 =====
 function tacDecRed(inc,B,x){const cr=tacCared(x),n=B.sq.filter(q=>q.task==='extr'&&q.tf===x.f&&q.tc===x.c).length;
- tacDecide(inc,B,'red'+x.f+'_'+x.c,'受困者轉危急',tacNm(B,x.f,x.c)+'被夾住的受困者生命徵象轉差（紅色），受困 '+fmt(x.pT||0)+(cr?'，醫療處置中':'，還沒有醫療處置')+'；目前 '+n+' 組破壞救援。',[
+ tacDecide(inc,B,'red'+x.f+'_'+x.c,'受困者轉危急',tacNm(B,x.f,x.c)+'被夾住的受困者生命徵象轉差（紅色），受困 '+tacRF(x.pT||0)+(cr?'，醫療處置中':'，還沒有醫療處置')+'；目前 '+n+' 組破壞救援。',[
   ['派員醫療處置','一組在受困者旁給氧、輸液，惡化減緩，釋放前也可避免擠壓症候群',(inc,B)=>{const r=tacDecQ(B,q=>q.ty==='med')||tacDecQ(B,q=>q.ty!=='ladder');if(r)tacOrder(inc,r,'care',x.f,x.c)}],
   ['加派一組協同破壞','兩組同時作業進度相加，盡快救出',(inc,B)=>tacDecExtr(inc,B,x)],
   ['維持目前作業','不調整人力',null]],cr?1:0)}

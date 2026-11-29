@@ -59,7 +59,7 @@ function tacSc4Lay(T,K,L,add,room,cuts,R){
  return false}
 // ===== 初始化 =====
 function tacSc4Init(inc,B,T,put,seed){
- const sc=T.sc,t=tacTxt(inc),R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
+ const sc=T.sc,R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  const sides=m=>tacSc3Sides(B,m);
  if(sc==='rail'){B.lk.clear();B.cd.clear();const mrt=B.L.var==='mrt';
   sides({s:{road:2,big:true,nm:mrt?'車站出入口道路':'平交道旁道路'},n:{road:0,big:false,nm:mrt?'車站':'邊坡'},e:{road:0,big:false,nm:'軌道'},w:{road:0,big:false,nm:'軌道'}});
@@ -73,11 +73,11 @@ function tacSc4Init(inc,B,T,put,seed){
   return true}
  if(sc==='sink'){B.lk.clear();const sl=B.L.var==='slide';
   sides({e:{road:2,big:true,nm:sl?'山區道路':'道路'},w:{road:2,big:true,nm:sl?'山區道路':'道路'},n:{road:0,big:false,nm:sl?'邊坡':'騎樓店面'},s:{road:0,big:false,nm:sl?'溪谷':'騎樓店面'}});
-  let pin=0,tot=0;
+  let tot=0;
   for(const n of rooms.filter(n=>/sink|edge|slope/.test(n.kind))){const x=cel(0,n.c);x.rub=1;if(n.kind==='edge')x.edge=1}
   const tg=rooms.filter(n=>n.kind==='sink'||(n.kind==='slope'&&n.vid));
-  for(const n of tg){const k=tacRint(1,2),x=cel(0,n.c);put(0,n.c,k,.55+R()*.3,1);x.pin=k;pin+=k;tot+=k}
-  if(sl){const h=rooms.find(n=>n.kind==='home');if(h){const x=cel(0,h.c);x.rub=1;put(0,h.c,tacRint(1,2),.6,R()<.5?1:0);x.pin=1;pin++;tot++}}
+  for(const n of tg){const k=tacRint(1,2),x=cel(0,n.c);put(0,n.c,k,.55+R()*.3,1);x.pin=k;tot+=k}
+  if(sl){const h=rooms.find(n=>n.kind==='home');if(h){const x=cel(0,h.c);x.rub=1;put(0,h.c,tacRint(1,2),.6,R()<.5?1:0);x.pin=1;tot++}}
   B.of=0;B.oc=(tg[0]||rooms[0]).c;
   B.sc.brief=(sl?'邊坡崩塌：土石沖上山區道路，車輛與民宅被埋':'路面坍陷：道路中段塌陷，車輛掉進坑洞')+'，約 '+tot+' 名受困。坍陷邊緣與土石隨時可能再崩：進入前先架設支撐，安排安全觀察；支撐後以氣墊頂升、破壞救援'+(sl?'；下雨中還可能二次崩塌':'；地下管線可能破裂')+'。';
   return true}
@@ -169,11 +169,11 @@ function tacSc4Cush(inc,B,q,dt){
 // ===== 側欄：電力、救生氣墊、人群 =====
 function tacSc4HTML(inc,B){
  const sc=B.sc&&B.sc.k;if(!sc)return'';let h='';const rw=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
- if(B.pwScn)h+=rw(B.mach?'機台電源（上鎖掛牌）':B.wire!==undefined?'掉落電線（台電）':sc==='elec'?'變電箱電力':(B.L.var==='mrt'?'第三軌':'電車線'),inc.pow===2?'<b style="color:var(--grn)">已斷電</b>':inc.pow===1?'斷電中 '+Math.ceil(inc.powT)+' 秒':'<b style="color:var(--red)">帶電</b> <button data-tpow="1">通知斷電</button>');
+ if(B.pwScn)h+=rw(B.mach?'機台電源（上鎖掛牌）':B.wire!==undefined?'掉落電線（台電）':sc==='elec'?'變電箱電力':(B.L.var==='mrt'?'第三軌':'電車線'),inc.pow===2?'<b style="color:var(--grn)">已斷電</b>':inc.pow===1?'斷電中 '+tacRS(inc.powT)+'':'<b style="color:var(--red)">帶電</b> <button data-tpow="1">通知斷電</button>');
  if(B.ledgeSc)h+=rw('救生氣墊',B.cush?'<b style="color:var(--grn)">已架設</b>':'<b style="color:var(--amb)">未架設</b>');
  if(sc==='crowd'){const m=Math.max(0,...B.cells.map(x=>x.crowd||0));h+=rw('人群密度',m>.5?'<b style="color:var(--red)">'+Math.round(m*100)+'%（進不去）</b>':Math.round(m*100)+'%')}
  return h?'<div class="hd mt">現場狀況</div><div class="twater">'+h+'</div>':''}
-function tacPowReq(inc,B,quiet){if(inc.pow)return;inc.pow=1;inc.powT=30+Math.random()*30;radio(inc,'受理',(B.mach?'通知廠方機台斷電、上鎖掛牌（LOTO）':B.sc&&B.sc.k==='rail'?'通知'+(B.L.var==='mrt'?'捷運行控中心':'鐵路調度中心')+'斷電':'通知台電斷電')+'，預估 '+Math.ceil(inc.powT)+' 秒完成。')}
+function tacPowReq(inc,B,quiet){if(inc.pow)return;inc.pow=1;inc.powT=30+Math.random()*30;radio(inc,'受理',(B.mach?'通知廠方機台斷電、上鎖掛牌（LOTO）':B.sc&&B.sc.k==='rail'?'通知'+(B.L.var==='mrt'?'捷運行控中心':'鐵路調度中心')+'斷電':'通知台電斷電')+'，預估 '+tacRS(inc.powT)+'完成。')}
 // ===== 戰術 AI =====
 function tacSc4AI(inc,B,free,take){
  const sc=B.sc&&B.sc.k;if(!sc)return;
