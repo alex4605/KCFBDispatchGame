@@ -14,7 +14,7 @@ function tacToxV(B,x){
  return(x.s*.0012+Math.min(2,co/800)*.002+Math.min(2.5,hcn/25)*.002)*tacLayTox(x)}
 // 火煙動態：成長、延燒、閃燃、煙層流動、排煙、受困者存活
 function tacFire(inc,B,dt){
- const W=B.W,F=B.F,R=B.R,dh=new Float32Array(B.cells.length);
+ const W=B.W,F=B.F,dh=new Float32Array(B.cells.length);
  tacFDStep(inc,B,dt);
  tacExtFire(inc,B,dt);
  let openings=B.roof;for(const x of B.cells)if(x.v)openings++;
@@ -62,14 +62,15 @@ function tacFire(inc,B,dt){
   // 挑空：熱氣經電扶梯開口直接往上層竄
   if(nd.atr&&x.f+1<F&&x.h>.3)dh[(x.f+1)*W+x.c]+=dt*.01*(x.h-.3);
   if(x.h>.45&&!x.wet){
-   // 經門延燒較快、隔牆較慢；有窗的房間經外牆往上層延燒（開窗更快）
+   // 延燒（起火室全面燃燒時，現場時間）：開著的門約 2 分鐘、關著的門約 12 分鐘、隔牆約 14 分鐘（鐵皮薄牆約 1.5 分鐘）；
+   // 往上層經外牆窗口約 4 分鐘、破窗後約 2 分鐘，樓板很慢
    for(const cc of tacNb(B,x.f,x.c)){const nb=B.cells[x.f*W+cc];if(nb.fu<=0)continue;const sh=tacShut(B,x.f,x.c,cc),lc=!sh&&tacLeakC(B,x.f,x.c,cc);
     dh[x.f*W+cc]+=dt*(sh?.0013:lc?.004:.0068)*(x.h-.45)*(nb.wet?.2:1)*(B.wind?tacWF(B,x.c,cc):1)*(nb.gr?2.5:1);
     // 關著的門持續受熱：塑膠門熔毀、玻璃破裂、木門燒穿（約 60 秒，現實約 10 分鐘）、鐵門變形卡死
     if(B.cd.has(tacDK(B,x.f,x.c,cc)))tacDoorHeat(inc,B,x,cc,dt)}
-   for(const cc of nd.wl){if(x.f<B.bf&&nd.nbO&&nd.nbO.includes(cc))continue;const nb=B.cells[x.f*W+cc];if(nb.fu>0)dh[x.f*W+cc]+=dt*(B.thin?.01:.003)*(B.out&&B.L.N[cc].walled?.45:1)*(x.h-.4)*(nb.wet?.2:1)}
+   for(const cc of nd.wl){if(x.f<B.bf&&nd.nbO&&nd.nbO.includes(cc))continue;const nb=B.cells[x.f*W+cc];if(nb.fu>0)dh[x.f*W+cc]+=dt*(B.thin?.01:.001)*(B.out&&B.L.N[cc].walled?.45:1)*(x.h-.4)*(nb.wet?.2:1)}
    // 往上層：主要經外牆窗口（開窗更快）；樓板延燒很慢
-   if(x.f+1<F){const up=B.cells[(x.f+1)*W+x.c];if(up.fu>0)dh[(x.f+1)*W+x.c]+=dt*(nd.win&&x.f>=B.bf?.004:x.f<B.bf?.0008:.0015)*(x.h-.5)*(1+x.v*2)}}}
+   if(x.f+1<F){const up=B.cells[(x.f+1)*W+x.c];if(up.fu>0)dh[(x.f+1)*W+x.c]+=dt*(nd.win&&x.f>=B.bf?.004:x.f<B.bf?.0008:.0015)*(x.h-.5)*(1+x.v)}}}
  for(let i=0;i<dh.length;i++)if(dh[i]>0){const x=B.cells[i];
   // 室外有牆的建物：外牆受熱要累積到一定程度才會起燃（周界防護射水會讓預熱下降）
   // 未起火的格子要先累積受熱才會起燃（室外有牆的建物門檻更高，周界防護射水會讓預熱下降）

@@ -26,7 +26,10 @@ function tacPPE(inc,B,q,lv,quiet){
  q.prev=null;q.task='dress';q.wk=0;q.ppeT=lv;q.tf=-1;q.tc=0;
  if(!quiet)radio(inc,q.cs,'收到，換穿'+TAC_PPE[lv].n+(lv==='F'?'帽鞋':'防護')+'，約 '+tacRS(tacDressT(q,lv))+'。');
  return true}
-const tacDressT=(q,lv)=>q.epa?(lv==='A'?20:10):lv==='A'?40:lv==='B'?25:lv==='C'?15:15;
+// 換裝時間（模擬秒，×10＝現場時間）：A 級含著裝協助與著裝前檢查，B 級含空氣呼吸器，C 級為防護衣加濾毒罐面罩，F 為換回消防衣
+// 化災組（化災車 51、特殊化學車 01）約 A 7.5／B 4／C 2.5 分鐘；其他組約 A 10／B 6／C 3.3 分鐘；環保署化災應變隊約 A 6／B、C 2 分鐘
+const tacHzQ=q=>q.ty==='hazmat'||q.code==='51'||q.code==='01';
+const tacDressT=(q,lv)=>lv==='F'?10:q.epa?(lv==='A'?35:12):tacHzQ(q)?(lv==='A'?45:lv==='B'?25:15):(lv==='A'?60:lv==='B'?35:20);
 // 化學品洩漏：濃度 cz（0～1）由洩漏源向相鄰空間擴散，室外順風擴散較快；止漏後慢慢消散
 // 危害等級 hz：依濃度與化學品需要的防護等級換算（0 無、1 低、2 中、3 高）
 function tacChemStep(inc,B,dt){

@@ -287,7 +287,7 @@ function tacCmdInfo(B,qs,why){
   ' <span class="sub">'+(TAC_NEEDT[k]?'◎ 需點目標':'⚡ 立即執行')+'</span>';
  return sel+'<div class="tidesc"><div class="tih">'+head+(why[k]?'<span class="no">✕ '+esc(why[k])+'</span>':'')+'</div><div class="tif">'+f('可執行',d.who)+f('目標',d.tgt)+f('效果',d.fx)+f('注意',d.note)+'</div></div>'}
 function tacBotHTML(inc){
- const B=inc.tac,sq=B.sq.find(q=>q.u===TAC.sq);
+ const B=inc.tac;
  // 沒有小組的欄位縮窄，讓有小組的欄位寬一點
  const cols=TAC_COLS.map(c=>[c,B.sq.map((q,i)=>[q,i]).filter(x=>tacCat(x[0])===c[0])]);
  const idle=tacIdleQ(inc,B),sop=tacSopOn(inc,B),nS=B.sq.filter(q=>!q.pc).length;

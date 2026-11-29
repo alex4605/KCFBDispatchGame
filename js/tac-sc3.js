@@ -159,7 +159,7 @@ function tacSc3Can(B,q,k,f,c){
  if(k!=='stab'&&k!=='extr')return null;
  if(q.ty==='robot'||q.ty==='ladder')return'此組無法執行';if(q.sk==='vol')return'拒絕：義消（一般）不執行破壞救援';
  if(f===undefined||f<0)return'請點選有人受困的車輛或倒塌結構';
- const x=tacCel(B,f,c),n=B.L.N[c];if(!(x.pin>0))return'這裡沒有被夾住的受困者';if(x.ledge)return'懸在外牆的受困者請用雲梯救援或繩索救援';
+ const x=tacCel(B,f,c);if(!(x.pin>0))return'這裡沒有被夾住的受困者';if(x.ledge)return'懸在外牆的受困者請用雲梯救援或繩索救援';
  if(k==='stab'){if(x.rub)return'倒塌結構請用「支撐」';if(x.stab)return'已穩固';return''}
  if(x.rub&&!x.shore)return'要先架設支撐，才能頂升、破壞救援（避免二次崩塌）';
  if(q.ty!=='resc'&&!q.usar&&q.ty!=='pump')return'破壞救援需要救助組、特搜或幫浦組的破壞器材';
@@ -190,7 +190,6 @@ function tacSc3AI(inc,B,free,take){
 // ===== 現場民眾 =====
 function tacSc3Civ(inc,B,k){
  const sc=B.sc&&B.sc.k;if(!/chem|lab|mvc|crane/.test(sc||''))return undefined;
- const P=B.chem?tacCP(B.chem):null;
  if(sc==='lab')return{who:'實驗課的學生大部分帶出來了，可是點名還少幾個，可能還在實驗室跟隔壁教室。',fire:'沒有起火，是'+tacFlr(B,B.of)+'實驗室'+(B.chem.srcN||'藥劑打翻')+'。',gas:B.chemK?'是'+B.chem.n+'，藥品櫃在實驗室旁邊的藥品室。':'我不確定是哪一瓶，味道很刺鼻。',lock:'教室門都沒鎖。',layout:'這棟 '+(B.F-B.bf)+' 層，樓梯在走廊兩頭。'}[k];
  if(sc==='chem')return{who:'還有同事在'+tacNm(B,0,B.oc)+'附近沒出來！',fire:'沒有起火，是'+tacNm(B,0,B.oc)+'在漏。',gas:Math.random()<.6?'那邊放的是'+B.chem.n+'，安全資料表在辦公室。':'我不確定是哪一槽，味道很嗆。',lock:'廠區大門開著。',layout:'儲槽在中間，辦公室和裝卸區在下面那排，外面就是民宅。'}[k];
  if(sc==='mvc')return{who:'有好幾台車撞在一起，'+(B.cells.some(x=>x.pin>0)?'有人被卡在車裡出不來！':'大家好像都有出來。'),fire:B.chem?'有車在漏油，地上一攤！':'沒有起火。',gas:B.chem?'油一直流出來。':'沒有聞到怪味。',lock:'車門變形打不開。',layout:'後面的車還一直開過來，很危險！'}[k];

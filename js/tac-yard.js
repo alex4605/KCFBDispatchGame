@@ -181,7 +181,7 @@ function tacHazDraw(g,G,B,vf){
 // 河堤：臨河那側改為水域（不能停車、沒有入口）
 function tacYardPost(inc,B,T){
  if(T.wui){ // 建物防護：道路在聚落那側，林地那側不能停車，兩側是產業道路（大型車禁入）
-  const rd=B.L.N.filter(n=>n.lane),fo=B.L.N.filter(n=>n.kind==='forest');
+  const fo=B.L.N.filter(n=>n.kind==='forest');
   // 林地那側：林地區塊重心相對場區中心的方向；道路在對側，另兩側是產業道路
   const cx=fo.reduce((a,n)=>a+n.gx+n.gw/2,0)/fo.length-B.L.GW/2,cy=fo.reduce((a,n)=>a+n.gy+n.gh/2,0)/fo.length-B.L.GH/2;
   const fs=tacDirOf(cx,cy),rs={n:'s',s:'n',e:'w',w:'e'}[fs];

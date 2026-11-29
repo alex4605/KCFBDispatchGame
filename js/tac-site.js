@@ -187,8 +187,15 @@ function tacParkModel(inc,B){
    for(let r=0;r<rows&&!done;r++)for(let d=0;d<=F&&!done;d+=.5)for(const sg of[1,-1]){const a=-it.len/2+sg*d;if(free(r,a,a+it.len)){put(it,r,a);done=true;break}}
    if(!done){over+=it.len+TAC_VGAP;out.slots[it.u.id]={s,off:1,d:over,len:it.len,ghost:it.ghost}}}}
  return out}
-// 停車整裝（背空氣呼吸器、取器材、交 passkey）：沒有集結區 12 秒＝現場約 2 分鐘；有集結區 3 秒＝約 30 秒（已整裝報到）
-const TAC_DRESS=12;
+// 停車整裝時間（模擬秒，×10＝現場時間）
+// 火災、濃煙、化學品、侷限空間：要背空氣呼吸器、取器材、交 passkey——幫浦組、救助組約 2 分鐘，特搜、雲梯組約 1.7 分鐘
+// 沒有煙火的救助案件（車禍、倒塌、墜落、高空受困…）：戴頭盔手套、取出破壞與支撐器材即可——特搜約 40 秒、救助組約 50 秒、
+// 特搜醫療組約 30 秒、其他約 1 分鐘；有待命集結區時已整裝報到，空氣呼吸器案件約 30 秒、其他約 20 秒
+function tacDressN(B,q){
+ const scba=!(B.T&&B.T.nofire)||(B.chem&&!B.chem.fuel)||B.peak>0||!!(B.sc&&/^(pit|lab|pool|gas|co|chem|ship|tunnel)$/.test(B.sc.k));
+ if(B.st.stage)return scba?3:2;
+ if(scba)return q.usar||q.ty==='ladder'?10:12;
+ return q.usar?4:q.ty==='resc'?5:q.ty==='med'?3:6}
 // 每秒更新停放模型；新到小組依停車位置設定整裝完成時間（畫面外每 12 公尺再加 1 秒＝現場約 10 秒步行）
 function tacParkStep(inc,B,dt){
  B.parkT=(B.parkT||0)-dt;if(B.parkT>0&&B.park)return;B.parkT=1;
@@ -196,5 +203,5 @@ function tacParkStep(inc,B,dt){
  for(const q of B.sq){const sl=B.park.slots[q.u];
   q.off=sl&&sl.off?1:0;q.offD=sl&&sl.off?sl.d:0;q.xh=q.off?Math.ceil(q.offD/20):0;
   // 有集結區：在集結區整裝報到即可派用；沒有集結區：要自行整裝、找入口交 passkey，較慢
-  if(q.rdy===undefined)q.rdy=S.t+(q.epa?0:(B.st.stage?3:TAC_DRESS)+(q.off?q.offD/(B.st.stage?18:12):0))}}
+  if(q.rdy===undefined)q.rdy=S.t+(q.epa?0:tacDressN(B,q)+(q.off?q.offD/(B.st.stage?18:12):0))}}
 const tacReady=q=>q.rdy===undefined||S.t>=q.rdy;

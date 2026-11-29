@@ -59,7 +59,7 @@ function tacSc4Lay(T,K,L,add,room,cuts,R){
  return false}
 // ===== 初始化 =====
 function tacSc4Init(inc,B,T,put,seed){
- const sc=T.sc,t=tacTxt(inc),R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
+ const sc=T.sc,R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  const sides=m=>tacSc3Sides(B,m);
  if(sc==='rail'){B.lk.clear();B.cd.clear();const mrt=B.L.var==='mrt';
   sides({s:{road:2,big:true,nm:mrt?'車站出入口道路':'平交道旁道路'},n:{road:0,big:false,nm:mrt?'車站':'邊坡'},e:{road:0,big:false,nm:'軌道'},w:{road:0,big:false,nm:'軌道'}});
@@ -73,11 +73,11 @@ function tacSc4Init(inc,B,T,put,seed){
   return true}
  if(sc==='sink'){B.lk.clear();const sl=B.L.var==='slide';
   sides({e:{road:2,big:true,nm:sl?'山區道路':'道路'},w:{road:2,big:true,nm:sl?'山區道路':'道路'},n:{road:0,big:false,nm:sl?'邊坡':'騎樓店面'},s:{road:0,big:false,nm:sl?'溪谷':'騎樓店面'}});
-  let pin=0,tot=0;
+  let tot=0;
   for(const n of rooms.filter(n=>/sink|edge|slope/.test(n.kind))){const x=cel(0,n.c);x.rub=1;if(n.kind==='edge')x.edge=1}
   const tg=rooms.filter(n=>n.kind==='sink'||(n.kind==='slope'&&n.vid));
-  for(const n of tg){const k=tacRint(1,2),x=cel(0,n.c);put(0,n.c,k,.55+R()*.3,1);x.pin=k;pin+=k;tot+=k}
-  if(sl){const h=rooms.find(n=>n.kind==='home');if(h){const x=cel(0,h.c);x.rub=1;put(0,h.c,tacRint(1,2),.6,R()<.5?1:0);x.pin=1;pin++;tot++}}
+  for(const n of tg){const k=tacRint(1,2),x=cel(0,n.c);put(0,n.c,k,.55+R()*.3,1);x.pin=k;tot+=k}
+  if(sl){const h=rooms.find(n=>n.kind==='home');if(h){const x=cel(0,h.c);x.rub=1;put(0,h.c,tacRint(1,2),.6,R()<.5?1:0);x.pin=1;tot++}}
   B.of=0;B.oc=(tg[0]||rooms[0]).c;
   B.sc.brief=(sl?'邊坡崩塌：土石沖上山區道路，車輛與民宅被埋':'路面坍陷：道路中段塌陷，車輛掉進坑洞')+'，約 '+tot+' 名受困。坍陷邊緣與土石隨時可能再崩：進入前先架設支撐，安排安全觀察；支撐後以氣墊頂升、破壞救援'+(sl?'；下雨中還可能二次崩塌':'；地下管線可能破裂')+'。';
   return true}

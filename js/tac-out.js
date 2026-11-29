@@ -7,7 +7,7 @@ const tacOpenAir=(B,x)=>{if(!B.out)return false;const n=B.L.N[x.c];return!n.wall
 Object.assign(TAC_OUTN,{
  attack:['滅火攻擊','幫浦組、機器人｜點燃燒中的堆置區、車輛、草地或建物｜帶水線到火點射水，撲滅後自動往最近火點推進｜露天燃燒受風影響：從上風側往下風推進；堆置物深層悶燒要接著殘火處理'],
  trans:['外圍射水','幫浦組（人員在場外道路）｜點臨路的堆置區、車輛或建物｜在場外道路以 2.5 吋瞄子先打一波，壓低火勢與輻射熱，約 10 秒後推進攻擊｜打不到堆置物深處與背面，熄滅還要推進攻擊與殘火處理'],
- sky:['車頂砲塔','幫浦組（人員須在車邊）｜點臨路的堆置區、車輛或建物｜由車頂砲塔大流量遠距射水壓制，約 14 秒後轉滅火攻擊｜占兩條水線、用水量大，沒有消防栓時水很快見底'],
+ sky:['車頂砲塔','幫浦組（人員須在車邊）｜點露天的堆置區、車輛、油池或草地（從可停車的道路量起約 35 公尺內）；有牆的建物要點窗戶面向道路的 1F～3F｜由車頂砲塔大流量遠距射水壓制，約 14 秒後轉滅火攻擊｜占兩條水線、用水量大，沒有消防栓時水很快見底'],
  confine:['阻絕延燒','幫浦組｜點火點旁、特別是下風處的區域或建物｜持續射水濕潤，擋住延燒與飛火｜不會撲滅火點；下風側優先'],
  cover:['周界防護','幫浦組｜點場外鄰接建物那一側，或點要保護的建物｜對受威脅建物外牆射水降溫，擋住輻射熱與飛火｜'],
  guard:['周界防護','幫浦組｜點要保護的建物｜對建物外牆射水降溫，擋住輻射熱與飛火｜'],
@@ -50,3 +50,12 @@ function tacOutSmokeDraw(g,G,B,T){
   const an=Math.atan2(y1-y0,x1-x0);g.fillStyle='rgba(185,185,192,'+a.toFixed(2)+')';g.beginPath();g.moveTo(x1,y1);
   g.lineTo(x1-Math.cos(an-.5)*8,y1-Math.sin(an-.5)*8);g.lineTo(x1-Math.cos(an+.5)*8,y1-Math.sin(an+.5)*8);g.closePath();g.fill()}
  g.restore()}
+// ===== 車頂砲塔的目標 =====
+// 建物：只能經面向可停車道路的 1F～3F 窗口打進室內。
+// 室外露天（堆置區、車輛、油池、草地）：直接對火點射水，射程約 35 公尺（7 格），從幫浦車可停靠的那一側道路量起；有牆的建物仍照建物規則
+const TAC_SKYR=7;
+const tacSkyOpen=(B,c)=>{const n=B.L.N[c];return!!B.out&&!n.walled&&!n.tube&&!n.pipe&&!n.hole};
+function tacSkySides(B,q,c){const n=B.L.N[c],L=B.L;
+ if(tacSkyOpen(B,c)){const d={n:n.gy,s:L.GH-n.gy-n.gh,w:n.gx,e:L.GW-n.gx-n.gw};
+  return TAC_SIDES.filter(s=>B.sd[s]&&B.sd[s].road&&!tacCanSide(B,q,s)&&d[s]<=TAC_SKYR).sort((a,b)=>d[a]-d[b])}
+ return(n.wins||[]).filter(w=>B.sd[w].road&&!tacCanSide(B,q,w))}
