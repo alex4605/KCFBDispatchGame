@@ -105,13 +105,14 @@ function rosterHTML(){
  for(const i of reg){let b=0,bd=INF;mcv.forEach((m,k)=>{const d=Math.hypot(SPOT[m.si].p[0]-SPOT[i].p[0],SPOT[m.si].p[1]-SPOT[i].p[1]);if(d<bd){bd=d;b=k}});if(grp[b])grp[b].push(i)}
  mcv.forEach((m,k)=>{h+='<div class="rg">第'+BRIG_N[m.brig-1]+'救災救護大隊 <span class="sub">大隊行動指揮車 '+m.cs+'（駐 '+SPOT[m.si].n+'分隊）</span></div>';
   for(const i of grp[k])h+=row(ST_FULL[SPOT[i].n]||SPOT[i].n+'分隊',stUs(i))});
- const ap=SNAME.indexOf('機場');if(ap>=0&&ap<S.nst)h+='<div class="rg">機場消防隊 <span class="sub">民航局所屬，僅呼叫機場消防時協力出動</span></div>'+row('機場消防隊',stUs(ap));
+ const ap=SNAME.indexOf('機場');if(ap>=0&&ap<S.nst)h+='<div class="rg">機場消防隊 <span class="sub">民航局所屬，機場範圍內勤務優先出動，其餘於呼叫機場消防時協力</span></div>'+row('機場消防隊',stUs(ap));
  return h}
-// 採購：依分隊類型列出可購車種（特搜沒有一般救護車；機場消防隊屬民航局，不在採購範圍）
+// 採購：依分隊類型列出可購車種（特搜沒有一般救護車；機場消防隊可增購大傷巴士 95、救護車、機場消防車與救助器材車）
 const SHOP_REG=[['滅火',['11','16','57','61','21','31']],['救助',['71','43','艇','履']],['救護',['91']],['指揮與特種',['41','75','51','01','警']]];
 const SHOP_USAR=[['滅火',['11','16']],['救助',['搜','71','43','履']],['救護',['99']],['指揮與特種',['41','75']]];
-const shopOK=i=>SPOT[i]&&SPOT[i].n!=='機場';
-const shopList=i=>/^特/.test(SPOT[i].n)?SHOP_USAR:SHOP_REG;
+const SHOP_AP=[['救護',['95','91']],['滅火',['機']],['救助',['71']]];
+const shopOK=i=>!!SPOT[i];
+const shopList=i=>SPOT[i].n==='機場'?SHOP_AP:/^特/.test(SPOT[i].n)?SHOP_USAR:SHOP_REG;
 function shopHTML(){
  if(!shopOK(shopSt))shopSt=SPOT.findIndex((s,i)=>i<S.nst&&shopOK(i));
  const st=SPOT[shopSt],nm=ST_FULL[st.n]||st.n+'分隊',us=S.ix.bySt[shopSt]||[],cnt=c=>us.filter(u=>u.code===c).length;

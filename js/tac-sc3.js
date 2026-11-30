@@ -30,7 +30,7 @@ function tacLayKit(L,add,room,cuts,walled){
 function tacMciAmb(inc,B,max,n,minP){
  B.ambX=(B.ambX||0)-1.5;if(B.ambX>0)return;B.ambX=10;
  let left=B.pts.length;for(const x of B.cells)left+=x.vic;if(left<(minP||1))return;
- const amb=onScene(inc).concat(S.units.filter(u=>u.inc===inc.id&&u.st==='go')).filter(u=>u.code==='91'&&!u.load).length;
+ const amb=onScene(inc).concat(S.units.filter(u=>u.inc===inc.id&&u.st==='go')).filter(u=>!u.load).reduce((a,u)=>a+(u.code==='95'?3:u.code==='91'?1:0),0);
  for(let i=0;i<n&&amb+i<Math.min(max,Math.ceil(left/2));i++)tacReinf(inc,B,'amb')}
 function tacSc3Lay(T,K,L,add,room,cuts,R){
  const{lanes,row}=tacLayKit(L,add,room,cuts,/home|proc|yoff/);

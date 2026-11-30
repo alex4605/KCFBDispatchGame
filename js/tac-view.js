@@ -27,6 +27,10 @@ const TAC_GRP=[
   ['care','醫療處置','','各組（雲梯組、機器人除外；特搜醫療組只在屋外）｜點受困者所在的位置｜在受困者旁頸椎保護、給氧（醫療組可輸液），持續到救出：受困者惡化減緩、危急的慢慢回穩；釋放前有處置可避免擠壓症候群｜會佔住一組人力'],
   ['locate','生命探測','','救助組（音響生命探測器，約 22 秒）、特搜（搜救犬，約 10 秒）｜點瓦礫、倒塌結構、土石｜找出被埋在深處、搜索找不到的受困者｜每處只需探測一次'],
   ['shore','支撐','','救助組、特搜｜點瓦礫空間｜架設支撐（約 20 秒，特搜較快）：防止二次崩塌，瓦礫中搜救加快｜只有瓦礫空間需要'],
+  ['bsrch','水面搜救','','救生艇｜點水域、沙洲或 LKP 失聯點｜救生艇由下水坡道出海，搜索水下／漂流落水者並拉上艇返岸交接（每趟最多載 2 人）｜深水與水下失聯者須由救生艇搜救'],
+  ['throw','拋繩救援','','岸際各組（雲梯、機器人、救生艇除外）｜點近岸落水者所在水域｜至相鄰岸際／沙洲投擲拋繩袋將落水者拉回岸邊｜離岸過遠或水下失聯者無法拋繩'],
+  ['trv','橫渡繩索','','救助組、特搜（幫浦組較慢）｜點沙洲或消波塊｜自岸邊架設橫渡繩索系統，完成後人員可安全上沙洲／消波塊搜救｜嚴禁無繩索直接涉水'],
+  ['rtf','編成 RTF','','各組（雲梯、機器人、救生艇除外）｜點黃色暖區傷患處｜與現場自主警力編成救援特遣隊（RTF）武裝護衛進暖區急救後送｜任務期間該組暫由警方節奏控制，返抵冷區或威脅排除後自動恢復指揮權'],
   ['roofres','屋頂救援','U','各組（機器人除外；雲梯組直接架梯）｜立即執行，或點畫面上的屋頂｜上屋頂把避難民眾帶下來｜走樓梯的小組每趟帶 1～2 人，人多要再下令；屋頂超出雲梯高度時雲梯組不能執行']]],
  ['排煙',[['vent','破窗排煙','V','各組（排煙組較快，機器人除外）｜點有窗的房間｜打破窗戶建立排煙開口；點頂樓樓梯間則改為屋頂排煙｜火點還沒有水線就開口會助燃；悶燒缺氧時可能爆燃'],
   ['hydro','水霧排煙','W','幫浦組、義消+（自現場幫浦車拉線）｜點有窗的房間｜開窗後以水霧把煙帶出窗外，提升能見度；排除後原地守線｜需要水線'],
@@ -54,7 +58,7 @@ const TAC_GRP=[
   ['hyd','佔據水源','','幫浦組（人員須在車邊）｜立即執行｜移車到消防栓那一側接栓佔水，水線改由消防栓持續供水｜沒有佔水只能用車上水箱'],
   ['stand','送水口加壓','C','幫浦組（人員須在車邊）｜立即執行｜移車到送水口那一側，接連結送水管，約 8 秒後各樓層出水口可接線｜七層以上，或五層以上的大型場所（百貨、醫院、機構）才有']]]];
 // 指令的 Emoji
-const TAC_EMO={care:'🩹',locate:'🐕',cush:'🛟',rope:'🪢',clear:'🚶',extg:'🧯',snatch:'🏃',stab:'🪵',extr:'✂️',zone:'🚧',dike:'🧱',neut:'⚗️',dcool:'🚪',veis:'🪟',relay:'🔗',shore:'🧱',hyd:'🚰',cover:'🛡️',attack:'🔥',sky:'⛲',trans:'💦',guard:'🛡️',confine:'💧',overhaul:'🧯',force:'🪓',dctrl:'🚪',search:'🔦',search2:'🔍',gas:'📟',
+const TAC_EMO={bsrch:'⛵',throw:'🛟',trv:'🪢',rtf:'🛡️',care:'🩹',locate:'🐕',cush:'🛟',rope:'🪢',clear:'🚶',extg:'🧯',snatch:'🏃',stab:'🪵',extr:'✂️',zone:'🚧',dike:'🧱',neut:'⚗️',dcool:'🚪',veis:'🪟',relay:'🔗',shore:'🧱',hyd:'🚰',cover:'🛡️',attack:'🔥',sky:'⛲',trans:'💦',guard:'🛡️',confine:'💧',overhaul:'🧯',force:'🪓',dctrl:'🚪',search:'🔦',search2:'🔍',gas:'📟',
  vent:'🪟',hydro:'🌫️',ppv:'🌀',npv:'💨',vvent:'⬆️',roof:'🏠',beat:'🧹',brk:'⛏️',ident:'🧪',plug:'🔩',ppeF:'🧥',ppeC:'😷',ppeB:'🥽',ppeA:'🦺',
  ladder:'🪜',master:'🚿',move:'➡️',rit:'🆘',exit:'↩️',truck:'🚒',stand:'🔌',roofres:'🚁',decon:'🚿'};
 const TAC_ORD=TAC_GRP.flatMap(g=>g[1]);
@@ -70,7 +74,7 @@ function tacFlameGlow(g,fx,fy,rad,alpha){
  if(alpha!==undefined&&alpha<1){g.save();g.globalAlpha=alpha;g.drawImage(_tacGlow,fx-rad,fy-rad,rad*2,rad*2);g.restore()}
  else g.drawImage(_tacGlow,fx-rad,fy-rad,rad*2,rad*2)}
 // 需要再點選目標的指令
-const TAC_NEEDT={care:1,locate:1,rope:1,clear:1,extg:1,snatch:1,stab:1,extr:1,dike:1,neut:1,dcool:1,veis:1,shore:1,cover:1,sky:1,beat:1,brk:1,ident:1,plug:1,gas:1,attack:1,trans:1,guard:1,confine:1,overhaul:1,force:1,dctrl:1,search:1,search2:1,vent:1,hydro:1,npv:1,vvent:1,ladder:1,master:1,move:1,truck:1};
+const TAC_NEEDT={bsrch:1,throw:1,trv:1,rtf:1,care:1,locate:1,rope:1,clear:1,extg:1,snatch:1,stab:1,extr:1,dike:1,neut:1,dcool:1,veis:1,shore:1,cover:1,sky:1,beat:1,brk:1,ident:1,plug:1,gas:1,attack:1,trans:1,guard:1,confine:1,overhaul:1,force:1,dctrl:1,search:1,search2:1,vent:1,hydro:1,npv:1,vvent:1,ladder:1,master:1,move:1,truck:1};
 let TAC_UIS=1; // 戰術畫面的縮放倍率（寬螢幕放大）
 function sizeTac(){
  const mid=tcv.parentElement,r=mid.getBoundingClientRect(),sd=document.getElementById('tacSide');
@@ -104,6 +108,16 @@ function tacDefault(B,q,f,c){
  const x=tacCel(B,f,c),n=B.L.N[c],sc=B.sc&&B.sc.k,srch=x.sl>=1?'search2':'search';
  const can=k=>!(tacCan(B,q,k,f,c)||tacRefuse(B,q,k,f,c));
  const wrX=B.chemK&&B.chem&&tacCP(B.chem).wr;
+ // 救生艇／水域救助／高危 RTF 智慧預設
+ if(q.ty==='boat')return B.water?'bsrch':'exit';
+ if(B.water){
+  if((n.bar||n.tetra)&&!x.rope&&can('trv'))return'trv';
+  if(n.water&&!x.sub&&can('throw'))return'throw';
+  if(can('search'))return'search';
+  return'move'}
+ if(B.rtf&&!B.rtf.cleared){
+  if(tacRtfZone(B,f,c)==='warm'&&can('rtf'))return'rtf';
+  if(tacRtfZone(B,f,c)==='cold'&&can('search'))return'search'}
  // 雲梯組
  if(q.ty==='ladder')return tacStair(B,c)?'roof':(x.h>.05&&x.srch>=1&&!x.vic)?'master':(x.vic>0||x.sl<1)?'ladder':'master';
  // 特搜醫療組

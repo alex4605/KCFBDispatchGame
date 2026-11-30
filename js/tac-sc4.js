@@ -179,7 +179,9 @@ function tacSc4AI(inc,B,free,take){
  const sc=B.sc&&B.sc.k;if(!sc)return;
  if(B.pwScn&&!inc.pow)tacPowReq(inc,B,1);
  if(sc==='ledge'){
-  if(!B.cush&&!B.sq.some(q=>q.task==='cush')){const r=free.find(q=>!tacIn(q)&&q.ty!=='ladder'&&q.ty!=='robot');if(r&&tacOrder(inc,r,'cush',-1,0,1)){take(r);radio(inc,r.cs,'於窗下架設救生氣墊。')}}
+  const needCush=B.cells.some(x=>x.ledge&&x.vic>0&&x.f-B.bf<=7);
+  const soleResc=free.length===1&&!B.sq.some(q=>q.ty==='ladder')&&B.cells.some(x=>x.ledge&&x.vic>0);
+  if(needCush&&!soleResc&&!B.cush&&!B.sq.some(q=>q.task==='cush')){const r=free.find(q=>!tacIn(q)&&q.ty!=='ladder'&&q.ty!=='robot');if(r&&tacOrder(inc,r,'cush',-1,0,1)){take(r);radio(inc,r.cs,'於窗下架設救生氣墊。')}}
   for(const x of B.cells){if(!x.ledge||!(x.vic>0)||B.sq.some(q=>q.task==='rope'||(q.ty==='ladder'&&q.lf===x.f&&q.lc===x.c&&q.task==='ladder')))continue;
    const l=free.find(q=>q.ty==='ladder'&&!tacCan(B,q,'ladder',x.f,x.c));if(l&&tacOrder(inc,l,'ladder',x.f,x.c,1)){take(l);continue}
    if(x.ledge===2){const r=free.find(q=>(q.ty==='resc'||q.usar)&&q.air>.6);if(r&&tacSc4RopeOrder(inc,B,r,x.f,x.c,1))take(r)}}}

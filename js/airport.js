@@ -4,13 +4,13 @@
 // 航廈、停機坪、塔台、貨運站、修護棚廠、油庫、機場消防隊
 'use strict';
 const AL={
- runways:[5,19],rx:[6,23],              // 跑道列、跑道起訖欄
- twys:[7,17],                            // 平行滑行道列
+ runways:[3,13],rx:[6,23],              // 跑道列、跑道起訖欄（東西向長方形）
+ twys:[5,11],                            // 平行滑行道列
  links:[7,14,22],                        // 跑道與平行滑行道之間的聯絡滑行道欄
  ctwy:6,                                 // 中央滑行道（連接南北平行滑行道，貼著停機坪）
- term:[1,2,9,15],apron:[3,5,9,15],      // 航廈欄 1～2、停機坪欄 3～5，列 9～15
- tower:[1,7],arff:[2,2],
- cargo:[9,12,21,22],hangar:[14,19,21,22],fuel:[21,23,21,22]};
+ term:[1,2,6,10],apron:[3,5,6,10],       // 航廈欄 1～2、停機坪欄 3～5，列 6～10
+ tower:[1,4],arff:[2,2],
+ cargo:[8,12,14,14],hangar:[15,19,14,14],fuel:[21,23,14,14]};
 // 基礎地圖生成時呼叫（AP 已設定、場內道路已清除）
 function airportLayout(){
  const A=AP,W=A.x1-A.x0+1,H=A.y1-A.y0+1,at=(i,j)=>K(A.x0+i,A.y0+j),road=(i,j,g)=>{if(i<0||j<0||i>=W||j>=H)return;const k=at(i,j);RD[k]=2;RGF[k]=g};
@@ -25,7 +25,7 @@ function airportLayout(){
  for(let i=3;i<AL.ctwy;i++){road(i,AL.twys[0],RGK.AIRS);road(i,AL.twys[1],RGK.AIRS)}
  // 南側建物區（貨運站、棚廠、油庫）前的聯絡道
  for(let i=3;i<=AL.rx[1];i++)road(i,s,RGK.AIRS);
- for(const c of[AL.links[1],AL.links[2]])for(let j=AL.runways[1]+1;j<s;j++)road(c,j,RGK.AIRS)}
+ for(const c of[13,20])for(let j=AL.runways[1]+1;j<s;j++)road(c,j,RGK.AIRS)}
 // 繪製用：航廈 10、停機坪 11、塔台 12、貨運站 19、修護棚廠 20、油庫 21
 function airportCrops(){
  const A=AP;if(!A)return;const set=(i0,i1,j0,j1,v)=>{for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=K(A.x0+i,A.y0+j);if(!RD[k])CROP[k]=v}};

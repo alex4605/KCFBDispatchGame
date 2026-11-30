@@ -7,17 +7,17 @@ function scVehicles(inc,g,d,crew,nf,c,X,Y,cx,cy){
   if(u.st==='idle'||u.st==='oos'||u.st==='back')continue;
   const ux=X(u.x+(u.ox||0))+c/2,uy=Y(u.y+(u.oy||0))+c/2;
   g.save();g.translate(ux,uy);g.rotate(u.hd||0);
-  const L=c*.66,W2=c*.34,rd=Math.max(1,c*.06);
+  const L=c*(u.code==='95'?.82:.66),W2=c*(u.code==='95'?.38:.34),rd=Math.max(1,c*.06);
    g.fillStyle='rgba(0,0,0,.3)';scRR(g,-L/2+c*.03,-W2/2+c*.05,L,W2,rd*1.5);g.fill();
    if(u.code!=='艇'){const mvg=u.st==='go'||u.st==='dgo';g.fillStyle='#0d0d0c';
     for(const wx of[-L*.3,L*.3]){g.fillRect(wx-c*.08,-W2/2-c*.03,c*.16,c*.05);g.fillRect(wx-c*.08,W2/2-c*.02,c*.16,c*.05)}
     if(mvg){g.fillStyle='#4a4a46';const to=(S.t*c*3)%(c*.08);
      for(const wx of[-L*.3,L*.3])for(let k6=0;k6<2;k6++){const tx=wx-c*.08+to+k6*c*.08;
       g.fillRect(tx,-W2/2-c*.03,c*.02,c*.05);g.fillRect(tx,W2/2-c*.02,c*.02,c*.05)}}}
-  if(u.code==='91'){
+  if(isAmb(u)){
    g.fillStyle='#f2f2ee';scRR(g,-L/2,-W2/2,L,W2,rd);g.fill();
-   const nb=6,bw=L/nb,bh=W2*.34;
-   for(let i2=0;i2<nb;i2++){g.fillStyle=i2%2?'#d8362f':'#f3c43b';
+   const nb=u.code==='95'?8:6,bw=L/nb,bh=W2*.34;
+   for(let i2=0;i2<nb;i2++){g.fillStyle=i2%2?(u.code==='95'?'#2f8f6a':'#d8362f'):'#f3c43b';
     g.fillRect(-L/2+i2*bw,-bh/2,bw,bh)}
    g.fillStyle='rgba(30,44,70,.55)';g.fillRect(L*.24,-W2/2,L*.12,W2);
    g.fillStyle='#d8362f';g.fillRect(-L*.06,-W2*.1,L*.12,W2*.2);
@@ -58,7 +58,7 @@ function scVehicles(inc,g,d,crew,nf,c,X,Y,cx,cy){
       g.fillStyle='#e9a13b';g.fillRect(-L*.2,W2/2+c*.07,c*.1,c*.03);
       g.fillStyle='#d8362f';g.fillRect(-L*.02,W2/2+c*.07,c*.08,c*.03);
       g.fillStyle='#9ac95d';g.fillRect(L*.14,W2/2+c*.07,c*.07,c*.03);g.globalAlpha=1}
-    if(u.code==='91'&&since>1){const op=Math.min(1,(since-1)/1.2);
+    if(isAmb(u)&&since>1){const op=Math.min(1,(since-1)/1.2);
      g.strokeStyle='#e8e8e4';g.lineWidth=Math.max(1,c*.05);g.lineCap='round';
      g.beginPath();g.moveTo(-L/2,-W2*.4);g.lineTo(-L/2-L*.2*op,-W2*.4-W2*.5*op);
      g.moveTo(-L/2,W2*.4);g.lineTo(-L/2-L*.2*op,W2*.4+W2*.5*op);g.stroke();g.lineCap='butt';

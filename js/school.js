@@ -23,8 +23,8 @@ const TRAIN_LV=[
   brief:'開設指揮站（右側 ICS 分頁點「指揮站」），指派安全官，以一組小組「RIT R」在入口待命，再入室救人滅火。過程不能有人員倒地。現場有一組實習自衛消防編組（訓練普通）：可向他們詢問受困者與起火位置（答案不一定準），或派去關門侷限、引導；他們沒有空氣呼吸器，會陸續離開。',sdb:1,
   goals:[['開設指揮站',(inc,B)=>!!B.st.icp],['指派安全官',(inc,B)=>!!B.role.safety],['編成 RIT',(inc,B)=>B.sq.some(q=>q.task==='rit'||q.task==='ritgo')||!!B.trRit],
    ['救出受困者並送醫',(inc,B)=>B.vtot>0&&B.tx>=B.vtot],['撲滅所有火點',(inc,B)=>tacFireOut(B)]]},
- {n:'第四關：化工廠火災與化學品洩漏',k:'chemfire',units:['11','11','57','51','71','41','91'],trap:0,epa:1,
-  brief:'訓練場的模擬化工廠起火，同時有化學品外洩。現場有一組實習毒化災應變隊（環保署化災應變隊的實習編組）可協助化物辨識、止漏與除污（實習生動作較慢）。先開設指揮站，以化災組或應變隊「化物辨識 I」確認化學品，換穿足夠的防護衣（A／B／C 級）後「止漏 Z」，劃設管制區（化災群組「劃設管制區」），在上風處開設除污站讓進出熱區的人員除污（側欄可切換乾除污／濕除污、移動位置），液體外洩先「圍堵」，再以泡沫車壓制火勢。若是遇水反應的化學品（如金屬鈉），禁止射水，改用「中和／覆蓋」乾砂覆蓋。辨識前進入熱區一律著 A 級；不能有人員倒地。',
+ {n:'第四關：化工廠火災與化學品洩漏',k:'chemfire',units:['11','11','57','51','71','41','91','履'],trap:0,epa:1,
+  brief:'訓練場的模擬化工廠起火，同時有化學品外洩。現場配屬一台消防機器人（訓中履）可直接進入熱區／起火室壓制火勢、免除人員曝險，另有一組實習毒化災應變隊（環保署化災應變隊的實習編組）可協助化物辨識、止漏與除污（實習生動作較慢）。先開設指揮站，以化災組或應變隊「化物辨識 I」確認化學品，同時可運用消防機器人遠距壓制高危火點；人員換穿足夠的防護衣（A／B／C 級）後「止漏 Z」，劃設管制區（化災群組「劃設管制區」），在上風處開設除污站讓進出熱區的人員除污（側欄可切換乾除污／濕除污、移動位置），液體外洩先「圍堵」，再以泡沫車壓制火勢。若是遇水反應的化學品（如金屬鈉），禁止射水，改用「中和／覆蓋」乾砂覆蓋。辨識前進入熱區一律著 A 級；不能有人員倒地。',
   goals:[['開設指揮站',(inc,B)=>!!B.st.icp],['化物辨識',(inc,B)=>!!B.chemK],['劃設管制區',(inc,B)=>!!B.zone],['止漏',(inc,B)=>!(B.leak&&B.leak.on)],['開設除污站',(inc,B)=>!!B.st.decon],
    ['受污染人員都已除污',(inc,B)=>!B.sq.some(q=>q.cont)],['撲滅所有火點',(inc,B)=>tacFireOut(B)]]}];
 const tacFireOut=B=>B.peak>0&&!B.cells.some(x=>x.h>.05);
@@ -80,13 +80,13 @@ function trainStart(lv){
  inc.pm.trap=L.trap;inc.pm.special=false;inc.calls=1;
  // 教學用的火勢較小：燃燒面積與火警分級壓低
  inc.pm.area=Math.min(inc.pm.area||40,40+lv*15);inc.pm.lvl=1;
- inc.log=[{w:'台',s:'消防學校'+L.n+'：'+L.brief,t:0},{w:'台',s:'本關由訓練假想單位「訓中」（新進人員組成的菜鳥救災團隊，訓中11、訓中12、訓中16…，另有訓中義人力組）出動，車輛為訓練中心的除役消防車。',t:0}];
+ inc.log=[{w:'台',s:'消防學校'+L.n+'：'+L.brief,t:0},{w:'台',s:'本關由訓練假想單位「訓中」（新進人員組成的菜鳥救災團隊，訓中11、訓中12、訓中16…，另有訓中義人力組'+(L.units.includes('履')?'與消防機器人訓中履':'')+'）出動，車輛為訓練中心的除役消防車。',t:0}];
  TRAIN.inc=inc.id;TRAIN.lv=lv;
  // 訓練假想單位：訓中11、訓中12、訓中16…（新進人員；車輛為除役消防車），訓練結束即解散
  const st=SPOT.findIndex(s=>s.n==='楠梓'),cnt={};
  for(const code of L.units){
-  const n=parseInt(code,10)+(cnt[code]||0);cnt[code]=(cnt[code]||0)+1;
-  addU(st,code);const u=S.units[S.units.length-1];u.cs='訓中'+n;u.trainee=1;u.x=SCHOOL.x[0];u.y=SCHOOL.x[1];
+  const baseN=parseInt(code,10),kcnt=cnt[code]||0;cnt[code]=kcnt+1;
+  addU(st,code);const u=S.units[S.units.length-1];u.cs=Number.isFinite(baseN)?'訓中'+(baseN+kcnt):'訓中'+code+(kcnt?kcnt+1:'');u.trainee=1;u.x=SCHOOL.x[0];u.y=SCHOOL.x[1];
   if(code==='91')u.tp=1;
   if(send(inc,u,code==='91'?'ALS':null)){u.x=inc.ax;u.y=inc.ay;u.path=[[inc.ax,inc.ay]]}}
  reindex();sel=inc.id;msg='開始'+L.n+'：車輛到場後自動進入戰術指揮。';dirty()}

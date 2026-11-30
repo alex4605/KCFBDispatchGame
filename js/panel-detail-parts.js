@@ -45,7 +45,7 @@ function dWater(inc,d){
    for(let li=0;li<Math.max(1,eff);li++){
     const a=atk.length?atk[li%atk.length]:null;
     const t=sup.length?sup[li%sup.length]:null;
-    const noz=!a?'—':a.code==='57'?'泡沫':a.code==='01'?'泡沫砲':a.code==='61'?'移動砲塔':
+    const noz=!a?'—':a.code==='57'?'泡沫':a.code==='01'||a.code==='機'?'泡沫砲':a.code==='61'?'移動砲塔':
      a.code==='16'?'1.5 吋':(li%2?'1.5 吋':'2.5 吋');
     const src0=inc.draft?'[吸水]':inc.tender?'[槽]':'[栓]',li2=lineInfo(inc,noz);
     rows.push((inc.shuttle?'[栓]⇢往返⇢':src0+(inc.tender?'⇢':'─')+(inc.relay&&!inc.tender&&!inc.draft?'[中繼×'+inc.relay+']─':'')+'['+(t?t.cs:(inc.tender?'水庫車?':'佔水車?'))+']─')+'['+
@@ -80,7 +80,7 @@ function dMedRescue(inc,d){
    if(!(d.cls==='救助'||d.tac)&&inc.pm.cc!==undefined){
     const M=MED[inc.pm.cc],v1=inc.pm.vs1,v2=inc.pm.vs2;
     const als=inc.pm.als||inc.need.some(gg=>gg.als);
-    const hasALS=onScene(inc).some(u=>(u.st==='work'||u.st==='tx')&&u.code==='91'&&u.tp);
+    const hasALS=onScene(inc).some(u=>(u.st==='work'||u.st==='tx')&&isAmb(u)&&u.tp);
     const hf=hospFor(inc.ax,inc.ay),hb=hf.h;
     h+=fh('vital','生命徵象',1);
     const row=(v,lb)=>v?('<div class="row" style="padding:2px 0"><span class="mono" style="color:var(--fg2)">'+lb+
@@ -153,12 +153,9 @@ function dPackages(inc,d){
  let h='';
  // 分類派遣（ARR 編組）
  h+=fh('pkg','分類派遣（ARR 編組）',1);
- const idleBy={},alsBy={};
- for(const u of S.units)if(u.st==='idle'){idleBy[u.code]=(idleBy[u.code]||0)+1;
-  if(u.code==='91'&&tpFree(u.si)>0)alsBy['91']=(alsBy['91']||0)+1}
- const availOf=pk=>{let need=0,got=0;
+ const availOf=pk=>{let need=0,got=0;const opt={lim:pk.lim,st:pk.st};
   for(const it of pk.l){const codes=ALT[it[0]]||[it[0]];need+=it[1];
-   let n2=0;for(const cd of codes)n2+=(it[2]&&cd==='91')?(alsBy[cd]||0):(idleBy[cd]||0);
+   let n2=0;for(const u of S.units)if(u.st==='idle'&&codes.indexOf(u.code)>=0&&limOK(u,codes,opt,inc)&&(!it[2]||!isAmb(u)||tpFree(u.si)>0))n2++;
    got+=Math.min(it[1],n2)}
   return[got,need]};
  const fwA=fill(inc,0),unmet=inc.need.filter((g2,i2)=>fwA[i2]<g2.n); // 以未滿足需求計算各編組涵蓋度，挑出最佳建議
@@ -212,24 +209,24 @@ function dOnScene(inc){
 function dIndividual(inc){
  let h='';
  // 個別派遣
- const sg=suggested(inc);
+ const sg=suggested(inc),apInc=isAirportInc(inc);
  const idle=S.units.filter(u=>u.st==='idle')
-  .map(u=>({u,e:etaTo(u,inc),ok:sg.some(g=>match(g,u)),near:sg.some(g=>g.c.indexOf(u.code)>=0)}))
-  .sort((a,b)=>(b.ok-a.ok)||((a.e===null?9999:a.e)-(b.e===null?9999:b.e)));
+  .map(u=>({u,e:etaTo(u,inc),ok:sg.some(g=>match(g,u)),near:sg.some(g=>g.c.indexOf(u.code)>=0),ap:apInc&&u.lim==='arff'?1:0}))
+  .sort((a,b)=>(b.ap-a.ap)||(b.ok-a.ok)||((a.e===null?9999:a.e)-(b.e===null?9999:b.e)));
  h+=fh('indiv','個別派遣 · 待命 '+idle.length+' 輛',1);
  idle.slice(0,18).forEach(o=>{
   const u=o.u,unreach=o.e===null;
   let btn;
   if(unreach)btn='<span class="sub">無法進場</span>';
-  else if(u.code==='91'){
+  else if(isAmb(u)){
    const free=tpFree(u.si);
-   const wantA=sg.some(g=>g.als&&g.c.indexOf('91')>=0);
+   const wantA=sg.some(g=>g.als&&(g.c.indexOf('91')>=0||g.c.indexOf('95')>=0));
    btn='<span style="display:flex;gap:5px"><button data-send="'+u.id+'" data-mode="BLS"'+
     (o.ok&&!wantA?' class="on"':'')+'>BLS</button><button data-send="'+u.id+'" data-mode="ALS"'+
     (free<=0?' disabled':(wantA?' class="on"':''))+'>ALS</button></span>'}
   else btn='<button data-send="'+u.id+'"'+(o.ok?' class="on"':'')+'>出動</button>';
   const cov=sg.filter(g=>match(g,u)).map(g=>g.l.replace('（ALS）',''));
-  const needALS=u.code==='91'&&!o.ok&&o.near&&sg.some(g=>g.als);
+  const needALS=isAmb(u)&&!o.ok&&o.near&&sg.some(g=>g.als);
   h+='<div class="row"><span class="mono">'+u.cs+' <span class="sub">'+stName(u)+' · '+CODE[u.code].n+
    (cov.length?' · 可補 '+cov[0]+(cov.length>1?' 等 '+cov.length+' 項':''):
     needALS?' · <span style="color:var(--amb)">此案需 ALS，請以 ALS 編組出動</span>':'')+' · '+

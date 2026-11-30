@@ -116,9 +116,10 @@ function tacTgtOK(B,q,k,f,c){
   case'cover':case'guard':return!!B.out&&!!n.walled;
   case'overhaul':return!!x.emb;
   case'search':return(room&&x.sl<1)||x.vic>0;
-  case'search2':return room&&x.sl<2;
+  case'search2':return(room||!!n.trk||x.hid>0)&&x.sl<2;
   case'vent':return room&&wins&&!x.v;
-  case'hydro':case'npv':return room&&wins&&x.s>.2;
+  case'hydro':return room&&wins&&x.s>.2;
+  case'npv':return room&&wins&&(x.s>.2||(B.chem&&B.chem.vap&&(x.cz||0)>.08));
   case'vvent':return f===B.F-1&&!x.vv;
   case'ladder':case'master':return room&&road&&(q.ty!=='ladder'||fl<(TAC_LADR[q.code]||7));
   case'shore':return!!x.rub;
@@ -138,6 +139,10 @@ function tacTgtOK(B,q,k,f,c){
   case'stab':return x.pin>0&&!x.rub&&!x.stab;
   case'extr':return x.pin>0&&(!x.rub||!!x.shore);
   case'dike':case'neut':return(x.cz||0)>.03||!!(B.leak&&B.leak.f===f&&B.leak.c===c);
+  case'bsrch':return!!B.water&&!!n.water;
+  case'throw':return!!B.water&&!!n.water&&!x.sub&&tacWAdjShore(B,c)!==null;
+  case'trv':return!!B.water&&!!(n.bar||n.tetra)&&!x.rope;
+  case'rtf':return!!B.rtf&&!B.rtf.cleared&&tacRtfZone(B,f,c)==='warm';
   case'gas':return true;
   default:return false}}
 function tacTgtSet(B,qs,k,vf){

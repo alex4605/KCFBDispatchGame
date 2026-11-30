@@ -19,8 +19,23 @@ function tacSopStep(inc,B,dt){
   else q.pcI=0}}
 // 建議任務：[指令, 樓層, 空間, 說明]；沒有合適的回傳 null
 function tacSuggest(inc,B,q){
- if(q.down||q.tmv||q.task==='station')return null;
+ if(q.down||q.tmv||q.rtfLock||q.task==='station')return null;
  const ok=(k,f,c)=>!(tacCan(B,q,k,f,c)||tacRefuse(B,q,k,f,c));
+ // 0. 水域與高危 RTF 專屬建議
+ if(B.water){
+  const vics=B.cells.filter(x=>x.vic>0);
+  if(q.ty==='boat'){const t=vics.find(x=>x.sub)||vics[0];if(t&&ok('bsrch',0,t.c))return['bsrch',0,t.c,'水面搜救 '+tacNm(B,0,t.c)];return null}
+  for(const x of vics){const n=B.L.N[x.c];
+   if((n.bar||n.tetra)&&!x.rope&&ok('trv',0,x.c))return['trv',0,x.c,'架設橫渡繩索 '+tacNm(B,0,x.c)];
+   if(!x.sub&&ok('throw',0,x.c))return['throw',0,x.c,'拋繩救援 '+tacNm(B,0,x.c)];
+   if(ok('search',0,x.c))return['search',0,x.c,'上島搜救 '+tacNm(B,0,x.c)]}
+  return null}
+ if(B.rtf&&!B.rtf.cleared){
+  const wv=B.cells.find(x=>x.vic>0&&tacRtfZone(B,x.f,x.c)==='warm');
+  if(wv&&ok('rtf',wv.f,wv.c))return['rtf',wv.f,wv.c,'編成 RTF 進暖區 '+tacNm(B,wv.f,wv.c)];
+  const cv=B.cells.find(x=>x.vic>0&&tacRtfZone(B,x.f,x.c)==='cold');
+  if(cv&&ok('search',cv.f,cv.c))return['search',cv.f,cv.c,'冷區搜救 '+tacNm(B,cv.f,cv.c)];
+  return null}
  const wrX=B.chemK&&B.chem&&tacCP(B.chem).wr,sc=B.sc&&B.sc.k;
  const burning=B.cells.filter(x=>x.ty!=='stair'&&x.h>.05&&!(wrX&&(x.cz||0)>.03)).sort((a,b)=>a.f-b.f||b.h-a.h);
  const atk=x=>B.sq.filter(y=>y.task==='attack'&&y.tf===x.f&&y.tc===x.c).length;
@@ -95,7 +110,7 @@ function tacSuggest(inc,B,q){
  return null}
 function tacDoSuggest(inc,B,q){const s=tacSuggest(inc,B,q);if(!s)return false;return tacOrder(inc,q,s[0],s[1],s[2])}
 // 待分派：玩家指揮（或 SOP 關閉）而在屋外待命的組
-const tacIdleQ=(inc,B)=>B.sq.filter(q=>q.task==='idle'&&!q.prev&&!q.down&&!tacIn(q)&&q.ty!=='robot'&&(q.pc||!tacSopOn(inc,B)||B.sop===2)&&!q.sdb);
+const tacIdleQ=(inc,B)=>B.sq.filter(q=>q.task==='idle'&&!q.prev&&!q.down&&!q.rtfLock&&!tacIn(q)&&q.ty!=='robot'&&(q.pc||!tacSopOn(inc,B)||B.sop===2)&&!q.sdb);
 // 戰場瓶頸警示條（僅警示，不自動代派）
 function tacAlerts(inc,B){
  if(B.done)return[];
@@ -116,6 +131,11 @@ function tacAlerts(inc,B){
   out.push({lv:'warn',tx:'現場待警方支援交通管制／人潮疏導（'+(inc.pol===1?'警方趕赴中':'建議請求 110 支援')+'）'});
  if(B.hyd&&!tacHydOK(inc,B)&&B.sq.some(q=>q.ty==='pump')&&B.cells.some(x=>x.h>.05))
   out.push({lv:'warn',tx:tacHydN(B)+'位於'+TAC_SDN[B.hyd.side]+'側，目前無幫浦車佔水（僅靠車上水箱）'});
+ if(B.water&&B.cells.some(x=>x.vic>0&&(x.sub||(B.L.N[x.c].water&&tacWAdjShore(B,x.c)===null&&!B.L.N[x.c].bar&&!B.L.N[x.c].tetra)))&&!B.sq.some(q=>q.ty==='boat'))
+  out.push({lv:'crit',tx:'深水／水下尚有待救者，現場尚無救生艇：請點擊右側「救生艇」請求增援'});
+ if(B.rtf&&!B.rtf.cleared){
+  const act=B.rtf.threats.filter(t=>t.state!=='down').length;
+  out.push({lv:'crit',tx:'高危威脅活動中（'+act+' 名）：紅色熱區嚴禁進入，警力自主增援壓制中（'+B.rtf.pol.length+'/'+B.rtf.maxPol+' 組）'})}
  const F=tacFinish(inc,B);
  if(F&&(F.emb||F.left||F.leak)){
   const b=[];if(F.emb)b.push('餘燼 '+F.emb+' 處');if(F.left)b.push('未救出受困者 '+F.left+' 名');if(F.leak)b.push('洩漏未止');

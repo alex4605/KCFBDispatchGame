@@ -115,8 +115,8 @@ function build(){
  // 港區：南側舊港與河岸貨櫃場
  for(let x=Math.round(3*MF);x<Math.round(18*MF);x++)for(let y=Math.round(50*MF);y<Math.round(55*MF);y++)if(TR[K(x,y)]!==1)TR[K(x,y)]=3;
  for(let x=Math.round(13*MF);x<Math.round(19*MF);x++)for(let y=Math.round(28*MF);y<Math.round(33*MF);y++)if(TR[K(x,y)]!==1)TR[K(x,y)]=3;
- // 機場：東南跑道與停機坪
- for(let x=Math.round(45*MF);x<Math.round(60*MF);x++)for(let y=Math.round(43*MF);y<Math.round(58*MF);y++)TR[K(x,y)]=4;
+ // 機場：東南跑道與停機坪（東西向長方形）
+ for(let x=Math.round(45*MF);x<Math.round(60*MF);x++)for(let y=Math.round(45*MF);y<Math.round(55*MF);y++)TR[K(x,y)]=4;
  // 郊區：市區外圍零星農地（以 4×4 區塊決定，成片）
  for(let x=0;x<CITY;x++)for(let y=0;y<CITY;y++){const k=K(x,y);if(!isSub(x,y)||TR[k])continue;
   const b=Math.sin((x>>2)*12.9898+(y>>2)*78.233)*43758.5453%1;if(Math.abs(b)<.3)TR[k]=5}
@@ -130,7 +130,7 @@ function build(){
  for(let i=0;i<RR.length;i++)for(let x=0;x<CITY;x++)if(keep(i,x,RR[i]))set(x,RR[i],i%2?3:2);
  hillCover();
  // 機場：場內不鋪路，外圍一圈環場道路，西側航廈有連外道路
- {const ax0=Math.round(45*MF),ax1=Math.round(60*MF)-1,ay0=Math.round(43*MF),ay1=Math.round(58*MF)-1;
+ {const ax0=Math.round(45*MF),ax1=Math.round(60*MF)-1,ay0=Math.round(45*MF),ay1=Math.round(55*MF)-1;
   AP={x0:ax0,x1:ax1,y0:ay0,y1:ay1};
   for(let x=ax0;x<=ax1;x++)for(let y=ay0;y<=ay1;y++)RD[K(x,y)]=0;
   for(let x=ax0-1;x<=ax1+1;x++)for(const y of[ay0-1,ay1+1])if(TR[K(x,y)]!==1)RD[K(x,y)]=RD[K(x,y)]||2;
@@ -336,12 +336,12 @@ function reset(){
   [4,'11','11','16','61','91','91','71','警'],
   [5,'11','11','16','51','91','91','41'],
   [6,'11','11','16','21','91','91','61'],
-  [7,'11','11','16','01','01','艇','71','91','91'],
+  [7,'11','11','16','艇','71','91','91'],
   [8,'16','11','11','艇','57','91','91','警'],
   [9,'11','11','16','41','91','91','71'],
   [10,'11','16','61','91','71','43'],
   [11,'11','16','61','91','91'],
-  [12,'機','機','機','91'],
+  [12,'機','機','機','機','機','71','91'],
   [13,'11','11','16','91','71','41','41','指']];
  roster.forEach(r=>{const si=r[0];for(let i=1;i<r.length;i++)addU(si,r[i])});
  for(const u of S.units)if(CAFS_CS.includes(u.cs))u.cafs=1;

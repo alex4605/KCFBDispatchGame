@@ -249,7 +249,7 @@ function fitState(inc){
  const d=KIND[inc.k];let als=false,amb=false,cmd=false;
  for(const u of onScene(inc)){
   if(u.code==='41')cmd=true;
-  if(u.code==='91'){if(u.st==='work')amb=true;if(u.tp&&(u.st==='work'||u.st==='tx'))als=true}}
+  if(isAmb(u)){if(u.st==='work')amb=true;if(u.tp&&(u.st==='work'||u.st==='tx'))als=true}}
  return{inc,d,als,amb,cmd,pol:inc.pol===2||!!d.police||!!d.tac,trap:inc.pm.trap>0,eff:effLines(inc),
   out:!!(OUTK[inc.k]||d.wild||inc.z==='hiway'||inc.z==='forest'),
   tx:inc.phs.some(p=>/車內照護|到院交接|後送|送醫/.test(p)),

@@ -24,7 +24,8 @@ function tacRescCan(B,q,k,f,c){
  if(q.ty!=='resc'&&!q.usar)return'生命探測需要救助組（音響生命探測器）或特搜（搜救犬）';
  if(!x.rub)return'生命探測用在瓦礫、倒塌結構、土石中';if(x.loc)return'這裡已經探測過';return''}
 function tacRescTask(inc,B,q,k,cl,dt){
- if(k==='care'){if(!(cl.vic>0)){q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+'受困者已救出，醫療處置結束。');return}
+ if(k==='care'){if(!(cl.vic>0)){q.task='idle';q.cwS=0;radio(inc,q.cs,tacNm(B,q.f,q.c)+'受困者已救出，醫療處置結束。');return}
+  if(!q.pc&&cl.pin>0&&(!B.mach||!B.pwOn)&&(!cl.rub||cl.shore)&&q.ty!=='med'&&!B.sq.some(y=>y!==q&&y.tf===q.f&&y.tc===q.c&&/stab|extr|shore/.test(y.task)&&!y.down)){q.task='idle';q.cwS=0;return}
   cl.careT=S.t+1.5;cl.careM=q.ty==='med'?1:0;
   if(!q.cwS){q.cwS=1;radio(inc,q.cs,'醫療處置：'+tacNm(B,q.f,q.c)+'受困者頸椎保護、給氧'+(q.ty==='med'?'、建立靜脈管路輸液':'')+'，持續監測生命徵象。')}return}
  if(k==='locate'){q.wk+=dt;if(q.wk<(q.usar?10:22))return;q.wk=0;cl.loc=1;q.task='idle';
@@ -56,16 +57,19 @@ function tacExtrStep(inc,B,q,cl,dt){
  if(crush&&!tacCared(cl)){cl.vh=Math.max(.02,(cl.vh||.6)-.35);(B.viol||(B.viol={})).crush=1;
   radio(inc,'救護組','擠壓症候群！受困者長時間受壓、突然釋放後休克（血鉀上升、心律不整）。釋放前要先醫療處置（輸液）。');tacEvt(inc,B,'danger','擠壓症候群（'+tacNm(B,q.f,q.c)+'）',1)}
  else if(crush)radio(inc,'救護組','釋放前已預先輸液，受困者生命徵象穩定。');
- cl.pin--;if(!cl.kidc)cl.lbv=(cl.lbv||0)+1;cl.pT=cl.pin>0?cl.pT:0;
+ cl.pin--;if(!cl.kidc)cl.lbv=(cl.lbv||0)+1;cl.pT=cl.pin>0?cl.pT:0;cl.srch=1;cl.sl=Math.max(cl.sl||0,1);
  radio(inc,q.cs,tacNm(B,q.f,q.c)+(cl.kidc?'擊破離孩子最遠的車窗、開鎖後':cl.rub?'以氣墊頂升、破壞後':B.mach?'拆解機台（油壓擴張器、切斷滾輪軸）後':'破壞救援（油壓剪、擴張器）')+'救出 1 名受困者'+(cl.pin>0?'，還有 '+cl.pin+' 名被夾住':'')+(cl.kidc?'，抱出交給救護人員降溫。':'，上長背板搬運。'));
  tacEvt(inc,B,'victim','破壞救援：'+tacNm(B,q.f,q.c));
+ if(cl.kidc&&cl.vic>0){cl.vic--;q.carry=1;q.cvh=cl.vh;q.cvc=cl.vcz||0;q.cbed=0;q.task='carry';q.tf=-1;q.tc=0;return}
  if(cl.pin<=0){q.task='search';q.tf=q.f;q.tc=q.c}}
 // ===== 戰術 AI：生命探測、醫療處置、第二組協同破壞 =====
 function tacRescAI(inc,B,free,take){
  for(const x of B.cells){if(!x.rub||x.loc||B.sq.some(q=>q.task==='locate'&&q.tf===x.f&&q.tc===x.c))continue;
   const r=free.find(q=>q.usar)||free.find(q=>q.ty==='resc'&&q.air>.5);if(r&&tacOrder(inc,r,'locate',x.f,x.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,x.f,x.c)+'生命探測。')}}
  for(const x of B.cells){if(!(x.pin>0)||!(x.vic>0)||(x.pT||0)<15||B.sq.some(q=>q.task==='care'&&q.tf===x.f&&q.tc===x.c)||(x.careQ&&x.careQ.task==='care'&&!x.careQ.down)||S.t-(x.careO||-99)<40)continue;
-  const r=free.find(q=>q.ty==='med')||free.find(q=>q.ty==='pump'&&!q.line&&!q.vol)||free.find(q=>q.ty!=='robot'&&q.ty!=='ladder'&&!q.line);
+  const hasEx=B.sq.some(q=>q.tf===x.f&&q.tc===x.c&&/stab|extr|shore/.test(q.task)&&!q.down);
+  const exFree=free.filter(q=>q.ty==='resc'||q.usar||(q.ty==='pump'&&!q.line));
+  const r=free.find(q=>q.ty==='med')||((hasEx||exFree.length>=2)?(free.find(q=>q.ty==='pump'&&!q.line&&!q.vol)||free.find(q=>q.ty!=='robot'&&q.ty!=='ladder'&&!q.line)):null);
   if(r&&tacOrder(inc,r,'care',x.f,x.c,1)){take(r);x.careQ=r;x.careO=S.t;radio(inc,r.cs,'前往'+tacNm(B,x.f,x.c)+'醫療處置（受困者狀況不穩）。')}}
  for(const x of B.cells){if(!(x.pin>0)||(x.rub&&!x.shore)||(!x.rub&&!x.stab))continue;const n=B.sq.filter(q=>q.task==='extr'&&q.tf===x.f&&q.tc===x.c).length;if(n!==1)continue;
   const r=free.find(q=>q.usar)||free.find(q=>q.ty==='resc');if(r&&tacOrder(inc,r,'extr',x.f,x.c,1)){take(r);radio(inc,r.cs,'支援'+tacNm(B,x.f,x.c)+'協同破壞救援。')}}}

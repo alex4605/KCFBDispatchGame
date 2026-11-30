@@ -125,7 +125,7 @@ function tacBvAI(inc,B,free,take){
   if(p&&tacTruck(inc,B,p,T.up,1)){take(p);radio(inc,p.cs,'移車至'+TAC_SDN[T.up]+'側斜停，阻擋後方來車。')}}}
 // 全員撤出：室內小組撤出；有 BLEVE 危險的場區全員撤到安全距離（撤離的小組不受破片波及，直到再下令）
 function tacEvac(inc,B){
- let n=0;for(const q of B.sq){if(tacIn(q)&&!q.down){q.task='exit';q.tf=-1;q.tc=0;q.prev=null;n++}if(B.bv&&!B.bv.boom&&!q.down){q.wd=1;if(!tacIn(q)&&q.task!=='station'){q.task='idle';q.prev=null}}}
+ let n=0;for(const q of B.sq){if(q.rtfLock)continue;if(tacIn(q)&&!q.down){q.task='exit';q.tf=-1;q.tc=0;q.prev=null;n++}if(B.bv&&!B.bv.boom&&!q.down){q.wd=1;if(!tacIn(q)&&q.task!=='station'){q.task='idle';q.prev=null}}}
  return n}
 // 繪製：BLEVE 壓力表、安全閥火炬；國道車流方向與阻擋狀態；隧道射流風機
 function tacSysDraw(g,G,B,vf){

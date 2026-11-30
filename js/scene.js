@@ -60,7 +60,7 @@ function sceneLayers(inc,g,c,X,Y,x0,x1,y0,y1,nf,onMap){
   work.push(u);
   const cd=u.code;
   if(CODE[cd].cap&&cd!=='61')pumpsV.push(u);
-  if(cd==='91')ambV.push(u);
+  if(isAmbCode(cd))ambV.push(u);
   if(cd==='71'||cd==='搜')rescV.push(u);
   if(cd==='41')cmdV.push(u)}
  const safeNow=emsSafe(inc),effNow=d.w?Math.max(0,effLines(inc)-(inc.burst>0?1:0)):0,wOK=waterOK(inc);

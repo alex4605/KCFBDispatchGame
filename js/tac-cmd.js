@@ -69,7 +69,7 @@ function tacHints(inc,B){
  if(B.ext&&B.ext.h>0)add(1,tacNm(B,B.ext.f,B.ext.c)+'窗外室外機起火：派雲梯射水或入室由窗口射水，並檢查上一層同位置住戶。');
  if(B.T&&B.T.away&&B.cells.some(x=>x.o2<13&&x.h>.2))add(1,'起火戶門窗緊閉悶燒：破門前先備妥水線，開門後立即射水，防範爆燃。');
  if(B.cells.some(x=>x.li&&(x.emb||x.h>.05)))add(2,'鋰電池火災：撲滅後仍會熱失控復燃，需持續灌水冷卻並做殘火處理。');
- tacHazHints(inc,B,add);
+ tacHazHints(inc,B,add);tacSc6Hints(inc,B,add);
  if(B.spk&&!B.spk.ok&&B.cells.some(x=>x.h>.3))add(1,'自動撒水設備未動作：火勢會快速擴大，請優先壓制起火層並防止往上層延燒。');
  if(B.spk&&B.spk.ok&&B.sp&&!B.sp.on&&Object.keys(B.spk.fl).length)add(2,'撒水頭已動作：送水口加壓可增強撒水效果。');
  // 防火門：已知被拆除或卡住、或被水帶卡住，樓梯間會進煙
@@ -80,13 +80,14 @@ function tacHints(inc,B){
   add(3,'水線走'+(st.findIndex(n=>B.atkS.has(n.c))+1)+'號梯（攻擊梯，防火門被水帶卡住會進煙），'+(st.indexOf(ev)+1)+'號梯維持關門作為避難梯。')}
  H.sort((a,b)=>a[0]-b[0]);return H.slice(0,5).map(h=>h[1])}
 // ===== 戰術畫面請求增援 =====
-const TAC_REQ=[['pump','幫浦車',['11','16']],['ladder','雲梯車',['21','31']],['resc','救助車',['71','搜']],['vent','排煙車',['75']],['hazmat','化災車',['51','01']],['foam','泡沫車',['57']],
- ['amb','救護車',['91']],['cmd','指揮車',['41']],['tank','水庫車',['61']]];
+const TAC_REQ=[['pump','幫浦車',['11','16','機']],['ladder','雲梯車',['21','31']],['resc','救助車',['71','搜']],['vent','排煙車',['75']],['hazmat','化災車',['51','01']],['foam','泡沫車',['機','57']],
+ ['boat','救生艇',['艇']],['amb','救護車',['91','95']],['cmd','指揮車',['41']],['tank','水庫車',['61']]];
 function tacReinf(inc,B,k){
  const r=TAC_REQ.find(x=>x[0]===k);if(!r)return;
- const u=nearest(inc,r[2],k==='amb'&&B.pts.some(p=>p.sev==='red'));
+ const wantA=k==='amb'&&B.pts.some(p=>p.sev==='red');
+ const u=nearest(inc,r[2],wantA)||nearest(inc,r[2],false);
  if(!u){msg='目前無可用或可進場的'+r[1];return}
- if(send(inc,u,k==='amb'?(u.tp?'ALS':'BLS'):null)){reindex();radio(inc,'受理','現場請求增援'+r[1]+'，'+u.cs+' 出動。');tacEvt(inc,B,'milestone','請求增援 '+u.cs)}}
+ if(send(inc,u,k==='amb'?(wantA&&tpFree(u.si)>0?'ALS':'BLS'):null)){reindex();radio(inc,'受理','現場請求增援'+r[1]+'，'+u.cs+' 出動。');tacEvt(inc,B,'milestone','請求增援 '+u.cs)}}
 // ===== 結案報告 =====
 function tacReport(inc,B){
  const T0=B.t0||0,tm=t=>t===undefined?'—':tacRF(t);

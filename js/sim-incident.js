@@ -35,7 +35,7 @@ function stepIncident(i,dt){
    if(inc.ph<inc.phs.length-1){inc.ph=inc.phs.length-1;radio(inc,first?first.cs:'現場','進入「'+inc.phs[inc.ph]+'」階段。')}}
   stepProgress(inc,dt,first,got,tot,cmd,bon,flow,wo,held,atH);
   stepChatter(inc,Kd,dt,first);
-  const blsGo=got===0&&inc.pm.cc!==undefined&&onScene(inc).some(u=>u.code==='91'&&(u.st==='work'||u.st==='tx'));
+  const blsGo=got===0&&inc.pm.cc!==undefined&&onScene(inc).some(u=>isAmb(u)&&(u.st==='work'||u.st==='tx'));
   // 玩家在戰術畫面親自指揮時，其他案件的時限暫停（時間視為無限），回到戰略層才繼續倒數
   if(!((got>0||blsGo)&&wo&&!held&&flow>0)&&!tacFrozen(inc))inc.left-=dt*(first?(gm?.35:held?.75:.5):1);
   }
@@ -143,11 +143,11 @@ function stepGate(inc,dt,first,gm){
 }
 // 作業進度：累積進度、進入下一階段、階段回報與隨機現場請求
 function stepProgress(inc,dt,first,got,tot,cmd,bon,flow,wo,held,atH){
-  if((got>0||(inc.pm.cc!==undefined&&onScene(inc).some(u=>u.code==='91'&&(u.st==='work'||u.st==='tx'))))&&wo&&!held){
+  if((got>0||(inc.pm.cc!==undefined&&onScene(inc).some(u=>isAmb(u)&&(u.st==='work'||u.st==='tx'))))&&wo&&!held){
    let atHosp=false;
    if(inc.phs[inc.ph]==='到院交接')for(const u of onScene(inc))if(u.st==='give'||u.st==='clean'){atHosp=true;break}
    let ratio=atHosp?1:Math.pow(got/tot,1.35);
-   if(!atHosp&&ratio<.3&&inc.pm.cc!==undefined&&onScene(inc).some(u=>u.code==='91'&&(u.st==='work'||u.st==='tx')))ratio=.3;
+   if(!atHosp&&ratio<.3&&inc.pm.cc!==undefined&&onScene(inc).some(u=>isAmb(u)&&(u.st==='work'||u.st==='tx')))ratio=.3;
    inc.work+=dt*ratio*cmd*bon*flow*(inc.slow||1)*(inc.epa===3?1.25:1)*(inc.dai&&inc.dai!=='none'?1.18:1);
    let txing=false;for(const u of onScene(inc))if(u.st==='tx'){txing=true;break}
    if(txing&&!atH){
@@ -170,15 +170,15 @@ function medReports(inc,nm,first){
        '、BP '+inc.pm.vs1.bp+'、SpO2 '+(inc.pm.vs1.sp||'測不到')+'%、AVPU '+inc.pm.vs1.av+'。');
       radio(inc,first.cs,'主要發現：'+M.f+'，主懷疑 '+M.imp+'。')}
      if(nm==='次評處置'&&M.lv>=1){
-      const alsOn=onScene(inc).some(u=>(u.st==='work'||u.st==='tx')&&u.code==='91'&&u.tp);
+      const alsOn=onScene(inc).some(u=>(u.st==='work'||u.st==='tx')&&isAmb(u)&&u.tp);
       radio(inc,first.cs,'危急個案，線上通報急診預告 '+M.imp+
        (alsOn?'，已執行高級處置。':'，現場無 EMT-P，僅基本處置。'))}
      if(nm==='車內照護'){
-      inc.pm.vs2=vsOf(M,1,onScene(inc).some(u=>u.code==='91'&&u.tp));
+      inc.pm.vs2=vsOf(M,1,onScene(inc).some(u=>isAmb(u)&&u.tp));
       radio(inc,first.cs,'第二組生命徵象：HR '+(inc.pm.vs2.hr||'無')+'、BP '+inc.pm.vs2.bp+
        '、SpO2 '+(inc.pm.vs2.sp||'—')+'%，途中持續監測。');
       for(const u of onScene(inc).slice()){
-       if(u.code!=='91'||u.st!=='work')continue;
+       if(!isAmb(u)||u.st!=='work')continue;
        const th=toHosp(u),bp2=th.p,hb2=th.h;
        if(bp2){u.path=bp2;u.st='tx';u.txT=0;unpark(u);
         radio(inc,u.cs,'病患已上車，離開現場前往'+(hb2?hb2.n:'醫院')+'。')}}}}

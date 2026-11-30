@@ -20,10 +20,12 @@ const EQ={
  '75':['正壓排煙機','負壓排煙機與排煙管','發電機與投光燈','四用氣體偵測器','現場照明'],
  '91':['擔架','搬運椅','長背板','頸圈','AED','生命徵象監視器（12 導程）','氧氣與甦醒球',
   '外傷急救包','IV 輸液包','急產包','燒燙傷包','小兒包','約束器材','保暖器材'],
+ '95':['大量傷患折疊擔架組','檢傷帆布組','檢傷標籤','醫療指揮背心','擔架','搬運椅','長背板','頸圈','AED','生命徵象監視器（12 導程）','氧氣與甦醒球',
+  '外傷急救包','IV 輸液包','急產包','燒燙傷包','小兒包','約束器材','保暖器材'],
  '艇':['充氣救生艇與舷外機','救生衣與拋繩袋','水域搜索裝備','繩索與三腳架'],
  '履':['遙控消防機器人','遙控射水砲'],
  '警':['現場照明','擴音器','人力編組','彈道頭盔與防彈衣','稽查表單與執法記錄器'],
- '機':['大流量車頂砲塔','泡沫原液（AFFF）','乾粉系統','穿刺噴嘴','高溫防護衣','空氣呼吸器','破壞器材','照明設備'],
+ '機':['大流量車頂砲塔','泡沫原液（AFFF）','泡沫瞄與泡沫桶','泡沫原液槽','水線與分水器','2.5 吋瞄子','1.5 吋瞄子','水霧瞄子','乾粉系統','穿刺噴嘴','高溫防護衣','空氣呼吸器','破壞器材','照明設備'],
  '43':['四輪傳動越野底盤','絞盤','山域搜救裝備','背負式水袋','打火拍','現場照明','擴音器','人力編組','攜帶式擔架'],
  // 特搜醫療組：現場醫療支援，不後送（特搜分隊沒有 91、92 救護車）
  '99':['特搜醫療組','外傷急救包','IV 輸液包','急救藥品','高級呼吸道套組','生命徵象監視器（12 導程）'],
@@ -36,7 +38,7 @@ function eqSet(u){
  if(!u._eq||u._eqTp!==!!u.tp){u._eq=new Set(carries(u));u._eqTp=!!u.tp}
  return u._eq}
 const INVS={};
-function invSet(c){return INVS[c]||(INVS[c]=new Set((EQ[c]||[]).concat(EQCOM).concat(c==='91'?EQALS:[])))}
+function invSet(c){return INVS[c]||(INVS[c]=new Set((EQ[c]||[]).concat(EQCOM).concat(c==='91'||c==='95'?EQALS:[])))}
 function codesFor(items){
  const out=[];
  for(const c in EQ){
@@ -216,8 +218,8 @@ const KITEM={
  watch:{ems:['外傷急救包','生命徵象監視器（12 導程）']},
  cook:{water:['水線與分水器','1.5 吋瞄子'],manpower:['人力編組','手提照明燈']},
  cookodor:{water:['水線與分水器'],rescue:['破壞器材組'],manpower:['人力編組','手提照明燈']}};
-const CODEQ={'搜':'usar','11':'water','16':'water','57':'foam','01':'hazmat','61':'supply','21':'aerial','31':'aerial',
- '71':'rescue','75':'vent','51':'hazmat','91':'ems','41':'cmd','艇':'marine','履':'robot'};
+const CODEQ={'搜':'usar','11':'water','16':'water','57':'foam','01':'hazmat','機':'foam','61':'supply','21':'aerial','31':'aerial',
+ '71':'rescue','75':'vent','51':'hazmat','91':'ems','95':'ems','41':'cmd','艇':'marine','履':'robot'};
 function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t}return a}
 function mkItems(k,n,als,pool){
  const P=(pool||BITEM[k]||[]).slice();
@@ -243,5 +245,5 @@ function carries(u){
  const a=(EQ[u.code]||[]).filter(x=>EQCOM.indexOf(x)<0);
  // 特搜分隊的車（11、16、71、99）都具備 USAR 能量
  if(u.usar)for(const x of EQ['搜'])if(a.indexOf(x)<0&&EQCOM.indexOf(x)<0)a.push(x);
- if(u.code==='91'&&u.tp)a.push.apply(a,EQALS);
+ if((u.code==='91'||u.code==='95')&&u.tp)a.push.apply(a,EQALS);
  return a.concat(EQCOM)}

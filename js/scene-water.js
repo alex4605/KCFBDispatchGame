@@ -83,7 +83,7 @@ function scWaterJets(inc,g,wOK,c,X,Y,cx,cy,atk,laid){
  const first=!inc.jl,T=inc.jl||(inc.jl=[]),J=inc._jets=[];
  while(T.length<laid)T.push(first&&inc.fl.w?S.t-10:S.t);T.length=Math.min(T.length,laid);
  for(let li=0;li<laid&&atk.length;li++){
-  const a=atk[li%atk.length],foam=a.code==='57'||a.code==='01';
+  const a=atk[li%atk.length],foam=a.code==='57'||a.code==='01'||a.code==='機';
   const [ax,ay]=scPos(a,c,X,Y);
   const off=li-(laid-1)/2,tgx=cx+off*c*.3,tgy=cy+c*.22;
   const mx=ax+(cx-ax)*.5+off*c*.2,my=ay+(cy-ay)*.5+off*c*.2;

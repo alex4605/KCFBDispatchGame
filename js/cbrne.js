@@ -135,7 +135,7 @@ function tacCbCan(B,q,k,f,c){
  if(!(x.cz>.03)&&!(B.leak&&B.leak.f===f&&B.leak.c===c))return'這裡沒有外洩的化學品';
  if(k==='dike'){if(P.ph==='g')return'氣體無法圍堵（改用止漏、通風或水霧稀釋）';if(x.dike)return'已圍堵';return''}
  if(P.ph==='g')return'氣體無法中和覆蓋（可溶於水的用水霧稀釋，其餘止漏、通風）';
- if((P.fl||B.chem.fl)&&P.ph==='l'&&!P.cor&&!(q.code==='57'||q.code==='01'||q.cafs||q.ty==='hazmat'||q.epa))return'可燃液體要泡沫覆蓋：需要泡沫車、特殊化學車、CAFS 車或化災組';
+ if((P.fl||B.chem.fl)&&P.ph==='l'&&!P.cor&&!(q.code==='57'||q.code==='01'||q.code==='機'||q.cafs||q.ty==='hazmat'||q.epa))return'可燃液體要泡沫覆蓋：需要泡沫車、特殊化學車、機場消防車、CAFS 車或化災組';
  if(x.neu||x.foam||x.cover)return'已處理';
  return''}
 function tacCbTask(inc,B,q,k,cl,dt){
@@ -219,9 +219,11 @@ function tacCbAI(inc,B,free,take){
   if(!B.st.mdecon&&B.pts.filter(p=>p.cont>0).length>=3)tacStnOpen(inc,B,'mdecon',1)}
  const lk=B.leak;if(!B.chemK||!lk)return;
  const lc=tacCel(B,lk.f,lk.c);
- const pick=k=>{const ok=free.filter(q=>out(q)&&!tacCbCan(B,q,k,lk.f,lk.c));
+ const pick=(k,tf,tc)=>{const ok=free.filter(q=>out(q)&&!tacCbCan(B,q,k,tf,tc));
   const r=ok.find(q=>rk[q.ppe||'F']>=rk[need]);if(r)return r;
   const d=ok.find(q=>q.ty==='hazmat'||q.ty==='resc');if(d&&tacPPE(inc,B,d,need,1))take(d);return null};
- if(P.ph==='l'&&lc.h<=.25&&!lc.dike&&!B.sq.some(y=>y.task==='dike')){const r=pick('dike');if(r&&tacOrder(inc,r,'dike',lk.f,lk.c,1))take(r)}
- if(P.ph!=='g'&&(P.wr||lc.h<=.25)&&!(lc.neu||lc.foam||lc.cover)&&(!lk.on||P.wr)&&!B.sq.some(y=>y.task==='neut')){const r=pick('neut');if(r&&tacOrder(inc,r,'neut',lk.f,lk.c,1))take(r)}
+ if(P.ph==='l'&&lc.h<=.25&&!lc.dike&&!B.sq.some(y=>y.task==='dike')){const r=pick('dike',lk.f,lk.c);if(r&&tacOrder(inc,r,'dike',lk.f,lk.c,1))take(r)}
+ if(P.ph!=='g'&&(!lk.on||P.wr)&&!B.sq.some(y=>y.task==='neut')){
+  const nt=(!(lc.neu||lc.foam||lc.cover)&&(P.wr||lc.h<=.25))?lc:B.cells.filter(x=>(x.cz||0)>.1&&!(x.neu||x.foam||x.cover)&&(P.wr||x.h<=.25)).sort((a,b)=>b.cz-a.cz)[0];
+  if(nt){const r=pick('neut',nt.f,nt.c);if(r&&tacOrder(inc,r,'neut',nt.f,nt.c,1))take(r)}}
  const R=B.dwn;if(R&&R.r>.05&&!R.mode)tacDwSet(inc,B,inc.pol===2?'evac':'shelter')}

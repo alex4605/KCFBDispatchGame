@@ -12,17 +12,25 @@ function spawnDuty(){
 function match(g,u){
  // 特搜醫療組只支援 USAR 編組，不擔任一般救護
  if(u.code==='99'&&g.k!=='usar')return false;
- if(!g.items||!g.items.length)return(g.c.indexOf(u.code)>=0||(u.usar&&g.c.indexOf('搜')>=0))&&(!g.als||u.tp);
+ if(!g.items||!g.items.length){
+  const ok=g.c.indexOf(u.code)>=0||(u.usar&&g.c.indexOf('搜')>=0)||(u.code==='95'&&g.c.indexOf('91')>=0)||(u.code==='機'&&g.c.some(c=>c==='11'||c==='16'||c==='57'||c==='01'));
+  return ok&&(!g.als||u.tp)}
  const set=eqSet(u);
  for(const i of g.items)if(!set.has(i))return false;
  return true}
+const isAmbCode=c=>c==='91'||c==='95';
+const isAmb=u=>!!(u&&isAmbCode(u.code));
+const isAirportInc=inc=>{if(!inc)return false;if(inc.z==='airport')return true;if(!AP)return false;const ix=Array.isArray(inc.x)?inc.x[0]:inc.x,iy=Array.isArray(inc.x)?inc.x[1]:inc.y;return ix>=AP.x0-1&&ix<=AP.x1+1&&iy>=AP.y0-1&&iy<=AP.y1+1};
 function fill(inc,wk){
  const r=inc.need.map(()=>0);let ex=0;
  for(const u of onScene(inc)){
   if(wk&&!onDuty(u))continue;
   let put=0;
   for(let i=0;i<inc.need.length;i++)
-   if(r[i]<inc.need[i].n&&match(inc.need[i],u)){r[i]++;put=1}
+   if(r[i]<inc.need[i].n&&match(inc.need[i],u)){
+    const isE=inc.need[i].k==='ems'||(inc.need[i].c&&(inc.need[i].c.indexOf('91')>=0||inc.need[i].c.indexOf('95')>=0));
+    const step=u.code==='95'&&isE?Math.min(3,inc.need[i].n-r[i]):1;
+    r[i]+=step;put=1}
   if(!put)ex++}
  r.extra=ex;return r}
 function recLines(inc){const d=KIND[inc.k];
@@ -173,7 +181,7 @@ function answer(inc,yes,timeout){
    else{g=G(codes,1,LB[r.c],r.als);inc.need.push(g)}}
   inc.pay=Math.round(inc.pay*1.08);
   const u2=nearest(inc,codes,r.als);
-  const sent=u2&&send(inc,u2,r.c==='91'?(r.als?'ALS':'BLS'):null);
+  const sent=u2&&send(inc,u2,isAmb(u2)?(r.als?'ALS':'BLS'):null);
   if(!sent&&!u2)msg='無可調度的'+LB[r.c]+'，請自行指派';
   radio(inc,'受理',sent?'同意增派'+LB[r.c]+'，已下達出動。':'同意增派'+LB[r.c]+'，但目前無車可派，待調度後補派。')}
  else if(r.gate){radio(inc,r.cs,'了解，現場先行處置，持續等待器材到場。')}
@@ -181,11 +189,11 @@ function answer(inc,yes,timeout){
   radio(inc,r.cs,'了解，現場以現有人力續行，進度會慢一些。')}}
 function suggested(inc){if(!inc.rev)return[];const f=fill(inc,0);return inc.need.filter((g,i)=>f[i]<g.n)}
 function crewUp(u,mode){u._eq=null;
- if(u.code!=='91'){u.mode=null;u.tp=false;u.crew=2;return true}
+ if(!isAmb(u)){u.mode=null;u.tp=false;u.crew=2;return true}
  if(mode==='ALS'){
   if(tpFree(u.si)<=0){msg=SPOT[u.si].n+'分隊已無可派遣的高級救護技術員';return false}
-  u.mode='ALS';u.crew=3;u.tp=true;u.res=true;return true}
- u.mode='BLS';u.crew=2;u.tp=Math.random()<.2;u.res=false;return true}
+  u.mode='ALS';u.crew=u.code==='95'?4:3;u.tp=true;u.res=true;return true}
+ u.mode='BLS';u.crew=u.code==='95'?3:2;u.tp=Math.random()<(u.code==='95'?.25:.2);u.res=false;return true}
 function crewDown(u){u._eq=null;u.mode=null;u.tp=false;u.crew=0;u.res=false}
 function send(inc,u,mode){
  const p=pathTo(u,inc);
@@ -200,19 +208,25 @@ function send(inc,u,mode){
  if(cnt<=3)radio(inc,u.cs,'受命出動，預計 '+(etaTo(u,inc)+Math.round(u.turn))+' 秒到達。');
  else if(cnt%4===0)radio(inc,'受理','已陸續增派，目前編組 '+cnt+' 車。');
  return true}
-// 限定派遣：u.lim 為 'arff'（機場消防隊）或 'usar'（特一特二）的車，只在 opt.lim 相符（或 USAR 需求）時才派；opt.st 限定分隊
-function limOK(u,codes,opt){
+// 限定派遣：u.lim 為 'arff'（機場消防隊）或 'usar'（特一特二）的車，只在 opt.lim 相符、機場範圍內勤務（arff）或 USAR 需求時才派；opt.st 限定分隊
+function limOK(u,codes,opt,inc){
  if(opt&&opt.st&&SPOT[u.si].n!==opt.st)return false;
  if(!u.lim)return true;
  if(opt&&opt.lim===u.lim)return true;
+ if(u.lim==='arff'&&isAirportInc(inc))return true;
  return u.lim==='usar'&&codes.indexOf('搜')>=0}
 function nearest(inc,codes,als,opt){
- let best=null,bd=INF;
+ const apInc=isAirportInc(inc),mci=!!(inc&&((KIND[inc.k]&&KIND[inc.k].mci)||(inc.tac&&inc.tac.pts&&inc.tac.pts.length>=3)));
+ let best=null,bd=INF,bAp=2,bBus=2;
  for(const u of S.units){
-  if(u.st!=='idle'||(codes.indexOf(u.code)<0&&!(u.usar&&codes.indexOf('搜')>=0)))continue;
-  if(!limOK(u,codes,opt))continue;
-  if(als&&u.code==='91'&&tpFree(u.si)<=0)continue;
-  const e=etaTo(u,inc);if(e===null||e>=bd)continue;bd=e;best=u}
+  const arffSub=apInc&&u.code==='機'&&codes.some(c=>c==='11'||c==='16'||c==='57'||c==='01');
+  if(u.st!=='idle'||(codes.indexOf(u.code)<0&&!arffSub&&!(u.usar&&codes.indexOf('搜')>=0)))continue;
+  if(!limOK(u,codes,opt,inc))continue;
+  if(als&&isAmb(u)&&tpFree(u.si)<=0)continue;
+  const e=etaTo(u,inc);if(e===null)continue;
+  // 機場範圍內勤務優先派遣機場消防隊車輛；大量傷患優先派大傷巴士（95）
+  const apR=apInc&&u.lim==='arff'?0:1,busR=mci&&u.code==='95'?0:1;
+  if(apR<bAp||(apR===bAp&&(busR<bBus||(busR===bBus&&e<bd)))){bAp=apR;bBus=busR;bd=e;best=u}}
  return best}
 // 轉報 110：手動按鈕與編組自動轉報共用
 function callPol(inc){
@@ -226,7 +240,7 @@ function sendPkg(inc,p){
   for(let i=0;i<q;i++){
    const u=nearest(inc,codes,als,{lim:p.lim,st:p.st});
    if(!u){msg='無可用或可進場的'+LB[c]+(als?'（含 EMT-P）':'')+(p.st?'（'+p.st+'）':'');break}
-   if(send(inc,u,c==='91'?(als?'ALS':'BLS'):null))n++}}
+   if(send(inc,u,isAmb(u)?(als?'ALS':'BLS'):null))n++}}
  if(p.pol&&n)callPol(inc);
  return n}
 const LVN=['','一級','二級','三級'];
@@ -247,18 +261,20 @@ function sendLv(inc,to){
   radio(inc,'受理',LVN[L]+'火警編組出動，共 '+n+' 車。')}
  return sent}
 function auto(inc){
- // 機場範圍內的火警與救助：自動派遣時一併呼叫機場消防隊（只呼叫一次）
- if(inc.z==='airport'&&!inc.arff&&/火警|救助/.test(KIND[inc.k].cls)){inc.arff=1;const p=PKG.find(x=>x.tag==='arff');if(p&&sendPkg(inc,p))radio(inc,'受理','機場範圍內案件，呼叫機場消防隊出動。')}
+ // 機場範圍內的勤務：優先派遣機場消防隊（火警與救助一併呼叫機場消防編組）
+ const apInc=isAirportInc(inc);
+ if(apInc&&!inc.arff&&(/火警/.test(KIND[inc.k].cls)||inc.k==='aircraft'||inc.k==='airlanding')){inc.arff=1;const p=PKG.find(x=>x.tag==='arff');if(p&&sendPkg(inc,p)){reindex();radio(inc,'受理','機場範圍內案件，優先派遣機場消防隊出動。')}}
+ const skip=new Set();
  for(let pass=0;pass<14;pass++){
   const f=fill(inc,0);
   let idx=-1;
-  for(let i=0;i<inc.need.length;i++)if(f[i]<inc.need[i].n){idx=i;break}
+  for(let i=0;i<inc.need.length;i++)if(!skip.has(i)&&f[i]<inc.need[i].n){idx=i;break}
   if(idx<0)break;
-  // 自動派遣：機場內的案件可動用機場消防隊；USAR 需求可動用特一特二
-  const g=inc.need[idx],u=nearest(inc,g.c,g.als,{lim:inc.z==='airport'?'arff':g.k==='usar'?'usar':null});
-  if(!u)break;
+  // 自動派遣：機場內案件優先動用機場消防隊；USAR 需求可動用特一特二
+  const g=inc.need[idx],u=nearest(inc,g.c,g.als,{lim:apInc?'arff':g.k==='usar'?'usar':null});
+  if(!u){skip.add(idx);continue}
   // 派出後要重建車輛索引，否則下一輪的 fill() 看不到剛派的車，會一直重複派
-  if(!send(inc,u,g.c.indexOf('91')>=0?(g.als?'ALS':'BLS'):null))break;
+  if(!send(inc,u,isAmb(u)?(g.als?'ALS':'BLS'):null)){skip.add(idx);continue}
   reindex()}}
 // 後送醫院：取車程最短者；面板顯示與實際後送共用
 function hospFor(x,y){
@@ -280,7 +296,7 @@ function release(inc,ok){
  onScene(inc).slice().forEach(u=>{
   if(u.st==='tx'||u.st==='give'||u.st==='clean'){u.inc=null;return}
   u.inc=null;unpark(u);
-  if(ok&&u.code==='91'&&KIND[inc.k].carry&&!inc.pm.dead){
+  if(ok&&isAmb(u)&&KIND[inc.k].carry&&!inc.pm.dead){
    u.path=toHosp(u).p||[];u.st='hosp';u.turn=0}
   else home(u)})}
 function parkArms(inc){
@@ -337,9 +353,9 @@ function arrive(u){
   if(ic)radio(ic,u.cs,stName(u).replace(/分隊.*$/,'')+'分隊帶隊官隨車到場，率隊進入內圈作業。')}
  const inc=S.inc.find(i=>i.id===u.inc);if(!inc)return;
  if(!inc.rev)reveal(inc,u);else radio(inc,u.cs,'到達現場，加入編組。');
- if(u.code==='91'){
+ if(isAmb(u)){
   const needALS=inc.need.some(g=>g.als);
-  if(u.mode==='ALS')radio(inc,u.cs,'三人編組，高級救護技術員在車，可執行高級處置。');
-  else if(u.tp)radio(inc,u.cs,'二人編組，車上剛好有高級救護技術員。');
-  else{const alsOn=onScene(inc).some(v=>v!==u&&v.code==='91'&&v.tp&&(v.st==='work'||v.st==='tx'));
-   radio(inc,u.cs,'二人編組，無高級救護技術員'+(!needALS?'。':alsOn?'，高級處置由現場 ALS 組負責。':'，無法執行高級處置，請求 ALS 支援。'))}}}
+  if(u.mode==='ALS')radio(inc,u.cs,(u.code==='95'?'大傷巴士四人編組':'三人編組')+'，高級救護技術員在車，可執行高級處置。');
+  else if(u.tp)radio(inc,u.cs,(u.code==='95'?'大傷巴士':'二人編組')+'，車上剛好有高級救護技術員。');
+  else{const alsOn=onScene(inc).some(v=>v!==u&&isAmb(v)&&v.tp&&(v.st==='work'||v.st==='tx'));
+   radio(inc,u.cs,(u.code==='95'?'大傷巴士':'二人編組')+'，無高級救護技術員'+(!needALS?'。':alsOn?'，高級處置由現場 ALS 組負責。':'，無法執行高級處置，請求 ALS 支援。'))}}}

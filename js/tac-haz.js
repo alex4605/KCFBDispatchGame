@@ -38,14 +38,14 @@ function tacChemStep(inc,B,dt){
  const lk=B.leak,W=B.W;
  if(lk&&lk.on){const x=tacCel(B,lk.f,lk.c);x.cz=1;
   if(B.chem.fuel&&x.fu<.8)x.fu=.8; // 油品持續外洩，起火點撲不熄
-  if(B.chem.fuel&&x.h>.05)x.h=Math.max(x.h,.35)}
+  if(B.chem.fuel&&x.h>.05)x.h=Math.max(x.h,x.wet?.18:.35)}
  const N=B.cells.length,add=(B._cadd&&B._cadd.length===N?B._cadd:(B._cadd=new Float32Array(N))).fill(0);
  for(const x of B.cells){if(!(x.cz>0))continue;
   for(const cc of tacNb(B,x.f,x.c)){const y=B.cells[x.f*W+cc];
    const wf=B.wind?tacWF(B,x.c,cc):1,m=dt*(B.out?.05:.022)*(x.cz-(y.cz||0))*wf*(tacShut(B,x.f,x.c,cc)?.2:1)*tacCbBar(B,x);if(m>0)add[x.f*W+cc]+=m}
   // 蒸氣比空氣重：往下一層的樓梯間沉降、比空氣輕往上散（見 cbrne.js）
   // 消散：室外較快；止漏後、開窗通風、射水稀釋都會加快
-  x.cz=Math.max(0,x.cz-dt*((B.out?.004:.0015)+(lk&&lk.on?0:.004)+(x.wet?.01:0)+(x.v?.004:0)))}
+  x.cz=Math.max(0,x.cz-dt*((B.out?.004:.0015)+(lk&&lk.on?0:.004)+(x.wet?.01:0)+(x.v?.014:0)))}
  for(let i=0;i<add.length;i++)if(add[i]>0){const y=B.cells[i];y.cz=Math.min(1,(y.cz||0)+add[i])}
  const L=B.chem.fuel?0:B.chem.lv;
  for(const x of B.cells){x.hz=!L||!(x.cz>.06)?0:Math.max(1,Math.min(L,x.cz>.55?L:x.cz>.25?L-1:1));
@@ -65,7 +65,7 @@ function tacHazStep(inc,B,q,dt){
  const lv=q.ppe||'F',P=TAC_PPE[lv];
  if(!tacIn(q)){
   // 受污染的小組：除污站開設後自動前往除污
-  if(q.cont&&B.st.decon&&q.task==='idle'){q.task='decon';q.wk=0;radio(inc,q.cs,'前往除污站除污。')}
+  if(q.cont&&B.st.decon&&(q.task==='idle'||q.task==='rit')){q.task='decon';q.wk=0;radio(inc,q.cs,'前往除污站除污。')}
   return false}
  if(q.down||q.ty==='robot')return false;
  const x=tacCel(B,q.f,q.c),hz=x.hz||0;
@@ -117,7 +117,7 @@ function tacEpaSync(inc,B){
 function tacHazCan(B,q,k){
  if(q.cont&&!tacIn(q)&&k!=='exit'&&k!=='move'&&!/^ppe/.test(k))return'人員受化學污染，需先到除污站除污';
  if(q.task==='dress'&&!/^ppe/.test(k))return'換裝中';
- if(q.epa&&!['ident','plug','gas','move','exit','search','search2','zone','dike','neut','snatch'].includes(k)&&!/^ppe/.test(k))return'化災應變隊只執行化物辨識、止漏、氣體偵測與搜索';
+ if(q.epa&&!['ident','plug','gas','move','exit','search','search2','zone','dike','neut','snatch','vent'].includes(k)&&!/^ppe/.test(k))return'化災應變隊只執行化物辨識、止漏、氣體偵測、通風與搜索';
  if(k==='ident'&&q.ty!=='hazmat'&&!q.epa)return'需要化災車的偵檢器材（化災組）或化災應變隊';
  if(k==='plug'&&!(B.leak&&B.leak.on))return'目前沒有洩漏需要止漏';
  if(k==='plug'&&B.leak.np)return'管道內持續產生的硫化氫無法止漏，請往人孔送風（正壓排煙）';
