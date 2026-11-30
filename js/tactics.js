@@ -53,6 +53,10 @@ function tacVar(inc){const T=Object.assign({},TACK[inc.k]),t=tacTxt(inc);T.txt=t
  return T}
 // 此案件是否適用戰術指揮（氣爆只有建物那種報案才適用）
 const tacHas=inc=>inc.k==='forest'?!!(inc.tac||inc.wf&&wfWuiTodo(inc.wf).length):!!TACK[inc.k]&&(!TACK[inc.k].only||!!tacVar(inc).ok);
+// 非火災戰術情境（初始無火且尚未起火）：隱藏純火場標記與參數，一旦起火自動恢復火場顯示
+const tacNoFire=B=>!!(B&&B.T&&B.T.nofire&&!(B.peak>0)&&!B.cells.some(x=>x.h>.02)&&!(B.ext&&B.ext.h>0)&&!(B.rf&&B.rf.h>0));
+// 是否需要呼吸器／氣瓶管控（火災、非油品化災、缺氧／毒氣／瓦斯／密閉空間）
+const tacNeedSCBA=B=>!tacNoFire(B)||!!(B.chem&&!B.chem.fuel)||!!(B.sc&&/^(pit|lab|pool|gas|co|chem)$/.test(B.sc.k));
 // 玩家戰術畫面的介面狀態
 // 時間尺度：場內動作（移動、氣瓶、火勢）約以 1:10 模擬（1 秒＝現實 10 秒）。
 // spd 為戰術畫面開著時的時間倍率：0.2／0.3／0.5／1 分別等於現實時間的 1:2／1:3／1:5／1:10，預設 1:3
@@ -308,8 +312,8 @@ function tacInit(inc){
  for(let f=0;f<F;f++)for(const n of L.N)if(n.ty==='room'&&!n.small&&Math.random()<.15)for(const o of n.nb)if(L.N[o].ty!=='room')B.lk.add(tacDK(B,f,n.c,o));
  // 分戶住宅的戶門平常是關著的（避難的住戶約兩成會沒關門）：火與煙經戶門外洩慢很多，直到有人開門或門被燒穿
  for(let f=0;f<F;f++)for(const n of L.N)if(n.uent&&Math.random()<.8)for(const o of n.nb)if(L.N[o].ty!=='room')B.cd.add(tacDK(B,f,n.c,o));
- // 瓦斯桶：民宅與煮食不慎常見（多在廚房）
- if(!T.hoax&&Math.random()<(T.gas||(inc.k==='mfire'||inc.k==='cook'?.45:.2))){const ks=rooms.filter(c=>/kitchen|store|stall|machine/.test(L.N[c].kind));
+ // 瓦斯桶：民宅與煮食不慎常見（多在廚房）；非火災情境不隨機生成
+ if(!T.hoax&&!T.nofire&&Math.random()<(T.gas||(inc.k==='mfire'||inc.k==='cook'?.45:.2))){const ks=rooms.filter(c=>/kitchen|store|stall|machine/.test(L.N[c].kind));
   if(ks.length){B.gas=pick(ks);B.gasF=Math.max(bf,Math.min(F-1,of+tacRint(-1,1)))}}
  tacCivInit(inc,B);
  B.thin=!!T.thin;B.fdK=new Set([bf]);
@@ -331,10 +335,12 @@ function tacInit(inc){
  inc.tac=B;tacSync(inc);
  if(T.hoax)radio(inc,'受理','指揮中心接管現場戰術指揮：報案指稱'+tacFlr(B,of)+'冒煙，現場未見明顯火光，請查證該層各戶。');
  else if(B.sc)radio(inc,'受理','指揮中心接管現場戰術指揮：'+B.sc.brief);
+ else if(T.nofire)radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，通報位置 '+tacNm(B,of,oc)+(trap&&B.hint>=0?'，現場研判 '+tacFlr(B,B.hint)+' 有人待援':'')+'。');
  else radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，起火點 '+tacNm(B,of,oc)+
   (trap&&B.hint>=0?'，報案人表示 '+tacFlr(B,B.hint)+' 有人受困':'')+(B.roofV?'，有民眾逃往屋頂':'')+(bf?'；本建物有地下室（B1），地下室沒有對外窗，只能經樓梯排煙':'')+'。');
+ const showW=!tacNoFire(B)||!!(B.chem&&!B.chem.nochem);
  radio(inc,'受理','周邊：'+TAC_SIDES.map(x=>TAC_SDN[x]+'側'+B.sd[x].nm+(B.sd[x].road&&!B.sd[x].big?'（大型車禁入）':'')).join('、')+
-  (B.hyd?'；'+tacHydN(B)+'在'+TAC_SDN[B.hyd.side]+'側約 '+B.hyd.d+' m':inc.tender?'；附近無消防栓，水庫車循環送水':'；附近無消防栓')+(B.sp?'；送水口在'+TAC_SDN[B.sp.side]+'側':'')+'。')}
+  (showW?(B.hyd?'；'+tacHydN(B)+'在'+TAC_SDN[B.hyd.side]+'側約 '+B.hyd.d+' m':inc.tender?'；附近無消防栓，水庫車循環送水':'；附近無消防栓')+(B.sp&&!tacNoFire(B)?'；送水口在'+TAC_SDN[B.sp.side]+'側':''):'')+'。')}
 // 在場作業的車輛 → 戰術小組（新到場加入，離場移除）
 function tacSync(inc){
  const B=inc.tac;
@@ -965,6 +971,8 @@ function tacOutside(inc,B,q){
   q.carry=0;q.cbed=0;q.task='idle';
   if(!q.low){q.prev=null}}
  else if(q.task==='exit'){q.task=q.prev&&q.prev.task==='rit'?'rit':'idle';if(q.task==='rit')q.prev=null}
+ if(q.cont&&B.st.decon&&!q.down&&q.ty!=='robot'&&(q.task==='idle'||q.task==='rit'||q.task==='hold')){
+  q.task='decon';q.wk=0;q.side=tacDcn(B).side;radio(inc,q.cs,'撤出建物，前往'+TAC_SDN[q.side]+'側除污站除污。')}
  if(q.inj&&!q.down){const u=S.units.find(x=>x.id===q.u);
   radio(inc,q.cs,'受傷隊員已撤出送醫，本車人力不足，報停返隊。');tacEvt(inc,B,'warn',q.cs+' 隊員受傷送醫，報停');
   if(u){u.inc=null;crewDown(u);home(u);u.oosAfter=180}q.gone=1}
@@ -1108,7 +1116,8 @@ function tacIncident0(inc,dt,first,flow){
  const evac=B.pts.length+onScene(inc).filter(u=>u.load>0).length;
  // 主要目標達成（火已撲滅、受困者與現場傷患都已處置、沒有洩漏）：可交給轄區分隊善後
  B.hOK=!B.hoax&&!B.wui&&B.peak>0&&out&&!left&&!B.pts.length&&!tacLeakOn(B)&&!tacVapLeft(B)&&tacSc6ReadyDone(B);
- if(out&&!left&&!evac&&!B.cells.some(x=>x.emb)&&!(tacCbOn(B)&&B.sq.some(q=>q.cont&&q.task!=='station'))&&!tacLeakOn(B)&&!tacVapLeft(B)&&tacSc6ReadyDone(B)){B.doneT+=dt;
+ const trWait=inc.train&&typeof TRAIN_LV!=='undefined'&&TRAIN_LV[inc.train-1]&&!TRAIN_LV[inc.train-1].goals.every(g=>g[1](inc,B));
+ if(!trWait&&out&&!left&&!evac&&!B.cells.some(x=>x.emb)&&!(tacCbOn(B)&&B.sq.some(q=>q.cont&&q.task!=='station'))&&!tacLeakOn(B)&&!tacVapLeft(B)&&tacSc6ReadyDone(B)){B.doneT+=dt;
   if(B.doneT>=3&&!B.done){B.done=1;
    B.burnt=B.cells.filter(x=>x.ty==='room'&&x.fu<.3).length;
    const half=B.burnt>B.R*B.F*.5;
@@ -1158,7 +1167,7 @@ function tacExtFire(inc,B,dt){
 // 義消能力等同菜鳥、不執行高危險任務；義消+ 受過火場搶救訓練、平時配合出勤，能力接近正職，可入室
 function tacVolPlan(inc,B){
  if(B.volQ)return;B.volQ=[];
- if(inc.train){if(inc.train>=1)B.volQ.push({t:S.t+8,cs:'訓中義',sk:'vol',n:3});return}
+ if(inc.train){if(inc.train>=1&&inc.train<=4)B.volQ.push({t:S.t+8,cs:'訓中義',sk:'vol',n:3});return}
  const big=(inc.pm&&inc.pm.lvl>=2)||B.F>=4||B.L.N.filter(n=>n.ty==='room').length*B.F>=20;
  if(!big||B.out||B.wui||!KIND[inc.k]||!/火警/.test(KIND[inc.k].cls)||Math.random()>.3)return;
  const r=Math.random(),kinds=r<.4?['vol']:r<.7?['volp']:['vol','volp'];

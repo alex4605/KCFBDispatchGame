@@ -191,8 +191,8 @@ function suggested(inc){if(!inc.rev)return[];const f=fill(inc,0);return inc.need
 function crewUp(u,mode){u._eq=null;
  if(!isAmb(u)){u.mode=null;u.tp=false;u.crew=2;return true}
  if(mode==='ALS'){
-  if(tpFree(u.si)<=0){msg=SPOT[u.si].n+'分隊已無可派遣的高級救護技術員';return false}
-  u.mode='ALS';u.crew=u.code==='95'?4:3;u.tp=true;u.res=true;return true}
+  if(!u.trainee&&tpFree(u.si)<=0){msg=SPOT[u.si].n+'分隊已無可派遣的高級救護技術員';return false}
+  u.mode='ALS';u.crew=u.code==='95'?4:3;u.tp=true;u.res=!u.trainee;return true}
  u.mode='BLS';u.crew=u.code==='95'?3:2;u.tp=Math.random()<(u.code==='95'?.25:.2);u.res=false;return true}
 function crewDown(u){u._eq=null;u.mode=null;u.tp=false;u.crew=0;u.res=false}
 function send(inc,u,mode){

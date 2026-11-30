@@ -71,6 +71,7 @@ function inFacility(x,y){
  for(let i=0;i<SPOT.length;i++)if(SPOT[i].p&&SPOT[i].p[0]===x&&SPOT[i].p[1]===y)return true;
  for(const h of HOSP)for(const q of (h.cells||[h.p]))if(q[0]===x&&q[1]===y)return true;
  if(typeof SCHOOL!=='undefined'&&SCHOOL&&SCHOOL.set&&SCHOOL.set.has(K(x,y)))return true;
+ if(typeof POL_TC!=='undefined'&&POL_TC&&POL_TC.set&&POL_TC.set.has(K(x,y)))return true;
  if(typeof LMKC!=='undefined'&&LMKC.has(K(x,y)))return true;
  return false}
 // 山坡郊區過渡帶：東北山區靠市區的一側約 7 格改為坡地住宅區（市區棋盤幹道延伸進來、次要道路稀疏）
@@ -328,6 +329,7 @@ function reset(){
   if(RD[k]&&RD[k]<4&&(TR[k]===7?Math.random()<.14:!TR[k]&&(inCity(x,y)?(RC.indexOf(x)>=0||RR.indexOf(y)>=0)&&Math.random()<.085:Math.random()<.05)))S.hyd.push([x,y])}
  // 消防訓練中心：火災模擬屋前的道路固定有一支消防栓
  if(SCHOOL&&!S.hyd.some(h=>h[0]===SCHOOL.x[0]&&h[1]===SCHOOL.x[1]))S.hyd.push(SCHOOL.x.slice());
+ if(typeof POL_TC!=='undefined'&&POL_TC&&POL_TC.x&&!S.hyd.some(h=>h[0]===POL_TC.x[0]&&h[1]===POL_TC.x[1]))S.hyd.push(POL_TC.x.slice());
  const roster=[
   [0,'11','16','71','71','99'],
   [1,'11','16','71','99'],

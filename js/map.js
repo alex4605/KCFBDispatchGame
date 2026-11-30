@@ -48,7 +48,7 @@ function terrainDetail(x,y,k,t,r,s,px,py,c){
   if(inCity(x,y)&&!isSub(x,y)&&t===0){ctx.fillStyle='rgba(120,118,110,.13)';ctx.fillRect(px,py,c+.6,c+.6)}
   return}
  {const L=lmkAt(x,y);if(L){lmkDetail(L,px,py,c);return}}
- if(t===0&&CROP[k]>=13&&CROP[k]<=17)schoolDetail(k,CROP[k],px,py,c);
+ if(t===0&&CROP[k]>=13&&CROP[k]<=19)schoolDetail(k,CROP[k],px,py,c);
  else if(t===0&&inCity(x,y)&&!isSub(x,y)){const g=c*.07,n=s<.4?3:2,q=(c-g*2)/n;
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){const a=hsh(k,i*3+j);if(a<.18)continue;
    const bx=px+g+i*q+q*.08,by=py+g+j*q+q*.08,bw=q*(.62+.3*hsh(k,i+j*5+9)),bh=q*(.62+.3*hsh(k,i*7+j+4));
@@ -168,9 +168,11 @@ function draw(){
   ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1;ctx.stroke();
   if(c>=13){ctx.fillStyle='#fff';ctx.font='500 '+(s*.4)+'px '+FONT;ctx.fillText(t,x,y)}
   if(sub&&c>=26){ctx.fillStyle='#b9b5ac';ctx.font='400 '+(m*.28)+'px '+FONT;ctx.fillText(sub,x,y+s*.8)}};
- // 消防學校（楠梓）
+ // 消防學校（楠梓）與緊鄰之高雄市政府警察局訓練中心
  if(SCHOOL){schoolLive(c);if(c<34)mk(SCHOOL.p,'#6a4fb0','校','訓練中心');
   if(sel===SCHOOL_ID){const x=(SCHOOL.p[0]+.5)*c,y=(SCHOOL.p[1]+.5)*c;ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(x,y,Math.max(9,m*.9),0,TAU);ctx.stroke();ctx.setLineDash([])}}
+ if(typeof POL_TC!=='undefined'&&POL_TC){if(c<34)mk(POL_TC.p,'#1d4ed8','警','警訓中心');
+  if(sel===POL_TC_ID){const x=(POL_TC.p[0]+.5)*c,y=(POL_TC.p[1]+.5)*c;ctx.strokeStyle='#93c5fd';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(x,y,Math.max(9,m*.9),0,TAU);ctx.stroke();ctx.setLineDash([])}}
  // 放大後：分隊、醫院、機場改畫俯視圖（map-sites.js），否則畫標記
  drawTHSR(c,x0,x1,y0,y1);
  if(c>=34)lmkLabels(c,x0,x1,y0,y1);
@@ -455,6 +457,7 @@ function mapLabels(c){
  lb('林園工業區',OX+93,OY+131,12,'rgba(200,205,215,A)');
  for(const v of FVIL)lb(v.n,v.p[0]+.5,v.p[1]+(v.p[1]<8?2.2:-1.2),11,'rgba(160,200,230,A)');
  if(SCHOOL)lb('消防訓練中心',SCHOOL.p[0]+.5,SCHOOL.y0-.6,12,'rgba(190,170,240,A)');
+ if(typeof POL_TC!=='undefined'&&POL_TC){const py=SCHOOL&&POL_TC.y0<SCHOOL.y0?POL_TC.y0-.6:POL_TC.y0+POL_TC.h+.65;lb('高雄市政府警察局訓練中心',POL_TC.p[0]+.5,py,11,'rgba(147,197,253,A)')}
  ctx.restore()}
 // ===== 道路分級繪製 =====
 // 地面道路樣式（依 RG）：w 路寬（格寬比例）、col 路面、cl 中線（yy 雙黃、y 單黃、w 白虛線）、ed 路緣

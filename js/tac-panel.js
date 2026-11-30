@@ -26,14 +26,27 @@ function tacSideHTML(inc){
  let sumH=0;for(const x of B.cells)sumH+=x.h;
  const rit=B.sq.filter(q=>q.task==='rit'||q.task==='ritgo').map(q=>q.cs);
  // 精簡概況：一行
+ const nf=tacNoFire(B),needAir=tacNeedSCBA(B),hasRub=B.cells.some(x=>x.rub);
  const chip=(k,v,c)=>'<span class="tch"><i>'+k+'</i><b'+(c?' style="color:'+c+'"':'')+'>'+v+'</b></span>';
- let h='<div class="tstat">'+chip(B.hoax?'報案樓層':'起火',tacFlr(B,B.of))+chip('火勢',B.hoax?'無':Math.round(sumH/Math.max(.001,B.peak)*100)+'%')+
+ let c12='';
+ if(!nf)c12=chip(B.hoax?'報案樓層':'起火',tacFlr(B,B.of))+chip('火勢',B.hoax?'無':Math.round(sumH/Math.max(.001,B.peak)*100)+'%');
+ else if(B.water){const W=B.water,subN=B.cells.filter(x=>x.sub).length;
+  c12=chip('水流',(W.flow>=.75?'急流':W.flow>=.5?'中強流':'緩流')+(W.dir>0?' →':' ←'))+chip('水下失聯',subN+' 名',subN?'var(--amb)':'')}
+ else if(B.rtf){const act=B.rtf.threats.filter(t=>t.state!=='down').length;
+  c12=chip('威脅',act?act+' 名活動':'已排除',act?'var(--red)':'var(--grn)')+chip('警力',B.rtf.pol.length+'/'+B.rtf.maxPol+' 組')}
+ else if(B.chem&&!B.chem.nochem){c12=chip('洩漏',B.leak&&B.leak.on?'外洩中':'已止漏',B.leak&&B.leak.on?'var(--red)':'var(--grn)')+
+  chip('防護',B.chemK?(['','C','B','A'][B.chem.lv]+' 級'):'待辨識',B.chemK?'':'#b9a0ee')}
+ else if(B.lift){c12=chip('位置',tacFlr(B,B.of))+chip('電梯',B.leak&&B.leak.on?'未斷電':'已鎖定',B.leak&&B.leak.on?'var(--red)':'var(--grn)')}
+ else if(B.cells.some(x=>x.pin>0||x.rub)){const pn=B.cells.filter(x=>x.pin>0||x.rub).length;
+  c12=chip('現場',B.out?'室外場區':tacFlr(B,B.of))+chip('夾困',pn+' 處','var(--amb)')}
+ else c12=chip('位置',B.out?'室外場區':tacFlr(B,B.of))+chip('狀態','處置中');
+ let h='<div class="tstat">'+c12+
   chip('受困',B.vtot)+chip('救出',B.resc+(B.lost?' · 罹難 '+B.lost:''),B.lost?'var(--red)':'')+chip('未搜',unk+(B.out?' 區':' 室'))+
-  chip('RIT',rit.length?rit.join('、'):'未編成',rit.length?'':'var(--amb)')+'</div>';
+  (needAir||hasRub||rit.length?chip('RIT',rit.length?rit.join('、'):'未編成',rit.length?'':'var(--amb)'):'')+'</div>';
  h+=tacDecHTML(B);
  h+=trainGoalsHTML(inc);
  h+=tacFinishHTML(inc,B);
- if(!tacAcc(B))h+='<div class="note">尚未設置人員管制板：看不到各組入室時間與氣量。開設指揮站並指派安全官後約 '+tacRS(10)+'完成設置。</div>';
+ if(!tacAcc(B)&&(needAir||hasRub))h+='<div class="note">尚未設置人員管制板：看不到各組入室時間與氣量。開設指揮站並指派安全官後約 '+tacRS(10)+'完成設置。</div>';
  if(B.mayday)h+='<div class="note" style="background:var(--red);color:#111">MAYDAY：'+B.sq.filter(q=>q.down).map(q=>q.cs+' '+tacFlr(B,q.f)).join('、')+'</div>';
  if(B.lodd)h+='<div class="note">殉職 '+B.lodd+' 組</div>';
  // ===== 分頁：概況 =====
@@ -41,8 +54,9 @@ function tacSideHTML(inc){
  // 幕僚建議（有開設指揮站才有幕僚）
  const hs=tacHints(inc,B);
  h+='<div class="hd mt">幕僚建議</div>'+(hs?(hs.length?hs.map(x=>'<div class="thint">'+esc(x)+'</div>').join(''):'<div class="sub">目前沒有特別建議。</div>'):'<div class="sub" style="color:var(--fg3)">未開設指揮站，沒有幕僚提供建議。</div>');
- // 受困者（被夾、被壓）：救助案件最重要的資訊，放在前面
+ // 受困者（被夾、被壓）與水域／高危態勢：放在最前面
  h+=tacRescHTML(B);
+ h+=tacSc6HTML(inc,B);
  // 化學災害：化學品、洩漏、防護衣套數、除污站、化災應變隊
  const cap=tacPPECap(inc);
  if((B.chem&&!B.chem.nochem)||cap.A||B.sq.some(q=>q.epa)){const rw=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
@@ -55,29 +69,28 @@ function tacSideHTML(inc){
   if(B.wind&&!tacCbOn(B))h+=rw('風向',B.wind.nm);
   h+=tacCbHTML(inc,B);
   h+='</div>'}
- else if(B.wind)h+='<div class="hd mt">風向</div><div class="twater"><div class="row"><span>'+B.wind.nm+'</span><span class="sub">順風延燒快、會飛火</span></div>'+
+ else if(B.wind&&!nf)h+='<div class="hd mt">風向</div><div class="twater"><div class="row"><span>'+B.wind.nm+'</span><span class="sub">順風延燒快、會飛火</span></div>'+
   (B.wui?'<div class="row"><span>外圍山火'+(B.fside?'（'+TAC_SDN[B.fside]+'側）':'')+'</span><span>'+(B.wh>.05?'<b style="color:var(--red)">逼近中 '+Math.round(B.wh*100)+'%</b>':'已過境')+'</span></div><div class="row"><span>民宅</span><span>'+(B.homeLost?'<b style="color:var(--red)">燒毀 '+B.homeLost+' 棟</b>':'安全')+'</span></div>':'')+'</div>';
- // 結構與設施
- h+='<div class="hd mt">結構與設施</div><div class="twater">';
- if(!B.hoax){const dm=Math.min(1,B.dmg||0);h+='<div class="row"><span>結構受損（穩定度'+(inc.pm.stab||'—')+'）</span><span>'+Math.round(dm*100)+'% <span class="tbar"><i style="width:'+Math.round(dm*100)+'%;background:'+(dm>=.8?'var(--red)':dm>=.5?'var(--amb)':'var(--grn)')+'"></i></span></span></div>';
-  if(B.cz)h+='<div class="row"><span>坍塌樓層</span><b style="color:var(--red)">'+[...B.cz].map(f=>tacFlr(B,f)).join('、')+'</b></div>'}
- if(B.spk)h+='<div class="row"><span>自動撒水設備</span><span>'+(!B.spk.ok?'<b style="color:var(--red)">未動作（關閉或故障）</b>':Object.keys(B.spk.fl).length?'<b style="color:#7db3e8">動作中：'+Object.keys(B.spk.fl).map(f=>tacFlr(B,+f)).join('、')+'</b>'+(B.sp&&!B.sp.on?'（送水口加壓可增強）':''):'待機')+'</span></div>';
- if(B.staff)h+='<div class="row"><span>機構人員</span><span>'+(B.staff.n>0?B.staff.n+' 名進行水平避難':'已撤離')+'</span></div>';
- if(B.gasL)h+='<div class="row"><span>瓦斯管線</span><span>'+(B.gasL.t>0?'<b style="color:var(--red)">持續供氣，欣高關閥約 '+tacRS(B.gasL.t)+'</b>':'已關閥')+'</span></div>';
- if(B.rf)h+='<div class="row"><span>屋頂光電板</span><span>'+(B.rf.h>0?'<b style="color:var(--red)">燃燒 '+Math.round(B.rf.h*100)+'%</b>　'+(inc.pow>=2?'已斷電':'帶電中'):'已撲滅')+'</span></div>';
- if(B.ext)h+='<div class="row"><span>外牆室外機</span><span>'+(B.ext.h>0?'<b style="color:var(--red)">燃燒 '+Math.round(B.ext.h*100)+'%</b>（'+tacNm(B,B.ext.f,B.ext.c)+'窗外）':'已撲滅')+'</span></div>';
- if(B.fd&&B.fd.size){const kv=[...B.fd.values()].filter(d=>B.fdK.has(d.f)),bad=kv.filter(d=>d.t==='gone'||d.t==='wedge');
-  h+='<div class="row"><span>'+(B.sc&&B.sc.k==='tunnel'?'逃生通道防火門':'樓梯間防火門')+'</span><span>'+(!kv.length?'未查明':bad.length?'<b style="color:var(--red)">'+[...new Set(bad.map(d=>tacFlr(B,d.f)))].join('、')+' 異常</b>':'已查 '+B.fdK.size+' 層正常')+'</span></div>'}
- if(B.elev)h+='<div class="row"><span>消防專用升降機</span><span>'+(B.elOn?'<b style="color:var(--grn)">消防模式運轉（至 '+tacFlr(B,Math.max(B.bf,tacElevTop(B)))+'）</b>':B.elT>0?'切換中…':'<button data-telev="1"'+(B.st.icp?'':' disabled title="需先開設指揮站"')+'>啟用</button>')+'</span></div>';
- h+=tacSysHTML(B);
- h+=tacSdbHTML(B);
- h+=tacSc4HTML(inc,B);
- h+=tacSc6HTML(inc,B);
- if(B.lift)h+='<div class="row"><span>電梯</span><span>'+(B.leak.on?'<b style="color:var(--red)">未斷電</b>（機房 '+tacNm(B,B.leak.f,B.leak.c)+'）':'已斷電、煞車鎖定')+'</span></div>';
- if(B.bv)h+='<div class="row"><span>'+B.bv.n+'壓力</span><span>'+(B.bv.boom?'<b style="color:var(--red)">已 BLEVE</b>':'<b style="color:'+(B.bv.p>.75?'var(--red)':B.bv.p>.5?'var(--amb)':'var(--grn)')+'">'+Math.round(B.bv.p*100)+'%</b>'+(B.bv.rel?'　安全閥起跳':'')+'　冷卻 '+(B.bv.cool||0).toFixed(1)+' 線')+'</span></div>';
- if(!B.out)h+='<div class="row"><span>屋頂出入口</span><span>'+(B.roof?'<b style="color:var(--amb)">開啟（樓梯間往上排煙）</b>':'關閉')+'</span></div>';
- if(B.fwd)h+='<div class="row"><span>前進指揮所</span><span>'+tacFlr(B,B.fwd.f)+' · '+(tacFwdOK(B)?'就位':'前往中')+' · 備用瓶 '+(B.st.air?'充填區供應':B.fwd.stock)+'</span></div>';
- h+='</div>';
+ // 結構與設施（非火災時隱藏不相關的火場欄位，若全空則不顯示標題）
+ let sh='';
+ if((!B.hoax&&!nf)||B.dmg>0||B.cz){const dm=Math.min(1,B.dmg||0);sh+='<div class="row"><span>結構受損（穩定度'+(inc.pm.stab||'—')+'）</span><span>'+Math.round(dm*100)+'% <span class="tbar"><i style="width:'+Math.round(dm*100)+'%;background:'+(dm>=.8?'var(--red)':dm>=.5?'var(--amb)':'var(--grn)')+'"></i></span></span></div>';
+  if(B.cz)sh+='<div class="row"><span>坍塌樓層</span><b style="color:var(--red)">'+[...B.cz].map(f=>tacFlr(B,f)).join('、')+'</b></div>'}
+ if(B.spk&&!nf)sh+='<div class="row"><span>自動撒水設備</span><span>'+(!B.spk.ok?'<b style="color:var(--red)">未動作（關閉或故障）</b>':Object.keys(B.spk.fl).length?'<b style="color:#7db3e8">動作中：'+Object.keys(B.spk.fl).map(f=>tacFlr(B,+f)).join('、')+'</b>'+(B.sp&&!B.sp.on?'（送水口加壓可增強）':''):'待機')+'</span></div>';
+ if(B.staff)sh+='<div class="row"><span>機構人員</span><span>'+(B.staff.n>0?B.staff.n+' 名進行水平避難':'已撤離')+'</span></div>';
+ if(B.gasL)sh+='<div class="row"><span>瓦斯管線</span><span>'+(B.gasL.t>0?'<b style="color:var(--red)">持續供氣，欣高關閥約 '+tacRS(B.gasL.t)+'</b>':'已關閥')+'</span></div>';
+ if(B.rf)sh+='<div class="row"><span>屋頂光電板</span><span>'+(B.rf.h>0?'<b style="color:var(--red)">燃燒 '+Math.round(B.rf.h*100)+'%</b>　'+(inc.pow>=2?'已斷電':'帶電中'):'已撲滅')+'</span></div>';
+ if(B.ext)sh+='<div class="row"><span>外牆室外機</span><span>'+(B.ext.h>0?'<b style="color:var(--red)">燃燒 '+Math.round(B.ext.h*100)+'%</b>（'+tacNm(B,B.ext.f,B.ext.c)+'窗外）':'已撲滅')+'</span></div>';
+ if(B.fd&&B.fd.size&&!nf){const kv=[...B.fd.values()].filter(d=>B.fdK.has(d.f)),bad=kv.filter(d=>d.t==='gone'||d.t==='wedge');
+  sh+='<div class="row"><span>'+(B.sc&&B.sc.k==='tunnel'?'逃生通道防火門':'樓梯間防火門')+'</span><span>'+(!kv.length?'未查明':bad.length?'<b style="color:var(--red)">'+[...new Set(bad.map(d=>tacFlr(B,d.f)))].join('、')+' 異常</b>':'已查 '+B.fdK.size+' 層正常')+'</span></div>'}
+ if(B.elev&&(!nf||B.elOn||B.elT>0))sh+='<div class="row"><span>消防專用升降機</span><span>'+(B.elOn?'<b style="color:var(--grn)">消防模式運轉（至 '+tacFlr(B,Math.max(B.bf,tacElevTop(B)))+'）</b>':B.elT>0?'切換中…':'<button data-telev="1"'+(B.st.icp?'':' disabled title="需先開設指揮站"')+'>啟用</button>')+'</span></div>';
+ sh+=tacSysHTML(B);
+ sh+=tacSdbHTML(B);
+ sh+=tacSc4HTML(inc,B);
+ if(B.lift)sh+='<div class="row"><span>電梯</span><span>'+(B.leak.on?'<b style="color:var(--red)">未斷電</b>（機房 '+tacNm(B,B.leak.f,B.leak.c)+'）':'已斷電、煞車鎖定')+'</span></div>';
+ if(B.bv)sh+='<div class="row"><span>'+B.bv.n+'壓力</span><span>'+(B.bv.boom?'<b style="color:var(--red)">已 BLEVE</b>':'<b style="color:'+(B.bv.p>.75?'var(--red)':B.bv.p>.5?'var(--amb)':'var(--grn)')+'">'+Math.round(B.bv.p*100)+'%</b>'+(B.bv.rel?'　安全閥起跳':'')+'　冷卻 '+(B.bv.cool||0).toFixed(1)+' 線')+'</span></div>';
+ if(!B.out&&(!nf||B.roof))sh+='<div class="row"><span>屋頂出入口</span><span>'+(B.roof?'<b style="color:var(--amb)">開啟（樓梯間往上排煙）</b>':'關閉')+'</span></div>';
+ if(B.fwd)sh+='<div class="row"><span>前進指揮所</span><span>'+tacFlr(B,B.fwd.f)+' · '+(tacFwdOK(B)?'就位':'前往中')+' · 備用瓶 '+(B.st.air?'充填區供應':B.fwd.stock)+'</span></div>';
+ if(sh)h+='<div class="hd mt">結構與設施</div><div class="twater">'+sh+'</div>';
  // 氣體偵測紀錄（最近 4 筆）
  {const gs=B.cells.filter(x=>x.gm).sort((a,b)=>b.gm.t-a.gm.t).slice(0,4);
   if(gs.length){h+='<div class="hd mt">氣體偵測</div>';for(const x of gs){const r=x.gm;
@@ -85,7 +98,7 @@ function tacSideHTML(inc){
  // 現場民眾
  // 現場民眾：對談紀錄（進場時民眾先描述火場基本狀況），下方為還沒問過的問題
  if(B.civ&&(tacCivOn(B)||B.civ.log)){if(tacCivOn(B))tacCivOpen(inc,B);
-  h+='<div class="hd mt">現場'+tacCivWho(inc)+(tacCivOn(B)?'（'+B.civ.n+' 人，可詢問屋內資訊）':'（已離開）')+'</div><div class="civlog">';
+  h+='<div class="hd mt">現場'+tacCivWho(inc)+(tacCivOn(B)?'（'+B.civ.n+' 人，可詢問'+(B.out?'現場':'屋內')+'資訊）':'（已離開）')+'</div><div class="civlog">';
   for(const l of(B.civ.log||[]).slice().reverse())h+='<div class="'+(l.w==='民'?'cm':'cf')+'"><b>'+(l.w==='民'?tacCivWho(inc):'指揮官')+'</b>'+esc(l.s)+'</div>';
   h+='</div>';
   if(tacCivOn(B)&&TAC_ASK.some(a=>!B.civ.asked[a.k]))h+='<div class="sub">指揮官持續詢問中…</div>'}
@@ -128,16 +141,17 @@ function tacSideHTML(inc){
  // ===== 分頁：無線電（含周邊） =====
  h+='\u0001rd';
  // 周邊：一行
- h+='<div class="hd mt">周邊</div><div class="sub">'+TAC_SIDES.map(x=>{const d=B.sd[x];
-  return TAC_SDN[x]+' '+(d.road?d.nm+(d.big?'':'（大型車禁入）'):d.nm)+(B.exp[x]!==undefined?(B.expL[x]?'<b style="color:var(--red)"> 已延燒</b>':' 受熱 '+Math.round(B.exp[x]*100)+'%'+(B.sq.some(q=>q.task==='cover'&&q.cside===x)?'・防護中':'')):'')}).join('　')+'</div>';
+ h+='<div class="hd mt">周邊</div><div class="sub">'+TAC_SIDES.map(x=>{const d=B.sd[x],showE=B.exp[x]!==undefined&&(!nf||B.exp[x]>0||B.expL[x]);
+  return TAC_SDN[x]+' '+(d.road?d.nm+(d.big?'':'（大型車禁入）'):d.nm)+(showE?(B.expL[x]?'<b style="color:var(--red)"> 已延燒</b>':' 受熱 '+Math.round(B.exp[x]*100)+'%'+(B.sq.some(q=>q.task==='cover'&&q.cside===x)?'・防護中':'')):'')}).join('　')+'</div>';
  h+='<div class="hd mt">無線電</div><div class="tlog">';
  for(const l of inc.log.slice(-30).reverse())h+='<div class="'+(l.w==='台'?'lt':l.w==='民'?'lm':'lf')+'">'+esc(l.s)+'</div>';
  h+='</div>';
  // 組合分頁：上方概況列固定，下方依分頁顯示
  const parts=h.split('\u0001'),tab={};for(const p of parts.slice(1)){const k=p.match(/^(ov|wt|ics|rd)/)[1];tab[k]=p.slice(k.length)}
  const flow=B.sq.filter(q=>q.line&&q.pf>0).length,slots=tacRoleSlots(inc,B),ru=Object.values(B.role).filter(Boolean).length;
- const TABS=[['ov','概況',hs&&hs.length?hs.length:''],['wt','水線',flow+'/'+L],['ics','ICS',Object.keys(B.st).filter(k=>B.st[k]).length+(slots?' · '+ru+'/'+slots:'')],['rd','無線電','']];
- const cur=TAC.tab||'ov';
+ const showWt=!nf||!!B.chem||flow>0;
+ const TABS=[['ov','概況',hs&&hs.length?hs.length:''],...(showWt?[['wt','水線',flow+'/'+L]]:[]),['ics','ICS',Object.keys(B.st).filter(k=>B.st[k]).length+(slots?' · '+ru+'/'+slots:'')],['rd','無線電','']];
+ const cur=TABS.some(t=>t[0]===(TAC.tab||'ov'))?(TAC.tab||'ov'):'ov';
  return parts[0]+'<div class="ttabs">'+TABS.map(t=>'<button data-ttab="'+t[0]+'"'+(cur===t[0]?' class="on"':'')+'>'+t[1]+(t[2]!==''?'<i>'+t[2]+'</i>':'')+'</button>').join('')+'</div><div class="ttabc">'+(tab[cur]||'')+'</div>'}
 // 管制牌看板：依狀態分欄（入室作業、屋外勤務、RIT、換瓶休息、待命、站點後勤）
 function tacCat(q){
@@ -210,7 +224,7 @@ function tacTagHTML(inc,B,q,i){
  return'<div class="mtag ty-'+q.ty+(q.vol?(q.sk==='volp'?' volp':' vol'):'')+(q.u===TAC.sq||TAC.ms.indexOf(q.u)>=0?' sel':'')+(q.down?' dn':'')+(q.task==='idle'&&S.t-(q.seen||0)<15?' new':'')+'" data-tsq="'+q.u+'">'+
   '<div class="mh"><b>'+(i<9?(i+1)+' ':'')+q.cs+'</b><span>'+(q.rtfLock?'<i class="ppe" style="background:#2563eb" title="正由警方護衛執行 RTF 任務，返抵冷區或威脅排除後恢復消防控制">🔒RTF隨警</i>':'')+(B.sop&&!q.pc&&!q.rtfLock?'<i class="ppe sopb" title="依標準作業（SOP）自動行動；你一下令就歸你指揮">SOP</i>':B.sop&&q.pc&&!q.rtfLock?'<button class="unsop" data-tunsop="'+q.u+'" title="解除手動接管，交回 SOP 自動指揮">交回SOP</button>':'')+(q.cafs?'<i class="ppe" style="background:#2a6a5a" title="CAFS：可打泡沫瞄，對油火有效、對一般火效果較好">CAFS</i>':'')+(q.ppe&&q.ppe!=='F'&&!q.sdb?'<i class="ppe">'+TAC_PPE[q.ppe].n+'</i>':'')+(q.cont?'<i class="ppe cont">污染</i>':'')+(q.ma?'<i class="ppe" style="background:#3d5a80">'+maGrp(q.ma).replace(/市消防局|縣消防局/,'')+'</i>':'')+(q.usar?'<i class="ppe" style="background:#6a4a9a">特搜</i>':q.sk&&q.sk!=='reg'||q.rookie?'<i class="ppe" style="background:'+(q.sk==='volp'?'#5a7a3a':'#7a6a3a')+'">'+sk.n+'</i>':'')+(TAC_TYN[q.ty]||'')+' '+q.n+'人</span></div>'+
   '<div class="mb"><div><span class="sub">任務</span> '+task+(q.line?' 💧'+(q.burst>0?'燒破':Math.round(q.pf*100)+'%'):'')+'</div>'+
-  (q.ty!=='robot'&&q.ty!=='boat'?'<div class="mg"><span class="sub">水線</span> '+noz+(gear?'　<span class="sub">裝備</span> '+gear:'')+'</div>':'')+
+  (q.ty!=='robot'&&q.ty!=='boat'?(tacNoFire(B)&&!q.line&&!B.chem?(gear?'<div class="mg"><span class="sub">裝備</span> '+gear+'</div>':''):'<div class="mg"><span class="sub">水線</span> '+noz+(gear?'　<span class="sub">裝備</span> '+gear:'')+'</div>'):'')+
   '<div class="mf"><span class="sub">'+loc+'</span>'+(inT&&acc?'<span class="sub">入室 '+tacRF(inT)+'</span>':'')+air+(q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&q.fat>.4?'<span class="sub" style="color:'+(q.fat>.7?'var(--red)':'var(--amb)')+'">疲勞 '+Math.round(q.fat*100)+'%</span>':'')+'</div></div></div>'}
 // 指令能否下給這一組：回傳不可執行的原因（'' 表示可以）；需點目標的指令只看小組本身，目標相關的限制等點了再判斷
 function tacOrdWhy(B,q,k){
@@ -253,7 +267,7 @@ function tacCmdHTML(inc,B){
 // 指令是否和本案有關（無關的預設隱藏；正在執行的任務一定顯示）
 function tacCmdRel(B,k){
  if(B.sq.some(q=>q.task===k))return true;
- const sc=B.sc&&B.sc.k,has=f=>B.cells.some(f),bld=!B.out;
+ const sc=B.sc&&B.sc.k,has=f=>B.cells.some(f),bld=!B.out,nf=tacNoFire(B);
  switch(k){
   case'cush':case'rope':return sc==='ledge';
   case'bsrch':case'throw':case'trv':return!!B.water;
@@ -263,21 +277,28 @@ function tacCmdRel(B,k){
   case'extr':return has(x=>x.pin>0);
   case'care':return has(x=>x.pin>0&&x.vic>0);
   case'locate':case'shore':return has(x=>x.rub);
-  case'roofres':return bld&&B.F>1;
-  case'dcool':case'veis':case'dctrl':case'trans':case'cover':case'vent':case'hydro':case'ppv':case'npv':case'vvent':case'roof':return bld||has(x=>B.L.N[x.c].walled&&x.h>.05);
-  case'extg':return sc==='elec'||sc==='air'||sc==='car'||bld;
-  case'ladder':case'master':return B.sq.some(q=>q.ty==='ladder');
-  case'stand':return!!B.sp;
-  case'gas':return bld||!!B.chem||sc==='pit';
-  case'search2':return bld||has(x=>x.ty==='room'&&x.walled);
-  case'confine':return bld||!!B.wild||B.cells.some(x=>x.h>.05);
-  case'overhaul':return B.peak>0||B.cells.some(x=>x.h>.05||x.emb);
-  case'attack':case'sky':return!(B.T||{}).nofire||B.peak>0||!!B.chem||has(x=>x.h>.05||x.fuel);
+  case'roofres':return bld&&B.F>1&&(!nf||B.roofV>0);
+  case'dcool':case'veis':case'trans':case'cover':case'hydro':case'vvent':case'roof':return!nf&&(bld||has(x=>B.L.N[x.c].walled&&x.h>.05));
+  case'dctrl':return(!nf&&bld)||sc==='gas'||has(x=>B.L.N[x.c].walled&&x.h>.05);
+  case'vent':case'ppv':case'npv':return(!nf&&bld)||!!B.chem||sc==='gas'||sc==='co'||has(x=>B.L.N[x.c].walled&&x.h>.05);
+  case'extg':return sc==='elec'||sc==='air'||sc==='car'||(!nf&&bld);
+  case'ladder':return B.sq.some(q=>q.ty==='ladder');
+  case'master':return!nf&&B.sq.some(q=>q.ty==='ladder');
+  case'stand':return!nf&&!!B.sp;
+  case'relay':case'hyd':return!nf||!!B.chem;
+  case'rit':return tacNeedSCBA(B)||has(x=>x.rub);
+  case'gas':return(!nf&&bld)||!!B.chem||sc==='pit'||sc==='gas'||sc==='co'||sc==='lab'||sc==='pool';
+  case'search2':return(!nf&&bld)||has(x=>x.ty==='room'&&x.walled);
+  case'confine':return(!nf&&bld)||!!B.wild||has(x=>x.h>.05);
+  case'overhaul':return B.peak>0||has(x=>x.h>.05||x.emb);
+  case'attack':case'sky':return!nf||B.peak>0||!!(B.chem&&B.chem.fuel)||has(x=>x.h>.05||x.fuel);
   case'force':return bld||has(x=>B.L.N[x.c].walled);
+  case'exit':return bld||B.sq.some(q=>tacIn(q));
   default:return true}}
 function tacGlobHTML(inc,B){let h='';
- h+='<div class="tgrp tglob"><span class="tgl" title="小組自行開門（上鎖或關著的門、入口）時的方式：破壞進入快，但門的開關不受控制，悶燒缺氧的空間容易爆燃；門控進入在門口反覆開關門、短促射水冷卻後才進去，較慢，但不容易爆燃">ROE</span>'+
-  ['force','dctrl'].map(r=>'<button data-troe="'+r+'"'+((B.roe||'force')===r?' class="on"':'')+'>'+(r==='force'?'🪓 破壞':'🚪 門控')+'</button>').join('')+
+ const showRoe=!B.out&&(!tacNoFire(B)||(B.sc&&B.sc.k==='gas'));
+ h+='<div class="tgrp tglob">'+(showRoe?'<span class="tgl" title="小組自行開門（上鎖或關著的門、入口）時的方式：破壞進入快，但門的開關不受控制，悶燒缺氧的空間容易爆燃；門控進入在門口反覆開關門、短促射水冷卻後才進去，較慢，但不容易爆燃">ROE</span>'+
+  ['force','dctrl'].map(r=>'<button data-troe="'+r+'"'+((B.roe||'force')===r?' class="on"':'')+'>'+(r==='force'?'🪓 破壞':'🚪 門控')+'</button>').join(''):'')+
   '<button data-tsop="1"'+(tacSopOn(inc,B)?' class="on"':'')+' title="到場標準作業（點一下切換：全部 → 安全後勤 → 關）。全部：沒被你下過令的小組自動攻擊、佔水、搜索、編 RIT，你一下令該組就歸你指揮，待命 30 秒後交回 SOP；安全後勤：SOP 只管佔水、救護、RIT，攻擊與搜索都由你下令">🤖 SOP '+(B.sop===1?'全部':B.sop===2?'安全後勤':'關')+'</button>'+
   '<button data-tord="evac" class="evac" title="所有入室小組立即撤出建物，人員清點">⚠ 全員撤出</button></div>';
  return h}

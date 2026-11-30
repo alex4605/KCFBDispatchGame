@@ -327,14 +327,16 @@ function tacIcsNode(inc,B,nd,cls){
  return'<button class="icsr '+stc+(cls?' '+cls:'')+'" '+attr+dis+' title="'+esc(tip)+'"><span class="ic">'+(nd.ic||'')+'</span><b>'+nd.n+(nd.sub?'<small>'+nd.sub+'</small>':'')+'</b><i>'+esc(st)+'</i></button>'}
 const tacIcsOn=(B,nd)=>nd.s?!!B.st[nd.s]:!!B.role[nd.r];
 function tacIcsHTML(inc,B){
- const slots=tacRoleSlots(inc,B),used=tacStaffUsed(B),T=ICS_TREE;
- const all=[T.top,...T.staff,...T.secs.flatMap(s=>s.items.filter(n=>!n.chem||B.chem))],onN=all.filter(n=>tacIcsOn(B,n)).length;
+ const slots=tacRoleSlots(inc,B),used=tacStaffUsed(B),T=ICS_TREE,nf=tacNoFire(B),needAir=tacNeedSCBA(B);
+ const show=n=>(!n.chem||B.chem)&&(!nf||tacIcsOn(B,n)||(n.r!=='water'&&n.s!=='fwd'&&(n.s!=='air'||needAir)));
+ const all=[T.top,...T.staff,...T.secs.flatMap(s=>s.items.filter(show))],onN=all.filter(n=>tacIcsOn(B,n)).length;
  let h='<div class="hd mt">ICS 編組 <span class="sub">已開設 '+onN+' / '+all.length+'　·　幕僚 '+used+' / '+slots+'</span></div>';
  h+='<div class="icsleg"><span class="on">運作中</span><span class="av">可開設／指派</span><span class="no">條件不足</span><span class="sub">點一列開設／撤除</span></div><div class="ics2">';
  h+=tacIcsNode(inc,B,T.top,'top');
  h+='<div class="icsg"><div class="icsgh">🧭 指揮幕僚<span>'+T.staff.filter(n=>tacIcsOn(B,n)).length+' / '+T.staff.length+'</span></div>'+T.staff.map(n=>tacIcsNode(inc,B,n)).join('')+'</div>';
- for(const s of T.secs){const it=s.items.filter(n=>!n.chem||B.chem);
-  h+='<div class="icsg"><div class="icsgh">'+s.ic+' '+s.n+'<span>'+it.filter(n=>tacIcsOn(B,n)).length+' / '+it.length+'</span></div>'+it.map(n=>tacIcsNode(inc,B,n)).join('')+'</div>'}
+ for(const s of T.secs){const it=s.items.filter(show);
+  const ic=s.n==='作業組'?(B.water?'🌊':B.rtf?'🛡️':(B.chem&&nf)?'☣️':nf?'⚙️':s.ic):s.ic;
+  h+='<div class="icsg"><div class="icsgh">'+ic+' '+s.n+'<span>'+it.filter(n=>tacIcsOn(B,n)).length+' / '+it.length+'</span></div>'+it.map(n=>tacIcsNode(inc,B,n)).join('')+'</div>'}
  h+='</div>';
  if(!slots)h+='<div class="sub">開設指揮站後，指揮車提供 2 名幕僚、行動指揮車（MCV）提供 4 名幕僚，可指派安全官與各組長。</div>';
  return h}

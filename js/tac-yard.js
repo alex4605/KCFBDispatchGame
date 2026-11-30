@@ -160,8 +160,8 @@ function tacYardTop(g,G,B,T){
   g.fillStyle=gr;g.fillRect(r[0],r[1],r[2],r[3]);g.fillStyle='#ffb08a';g.font='600 11px '+FONT;g.textAlign='center';g.textBaseline='middle';
   const lb='外圍山火自'+TAC_SDN[s]+'側逼近 '+Math.round(a*100)+'%';
   if(hz)g.fillText(lb,r[0]+r[2]/2,r[1]+r[3]/2);else{g.save();g.translate(r[0]+r[2]/2,r[1]+r[3]/2);g.rotate(s==='w'?-Math.PI/2:Math.PI/2);g.fillText(lb,0,0);g.restore()}}
- // 風向標
- if(B.wind){const cx=G.bx+G.bw-28,cy=G.by-34,W=B.wind;g.save();g.translate(cx,cy);
+ // 風向標（火災或化災顯示）
+ if(B.wind&&(!tacNoFire(B)||B.chem)){const cx=G.bx+G.bw-28,cy=G.by-34,W=B.wind;g.save();g.translate(cx,cy);
   g.fillStyle='rgba(12,12,11,.8)';g.beginPath();g.arc(0,0,18,0,TAU);g.fill();
   g.strokeStyle='#7db3e8';g.lineWidth=2.5;g.beginPath();g.moveTo(-W.d[0]*12,-W.d[1]*12);g.lineTo(W.d[0]*12,W.d[1]*12);g.stroke();
   g.fillStyle='#7db3e8';g.beginPath();const a=Math.atan2(W.d[1],W.d[0]);g.moveTo(W.d[0]*14,W.d[1]*14);g.lineTo(W.d[0]*14-Math.cos(a-.5)*8,W.d[1]*14-Math.sin(a-.5)*8);g.lineTo(W.d[0]*14-Math.cos(a+.5)*8,W.d[1]*14-Math.sin(a+.5)*8);g.closePath();g.fill();

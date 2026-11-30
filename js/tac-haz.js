@@ -16,6 +16,7 @@ function tacPPE(inc,B,q,lv,quiet){
  if(q.ty==='ladder'||q.ty==='robot')return say('此組不需換裝');
  if(tacIn(q))return say('人員在室內，需先撤出才能換裝');
  if(q.down)return say('該組已倒地');
+ if(q.cont)return say('人員受化學污染，須先至除污站除污再換裝');
  if(q.task==='station')return say('駐守站點中，請先撤除站點');
  if((q.ppe||'F')===lv&&q.task!=='dress')return say('已是'+TAC_PPE[lv].n);
  if(q.n0)q.n=q.n0;
@@ -58,14 +59,15 @@ function tacHazStep(inc,B,q,dt){
  if(q.task==='dress'){q.wk+=dt;if(q.wk>=tacDressT(q,q.ppeT)){q.wk=0;q.ppe=q.ppeT;q.task='idle';
   if(q.ppe==='F'&&q.n0){q.n=q.n0;q.n0=0}
   radio(inc,q.cs,'換裝完成（'+TAC_PPE[q.ppe].n+'）。')}return true}
- if(q.task==='decon'){if(!B.st.decon){q.task='idle';return true}tacDeconStep(inc,B,q,dt);return true}
+ if(q.task==='decon'){if(!B.st.decon){q.task='idle';q.dcNeed=0;q.dqw=0;if(B.dq===q.u)B.dq=null;return true}tacDeconStep(inc,B,q,dt);return true}
  if(q.task==='zone'){q.wk+=dt;if(q.wk>=(q.ty==='hazmat'||q.epa?3:6)){q.wk=0;q.task='idle';tacZoneSet(inc,B,q)}return true}
  // 野火：露天作業不背空氣呼吸器，但濃煙中會受傷
  if(B.wild&&tacIn(q)){q.air=1;const x=tacCel(B,q.f,q.c);if(x.s>.55){q.hp-=dt*.008;if(!q.smW){q.smW=1;radio(inc,q.cs,'濃煙中作業，沒有空氣呼吸器，人員嗆傷，往上風處移動！')}}else q.smW=0}
  const lv=q.ppe||'F',P=TAC_PPE[lv];
  if(!tacIn(q)){
-  // 受污染的小組：除污站開設後自動前往除污
-  if(q.cont&&B.st.decon&&(q.task==='idle'||q.task==='rit')){q.task='decon';q.wk=0;radio(inc,q.cs,'前往除污站除污。')}
+  // 受污染的小組：除污站開設後自動前往除污（立即 return true 避免被低壓/體力自動返場覆蓋）
+  if(q.cont&&B.st.decon&&!q.down&&q.ty!=='robot'&&(q.task==='idle'||q.task==='rit'||q.task==='hold')){
+   q.task='decon';q.wk=0;q.side=tacDcn(B).side;radio(inc,q.cs,'前往'+TAC_SDN[q.side]+'側除污站除污。');return true}
   return false}
  if(q.down||q.ty==='robot')return false;
  const x=tacCel(B,q.f,q.c),hz=x.hz||0;

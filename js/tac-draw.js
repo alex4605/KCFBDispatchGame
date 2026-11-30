@@ -259,6 +259,12 @@ function tacSqPos(B,G,q,i){
  const vf=TAC.vf;
  const at=(f,c)=>{
   if(f<0){if(q.ty==='ladder')return null;
+   if(B.st.decon&&q.task==='decon'){const dg=tacDeconGeom(G,B);
+    if(B.dq===q.u||(!B.dq&&!q.dqw))return[dg.inX,dg.inY];
+    const ws=B.sq.filter(y=>y.task==='decon'&&y.u!==B.dq);
+    const qi=Math.max(0,ws.indexOf(q));
+    return[dg.entX+dg.qDirX*(12+qi*18),dg.entY+dg.qDirY*(12+qi*18)]}
+   if(B.st.decon&&q.task==='station'&&q.stn==='decon'){const dg=tacDeconGeom(G,B);return[dg.opX,dg.opY]}
    if(q.task==='trans'&&q.side===q.ws&&q.lf===vf&&q.lc!==undefined){const w=tacWinPt(G,q.lc,q.ws),dv=TAC_SDV[q.ws];
     return[w[0]+dv[0]*26+(dv[1]?(i-1)*16:0),w[1]+dv[1]*26+(dv[0]?(i-1)*16:0)]}
    // 屋外待命：站在自己的車旁（面向建物）；車在畫面外就站在該側道路末端
@@ -348,7 +354,7 @@ const tacPfCol=(pf,a)=>(pf>=.7?'rgba(125,179,232,':pf>=.4?'rgba(233,161,59,':'rg
 function drawTac(){
  const inc=S.inc.find(i=>i.id===TAC.id);
  if(!inc||!inc.tac){const b=TAC.B;
-  tacClose(b&&b.done?(b.burnt>b.R*b.F*.5?'建物燒毀':'戰術指揮完成')+'：救出 '+b.resc+' 名'+(b.burnt?'、燒毀 '+b.burnt+' 室':'')+(b.lost?'、罹難 '+b.lost+' 名':'')+(b.lodd?'、殉職 '+b.lodd+' 組':''):'戰術指揮失敗：案件逾時，火勢未能控制');return}
+  tacClose(b&&b.done?(b.burnt>b.R*b.F*.5?'建物燒毀':'戰術指揮完成')+'：救出 '+b.resc+' 名'+(b.burnt?'、燒毀 '+b.burnt+' 室':'')+(b.lost?'、罹難 '+b.lost+' 名':'')+(b.lodd?'、殉職 '+b.lodd+' 組':''):tacNoFire(b)?'戰術指揮失敗：案件逾時，未能完成現場處置':'戰術指揮失敗：案件逾時，火勢未能控制');return}
  const B=inc.tac,g=tctx,G=tacGeo(B),T=S.t,L=B.L,t=G.t;
  if(TAC.vf===undefined||TAC.vf>B.F)TAC.vf=Math.min(B.F-1,B.of);
  if(B.out)TAC.vf=0;
@@ -370,7 +376,8 @@ function drawTac(){
     for(let k=-b[3];k<b[2];k+=10){g.moveTo(b[0]+k,b[1]+b[3]);g.lineTo(b[0]+k+b[3],b[1])}g.save();g.rect(b[0],b[1],b[2],b[3]);g.clip();g.stroke();g.restore()}}}
  for(const s of TAC_SIDES){const b=G.band[s],d=B.sd[s];
   g.font='11px '+FONT;g.fillStyle=d.road?(d.big?'#9d9a92':'#e9a13b'):'#6b6960';g.textBaseline='middle';
-  const lb=TAC_SDN[s]+'側 '+d.nm+(d.road&&!d.big?'（大型車禁入）':'')+(B.exp[s]!==undefined?(B.expL[s]?' 已延燒！':' 受熱 '+Math.round(B.exp[s]*100)+'%'):'');
+  const showExp=B.exp[s]!==undefined&&(!tacNoFire(B)||B.exp[s]>0||B.expL[s]);
+  const lb=TAC_SDN[s]+'側 '+d.nm+(d.road&&!d.big?'（大型車禁入）':'')+(showExp?(B.expL[s]?' 已延燒！':' 受熱 '+Math.round(B.exp[s]*100)+'%'):'');
   if(B.exp[s]>.5)g.fillStyle='#ff8a6a';
   if(s==='n'||s==='s'){g.textAlign='left';g.fillText(lb,b[0]+6,b[1]+b[3]/2)}
   else{g.save();g.translate(b[0]+b[2]/2,b[1]+b[3]-8);g.rotate(-Math.PI/2);g.textAlign='left';g.fillText(lb,0,0);g.restore()}}
@@ -389,8 +396,8 @@ function drawTac(){
   g.fillStyle='rgba(10,10,9,.8)';const lb='畫面外 '+n+' 輛 '+(s==='n'||s==='s'?'→':'↓');g.font='600 10px '+FONT;const tw=g.measureText(lb).width+10;
   scRR(g,e[0]-tw/2,e[1]-8,tw,16,4);g.fill();g.fillStyle='#e9a13b';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,e[0],e[1])}
  for(const o of PL.off)TP[o.u.id]=PL.edge[o.s];
- // 消防栓與供水管
- if(B.hyd){const b=G.band[B.hyd.side],s=B.hyd.side;
+ // 消防栓與供水管（非火災且非化災不顯示）
+ if(B.hyd&&(!tacNoFire(B)||(B.chem&&!B.chem.nochem))){const b=G.band[B.hyd.side],s=B.hyd.side;
   const hp=s==='n'||s==='s'?[Math.min(b[0]+b[2]-20,G.bx+G.bw+40),b[1]+b[3]/2]:[b[0]+b[2]/2,Math.min(b[1]+b[3]-20,G.by+G.bh+40)];
   const sup=B.sq.find(q=>q.ty==='pump'&&q.tside===s&&!q.tmv);
   if(sup&&TP[sup.u]){g.strokeStyle='rgba(125,179,232,.85)';g.lineWidth=4;g.beginPath();g.moveTo(hp[0],hp[1]);g.lineTo(TP[sup.u][0],TP[sup.u][1]);g.stroke()}
@@ -431,7 +438,7 @@ function drawTac(){
    .sort((a,b)=>b.cap-a.cap||a.o-b.o).forEach(({cr})=>{const cl=Math.max(1,Math.floor(cr[2]/56)),rw=Math.max(1,Math.floor(cr[3]/44));
     for(let j=0;j<rw;j++)for(let i=0;i<cl;i++)slots.push([cr[0]+cr[2]*(i+.5)/cl,cr[1]+cr[3]*(j+.5)/rw-8])});
   let i=0;
-  for(const d of TAC_STN){const o=B.st[d.k];if(!o)continue;
+  for(const d of TAC_STN){const o=B.st[d.k];if(!o||d.k==='decon'||d.k==='mdecon')continue;
    const sp=slots[i++%slots.length],x=sp[0],y=sp[1];
    g.fillStyle=d.k==='icp'?'#e9a13b':d.k==='triage'||d.k==='treat'?'#5dcaa5':d.k==='air'?'#7db3e8':d.k==='rehab'?'#afa9ec':'#9d9a92';
    g.beginPath();g.moveTo(x-12,y+8);g.lineTo(x,y-9);g.lineTo(x+12,y+8);g.closePath();g.fill();
@@ -463,10 +470,10 @@ function drawTac(){
    g.fillStyle='rgba(236,234,227,.55)';g.font='600 11px '+FONT;g.textAlign='center';g.textBaseline='middle';
    g.fillText('▲ '+(vf<B.F-1?tacFlr(B,vf+1):(B.roof?'屋頂 開':'屋頂')),r[0]+r[2]/2,r[1]+14);
    g.fillText(vf===B.bf?'▼ 出口'+(B.bf?'／B1':''):vf>0?'▼ '+tacFlr(B,vf-1):'',r[0]+r[2]/2,r[1]+r[3]-14);
-   if(B.sp){g.fillStyle=B.sp.on?'#7db3e8':'#6b6960';g.font='10px '+FONT;g.fillText(B.sp.on?'出水口 ●':'出水口',r[0]+r[2]/2,r[1]+r[3]*.32)}
+   if(B.sp&&!tacNoFire(B)){g.fillStyle=B.sp.on?'#7db3e8':'#6b6960';g.font='10px '+FONT;g.fillText(B.sp.on?'出水口 ●':'出水口',r[0]+r[2]/2,r[1]+r[3]*.32)}
    // 多座樓梯：編號與攻擊梯／避難梯
    const sts=L.N.filter(m=>m.ty==='stair');
-   if(sts.length>1){const no=sts.indexOf(n)+1,ev=B.evS!==undefined?n.c===B.evS:!!(B.atkS&&B.atkS.size&&!B.atkS.has(n.c)),atk=!ev&&(B.evS!==undefined||(B.atkS&&B.atkS.has(n.c)));
+   if(sts.length>1){const no=sts.indexOf(n)+1,nf2=tacNoFire(B),ev=!nf2&&(B.evS!==undefined?n.c===B.evS:!!(B.atkS&&B.atkS.size&&!B.atkS.has(n.c))),atk=!nf2&&!ev&&(B.evS!==undefined||(B.atkS&&B.atkS.has(n.c)));
     g.font='600 10px '+FONT;g.fillStyle=atk?'#e9a13b':ev?'#5dcaa5':'rgba(236,234,227,.45)';g.fillText(no+'號梯'+(atk?'・攻擊':ev?'・避難':''),r[0]+r[2]/2,r[1]+r[3]*.68)}}
   if(x.h>.02){g.fillStyle='rgba(255,'+(110-x.h*60|0)+',30,'+(x.h*.45).toFixed(3)+')';g.fillRect(r[0],r[1],r[2],r[3])}
   if(x.h>.15){const nF=Math.ceil(x.h*6);
@@ -532,8 +539,8 @@ function drawTac(){
    g.stroke()}
   if(vf<B.F&&tacShut(B,vf,a.c,bc)){g.fillStyle='#b5853f';if(s[2]>s[3])g.fillRect(s[0],s[1]+1.5,s[2],3);else g.fillRect(s[0]+1.5,s[1],3,s[3])}
   else if(vf<B.F&&tacLeakC(B,vf,a.c,bc)){g.fillStyle='#8a7860';const nn=4;for(let k=0;k<nn;k++){if(s[2]>s[3])g.fillRect(s[0]+s[2]*k/nn,s[1]+1.5,s[2]/nn-1.5,3);else g.fillRect(s[0]+1.5,s[1]+s[3]*k/nn,3,s[3]/nn-1.5)}}}
- // 化學品危害區、場區遮雨棚與風向
- tacHazDraw(g,G,B,vf);tacZoneDraw(g,G,B,vf);if(B.out)tacYardTop(g,G,B,T);tacSysDraw(g,G,B,vf);tacDPulseDraw(g,G,B,vf,T);tacVeisDraw(g,G,B,vf);tacSc4LedgeDraw(g,G,B,vf,T);tacSc6Overlay(g,G,B,vf,T);tacSmokeArrows(g,G,B,vf,T);tacOutSmokeDraw(g,G,B,T);tacTgtDraw(g,G,B,vf,T,B.sq.filter(q=>TAC.ms.indexOf(q.u)>=0||q.u===TAC.sq));
+ // 化學品危害區、除污站、場區遮雨棚與風向
+ tacHazDraw(g,G,B,vf);tacZoneDraw(g,G,B,vf);tacDeconDraw(g,G,B,vf,T);if(B.out)tacYardTop(g,G,B,T);tacSysDraw(g,G,B,vf);tacDPulseDraw(g,G,B,vf,T);tacVeisDraw(g,G,B,vf);tacSc4LedgeDraw(g,G,B,vf,T);tacSc6Overlay(g,G,B,vf,T);tacSmokeArrows(g,G,B,vf,T);tacOutSmokeDraw(g,G,B,T);tacTgtDraw(g,G,B,vf,T,B.sq.filter(q=>TAC.ms.indexOf(q.u)>=0||q.u===TAC.sq));
  // 撒水頭動作的空間：藍色水滴
  if(B.spk&&B.spk.ok&&vf<B.F)for(const n of L.N){const x=tacCel(B,vf,n.c);if(!x.spkOn)continue;const r=G.r(n.c);
   for(let k=0;k<5;k++){const ph=(T*1.5+k/5)%1;g.fillStyle='rgba(125,179,232,'+(.7*(1-ph)).toFixed(2)+')';g.beginPath();g.arc(r[0]+r[2]*(.15+.7*((k*37+n.c*11)%17/17)),r[1]+r[3]*(.15+ph*.7),2.2,0,TAU);g.fill()}}
@@ -550,8 +557,8 @@ function drawTac(){
   const fx=w[0]+dv[0]*14,fy=w[1]+dv[1]*14,fr=t*(up?.12:.2)*B.ext.h*(.85+.2*Math.sin(T*9));
   tacFlameGlow(g,fx,fy,fr*1.8,up?.55:1);
   g.fillStyle='#ff8a6a';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(up?'下層外牆火往上竄':'室外機火 '+Math.round(B.ext.h*100)+'%',fx+dv[0]*30+(dv[0]?0:0),fy+dv[1]*22+(dv[1]?0:-18))}
- // 防火門（樓梯間）：已知樓層才顯示狀態
- if(vf<B.F&&B.fd){g.font='600 9px '+FONT;g.textAlign='center';g.textBaseline='middle';
+ // 防火門（樓梯間）：已知樓層才顯示狀態（非火災場景隱藏）
+ if(vf<B.F&&B.fd&&!tacNoFire(B)){g.font='600 9px '+FONT;g.textAlign='center';g.textBaseline='middle';
   for(const[key,d]of B.fd){if(d.f!==vf)continue;
    const co=G.ctr(d.o),[m0,m1]=tacDoorMid(G,d.s,d.o);
    // 標籤往走廊那側偏一點，避免蓋住樓梯間的文字
@@ -573,7 +580,12 @@ function drawTac(){
    if(x.rep&&x.srch<1){g.fillStyle='rgba(233,161,59,.9)';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('民眾指稱有人',r[0]+r[2]/2,r[1]+r[3]-6)}
    if(B.gasK&&!B.gasX&&vf===B.gasF&&x.c===B.gas){const cx2=r[0]+r[2]-16,cy2=r[1]+r[3]-18;g.fillStyle='#e9a13b';g.beginPath();g.moveTo(cx2,cy2-8);g.lineTo(cx2+8,cy2+6);g.lineTo(cx2-8,cy2+6);g.closePath();g.fill();
     g.fillStyle='#111';g.font='700 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('!',cx2,cy2+1);g.fillStyle='#e9a13b';g.font='10px '+FONT;g.textBaseline='top';g.fillText('瓦斯桶',cx2,cy2+8)}
-   if(B.ocKnown&&vf===B.of&&x.c===B.oc){g.fillStyle='rgba(255,120,80,.95)';g.font='600 10px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText('🔥起火點',r[0]+4,r[1]+18)}
+   if(B.ocKnown&&vf===B.of&&x.c===B.oc){
+    if(!tacNoFire(B)&&(B.peak>0||B.cells.some(y=>y.h>.02)||(B.ext&&B.ext.h>0)||(B.rf&&B.rf.h>0))){
+     g.fillStyle='rgba(255,120,80,.95)';g.font='600 10px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText('🔥起火點',r[0]+4,r[1]+18)}
+    else if(tacNoFire(B)&&!B.water&&!B.rtf&&!B.out&&!(B.leak&&B.leak.on&&B.leak.f===vf&&B.leak.c===x.c)){
+     const sck=B.sc&&B.sc.k,lb=sck==='pit'?'⬇人孔入口':sck==='lift'?'🛗受困電梯':'📍通報位置';
+     g.fillStyle='rgba(125,179,232,.95)';g.font='600 10px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText(lb,r[0]+4,r[1]+18)}}
    if(B.dcN&&B.dcN.has(key)){g.fillStyle='#e9a13b';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('門控',r[0]+r[2]/2,r[1]+r[3]-4)}
    // 餘燼：閃爍的紅點（熱顯像可見）
    if(x.emb&&x.h<.05){for(let k=0;k<4;k++){const a=(x.c*7+k*13)%17/17,b2=(x.c*5+k*11)%13/13,pu=.5+.5*Math.sin(T*6+k*2);
@@ -610,7 +622,7 @@ function drawTac(){
   g.fillStyle=vf===B.bf?'#e9a13b':'rgba(233,161,59,.35)';
   if(hz)g.fillRect(d[0]-t*.16,d[1]-3,t*.32,6);else g.fillRect(d[0]-3,d[1]-t*.16,6,t*.32);
   if(vf===B.bf){g.font='10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('入口',d[0]+TAC_SDV[e.side][0]*14,d[1]+TAC_SDV[e.side][1]*12)}}
- if(B.sp){const d=tacDoor(G,B.sp.side),dv=TAC_SDV[B.sp.side],hz=B.sp.side==='n'||B.sp.side==='s';
+ if(B.sp&&!tacNoFire(B)){const d=tacDoor(G,B.sp.side),dv=TAC_SDV[B.sp.side],hz=B.sp.side==='n'||B.sp.side==='s';
   const p=[d[0]+(hz?t*.45:0)+dv[0]*6,d[1]+(hz?0:t*.45)+dv[1]*6];
   const su=B.sq.find(q=>q.u===B.sp.u);
   if(B.sp.on&&su&&TP[su.u]){g.strokeStyle='rgba(125,179,232,.9)';g.lineWidth=3.5;g.beginPath();g.moveTo(TP[su.u][0],TP[su.u][1]);g.lineTo(p[0],p[1]);g.stroke()}
@@ -710,7 +722,7 @@ function drawTac(){
   const key=q.f<0?'out'+q.side:q.f+','+q.c,k=slot[key]=(slot[key]||0)+1;
   const p0=tacSqPos(B,G,q,k-1);if(!p0){delete TAC.vis[q.u];continue}
   let v=TAC.vis[q.u];
-  if(!v||v.vf!==TAC.vf||Math.hypot(p0[0]-v.x,p0[1]-v.y)>t*3)v=TAC.vis[q.u]={x:p0[0],y:p0[1],a:-Math.PI/2,sp:0,vf:TAC.vf};
+  if(!v||v.vf!==TAC.vf||Math.hypot(p0[0]-v.x,p0[1]-v.y)>t*(q.task==='decon'?10:3))v=TAC.vis[q.u]={x:p0[0],y:p0[1],a:-Math.PI/2,sp:0,vf:TAC.vf};
   const kk=1-Math.exp(-fdt*(TAC.spd>=1?14:9)),nx=v.x+(p0[0]-v.x)*kk,ny=v.y+(p0[1]-v.y)*kk,sp=fdt>0?Math.hypot(nx-v.x,ny-v.y)/fdt:0;
   if(sp>6){const ta=Math.atan2(ny-v.y,nx-v.x);let da=ta-v.a;while(da>Math.PI)da-=TAU;while(da<-Math.PI)da+=TAU;v.a+=da*Math.min(1,fdt*10)}
   v.x=nx;v.y=ny;v.sp=v.sp+(sp-v.sp)*Math.min(1,fdt*8);
@@ -757,13 +769,15 @@ function drawTac(){
     g.beginPath();g.arc(p[0]+Math.cos(a+sp)*(fr*2+ph*rch),p[1]+Math.sin(a+sp)*(fr*2+ph*rch),fr*(.3+ph*.7),0,TAU);g.fill()}}
   if(q.carry){g.fillStyle='rgba(236,234,227,.95)';g.save();g.translate(p[0],p[1]);g.rotate(a);g.fillRect(-fr*3,-fr*.6,fr*2.4,fr*1.2);
    g.fillStyle='#7a4a9a';g.fillRect(-fr*2.8,-fr*.4,fr*1.6,fr*.8);g.restore()}
+  if(q.task==='decon'&&!q.dqw&&q.dcNeed>0){g.fillStyle='rgba(0,0,0,.65)';g.fillRect(p[0]-15,p[1]+fr*2.2,30,4);g.fillStyle=tacDcn(B).mode==='dry'?'#fbbf24':'#38bdf8';g.fillRect(p[0]-15,p[1]+fr*2.2,30*Math.min(1,q.wk/q.dcNeed),4)}
   g.font='10px '+FONT;g.textAlign='left';g.textBaseline='bottom';
-  const lt=(q.down?'MAYDAY ':'')+(q.rtfLock?'RTF🔒 ':'')+(q.task==='rit'||q.task==='ritgo'?'RIT ':'')+q.cs+(q.line&&q.f>=0?' '+Math.round(q.pf*100)+'%':''),lw=g.measureText(lt).width;
+  const dcTag=q.task==='decon'?(q.dqw?'⏳排隊除污 ':'🚿除污中 '):'';
+  const lt=(q.down?'MAYDAY ':'')+(q.rtfLock?'RTF🔒 ':'')+dcTag+(q.task==='rit'||q.task==='ritgo'?'RIT ':'')+q.cs+(q.line&&q.f>=0?' '+Math.round(q.pf*100)+'%':''),lw=g.measureText(lt).width;
   let lx=p[0]-fr*2,ly=p[1]-fr*3,shown=true;
   const hitL=y=>LBL.some(r=>lx<r[0]+r[2]&&lx+lw>r[0]&&y-11<r[1]+r[3]&&y>r[1]);
-  if(hitL(ly)&&!sel&&!q.down){if(!hitL(ly-11))ly-=11;else if(!hitL(ly+fr*6+11))ly+=fr*6+11;else shown=q.f>=0}   // 屋外擠在一起時往上下讓位，仍重疊就不寫名字（選取或倒地一定顯示）
+  if(hitL(ly)&&!sel&&!q.down&&q.task!=='decon'){if(!hitL(ly-11))ly-=11;else if(!hitL(ly+fr*6+11))ly+=fr*6+11;else shown=q.f>=0}   // 屋外擠在一起時往上下讓位，仍重疊就不寫名字（選取、倒地或除污中一定顯示）
   if(shown){LBL.push([lx,ly-11,lw,11]);
-  g.fillStyle=q.down?'#ff5a4a':q.rtfLock?'#93c5fd':sel?'#e9a13b':'rgba(236,234,227,.9)';
+  g.fillStyle=q.down?'#ff5a4a':q.rtfLock?'#93c5fd':q.task==='decon'?'#7dd3fc':sel?'#e9a13b':'rgba(236,234,227,.9)';
   g.fillText(lt,lx,ly);
   if(q.ty!=='robot'&&q.ty!=='boat'&&tacAcc(B)){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(lx,ly+1,26,3);
    g.fillStyle=tacIn(q)&&!q.mk&&!B.wild?'#7a7870':q.air<.25?'#e2564f':q.air<.5?'#e9a13b':'#5dcaa5';g.fillRect(lx,ly+1,26*q.air,3)}}
@@ -802,7 +816,7 @@ function drawTac(){
   if(f===B.bf&&B.bf){g.strokeStyle='#5dcaa5';g.lineWidth=1;g.beginPath();g.moveTo(G.sx-2,y+h+1.5);g.lineTo(G.sx+G.sw+2,y+h+1.5);g.stroke()}
   const ns=B.sq.filter(q=>q.f===f).length,dn=B.sq.some(q=>q.f===f&&q.down);
   const big=h>=30,ty=big?y+11:y+h/2;
-  g.fillStyle=f===B.of&&!B.hoax?'#ff8a6a':'#eceae3';g.font='600 11px '+FONT;g.textAlign='left';g.textBaseline='middle';g.fillText(tacFlr(B,f),G.sx+4,ty);
+  g.fillStyle=f===B.of&&!B.hoax?(tacNoFire(B)?'#7db3e8':'#ff8a6a'):'#eceae3';g.font='600 11px '+FONT;g.textAlign='left';g.textBaseline='middle';g.fillText(tacFlr(B,f),G.sx+4,ty);
   if(ns){g.fillStyle=dn&&(T*3)%1<.5?'#ff5a4a':'#f3c43b';g.textAlign='right';g.fillText((dn?'MAYDAY ':'')+'●'+ns+' 組',G.sx+G.sw-4,ty)}
   // 摘要：火勢與溫度、煙、受困、未搜索、餘燼
   const parts=[];
@@ -819,7 +833,7 @@ function drawTac(){
  // 提示列
  g.font='12px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillStyle='rgba(236,234,227,.85)';
  const sq=B.sq.find(q=>q.u===TAC.sq);
- g.fillText((B.out?'場區平面（'+(B.wind?B.wind.nm:'')+'）':vf>=B.F?'屋頂':tacFlr(B,vf)+' 平面'+(L.nm?' · '+L.nm:'')+(vf<B.bf?'（地下室：無對外窗）':vf===B.bf&&L.arcade?'（1F 騎樓店面）':''))+'　'+(sq?(TAC.ord?'【'+sq.cs+'】'+(tacTN(B,TAC.ord)||TAC.ord)+'：'+((TAC_ORD.find(o=>o[0]===TAC.ord)||[])[3]||'').split('｜')[1]+'（Esc 取消）':'【'+sq.cs+'】左鍵查房況 · 右鍵／雙擊下智慧指令；選下方指令再左鍵點目標'):'點選小組或車輛（或按 1–9）；左鍵房間查房況；左側／[ ] 切換樓層'),G.sx+G.sw+18,8);
+ g.fillText((B.out?'場區平面'+(B.wind&&(!tacNoFire(B)||B.chem)?'（'+B.wind.nm+'）':''):vf>=B.F?'屋頂':tacFlr(B,vf)+' 平面'+(L.nm?' · '+L.nm:'')+(vf<B.bf?'（地下室：無對外窗）':vf===B.bf&&L.arcade?'（1F 騎樓店面）':''))+'　'+(sq?(TAC.ord?'【'+sq.cs+'】'+(tacTN(B,TAC.ord)||TAC.ord)+'：'+((TAC_ORD.find(o=>o[0]===TAC.ord)||[])[3]||'').split('｜')[1]+'（Esc 取消）':'【'+sq.cs+'】左鍵查房況 · 右鍵／雙擊下智慧指令；選下方指令再左鍵點目標'):'點選小組或車輛（或按 1–9）；左鍵房間查房況；左側／[ ] 切換樓層'),G.sx+G.sw+18,8);
  // 坍塌樓層：整層斜線遮罩
  if(B.cz&&B.cz.has(vf)){g.save();g.beginPath();g.rect(G.bx,G.by,G.bw,G.bh);g.clip();g.fillStyle='rgba(60,20,15,.55)';g.fillRect(G.bx,G.by,G.bw,G.bh);
   g.strokeStyle='rgba(255,90,60,.35)';g.lineWidth=3;for(let k=-G.bh;k<G.bw;k+=22){g.beginPath();g.moveTo(G.bx+k,G.by+G.bh);g.lineTo(G.bx+k+G.bh,G.by);g.stroke()}g.restore();
@@ -841,35 +855,42 @@ function drawTac(){
  if(hv&&vf<B.F){const h0=TAC.pin&&TAC.pin.f===vf?{f:TAC.pin.f,c:TAC.pin.c}:TAC.hits.find(h=>h.t==='cell'&&hv.x>=h.x&&hv.x<=h.x+h.w&&hv.y>=h.y&&hv.y<=h.y+h.h);
   if(h0){
    if(TAC.pin&&TAC.pin.f===vf){const pr=G.r(h0.c);g.strokeStyle='rgba(125,179,232,.9)';g.lineWidth=2;g.strokeRect(pr[0]+2,pr[1]+2,pr[2]-4,pr[3]-4)}
-   const x=tacCel(B,h0.f,h0.c),P=tacParam(B,x),n=L.N[h0.c];
-   const nm0=tacNm(B,h0.f,h0.c),kn=n.ty==='room'?TAC_RK[tacK(B,h0.f,h0.c)].n:'';const rows=[[nm0+(kn&&!nm0.includes(kn)?'　'+kn:''),'#eceae3'],
-    ['溫度　煙層 '+P.temp+' °C · 腰部 '+P.tlow+' °C',P.temp>500?'#ff6a5a':P.temp>150?'#e9a13b':'#9d9a92'],
-    ['能見度　'+P.vis+' m',P.vis<1?'#ff6a5a':P.vis<5?'#e9a13b':'#9d9a92'],
-    ['燃燒面積　'+P.burn+' / '+P.area+' ㎡',P.burn?'#ff8a5a':'#9d9a92'],
-    ['含氧量　'+P.o2+' %',P.o2<14?'#ff6a5a':P.o2<18?'#e9a13b':'#9d9a92'],
-    ['煙層下緣　約 '+tacLayM(x)+' m'+(tacLayV(x)<.45?'（低姿）':''),tacLayV(x)<.25?'#ff6a5a':tacLayV(x)<.45?'#e9a13b':'#9d9a92']];
-   const oa=tacOpenAir(B,x);
-   if(oa)rows.splice(rows.length-1,1,['露天：煙順'+(B.wind?B.wind.nm.slice(0,B.wind.nm.indexOf('風')+1):'風')+'往下風處飄散','#9d9a92']);
-   else{const ws=tacWinSt(B,x,n);rows.push(['對外窗戶　'+ws[0],ws[1]])}
+   const x=tacCel(B,h0.f,h0.c),P=tacParam(B,x),n=L.N[h0.c],nf=tacNoFire(B),oa=tacOpenAir(B,x);
+   const nm0=tacNm(B,h0.f,h0.c),kn=n.ty==='room'?TAC_RK[tacK(B,h0.f,h0.c)].n:'';
+   const rows=[[nm0+(kn&&!nm0.includes(kn)?'　'+kn:''),'#eceae3']];
+   if(!nf){
+    rows.push(
+     ['溫度　煙層 '+P.temp+' °C · 腰部 '+P.tlow+' °C',P.temp>500?'#ff6a5a':P.temp>150?'#e9a13b':'#9d9a92'],
+     ['能見度　'+P.vis+' m',P.vis<1?'#ff6a5a':P.vis<5?'#e9a13b':'#9d9a92'],
+     ['燃燒面積　'+P.burn+' / '+P.area+' ㎡',P.burn?'#ff8a5a':'#9d9a92'],
+     ['含氧量　'+P.o2+' %',P.o2<14?'#ff6a5a':P.o2<18?'#e9a13b':'#9d9a92'],
+     ['煙層下緣　約 '+tacLayM(x)+' m'+(tacLayV(x)<.45?'（低姿）':''),tacLayV(x)<.25?'#ff6a5a':tacLayV(x)<.45?'#e9a13b':'#9d9a92']);
+    if(oa)rows.splice(rows.length-1,1,['露天：煙順'+(B.wind?B.wind.nm.slice(0,B.wind.nm.indexOf('風')+1):'風')+'往下風處飄散','#9d9a92']);
+    else{const ws=tacWinSt(B,x,n);rows.push(['對外窗戶　'+ws[0],ws[1]])}}
+   else{
+    if((B.sc&&B.sc.k==='pit')||P.o2<19.5)rows.push(['含氧量　'+P.o2+' %',P.o2<14?'#ff6a5a':P.o2<18?'#e9a13b':'#9d9a92']);
+    if(!oa&&(B.chem||(B.sc&&/^(gas|co|ledge|chem|lab)$/.test(B.sc.k)))){const ws=tacWinSt(B,x,n);rows.push(['對外窗戶　'+ws[0],ws[1]])}}
    {let dn=0;for(const o of tacNb(B,h0.f,h0.c)){if(tacOpn(B,h0.c,o,h0.f))continue;const dt2=tacDoorTxt(B,h0.f,h0.c,o);if(!dt2)continue;if(++dn>5)break;rows.push(['往'+tacNm(B,h0.f,o)+'：'+dt2[0],dt2[1]])}}
-   if((x.char||0)>=.15||(x.soot||0)>=.35){const ch=x.char||0,st=x.soot||0;
+   if(!nf&&((x.char||0)>=.15||(x.soot||0)>=.35)){const ch=x.char||0,st=x.soot||0;
     const lb=ch>=.75?'重度焦炭 '+Math.round(ch*100)+'%':ch>=.35?'中度炭化 '+Math.round(ch*100)+'%':ch>=.15?'輕度燒灼 '+Math.round(ch*100)+'%':'煙燻痕跡 '+Math.round(st*100)+'%';
     rows.push(['火場痕跡　'+lb+((x.wmark||0)>.35?'（射水濕潤）':''),ch>=.6?'#c99a78':'#9d9a92'])}
-   if(B.fp&&B.fp.hotNodes&&B.fp.hotNodes.has(h0.f*B.W+h0.c))rows.push(['⚠ 通風路徑（Flow Path）：熱煙正被拉往排煙口','#f08a3c']);
+   if(!nf&&B.fp&&B.fp.hotNodes&&B.fp.hotNodes.has(h0.f*B.W+h0.c))rows.push(['⚠ 通風路徑（Flow Path）：熱煙正被拉往排煙口','#f08a3c']);
    if(x.gm){const a=Math.round((S.t-x.gm.t)/60);rows.push(['氣體偵測（'+(a?a+' 分鐘前':'剛剛')+'）','#7db3e8']);
     for(const gk of TAC_GAS)rows.push(['　'+gk[1]+'　'+x.gm[gk[0]]+' '+gk[2],tacGasCol(gk[0],x.gm[gk[0]])])}
    if(x.emb)rows.push(['餘燼未處理（可能復燃）','#ff8a5a']);
    for(const rr of tacRescRows(B,x))rows.push(rr);
    for(const rr of tacSc6Rows(B,x))rows.push(rr);
    if(n.ty==='room')rows.push([x.sl>=2?'已次級搜索':x.sl===1?'已初期搜索':'未搜索','#7db3e8']);
-   if(x.o2<13&&x.h>.35&&!x.v)rows.push(['⚠ 缺氧悶燒：開口可能爆燃','#ff6a5a']);
-   if(oa){if(x.h>.5)rows.push(['⚠ 輻射熱強：下風處與鄰近區域易延燒、飛火','#ff6a5a'])}
-   else if(x.h>.7&&x.s>.6&&!x.fl&&!x.vv)rows.push(['⚠ 閃燃前兆','#ff6a5a']);
-   else if(tacLayV(x)<.25&&(x.h>.55||(x.gh||0)>.6)&&!x.fl)rows.push(['⚠ 煙層下降（滾燃風險）','#ff6a5a']);
-   g.font='12px '+FONT;const bw=Math.max(170,...rows.map(r=>g.measureText(r[0]).width))+16+38,bh=Math.max(rows.length*16+10,96);
+   if(!nf){
+    if(x.o2<13&&x.h>.35&&!x.v)rows.push(['⚠ 缺氧悶燒：開口可能爆燃','#ff6a5a']);
+    if(oa){if(x.h>.5)rows.push(['⚠ 輻射熱強：下風處與鄰近區域易延燒、飛火','#ff6a5a'])}
+    else if(x.h>.7&&x.s>.6&&!x.fl&&!x.vv)rows.push(['⚠ 閃燃前兆','#ff6a5a']);
+    else if(tacLayV(x)<.25&&(x.h>.55||(x.gh||0)>.6)&&!x.fl)rows.push(['⚠ 煙層下降（滾燃風險）','#ff6a5a'])}
+   const showBar=!oa&&!nf;
+   g.font='12px '+FONT;const bw=Math.max(170,...rows.map(r=>g.measureText(r[0]).width))+16+(showBar?38:0),bh=Math.max(rows.length*16+10,showBar?96:36);
    let bx=hv.x+16,by=hv.y+12;if(bx+bw>tW-4)bx=hv.x-bw-12;if(by+bh>tH-4)by=tH-bh-4;
    g.fillStyle='rgba(12,12,11,.92)';g.fillRect(bx,by,bw,bh);g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=1;g.strokeRect(bx,by,bw,bh);
    g.font='12px '+FONT;g.textAlign='left';g.textBaseline='top';
    rows.forEach((r,k)=>{g.fillStyle=r[1];g.fillText(r[0],bx+8,by+6+k*16)});
-   if(!oa)tacLayBar(g,bx+bw-30,by+18,Math.min(bh-26,110),x)}}
+   if(showBar)tacLayBar(g,bx+bw-30,by+18,Math.min(bh-26,110),x)}}
  if(B.mayday){g.fillStyle='rgba(226,86,79,'+(.6+.4*Math.sin(T*8)).toFixed(2)+')';g.font='700 14px '+FONT;g.textAlign='right';g.fillText('MAYDAY × '+B.mayday+'　'+B.sq.filter(q=>q.down).map(q=>q.cs+' '+tacFlr(B,q.f)).join('、'),tW-10,8)}}

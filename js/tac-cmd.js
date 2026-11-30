@@ -44,18 +44,18 @@ const tacFwdOK=B=>!!(B.fwd&&B.sq.some(q=>q.task==='station'&&q.stn==='fwd'&&q.f=
 function tacHints(inc,B){
  if(!B.st.icp)return null;
  const H=[],add=(p,s)=>H.push([p,s]);
- const inside=B.sq.filter(q=>tacIn(q)&&!q.down);
- if(B.mayday)add(0,'MAYDAY 進行中：確認 RIT 已出動，其他小組維持水線掩護。');
- if(!B.st.air&&!onScene(inc).some(u=>u.code==='71'))add(1,'現場沒有救助器材車，無法開設氣瓶充填區：各組車上備用瓶用完就不能換瓶，請求救助車增援。');
+ const inside=B.sq.filter(q=>tacIn(q)&&!q.down),nf=tacNoFire(B),needAir=tacNeedSCBA(B),hasRub=B.cells.some(x=>x.rub);
+ if(B.mayday)add(0,'MAYDAY 進行中：確認 RIT 已出動'+(nf?'。':'，其他小組維持水線掩護。'));
+ if(needAir&&!B.st.air&&!onScene(inc).some(u=>u.code==='71'))add(1,'現場沒有救助器材車，無法開設氣瓶充填區：各組車上備用瓶用完就不能換瓶，請求救助車增援。');
  if(B.dmg>=.5)add(1,'結構受損 '+Math.round(B.dmg*100)+'%：'+(B.dmg>=.8?'立即撤出起火樓層以上小組，改外部防禦。':'注意撤退路線，避免深入起火樓層。'));
- if(inside.length&&!B.sq.some(q=>q.task==='rit'||q.task==='ritgo'))add(1,'已有小組入室，但尚未編成 RIT。');
- if(!tacAcc(B))add(2,'尚未設置人員管制板，建議指派安全官。');
+ if((needAir||hasRub)&&inside.length&&!B.sq.some(q=>q.task==='rit'||q.task==='ritgo'))add(1,'已有小組入室，但尚未編成 RIT。');
+ if((needAir||hasRub)&&!tacAcc(B))add(2,'尚未設置人員管制板，建議指派安全官。');
  for(const x of B.cells)if(x.ty==='room'&&x.o2<13&&x.h>.35&&!x.v&&!x.wet){add(1,tacNm(B,x.f,x.c)+'缺氧悶燒：勿直接破窗，先射水降溫再開口。');break}
- if(B.hyd&&!tacHydOK(inc,B))add(2,tacHydN(B)+'在'+TAC_SDN[B.hyd.side]+'側尚未'+(B.hyd.draft?'架設吸水':'佔水')+'，建議移一輛幫浦車過去。');
- if(B.sp&&!B.sp.on&&B.of-B.bf>=2)add(2,'高樓起火，建議送水口加壓，改由各樓層出水口接線。');
- if(B.F-B.bf>=5&&B.of-B.bf>=3&&!B.st.fwd)add(3,'建議於'+tacFlr(B,Math.max(B.bf+1,B.of-2))+'設置前進指揮所，就近換瓶休息。');
- if(B.elev&&!B.elOn&&!(B.elT>0)&&(B.of-B.bf>=3||B.of<B.bf))add(3,'可啟用消防專用升降機，運送人員到'+tacFlr(B,tacElevTop(B))+'。');
- if(tacCivOn(B))add(2,'現場有民眾可詢問屋內資訊。');
+ if((!nf||(B.chem&&!B.chem.nochem))&&B.hyd&&!tacHydOK(inc,B))add(2,tacHydN(B)+'在'+TAC_SDN[B.hyd.side]+'側尚未'+(B.hyd.draft?'架設吸水':'佔水')+'，建議移一輛幫浦車過去。');
+ if(!nf&&B.sp&&!B.sp.on&&B.of-B.bf>=2)add(2,'高樓起火，建議送水口加壓，改由各樓層出水口接線。');
+ if(!nf&&needAir&&B.F-B.bf>=5&&B.of-B.bf>=3&&!B.st.fwd)add(3,'建議於'+tacFlr(B,Math.max(B.bf+1,B.of-2))+'設置前進指揮所，就近換瓶休息。');
+ if(!nf&&B.elev&&!B.elOn&&!(B.elT>0)&&(B.of-B.bf>=3||B.of<B.bf))add(3,'可啟用消防專用升降機，運送人員到'+tacFlr(B,tacElevTop(B))+'。');
+ if(tacCivOn(B))add(2,'現場有民眾可詢問'+(B.out?'現場':'屋內')+'資訊。');
  const rep=B.cells.find(x=>x.rep&&x.srch<1);if(rep)add(2,tacNm(B,rep.f,rep.c)+'民眾指稱有人，尚未搜索。');
  for(const s of Object.keys(B.exp))if(B.exp[s]>.35&&!B.expL[s]&&!B.sq.some(q=>q.task==='cover'&&q.cside===s))add(2,TAC_SDN[s]+'側鄰棟受熱 '+Math.round(B.exp[s]*100)+'%，建議周界防護。');
  if(B.pts.length>tacAmbFree(inc,B))add(2,'傷患 '+B.pts.length+' 名待送醫，救護車不足，建議請求救護車。');
@@ -70,14 +70,14 @@ function tacHints(inc,B){
  if(B.T&&B.T.away&&B.cells.some(x=>x.o2<13&&x.h>.2))add(1,'起火戶門窗緊閉悶燒：破門前先備妥水線，開門後立即射水，防範爆燃。');
  if(B.cells.some(x=>x.li&&(x.emb||x.h>.05)))add(2,'鋰電池火災：撲滅後仍會熱失控復燃，需持續灌水冷卻並做殘火處理。');
  tacHazHints(inc,B,add);tacSc6Hints(inc,B,add);
- if(B.spk&&!B.spk.ok&&B.cells.some(x=>x.h>.3))add(1,'自動撒水設備未動作：火勢會快速擴大，請優先壓制起火層並防止往上層延燒。');
- if(B.spk&&B.spk.ok&&B.sp&&!B.sp.on&&Object.keys(B.spk.fl).length)add(2,'撒水頭已動作：送水口加壓可增強撒水效果。');
+ if(!nf&&B.spk&&!B.spk.ok&&B.cells.some(x=>x.h>.3))add(1,'自動撒水設備未動作：火勢會快速擴大，請優先壓制起火層並防止往上層延燒。');
+ if(!nf&&B.spk&&B.spk.ok&&B.sp&&!B.sp.on&&Object.keys(B.spk.fl).length)add(2,'撒水頭已動作：送水口加壓可增強撒水效果。');
  // 防火門：已知被拆除或卡住、或被水帶卡住，樓梯間會進煙
- const bad=[...B.fd.values()].filter(d=>B.fdK.has(d.f)&&(d.t==='gone'||d.t==='wedge')&&d.f>=B.of-1);
- if(bad.length){const d=bad[0];add(1,tacFlr(B,d.f)+'樓梯間防火門'+TAC_FDN[d.t]+(d.t==='wedge'?'：建議派員到樓梯間門控，把門關上。':'：樓梯會進煙，受困者避難與搜索改走另一座樓梯。'))}
- const st=B.L.N.filter(n=>n.ty==='stair');
- if(st.length>1&&B.of>B.bf&&B.atkS&&B.atkS.size&&B.atkS.size<st.length){const ev=st.find(n=>!B.atkS.has(n.c));
-  add(3,'水線走'+(st.findIndex(n=>B.atkS.has(n.c))+1)+'號梯（攻擊梯，防火門被水帶卡住會進煙），'+(st.indexOf(ev)+1)+'號梯維持關門作為避難梯。')}
+ if(!nf){const bad=[...B.fd.values()].filter(d=>B.fdK.has(d.f)&&(d.t==='gone'||d.t==='wedge')&&d.f>=B.of-1);
+  if(bad.length){const d=bad[0];add(1,tacFlr(B,d.f)+'樓梯間防火門'+TAC_FDN[d.t]+(d.t==='wedge'?'：建議派員到樓梯間門控，把門關上。':'：樓梯會進煙，受困者避難與搜索改走另一座樓梯。'))}
+  const st=B.L.N.filter(n=>n.ty==='stair');
+  if(st.length>1&&B.of>B.bf&&B.atkS&&B.atkS.size&&B.atkS.size<st.length){const ev=st.find(n=>!B.atkS.has(n.c));
+   add(3,'水線走'+(st.findIndex(n=>B.atkS.has(n.c))+1)+'號梯（攻擊梯，防火門被水帶卡住會進煙），'+(st.indexOf(ev)+1)+'號梯維持關門作為避難梯。')}}
  H.sort((a,b)=>a[0]-b[0]);return H.slice(0,5).map(h=>h[1])}
 // ===== 戰術畫面請求增援 =====
 const TAC_REQ=[['pump','幫浦車',['11','16','機']],['ladder','雲梯車',['21','31']],['resc','救助車',['71','搜']],['vent','排煙車',['75']],['hazmat','化災車',['51','01']],['foam','泡沫車',['機','57']],
@@ -116,8 +116,11 @@ function tacReport(inc,B){
  if(B.dws)notes.push('傷患在現場等待後送時死亡 '+B.dws+' 名');
  if(B.cz)notes.push('發生樓板坍塌');
  if(!notes.length)notes.push('無明顯缺失');
+ const nf=tacNoFire(B);
+ const baseSum=nf?[['處置時間',tacRF(dur)],['救出／送醫',B.resc+' / '+B.tx],['罹難',B.lost],['MAYDAY',B.mdN||0],['殉職',B.lodd]]:
+  [['首次出水',tm(tw)],['火勢控制',tm(tc)],['救出／送醫',B.resc+' / '+B.tx],['罹難',B.lost],['燒毀',burnt+' / '+rooms+' 室'],['MAYDAY',B.mdN||0],['殉職',B.lodd]];
  return{nm:(inc.nm||KIND[inc.k].n)+' · '+inc.addr,dur,grade,avg:Math.round(avg),sc,notes,
-  sum:[['首次出水',tm(tw)],['火勢控制',tm(tc)],['救出／送醫',B.resc+' / '+B.tx],['罹難',B.lost],['燒毀',burnt+' / '+rooms+' 室'],['MAYDAY',B.mdN||0],['殉職',B.lodd]].concat(B.played?[['親自指揮',Object.keys(B.pcU||{}).length+' / '+B.sq.length+' 組（獎勵 '+Math.round(tacPlayF(B)*100)+'%）']]:[]).concat(B.bonus?[['指揮獎金','$'+B.bonus]]:[]),
+  sum:baseSum.concat(B.played?[['親自指揮',Object.keys(B.pcU||{}).length+' / '+B.sq.length+' 組（獎勵 '+Math.round(tacPlayF(B)*100)+'%）']]:[]).concat(B.bonus?[['指揮獎金','$'+B.bonus]]:[]),
   ev:(B.ev||[]).slice()}}
 function tacShowRep(r){
  const el=document.getElementById('tacRep');if(!el)return;

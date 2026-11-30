@@ -10,6 +10,7 @@ function detailHTML(){
  const mm='<div class="note"'+(msg?'':' hidden')+'>'+esc(msg)+'</div>';
  if(selU){const u=S.units.find(x=>x.id===selU);if(u)return mm+unitHTML(u)}
  if(sel===SCHOOL_ID)return mm+schoolHTML();
+ if(typeof POL_TC_ID!=='undefined'&&sel===POL_TC_ID)return mm+polTcHTML();
  const mr=(S.mr||[]).find(x=>x.id===sel);if(mr)return mrHTML(mr,mm);
  const dy=S.duties.find(x=>x.id===sel);
  if(dy)return dutyDetailHTML(dy,mm);

@@ -247,8 +247,9 @@ cv.addEventListener('pointerup',e=>{
  for(const i of S.duties){const d=Math.hypot(i.x+.5-x,i.y+.5-y);if(d<bd){bd=d;best=i.id}}
  // 地圖現場模式：點到車輛時選取車輛（案件選取不變）
  if(c>=SC_MAP){const uh=mapUnitHit(x,y);if(uh){selU=uh;dirty();return}}
- // 點到消防學校
+ // 點到消防學校或緊鄰之警察局訓練中心
  if(SCHOOL&&best===null&&x>=SCHOOL.x0&&x<=SCHOOL.x0+SCHOOL.w&&y>=SCHOOL.y0&&y<=SCHOOL.y0+SCHOOL.h){sel=SCHOOL_ID;selU=null;dirty();return}
+ if(typeof POL_TC!=='undefined'&&POL_TC&&best===null&&x>=POL_TC.x0&&x<=POL_TC.x0+POL_TC.w&&y>=POL_TC.y0&&y<=POL_TC.y0+POL_TC.h){sel=POL_TC_ID;selU=null;dirty();return}
  sel=best;selU=null;
  const bi=S.inc.find(i=>i.id===best);if(bi&&scMode==='map'&&!bi.wf&&c<SC_MAP)flyTo(bi);
  dirty()});
