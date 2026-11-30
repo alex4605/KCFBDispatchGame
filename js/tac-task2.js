@@ -9,8 +9,9 @@ function tacDcoolPos(B,q,f,c){
   const sc=y.h*3+y.s+(B.L.N[o].ty==='room'?.3:0)+(q.f===f&&q.c===o?-.5:0);if(sc<bs){bs=sc;best=o}}
  return best}
 function tacDcoolCan(B,q,f,c){
- if(q.ty!=='pump')return'門控冷卻需要幫浦組（帶水線）';
- if(q.vol)return'義消徒步到場、沒有車輛水線';
+ if(q.sk==='vol')return'拒絕：義消（一般）限屋外水線，不執行室內門控冷卻（可改派義消+或正職）';
+ if(q.ty!=='pump'&&q.sk!=='volp')return'門控冷卻需要幫浦組或義消+（帶水線）';
+ if(q.sk==='volp'&&!tacVolPump(B)&&!(B.sp&&B.sp.on&&f!==undefined&&f>B.bf))return'現場無停妥之警消幫浦車可供拉水線';
  if(f===undefined||f<0)return'請點選要冷卻的房間';
  if(B.out)return'室外場景沒有門可以控制';
  const x=tacCel(B,f,c);if(x.h<.12&&x.s<.5)return tacNm(B,f,c)+'不熱，不需要冷卻';
@@ -24,8 +25,8 @@ function tacDcoolOrder(inc,B,q,f,c,quiet){
  if(!ln){if(!quiet)msg=q.cs+'：水帶長度不足（上限 '+TAC_HOSE+' 條）';return false}
  if(B.sp&&B.sp.u===q.u){B.sp.on=0;B.sp.u=null;radio(inc,q.cs,'離開送水口，連結送水管停止加壓！')}
  q.prev=null;q.wk=0;q.dkT=0;q.dcS=0;q.dcW=0;q.dpK=null;q.dpO=0;q.ws=null;
- q.task='dcool';q.tf=f;q.tc=o;q.dcT={f,c};q.lt=S.t;
- q.ent=ln.ent&&ln.src==='pump'&&ln.u===q.u?ln.ent:tacBestEnt(B,q.side,f,o,false);
+ q.task='dcool';q.tf=f;q.tc=o;q.dcT={f,c};q.lt=S.t;q.lu=ln.u;
+ q.ent=ln.ent&&ln.src==='pump'&&(ln.u===q.u||q.vol)?ln.ent:tacBestEnt(B,q.side,f,o,false);
  if(!quiet)radio(inc,q.cs,'收到，門控冷卻：由'+tacNm(B,f,o)+'經門對'+tacNm(B,f,c)+'短促射水冷卻，不入室。');
  return true}
 function tacDcoolStep(inc,B,q,dt){
@@ -111,7 +112,8 @@ function tacTgtOK(B,q,k,f,c){
   case'attack':return x.h>.05;
   case'confine':return x.h<.6&&(x.h>.05||fireNb());
   case'trans':return room&&road&&fl>=0&&fl<=1&&x.h>.05;
-  case'sky':return room&&road&&fl>=0&&fl<=2&&x.h>.05;
+  case'sky':return x.h>.05&&(tacSkyOpen(B,c)?tacSkySides(B,q,c).length>0:room&&road&&fl>=0&&fl<=2);
+  case'cover':case'guard':return!!B.out&&!!n.walled;
   case'overhaul':return!!x.emb;
   case'search':return(room&&x.sl<1)||x.vic>0;
   case'search2':return room&&x.sl<2;
@@ -120,6 +122,8 @@ function tacTgtOK(B,q,k,f,c){
   case'vvent':return f===B.F-1&&!x.vv;
   case'ladder':case'master':return room&&road&&(q.ty!=='ladder'||fl<(TAC_LADR[q.code]||7));
   case'shore':return!!x.rub;
+  case'care':return x.vic>0;
+  case'locate':return!!x.rub&&!x.loc;
   case'plug':case'ident':return!!(B.leak&&B.leak.f===f&&B.leak.c===c)||(x.cz||0)>.05||(x.hz||0)>0;
   case'beat':return x.h>.05&&/grass|reed|shrub|forest/.test(tacK(B,f,c)||'');
   case'brk':return x.h<.02&&/grass|reed|shrub|forest/.test(tacK(B,f,c)||'');
@@ -138,8 +142,8 @@ function tacTgtOK(B,q,k,f,c){
   default:return false}}
 function tacTgtSet(B,qs,k,vf){
  const C=TAC.tgC;if(C&&C.k===k&&C.vf===vf&&C.q===qs[0].u&&S.t-C.t<.5&&C.B===B)return C;
- const q=qs[0],cells=new Set(),sides=[];
- if(vf<B.F)for(const n of B.L.N){let ok=false;try{ok=tacTgtOK(B,q,k,vf,n.c)&&(k==='dcool'||k==='veis'||!tacCan(B,q,k,vf,n.c))}catch(e){ok=false}if(ok)cells.add(n.c)}
+ const q=qs[0],cells=new Set(),sides=[],ck=k==='cover'&&B.out?'guard':k;
+ if(vf<B.F)for(const n of B.L.N){let ok=false;try{ok=tacTgtOK(B,q,k,vf,n.c)&&(k==='dcool'||k==='veis'||!tacCan(B,q,ck,vf,n.c))}catch(e){ok=false}if(ok)cells.add(n.c)}
  if(k==='cover'||k==='guard')for(const s of ['n','s','w','e'])if(B.exp&&B.exp[s]!==undefined)sides.push(s);
  if(k==='force'||k==='dctrl')for(const e of B.ents||[])if(e.lock||!e.open)sides.push(e.side);
  return TAC.tgC={k,vf,q:q.u,t:S.t,B,cells,sides}}

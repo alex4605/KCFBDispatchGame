@@ -350,6 +350,7 @@ function reset(){
  for(const n of['特一','特二']){addU(SNAME.indexOf(n),'指');S.units[S.units.length-1].cs=n+'指'}
  mcvBrigades();
  S.ix=null;reindex();sel=selU=null;paused=false;zoom=2;
+ if(typeof TRAIN!=='undefined'){TRAIN.inc=null;TRAIN.lv=0}
  cam={x:(SPOT[0].p[0]+.5)*cell()-cw/2,y:(SPOT[0].p[1]+.5)*cell()-ch/2};clamp()}
 // 分隊均勻分布：依人口權重（市區建物 > 郊區 > 鄉鎮 > 港區 > 農地）做 Lloyd 迭代，
 // 每個可移動的分隊移到自己責任區的重心，再貼齊最近、臨一般道路或幹道的空地；鄉鎮、特搜與離島分隊固定

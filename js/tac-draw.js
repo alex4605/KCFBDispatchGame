@@ -492,12 +492,15 @@ function drawTac(){
    if(q.lf===vf&&TP[q.u]&&q.ext>0&&q.lside){const w=tacWinPt(G,q.lc,q.lside),tp=TP[q.u];
     g.beginPath();g.moveTo(tp[0],tp[1]);g.lineTo(tp[0]+(w[0]-tp[0])*q.ext,tp[1]+(w[1]-tp[1])*q.ext);g.stroke()}
    g.setLineDash([]);continue}
-  const sp=q.line&&q.src==='sp',tp=TP[q.line?q.lu:q.u];
-  if(q.task==='cover'){const b=G.band[q.cside];if(tp&&b){const cx=Math.max(b[0],Math.min(b[0]+b[2],tp[0])),cy=Math.max(b[1],Math.min(b[1]+b[3],tp[1]));
-   g.beginPath();g.moveTo(tp[0],tp[1]);g.lineTo(cx,cy);g.stroke();g.setLineDash([]);
-   if(charged){g.fillStyle='rgba(170,210,245,.5)';for(let k=0;k<6;k++){const ph=(T*2+k/6)%1;g.beginPath();g.arc(tp[0]+(cx-tp[0])*ph,tp[1]+(cy-tp[1])*ph,3+ph*8,0,TAU);g.fill()}}}
+  const sp=q.line&&q.src==='sp',lu=q.lu||q.u,tp=TP[lu];
+  const ts=(B.sq.find(x=>x.u===lu)||q).tside;
+  if(q.task==='cover'){const b=G.band[q.cside];if(tp&&b){
+   const org=q.vol?(tacSqPos(B,G,q,0)||tp):tp;
+   if(q.vol&&org!==tp){g.beginPath();g.moveTo(tp[0],tp[1]);const ps=tacHoseOut(B,G,ts,tp,q.ws||q.side,org,eo);for(let k=1;k<ps.length;k++)g.lineTo(ps[k][0],ps[k][1]);g.stroke()}
+   const cx=Math.max(b[0],Math.min(b[0]+b[2],org[0])),cy=Math.max(b[1],Math.min(b[1]+b[3],org[1]));
+   g.beginPath();g.moveTo(org[0],org[1]);g.lineTo(cx,cy);g.stroke();g.setLineDash([]);
+   if(charged){g.fillStyle='rgba(170,210,245,.5)';for(let k=0;k<6;k++){const ph=(T*2+k/6)%1;g.beginPath();g.arc(org[0]+(cx-org[0])*ph,org[1]+(cy-org[1])*ph,3+ph*8,0,TAU);g.fill()}}}
    g.setLineDash([]);continue}
-  const ts=(B.sq.find(x=>x.u===(q.line?q.lu:q.u))||q).tside;
   // 過渡射水：車 → 沿道路 → 窗外的射水手
   if(q.task==='sky'){g.setLineDash([]);continue} // 車頂砲塔：不拉水帶
   if(q.task==='trans'){const pp=tacSqPos(B,G,q,0);if(tp&&pp){g.beginPath();g.moveTo(tp[0],tp[1]);
@@ -637,7 +640,7 @@ function drawTac(){
  // 提示列
  g.font='12px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillStyle='rgba(236,234,227,.85)';
  const sq=B.sq.find(q=>q.u===TAC.sq);
- g.fillText((B.out?'場區平面（'+(B.wind?B.wind.nm:'')+'）':vf>=B.F?'屋頂':tacFlr(B,vf)+' 平面'+(vf<B.bf?'（地下室：無對外窗）':''))+'　'+(sq?(TAC.ord?'【'+sq.cs+'】'+(tacTN(B,TAC.ord)||TAC.ord)+'：'+((TAC_ORD.find(o=>o[0]===TAC.ord)||[])[3]||'').split('｜')[1]+'（Esc 取消）':'【'+sq.cs+'】點空間＝預設指令；點道路＝移車'):'點選小組或車輛（或按 1–9），再點房間、走廊或道路；左側／滾輪／[ ] 切換樓層'),G.sx+G.sw+18,8);
+ g.fillText((B.out?'場區平面（'+(B.wind?B.wind.nm:'')+'）':vf>=B.F?'屋頂':tacFlr(B,vf)+' 平面'+(vf<B.bf?'（地下室：無對外窗）':''))+'　'+(sq?(TAC.ord?'【'+sq.cs+'】'+(tacTN(B,TAC.ord)||TAC.ord)+'：'+((TAC_ORD.find(o=>o[0]===TAC.ord)||[])[3]||'').split('｜')[1]+'（Esc 取消）':'【'+sq.cs+'】左鍵查房況 · 右鍵／雙擊下智慧指令；選下方指令再左鍵點目標'):'點選小組或車輛（或按 1–9）；左鍵房間查房況；左側／[ ] 切換樓層'),G.sx+G.sw+18,8);
  // 坍塌樓層：整層斜線遮罩
  if(B.cz&&B.cz.has(vf)){g.save();g.beginPath();g.rect(G.bx,G.by,G.bw,G.bh);g.clip();g.fillStyle='rgba(60,20,15,.55)';g.fillRect(G.bx,G.by,G.bw,G.bh);
   g.strokeStyle='rgba(255,90,60,.35)';g.lineWidth=3;for(let k=-G.bh;k<G.bw;k+=22){g.beginPath();g.moveTo(G.bx+k,G.by+G.bh);g.lineTo(G.bx+k+G.bh,G.by);g.stroke()}g.restore();
@@ -654,10 +657,12 @@ function drawTac(){
  if(paused&&TAC.pmsg){g.font='600 12px '+FONT;const tx='⏸ '+TAC.pmsg+'　（空白鍵繼續）',tw=Math.min(tW-240,g.measureText(tx).width+24),bx=G.sx?Math.max(G.sx+150,(tW-tw)/2):(tW-tw)/2,by=tH-30;
   g.fillStyle='rgba(120,24,20,.9)';g.fillRect(bx,by,tw,22);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
   g.fillText(tx,bx+tw/2,by+11)}
- // 空間參數提示框（滑鼠停留的空間）
- const hv=TAC.hov;
- if(hv&&vf<B.F){const h0=TAC.hits.find(h=>h.t==='cell'&&hv.x>=h.x&&hv.x<=h.x+h.w&&hv.y>=h.y&&hv.y<=h.y+h.h);
-  if(h0){const x=tacCel(B,h0.f,h0.c),P=tacParam(B,x),n=L.N[h0.c];
+ // 空間參數提示框（滑鼠停留或左鍵釘選查看的空間）
+ const hv=TAC.pin&&TAC.pin.f===vf?TAC.pin:TAC.hov;
+ if(hv&&vf<B.F){const h0=TAC.pin&&TAC.pin.f===vf?{f:TAC.pin.f,c:TAC.pin.c}:TAC.hits.find(h=>h.t==='cell'&&hv.x>=h.x&&hv.x<=h.x+h.w&&hv.y>=h.y&&hv.y<=h.y+h.h);
+  if(h0){
+   if(TAC.pin&&TAC.pin.f===vf){const pr=G.r(h0.c);g.strokeStyle='rgba(125,179,232,.9)';g.lineWidth=2;g.strokeRect(pr[0]+2,pr[1]+2,pr[2]-4,pr[3]-4)}
+   const x=tacCel(B,h0.f,h0.c),P=tacParam(B,x),n=L.N[h0.c];
    const nm0=tacNm(B,h0.f,h0.c),kn=n.ty==='room'?TAC_RK[tacK(B,h0.f,h0.c)].n:'';const rows=[[nm0+(kn&&!nm0.includes(kn)?'　'+kn:''),'#eceae3'],
     ['溫度　煙層 '+P.temp+' °C · 腰部 '+P.tlow+' °C',P.temp>500?'#ff6a5a':P.temp>150?'#e9a13b':'#9d9a92'],
     ['能見度　'+P.vis+' m',P.vis<1?'#ff6a5a':P.vis<5?'#e9a13b':'#9d9a92'],

@@ -9,7 +9,7 @@ const TAC_STN=[
  {k:'triage',n:'救護檢傷站',need:'救護車一輛',codes:['91'],fx:'依傷勢優先後送；裝載較快；紅色傷患惡化減緩'},
  {k:'treat',n:'救護醫療站',need:'有 EMT-P 的救護車',codes:['91'],tp:1,fx:'等待後送的傷患惡化減為三成'},
  {k:'fwd',n:'前進指揮所',need:'指揮站已開設，五層以上建物，且一組屋外待命的幫浦或救助組',codes:['11','16','57','71','搜'],fx:'設在起火層下兩層、備用氣瓶 8 支：低壓的小組就近換瓶休息，不必下到一樓'},
- {k:'decon',n:'除污站',need:'化災車或環保署化災應變隊',codes:['51','01'],fx:'設在上風處的暖區；可切換乾除污（快，蒸氣與粉末、遇水反應的化學品）或濕除污（液體、腐蝕性一定要）；一次一組，其餘排隊；受污染傷患要先除污才能送醫；化災應變隊到場可代為設置'},
+ {k:'decon',n:'除污站',need:'化災車或環保署化災應變隊',codes:['51','01'],fx:'設在上風處的暖區；可切換乾除污（快，蒸氣與粉末、遇水反應的化學品）或濕除污（液體、腐蝕性一定要）；一次一組，其餘排隊；受污染傷患要先除污才能送醫；化災車或環保署應變隊在場時，亦可由待命幫浦／支援組操作以保留化災專責人員偵檢止漏'},
  {k:'mdecon',n:'大量除污',need:'除污站已開設，且一輛屋外待命的幫浦車',codes:['11','16','57'],fx:'兩側消防車噴霧形成沖淋通道：受污染民眾與傷患每人約 4 秒、同時 3 人除污'},
  {k:'media',n:'聯訪處',need:'指揮站已開設，且警方到場或另一輛指揮車',codes:['41','警'],fx:'統一對媒體與家屬發布，避免扣評鑑；結案評鑑 +2'}];
 const TAC_ROLE=[
@@ -21,13 +21,31 @@ const tacStnDef=k=>TAC_STN.find(x=>x.k===k);
 // 某單位是否已被站點佔用
 const tacStnBusy=(B,uid)=>Object.values(B.st).some(s=>s&&s.u===uid);
 // 可擔任站點的單位：小組須在屋外閒置；救護車不能正在裝載後送
-function tacStnPick(inc,B,k){
+function tacStnPick(inc,B,k,auto){
  const d=tacStnDef(k);
  if(k==='media'&&!B.st.icp)return{why:'需先開設指揮站'};
  if(k==='media'&&inc.pol===2)return{u:null};
  if(k==='fwd'&&(!B.st.icp||B.F-B.bf<5))return{why:!B.st.icp?'需先開設指揮站':'五層以上建物才需要'};
  if(d.staff){if(!B.st.icp)return{why:'需先開設指揮站（由幕僚開設）'};if(tacStaffUsed(B)>=tacRoleSlots(inc,B))return{why:'幕僚不足（指揮車 2 名、行動指揮車 4 名）'};return{u:null,staff:1}}
- if(k==='decon'){const e=B.sq.find(q=>q.epa&&!tacIn(q)&&q.task==='idle');if(e)return{u:e.u}}
+ if(k==='decon'){
+  const hasHzEq=onScene(inc).some(u=>(u.code==='51'||u.code==='01')&&u.st==='work')||B.sq.some(q=>q.epa);
+  if(!hasHzEq)return{why:'需要'+d.need};
+  const hzActive=B.sq.filter(q=>(q.ty==='hazmat'||q.epa)&&!q.down&&q.task!=='station');
+  const needHz=!!(B.chem&&!B.chem.fuel&&(!B.chemK||tacLeakOn(B)));
+  const cleanFree=q=>!tacIn(q)&&!q.down&&!q.cont&&!q.tmv&&(q.task==='idle'||q.task==='rit')&&!tacStnBusy(B,q.u);
+  // 若還有偵檢／止漏需求且化災專責只剩 1 組，保留該組做熱區作業，改由屋外乾淨的幫浦／排煙／救助組操作除污站
+  if(!needHz||hzActive.length>=2){
+   const e=B.sq.find(q=>q.epa&&cleanFree(q));if(e)return{u:e.u};
+   for(const code of d.codes){const u=onScene(inc).find(x=>x.code===code&&x.st==='work'&&!tacStnBusy(B,x.id)&&!x.load);
+    const q=u&&B.sq.find(x=>x.u===u.id);if(u&&(!q||cleanFree(q)))return{u:u.id}}}
+  const sup=B.sq.find(q=>(q.ty==='pump'||q.ty==='vent'||q.ty==='resc')&&!q.vol&&!q.sdb&&!q.line&&cleanFree(q));
+  if(sup)return{u:sup.u};
+  // 僅當無支援組且非自動 SOP（玩家手動開設）或已無熱區任務時，才讓唯一的化災／環保組顧站
+  if(!auto||!needHz){
+   const e=B.sq.find(q=>q.epa&&cleanFree(q));if(e)return{u:e.u};
+   for(const code of d.codes){const u=onScene(inc).find(x=>x.code===code&&x.st==='work'&&!tacStnBusy(B,x.id)&&!x.load);
+    const q=u&&B.sq.find(x=>x.u===u.id);if(u&&(!q||cleanFree(q)))return{u:u.id}}}
+  return{why:needHz?'化災專責需留作偵檢／止漏，且無屋外待命支援組可顧除污站':'需要屋外未受污染的待命小組'}}
  if(k==='mdecon'&&!B.st.decon)return{why:'需先開設除污站'};
  for(const code of d.codes)for(const u of onScene(inc)){
   if(u.code!==code||u.st!=='work'||tacStnBusy(B,u.id)||u.load)continue;
@@ -39,7 +57,7 @@ function tacStnPick(inc,B,k){
  return{why:'需要'+d.need}}
 function tacStnOpen(inc,B,k,quiet){
  if(B.st[k])return true;
- const r=tacStnPick(inc,B,k);
+ const r=tacStnPick(inc,B,k,!!quiet);
  if(r.why){if(!quiet)msg=tacStnDef(k).n+'：'+r.why;return false}
  B.st[k]={u:r.u,side:B.arr,t:S.t,staff:r.staff||0};
  if(r.staff){tacEvt(inc,B,'milestone','開設'+tacStnDef(k).n);radio(inc,'指揮站',tacStnDef(k).n+'由幕僚於'+TAC_SDN[B.arr]+'側開設完成，後續到場小組至集結區報到。');return true}

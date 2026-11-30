@@ -7,7 +7,7 @@ const TAC_CHEM=[{n:'氨氣',lv:3},{n:'氯氣',lv:3},{n:'鹽酸',lv:2},{n:'甲苯
 const TAC_WASTE=[{n:'廢溶劑（甲苯、丙酮混合）',lv:2,fl:1},{n:'強酸廢液',lv:2}];
 const TAC_FUEL={n:'汽油',lv:1,fl:1,fuel:1};
 // 化災車（化學災害車、特殊化學車）每輛攜帶的 A、B 級防護衣套數
-const TAC_PPEK={'51':{A:1,B:2},'01':{A:1,B:2}};
+const TAC_PPEK={'51':{A:2,B:2},'01':{A:2,B:2}};
 function tacPPECap(inc){const c={A:0,B:0};for(const u of onScene(inc)){const k=TAC_PPEK[u.code];if(k&&u.st==='work'){c.A+=k.A;c.B+=k.B}}return c}
 function tacPPEUsed(B,lv,ex){return B.sq.filter(q=>q!==ex&&!q.epa&&q.ppe===lv).reduce((a,q)=>a+q.n,0)}
 // 換裝：人員須在屋外；A、B 級受化災車套數限制（化災應變隊自備，不受限）；套數不足 3 人時以 2 人編組進入
@@ -16,6 +16,7 @@ function tacPPE(inc,B,q,lv,quiet){
  if(q.ty==='ladder'||q.ty==='robot')return say('此組不需換裝');
  if(tacIn(q))return say('人員在室內，需先撤出才能換裝');
  if(q.down)return say('該組已倒地');
+ if(q.task==='station')return say('駐守站點中，請先撤除站點');
  if((q.ppe||'F')===lv&&q.task!=='dress')return say('已是'+TAC_PPE[lv].n);
  if(q.n0)q.n=q.n0;
  if((lv==='A'||lv==='B')&&!q.epa){

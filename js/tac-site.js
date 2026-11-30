@@ -68,10 +68,17 @@ function tacPfWhy(B,ln,f){const fl=Math.max(0,f-B.bf),rl=ln.src!=='sp'&&tacRelay
  if(hl>.005)r.push(['水帶 '+ln.len+' 條（約 '+ln.len*20+' m）−'+Math.round(hl*100)+'%',-hl]);
  if(flL>.005)r.push(['往上 '+fl+' 層 −'+Math.round(flL*100)+'%',-flL]);
  return r}
+// 供義消／義消+ 拉水線的現場警消幫浦車：已停妥、未倒下，優先離目標側近且目前分攤線數少的車
+function tacVolPump(B,side,coverSide){
+ const ps=B.sq.filter(x=>x.ty==='pump'&&!x.tmv&&!x.down);if(!ps.length)return null;
+ const load=p=>B.sq.filter(y=>y.line&&y.lu===p.u).length;
+ const filt=coverSide?ps.filter(p=>p.tside!==coverSide&&!tacOpp(p.tside,coverSide)):ps;
+ const pool=filt.length?filt:ps;
+ return pool.slice().sort((a,b)=>(side?tacOutLen(a.tside,side)-tacOutLen(b.tside,side):0)||(load(a)-load(b)))[0]}
 // 一條攻擊線到 (f,c) 的佈線方案：{src:'pump'|'sp', u:供水車, len, pf, ent}；拉不到回傳 null
 function tacLineTo(B,q,f,c){
  let best=null;
- const pumps=q.ty==='pump'?[q]:B.sq.filter(x=>x.ty==='pump'&&!x.tmv);
+ const pumps=q.ty==='pump'?[q]:B.sq.filter(x=>x.ty==='pump'&&!x.tmv&&!x.down);
  for(const p of pumps){
   const e=tacBestEnt(B,p.tside,f,c,true);if(!e)continue;
   const len=tacOutLen(p.tside,e.side)+tacPath(B,tacEF(B,e),e.c,f,c).length+1+(p.xh||0);   // 車停在畫面外：多接幾條水帶

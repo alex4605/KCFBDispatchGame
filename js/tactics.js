@@ -433,8 +433,9 @@ function tacCan(B,q,k,f,c){
  {const s4=tacSc4Can(B,q,k,f,c);if(s4!==null)return s4}
  {const rs=tacRescCan(B,q,k,f,c);if(rs!==null)return rs}
  {const w=tacOutCan(B,q,k,f,c)||tacHazCan(B,q,k)||tacScCan(B,q,k,f,c)||tacSdbCan(q,k);if(w)return w}
- if(q.sk==='vol'&&(TAC_VOLNO[k]||(k==='move'&&f>=0&&(tacCel(B,f,c).h>.05||tacCel(B,f,c).s>.4))||(k==='dctrl'&&f>=0)))return'拒絕：義消（一般）不執行入室攻擊、搜索等深入火場的任務（可改派義消+或正職）';
- if(q.vol&&(k==='attack'||k==='sky'||k==='confine'||k==='trans'||k==='cover'||k==='hydro'))return'義消徒步到場、沒有車輛水線';
+ if(q.sk==='vol'&&(TAC_VOLNO[k]||(k==='move'&&f>=0&&(tacCel(B,f,c).h>.05||tacCel(B,f,c).s>.4))||(k==='dctrl'&&f>=0)))return'拒絕：義消（一般）限屋外水線，不執行入室攻擊、搜索等深入火場的任務（可改派義消+或正職）';
+ if(q.vol&&k==='sky')return'義消徒步到場，沒有車頂砲塔';
+ if(q.vol&&(k==='attack'||k==='confine'||k==='trans'||k==='cover'||k==='hydro'||k==='guard')&&!tacVolPump(B)&&!(q.sk==='volp'&&(k==='attack'||k==='confine'||k==='hydro'||k==='guard')&&B.sp&&B.sp.on&&f!==undefined&&f>B.bf))return'現場無停妥之警消幫浦車可供拉水線';
  if(q.ty==='med'&&k!=='move'&&k!=='exit')return'特搜醫療組在屋外支援傷患處置，不進入建物';
  if(k==='beat'||k==='brk')return tacWildCan(B,q,k,c);
  if(q.task==='station')return'駐守'+tacStnDef(q.stn).n+'，請先撤除站點';
@@ -448,7 +449,7 @@ function tacCan(B,q,k,f,c){
  if(k==='ppv')return q.ty==='vent'||(q.ty==='pump'&&q.code==='11')?'':'需要排煙組或 11 幫浦車的正壓排煙機';
  if(k==='hyd')return q.ty!=='pump'?'只有幫浦車能佔水':!B.hyd?'附近沒有消防栓或可吸水的水域（水庫車循環送水）':tacIn(q)?'人員在室內':q.tside===B.hyd.side&&!q.tmv?'已在'+tacHydN(B)+'那一側':tacCanSide(B,q,B.hyd.side);
  if(k==='rit')return(lad||q.ty==='robot')?'此組無法編為 RIT':'';
- if(k==='cover')return q.ty!=='pump'?'只有幫浦組能做周界防護':Object.keys(B.exp).length?'':'四周沒有鄰棟';
+ if(k==='cover')return(q.ty!=='pump'&&!q.vol)?'只有幫浦組或義消（自現場幫浦車拉線）能做周界防護':Object.keys(B.exp).length?'':'四周沒有鄰棟';
  if(q.air<.3&&!lad&&q.ty!=='robot'&&k!=='exit'&&k!=='force'&&k!=='dctrl')return'空氣瓶不足，需先撤出換瓶';
  if((k==='force'||k==='dctrl')&&(f===undefined||f<0))return q.ty==='robot'?'機器人無法執行':tacIn(q)?'人員在室內':'';
  if(f===undefined||f<0)return'請點選建物內的位置';
@@ -470,13 +471,13 @@ function tacCan(B,q,k,f,c){
   if(f<B.bf||f-B.bf>2)return'車頂砲塔只能打 1F～3F 的窗口';
   if(!tacSkySides(B,q,c).length)return'此室的窗戶不面向幫浦車可停靠的道路';return''}
  if(k==='guard'&&!B.out)return'周界防護只針對鄰接的建築物，請點選鄰棟那一側';
- if(k==='attack'||k==='guard'||k==='confine')return(q.ty==='pump'||q.ty==='robot')?'':'此組沒有水線';
+ if(k==='attack'||k==='guard'||k==='confine')return(q.ty==='pump'||q.ty==='robot'||q.sk==='volp'||(q.vol&&k==='guard'&&B.out))?'':'此組沒有水線';
  if(k==='force'||k==='dctrl')return q.ty==='robot'?'機器人無法執行':'';
  if(k==='overhaul')return q.ty==='robot'?'機器人無法翻搜殘火':B.L.N[c].ty!=='room'?'請點選房間':'';
  if(k==='npv')return q.ty!=='vent'?'負壓排煙需要排煙組的排風機':f<B.bf?'地下室沒有對外窗':!B.L.N[c].wins?'此處沒有對外窗':'';
  if(k==='vvent')return q.ty==='robot'?'機器人無法上屋頂':f!==B.F-1||B.L.N[c].ty!=='room'?'垂直排煙請點頂樓的房間（在其正上方屋頂開孔）':'';
- if(k==='hydro')return q.ty!=='pump'?'水霧排煙需要幫浦組的水線':f<B.bf?'地下室沒有對外窗':!B.L.N[c].wins?'此處沒有對外窗':'';
- if(k==='trans'){if(q.ty!=='pump')return'過渡射水需要幫浦組';if(tacIn(q))return'過渡射水只能由室外經窗口往室內打，人員要先在屋外';if(f<B.bf||f-B.bf>1)return'過渡射水只能從地面打 1F、2F 的窗口';
+ if(k==='hydro')return(q.ty!=='pump'&&q.sk!=='volp')?'水霧排煙需要幫浦組或義消+的水線':f<B.bf?'地下室沒有對外窗':!B.L.N[c].wins?'此處沒有對外窗':'';
+ if(k==='trans'){if(q.ty!=='pump'&&!q.vol)return'過渡射水需要幫浦組或義消（自現場幫浦車拉線）';if(tacIn(q))return'過渡射水只能由室外經窗口往室內打，人員要先在屋外';if(f<B.bf||f-B.bf>1)return'過渡射水只能從地面打 1F、2F 的窗口';
   const n=B.L.N[c];if(!n.wins||!n.wins.some(w=>B.sd[w].road))return'此室的窗戶不面向可站位的道路';return''}
  if(k==='search2')return q.ty==='robot'?'機器人無法搜索搬運':B.L.N[c].ty!=='room'?'只有房間需要搜索':'';
  if(k==='search')return q.ty==='robot'?'機器人無法搜索搬運':B.L.N[c].ty!=='room'&&!(f>=0&&tacCel(B,f,c).vic)?'只有房間需要搜索':'';
@@ -496,7 +497,10 @@ function tacLadSide(B,q,wins){
 // 親自指揮的程度（0～1）：親自下令過的小組數（每個親自做的決策也算 1）相對全部小組（6 成以上、至少 2 組全額）；同一組反覆下令不會加分
 const tacPlayF=B=>{const n=Object.keys(B.pcU||{}).length+(B.decN||0);return n<1?0:Math.min(1,n/Math.max(2,Math.ceil(B.sq.length*.6)))};
 function tacOrder(inc,q,k,f,c,quiet,side,door){
- const B=inc.tac;q.wd=0;if(!tacAIRun){q.pc=1;q.pcI=0;B.pcN=(B.pcN||0)+1;(B.pcU||(B.pcU={}))[q.u]=1} // 玩家下的命令：該組改由玩家指揮
+ const B=inc.tac,ok=tacOrderDo(inc,B,q,k,f,c,quiet,side,door);
+ if(ok){q.wd=0;if(!tacAIRun){q.pc=1;q.pcI=0;B.pcN=(B.pcN||0)+1;(B.pcU||(B.pcU={}))[q.u]=1}}
+ return ok}
+function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
  if(/^ppe/.test(k))return tacPPE(inc,B,q,k.slice(3),quiet);
  if(k==='relay')return tacRelayOrder(inc,B,q,quiet);
  let rOpen=0;if(k==='vent'&&f===B.F-1&&tacStair(B,c)){k='roof';rOpen=1} // 破窗排煙點頂樓樓梯間＝開啟屋頂出入口
@@ -505,6 +509,14 @@ function tacOrder(inc,q,k,f,c,quiet,side,door){
   if(tacTruck(inc,B,q,B.hyd.side,1)){radio(inc,q.cs,'收到，移車至'+TAC_SDN[B.hyd.side]+'側'+tacHydN(B)+(B.hyd.draft?'架設吸水管取水。':'佔水。'));return true}return false}
  if(k==='guard'&&side){k='cover'}
  if(k==='cover'){
+  if(q.vol){
+   const why=!side||B.exp[side]===undefined?'請點選鄰棟那一側':tacIn(q)?'人員在室內':'';
+   const p=why?null:tacVolPump(B,null,side);
+   const ws=why||!p?null:(TAC_SIDES.filter(x=>x!==side&&!tacOpp(x,side)&&B.sd[x].road).sort((a,b)=>tacOutLen(p.tside,a)-tacOutLen(p.tside,b))[0]||null);
+   if(why||!p||!ws){if(!quiet)msg=q.cs+'：'+(why||(!p?'現場無停妥之警消幫浦車可供拉水線':'沒有相鄰道路可站位射水'));return false}
+   q.prev=null;q.task='cover';q.cside=side;q.tf=-1;q.tc=0;q.lt=S.t;q.ws=ws;q.lu=p.u;
+   if(!quiet)radio(inc,q.cs,'收到，自 '+p.cs+' 拉水線於'+TAC_SDN[ws]+'側對'+TAC_SDN[side]+'側鄰棟外牆周界防護。');
+   return true}
   const why=q.ty!=='pump'?'只有幫浦組能做周界防護':!side||B.exp[side]===undefined?'請點選鄰棟那一側':tacIn(q)?'人員在室內':'';
   const ts=why?null:tacCoverSide(B,q,side);
   if(why||!ts){if(!quiet)msg=q.cs+'：'+(why||'沒有相鄰道路可停車射水');return false}
@@ -534,10 +546,14 @@ function tacOrder(inc,q,k,f,c,quiet,side,door){
   q.prev=null;q.wk=0;q.task='vvent';q.vc=c;q.tf=B.F-1;q.tc=tacNearStair(B,B.F-1,c);q.ent=tacBestEnt(B,q.side,q.tf,q.tc,false);
   if(!quiet)radio(inc,q.cs,'收到，上屋頂於'+tacNm(B,f,c)+'正上方開孔垂直排煙。');
   return true}
- if(k==='trans'){const sd=B.L.N[c].wins.filter(w=>B.sd[w].road).sort((a,b)=>tacOutLen(q.tside,a)-tacOutLen(q.tside,b))[0];
+ if(k==='trans'){
+  const p=q.vol?tacVolPump(B,q.side):q;
+  if(q.vol&&!p){if(!quiet)msg=q.cs+'：現場無停妥之警消幫浦車可供拉水線';return false}
+  const sd=B.L.N[c].wins.filter(w=>B.sd[w].road).sort((a,b)=>tacOutLen(p.tside,a)-tacOutLen(p.tside,b))[0];
+  const p2=q.vol?(tacVolPump(B,sd)||p):q;
   if(B.sp&&B.sp.u===q.u){B.sp.on=0;B.sp.u=null;radio(inc,q.cs,'離開送水口，連結送水管停止加壓！')}
-  q.prev=null;q.wk=0;q.task='trans';q.tf=-1;q.tc=0;q.lf=f;q.lc=c;q.ws=sd;q.lt=S.t;q.ent=null;
-  if(!quiet)radio(inc,q.cs,'收到，由'+TAC_SDN[sd]+'側窗口對'+tacNm(B,f,c)+'過渡射水，降溫後入室。');
+  q.prev=null;q.wk=0;q.task='trans';q.tf=-1;q.tc=0;q.lf=f;q.lc=c;q.ws=sd;q.lt=S.t;q.ent=null;q.lu=p2.u;q.warn=0;
+  if(!quiet)radio(inc,q.cs,'收到，'+(q.vol?'自 '+p2.cs+' 拉水線':'')+'由'+TAC_SDN[sd]+'側窗口對'+tacNm(B,f,c)+'過渡射水，'+(q.sk==='vol'?'降溫壓制（不入室）。':'降溫後入室。'));
   return true}
  if(k==='sky'){const sd=tacSkySides(B,q,c).sort((a,b)=>(a===q.tside?0:1)-(b===q.tside?0:1))[0];
   if(B.sp&&B.sp.u===q.u){B.sp.on=0;B.sp.u=null;radio(inc,q.cs,'離開送水口，連結送水管停止加壓！')}
@@ -549,7 +565,8 @@ function tacOrder(inc,q,k,f,c,quiet,side,door){
   if(!ln){if(!quiet)msg=q.cs+'：水帶長度不足（上限 '+TAC_HOSE+' 條）'+(B.sp&&f>=1?'，請先做送水口加壓，改由各樓層出水口接線':'')+'，或移車到較近入口那側';return false}}
  if(B.sp&&B.sp.u===q.u&&k!=='stand'){B.sp.on=0;B.sp.u=null;radio(inc,q.cs,'離開送水口，連結送水管停止加壓！')}
  q.prev=null;q.wk=0;q.ext=0;q.ws=null;q.dcd=0;q.dpK=null;q.dpO=0;q.dto=(k==='force'||k==='dctrl')&&door!=null?door:null;
- q.ent=ln&&ln.ent&&ln.src==='pump'&&ln.u===q.u?ln.ent:(f>=0&&q.ty!=='ladder'?tacBestEnt(B,q.side,f,c,false):null);
+ if(ln)q.lu=ln.u;
+ q.ent=ln&&ln.ent&&ln.src==='pump'&&(ln.u===q.u||q.vol)?ln.ent:(f>=0&&q.ty!=='ladder'?tacBestEnt(B,q.side,f,c,false):null);
  if(k==='exit'){q.task='exit';q.tf=-1;q.tc=0}
  else if(k==='stand'){q.task='stand';q.tf=-1;q.tc=0;
   if(q.tside!==B.sp.side)tacTruck(inc,B,q,B.sp.side,1)}
@@ -738,7 +755,9 @@ function tacSquad(inc,B,q,dt,eff){
     const hit=B.sq.filter(x=>tacIn(x)&&x.f===q.lf&&(x.c===q.lc||B.L.N[q.lc].nb.includes(x.c))&&x.ty!=='robot'&&!x.down);
     if(hit.length&&!q.warn){q.warn=1;radio(inc,'安全官','注意，'+tacFlr(B,q.lf)+' 有入室小組，過渡射水會把蒸汽與熱氣推向室內，請協調！')}
     for(const x of hit)x.hp-=dt*.012}
-   if(q.wk>=10||lc.h<=.21){q.warn=0;q.wk=0;radio(inc,q.cs,tacNm(B,q.lf,q.lc)+'過渡射水完成，火勢壓制，轉入室攻擊。');
+   if(q.wk>=10||lc.h<=.21){q.warn=0;q.wk=0;
+    if(q.sk==='vol'){q.task='idle';q.ws=null;radio(inc,q.cs,tacNm(B,q.lf,q.lc)+'屋外過渡射水降溫完成，留在屋外待命，請派正職或義消+入室徹底撲滅。');return}
+    radio(inc,q.cs,tacNm(B,q.lf,q.lc)+'過渡射水完成，火勢壓制，轉入室攻擊。');
     if(!tacOrder(inc,q,'attack',q.lf,q.lc,1))q.task='idle'}
    return}
   if(k==='stand'){if(!B.sp.on){q.wk+=dt;if(q.wk>=8){q.wk=0;B.sp.on=1;B.sp.u=q.u;
@@ -942,14 +961,24 @@ function tacLines(inc,B,dt){
  if(B.hyd&&!tacHydOK(inc,B)&&!B.hydW&&B.sq.some(q=>q.ty==='pump')){B.hydW=1;
   radio(inc,'受理',tacHydN(B)+'在'+TAC_SDN[B.hyd.side]+'側，該側沒有幫浦車'+(B.hyd.draft?'吸水':'佔水')+'，目前只能用車上水箱，請移車過去。')}
  if(tacHydOK(inc,B))B.hydW=0;
- const want=B.sq.filter(q=>(TAC_WET[q.task]||(q.task==='overhaul'&&q.tf>=0&&q.ty!=='robot'&&!q.vol&&tacOvhWet(B,tacCel(B,q.tf,q.tc))))&&!q.down).sort((a,b)=>a.lt-b.lt);
+ const want=B.sq.filter(q=>(TAC_WET[q.task]||(q.task==='overhaul'&&q.tf>=0&&q.ty!=='robot'&&(!q.vol||q.sk==='volp'||B.out)&&tacOvhWet(B,tacCel(B,q.tf,q.tc))))&&!q.down).sort((a,b)=>a.lt-b.lt);
  for(const q of B.sq){q.line=0;if(q.burst>0)q.burst-=dt}
  let n=0,spN=0;
  for(const q of want){
   if(n>=L||(TAC_WET2[q.task]&&n+2>L))break;
   if(q.task==='sky'){if(q.tmv||q.tside!==q.ws)continue;q.src='pump';q.len=0;q.pf=1;q.lu=q.u;q.lent=null;q.line=1;n+=2;q.pfR=[['車頂砲塔直接由車上幫浦出水',0]];continue}
-  if(q.task==='trans'){if(q.side!==q.ws)continue;q.src='pump';q.len=tacOutLen(q.tside,q.ws)+1;q.pf=.95;q.lu=q.u;q.lent=null;q.line=1;n++;q.pfR=[['2.5 吋線 '+q.len+' 條 −5%',-.05]];continue}
-  if(q.task==='cover'){if(q.tmv)continue;q.src='pump';q.len=4;q.pf=.9;q.lu=q.u;q.lent=null;q.line=1;n++;q.pfR=[['2.5 吋線 4 條 −10%',-.1]];continue}
+  if(q.task==='trans'){if(q.side!==q.ws)continue;
+   const p=q.vol?(B.sq.find(x=>x.u===q.lu&&x.ty==='pump'&&!x.tmv&&!x.down)||tacVolPump(B,q.ws)):q;
+   if(!p||p.tmv||p.down){q.pf=0;q.src=null;continue}
+   q.src='pump';q.len=tacOutLen(p.tside,q.ws)+1+(p.xh||0);q.pf=q.vol?Math.max(.55,.95-.03*Math.max(0,q.len-3)):.95;q.lu=p.u;q.lent=null;q.line=1;n++;
+   q.pfR=[[(q.vol?'自 '+p.cs+' 拉 ':'')+'2.5 吋線 '+q.len+' 條 −'+Math.round((1-q.pf)*100)+'%',q.pf-1]];continue}
+  if(q.task==='cover'){
+   if(q.vol){if(q.ws&&q.side!==q.ws)continue;
+    const p=B.sq.find(x=>x.u===q.lu&&x.ty==='pump'&&!x.tmv&&!x.down)||tacVolPump(B,q.ws,q.cside);
+    if(!p){q.pf=0;q.src=null;continue}
+    q.src='pump';q.len=tacOutLen(p.tside,q.ws||q.side)+2+(p.xh||0);q.pf=Math.max(.55,.9-.03*Math.max(0,q.len-4));q.lu=p.u;q.lent=null;q.line=1;n++;
+    q.pfR=[['自 '+p.cs+' 拉 2.5 吋線 '+q.len+' 條 −'+Math.round((1-q.pf)*100)+'%',q.pf-1]];continue}
+   if(q.tmv)continue;q.src='pump';q.len=4;q.pf=.9;q.lu=q.u;q.lent=null;q.line=1;n++;q.pfR=[['2.5 吋線 4 條 −10%',-.1]];continue}
   if(q.ty==='ladder'){ // 雲梯射水由同側幫浦車供水，沒有則壓力不足
    if(q.lside===undefined)continue;
    const pp=B.sq.some(x=>x.ty==='pump'&&x.tside===q.tside&&!x.tmv);q.src='pump';q.len=3;q.pf=pp?.9:.5;q.line=1;n++;q.pfR=pp?[['雲梯立管與高度 −10%',-.1]]:[['同側沒有幫浦車送水，只靠雲梯車自身 −50%',-.5]];continue}

@@ -57,7 +57,7 @@ function tacSc5Draw(g,G,B,n,x,r,k,dark){
  if(k==='wire'){g.fillStyle=dark?'#151412':'#2e2d2b';g.fillRect(r[0],r[1],r[2],r[3]);g.strokeStyle=B.pwOn?'rgba(233,193,59,.25)':'rgba(120,115,105,.2)';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(r[0]+r[2]/2,r[1]+r[3]/2,Math.min(r[2],r[3])*.46,0,TAU);g.stroke();g.setLineDash([]);
   g.strokeStyle='#c9c4b8';g.lineWidth=2.5;g.beginPath();
   for(let i=0;i<=8;i++){const u=i/8,xx=r[0]+r[2]*u,yy=r[1]+r[3]*(.3+.4*u)+Math.sin(u*9)*6;i?g.lineTo(xx,yy):g.moveTo(xx,yy)}g.stroke();
-  if(B.pwOn&&Math.sin(G.t*13+n.c)>.3){const sx=r[0]+r[2]*(.3+.4*Math.random()),sy=r[1]+r[3]*.5;g.strokeStyle='#ffe27a';g.lineWidth=1.5;for(let i=0;i<5;i++){const a=Math.random()*TAU;g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+Math.cos(a)*8,sy+Math.sin(a)*8);g.stroke()}}
+  if(B.pwOn&&Math.sin(S.t*13+n.c)>.3){const sx=r[0]+r[2]*(.3+.4*Math.random()),sy=r[1]+r[3]*.5;g.strokeStyle='#ffe27a';g.lineWidth=1.5;for(let i=0;i<5;i++){const a=Math.random()*TAU;g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+Math.cos(a)*8,sy+Math.sin(a)*8);g.stroke()}}
   g.fillStyle=B.pwOn?'#e9c13b':'#7d7a74';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText(B.pwOn?'⚡ 帶電':'已斷電',r[0]+r[2]/2,r[1]+r[3]-3);return true}
  if(k==='mach'){g.fillStyle=dark?'#1a1816':'#3a3e44';g.fillRect(r[0]+r[2]*.12,r[1]+r[3]*.3,r[2]*.76,r[3]*.45);
   for(let i=0;i<3;i++){const cx=r[0]+r[2]*(.28+.22*i),cy=r[1]+r[3]*.52,R=Math.min(r[2],r[3])*.11;g.fillStyle='#8a8f96';g.beginPath();g.arc(cx,cy,R,0,TAU);g.fill();g.strokeStyle='#4f555c';g.lineWidth=2;g.beginPath();g.moveTo(cx-R*.7,cy);g.lineTo(cx+R*.7,cy);g.stroke()}

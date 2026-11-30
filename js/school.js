@@ -75,7 +75,8 @@ function trainStart(lv){
  if(TRAIN.inc||!SCHOOL)return;const L=TRAIN_LV[lv-1];if(!L)return;
  const inc=makeInc(L.k||'mfire',SCHOOL.burn,SCHOOL.x,'city',true,{ax:SCHOOL.x[0],ay:SCHOOL.x[1]});
  inc.train=lv;
- if(L.epa){inc.epa=3;inc.epaTr=1;inc.epaB=epaBase()} // 實習毒化災應變隊已在訓練場inc.nm='消防學校訓練（'+L.n.split('：')[0]+'）';inc.addr='楠梓消防學校訓練場';inc.pay=0;inc.pen=0;inc.left=inc.max=99999;
+ if(L.epa){inc.epa=3;inc.epaTr=1;inc.epaB=epaBase()} // 實習毒化災應變隊已在訓練場
+ inc.nm='消防學校訓練（'+L.n.split('：')[0]+'）';inc.addr='楠梓消防學校訓練場';inc.pay=0;inc.pen=0;inc.left=inc.max=99999;
  inc.pm.trap=L.trap;inc.pm.special=false;inc.calls=1;
  // 教學用的火勢較小：燃燒面積與火警分級壓低
  inc.pm.area=Math.min(inc.pm.area||40,40+lv*15);inc.pm.lvl=1;
