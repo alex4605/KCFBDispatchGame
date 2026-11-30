@@ -5,13 +5,14 @@
 // 能見度驟降、入室小組受熱。同步破窗或排煙時蒸汽排出，影響小很多
 function tacSteam(inc,B,q,cl,pw,dt){
  if(cl.h<.35)return;
- const W=B.W,n=B.L.N[q.c],key=q.f*W+q.c;
- const vent=cl.v||cl.vv||(B.npvS&&B.npvS.has(key))||n.nb.some(o=>!tacShut(B,q.f,q.c,o)&&tacCel(B,q.f,o).v);
+ const W=B.W,key=q.f*W+q.c;
+ const nbs=tacNb(B,q.f,q.c);
+ const vent=cl.v||cl.vv||(B.npvS&&B.npvS.has(key))||nbs.some(o=>!tacShut(B,q.f,q.c,o)&&tacCel(B,q.f,o).v);
  const st=pw*cl.h*(vent?.25:1);
  cl.s=Math.min(1,cl.s+dt*st*1.5);
- for(const o of n.nb){if(tacShut(B,q.f,q.c,o))continue;const y=tacCel(B,q.f,o);y.s=Math.min(1,y.s+dt*st*.6);if(!vent&&y.h<cl.h*.8)y.h=Math.min(cl.h*.8,y.h+dt*st*.12)}
+ for(const o of nbs){if(tacShut(B,q.f,q.c,o))continue;const y=tacCel(B,q.f,o);y.s=Math.min(1,y.s+dt*st*.6);if(!vent&&y.h<cl.h*.8)y.h=Math.min(cl.h*.8,y.h+dt*st*.12)}
  if(vent||st<.03)return;
- for(const x of B.sq){if(!tacIn(x)||x.f!==q.f||x.down||x.ty==='robot')continue;if(x.c!==q.c&&!n.nb.includes(x.c))continue;
+ for(const x of B.sq){if(!tacIn(x)||x.f!==q.f||x.down||x.ty==='robot')continue;if(x.c!==q.c&&!nbs.includes(x.c))continue;
   x.hp-=dt*st*(x===q?.06:.12);if(x.hp<.3)tacDown(inc,B,x,'蒸汽燙傷')}
  const W2=B.stmW||(B.stmW={});
  if(!(W2[key]>S.t)){W2[key]=S.t+60;radio(inc,q.cs,tacNm(B,q.f,q.c)+'密閉高溫射水，蒸汽回推！能見度掉到零、熱氣很重，請求同步破窗或負壓排煙。');tacEvt(inc,B,'warn','蒸汽回推（'+tacNm(B,q.f,q.c)+'）')}}

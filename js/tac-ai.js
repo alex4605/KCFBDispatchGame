@@ -60,8 +60,9 @@ function tacAI(inc,B,dt,M){
    if(r){tacOrder(inc,r,'rit',-1,0,1);radio(inc,r.cs,'轉任 RIT，前往救援 '+dn.cs+'。');take(r)}}
   for(const q of B.sq){if(!tacIn(q)||q.down||q.ty==='robot'||q.task==='exit'||q.task==='carry'||q.task==='ritgo')continue;
    const x=tacCel(B,q.f,q.c),prot=q.task==='attack'&&q.line&&q.pf>.3&&q.f===q.tf&&q.c===q.tc;
-   // 化學品濃度超過防護等級：撤出
-   if((x.hz||0)>tacPPEx(q,q.task)&&q.task!=='exit'){q.prev=null;q.task='exit';q.tf=-1;q.tc=0;radio(inc,'安全官',tacNm(B,q.f,q.c)+'化學品濃度超過'+q.cs+'的防護等級，立即撤出！');continue}
+   // 化學品濃度超過防護等級：撤出（已設除污站且正持水線／泡沫壓制 2 級可燃液體火時，完成壓制後再撤出除污）
+   const flAtk=q.task==='attack'&&q.line&&B.st.decon&&B.chem&&B.chem.fl&&!B.chem.tox&&(x.hz||0)<=2&&q.hp>.55;
+   if((x.hz||0)>tacPPEx(q,q.task)&&!flAtk&&q.task!=='exit'){q.prev=null;q.task='exit';q.tf=-1;q.tc=0;radio(inc,'安全官',tacNm(B,q.f,q.c)+'化學品濃度超過'+q.cs+'的防護等級，立即撤出！');continue}
    // 地下室熱煙排不出去，閃燃前兆的門檻較低
    const ub=q.f<B.bf?.12:0;
    if(!prot&&!x.fl&&((x.h>.7-ub&&x.s>.6-ub)||(tacLayV(x)<.15&&x.h>.65&&x.layD<0))){q.prev=null;q.task='exit';q.tf=-1;q.tc=0;radio(inc,'安全官',tacNm(B,q.f,q.c)+'出現閃燃前兆（煙層下降、溫度急升），'+q.cs+' 立即撤出！')}}}
@@ -81,16 +82,20 @@ function tacAI(inc,B,dt,M){
  if(M.attack&&B.wild)tacWildAI(inc,B,free,take,spare);
  // 化災（AI）：開設除污站；化災應變隊或化災組換上足夠的防護後辨識、止漏；油料外洩由幫浦組關閉遮斷止漏
  if(M.attack&&B.chem){
-  if(!B.chem.fuel&&(B.sq.some(q=>q.cont)||B.pts.some(p=>p.cont))&&!B.st.decon)tacStnOpen(inc,B,'decon',1);
+  if(!B.chem.fuel&&!B.st.decon&&(B.sq.some(q=>q.cont)||B.pts.some(p=>p.cont)||B.cells.some(x=>x.hz>=2)))tacStnOpen(inc,B,'decon',1);
   tacCbAI(inc,B,free,take);
   if(!B.chem.fuel&&!inc.epa&&EPA_K(inc.k))epaCall(inc,1);
   const lk=B.leak,rk={F:0,C:1,B:2,A:3};
   if(B.chem.fuel||B.chem.util){if(lk&&lk.on&&!lk.np&&!B.sq.some(y=>y.task==='plug')){const r=free.find(q=>(q.ty==='pump'||q.ty==='resc'||q.ty==='hazmat'||q.ty==='vent')&&!tacIn(q)&&!q.line);
     if(r&&tacOrder(inc,r,'plug',lk.f,lk.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,lk.f,lk.c)+(B.chem.fuel?'關閉緊急遮斷閥止漏。':'關斷氣源。'))}}}
   else{const who=free.find(q=>q.epa)||free.find(q=>q.ty==='hazmat'&&!tacIn(q));
-   if(who&&lk&&(!B.chemK||lk.on)){const need=B.chemK?['','C','B','A'][B.chem.lv]:'A';
+   if(who&&lk&&(!B.chemK||lk.on)){const need=B.chemK?['','C','B','A'][B.chem.lv]:'A',lc=tacCel(B,lk.f,lk.c),P=tacCP(B.chem);
     if(rk[who.ppe||'F']<rk[need]){if(tacPPE(inc,B,who,need,1))take(who)}
-    else if(tacOrder(inc,who,B.chemK?'plug':'ident',lk.f,lk.c,1))take(who)}}}
+    else if(!B.chemK){
+     // 化物辨識：若洩漏點正在起火，改於暖區／相鄰無明火且檢出濃度（cz>.03）處偵檢，避免 A 級衣衝進明火
+     const edge=lc.h>.2?B.cells.filter(x=>x.cz>.03&&x.h<=.2).sort((a,b)=>b.cz-a.cz)[0]:lc;
+     if(edge&&tacOrder(inc,who,'ident',edge.f,edge.c,1))take(who)}
+    else if(lk.on&&!(P.wr&&P.ph==='s')&&lc.h<=.24&&tacOrder(inc,who,'plug',lk.f,lk.c,1))take(who)}}}
  // 氣體偵測（AI）：悶燒、鋰電池、瓦斯外洩、住警器等案件，先派一組到起火點量測
  tacScAI(inc,B,free,take,M);
  if(M.stn)tacSysAI(inc,B);
@@ -136,17 +141,20 @@ function tacAI(inc,B,dt,M){
   if(M.attack&&(q.ty==='pump'||q.ty==='robot'||(q.sk==='volp'&&(tacVolPump(B)||(B.sp&&B.sp.on))))&&(spare>0||q.line)&&(entryOK||tacIn(q))){
    // 有受困者的空間優先壓制（先救人：把通往受困者的火打掉）
    const nearV=x=>B.cells.some(y=>y.f===x.f&&y.vic>0&&(y.srch>=1||y.rep||y.rub)&&(y.c===x.c||B.L.N[x.c].nb.includes(y.c)))?0:1;
-   const ts=burning.slice().sort((a,b)=>nearV(a)-nearV(b)).filter(x=>!B.sq.some(y=>y!==q&&y.task==='attack'&&y.tf===x.f&&y.tc===x.c)&&!((x.hz||0)>=2&&(q.ppe||'F')==='F'));
+   const allB=burning.slice().sort((a,b)=>(q.ty==='robot'?((b.hz||0)-(a.hz||0)):0)||nearV(a)-nearV(b)).filter(x=>!B.sq.some(y=>y!==q&&y.task==='attack'&&y.tf===x.f&&y.tc===x.c));
+   const ts=q.ty==='robot'?allB:allB.filter(x=>!((x.hz||0)>=2&&(q.ppe||'F')==='F'));
+   // 化災起火點：先由屋外砲塔／過渡射水壓制火勢（不讓人員暴露在熱區內）
+   const extT=allB.find(x=>(x.hz||0)>=2&&x.h>.22)||ts[0];
    if(q.ty==='pump'&&!tacIn(q)&&!q.line&&ts.length&&!(B.hyd&&q.tside===B.hyd.side&&B.sq.filter(x=>x.ty==='pump'&&x.tside===B.hyd.side).length<2)){
     const t=ts[0],bs=tacBestSide(B,q,t.f,t.c),cur=tacLineTo(B,q,t.f,t.c);
     if(bs&&bs.side!==q.tside&&(!cur||cur.len-bs.len>=3)&&!(cur&&cur.src==='sp')){tacTruck(inc,B,q,bs.side,1);radio(inc,q.cs,'移車至'+TAC_SDN[bs.side]+'側，縮短水帶佈線。');continue}}
-   // 地面兩層的猛烈火點：先從窗外過渡射水再入室
-   const t0=ts[0];
-   // 1F～3F 已全面燃燒、室內沒有小組：先以車頂砲塔快速壓制（占兩條水線）
-   if(q.ty==='pump'&&!tacIn(q)&&t0&&t0.h>.75&&spare>=2&&!B.sq.some(y=>y.task==='sky'||(tacIn(y)&&y.f===t0.f))&&!tacCan(B,q,'sky',t0.f,t0.c)&&tacOrder(inc,q,'sky',t0.f,t0.c,1)){
-    radio(inc,q.cs,'火勢猛烈，以車頂砲塔對'+tacNm(B,t0.f,t0.c)+'快速壓制。');spare-=2;continue}
-   if((q.ty==='pump'||q.sk==='volp')&&!tacIn(q)&&t0&&t0.h>.5&&!tacCan(B,q,'trans',t0.f,t0.c)&&!B.sq.some(y=>y.task==='trans')&&tacOrder(inc,q,'trans',t0.f,t0.c,1)){spare--;continue}
-   let ok=false;for(const t of ts)if(tacOrder(inc,q,'attack',t.f,t.c,1)){ok=true;break}
+   // 1F～3F 已全面燃燒或化災火點、室內沒有小組：先以車頂砲塔快速壓制（占兩條水線）
+   if(q.ty==='pump'&&!tacIn(q)&&extT&&(extT.h>.75||(extT.hz||0)>=2)&&spare>=2&&!B.sq.some(y=>y.task==='sky'||(tacIn(y)&&y.f===extT.f))&&!tacCan(B,q,'sky',extT.f,extT.c)&&tacOrder(inc,q,'sky',extT.f,extT.c,1)){
+    radio(inc,q.cs,'火勢猛烈，以車頂砲塔對'+tacNm(B,extT.f,extT.c)+'快速壓制。');spare-=2;continue}
+   if((q.ty==='pump'||q.sk==='volp')&&!tacIn(q)&&extT&&(extT.h>.5||(extT.hz||0)>=2)&&!tacCan(B,q,'trans',extT.f,extT.c)&&!B.sq.some(y=>y.task==='trans'&&y.lf===extT.f&&y.lc===extT.c)&&tacOrder(inc,q,'trans',extT.f,extT.c,1)){spare--;continue}
+   // 若為無窗高危害火點且現場無機器人、已設除污站：允許幫浦組持水線強攻壓制後除污
+   const atkList=ts.length?ts:(B.st.decon&&!B.sq.some(y=>y.ty==='robot')&&!B.cells.some(x=>(x.hz||0)>=2&&x.h>.22&&!tacCan(B,q,'trans',x.f,x.c))?allB:[]);
+   let ok=false;for(const t of atkList)if(tacOrder(inc,q,'attack',t.f,t.c,1)){ok=true;break}
    if(ok){if(!q.line)spare--;continue}}
   // 水霧排煙（AI）：守線組所在空間濃煙仍重，又有窗可開
   if(M.attack&&q.task==='hold'&&q.line&&tacIn(q)&&tacCel(B,q.f,q.c).s>.5&&!tacCan(B,q,'hydro',q.f,q.c)&&tacOrder(inc,q,'hydro',q.f,q.c,1))continue;

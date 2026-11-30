@@ -4,7 +4,7 @@
 // 幫浦組帶水線站在以門相連的隔壁空間，反覆開門短促射水、關門，冷卻隔壁房間的熱煙，不入室
 function tacDcoolPos(B,q,f,c){
  const lim=tacHotLim(q)*.8;let best=null,bs=1e9;
- for(const o of tacNb(B,f,c)){if(tacOpn(B,c,o))continue;const y=tacCel(B,f,o);
+ for(const o of tacNb(B,f,c)){if(tacOpn(B,c,o,f))continue;const y=tacCel(B,f,o);
   if(y.h>lim||tacDGone(B,tacDK(B,f,c,o))||(y.hz||0)>TAC_PPE[q.ppe||'F'].p)continue;
   const sc=y.h*3+y.s+(B.L.N[o].ty==='room'?.3:0)+(q.f===f&&q.c===o?-.5:0);if(sc<bs){bs=sc;best=o}}
  return best}
@@ -30,7 +30,7 @@ function tacDcoolOrder(inc,B,q,f,c,quiet){
  if(!quiet)radio(inc,q.cs,'收到，門控冷卻：由'+tacNm(B,f,o)+'經門對'+tacNm(B,f,c)+'短促射水冷卻，不入室。');
  return true}
 function tacDcoolStep(inc,B,q,dt){
- const T2=q.dcT;if(!T2||q.f!==T2.f||!B.L.N[q.c].nb.includes(T2.c)){q.task='idle';q.dpK=null;return}
+ const T2=q.dcT;if(!T2||q.f!==T2.f||!tacNb(B,q.f,q.c).includes(T2.c)){q.task='idle';q.dpK=null;return}
  const y=tacCel(B,T2.f,T2.c),key=tacDK(B,q.f,q.c,T2.c),nm=tacNm(B,T2.f,T2.c);
  if(tacDGone(B,key)){q.dpK=null;q.task='hold';radio(inc,q.cs,'通往'+nm+'的門已燒毀，無法門控，原地守線。');return}
  if(!(q.line&&q.pf>0)){q.dpO=0;return}
@@ -86,8 +86,8 @@ function tacVeisStep(inc,B,q,dt){
  q.wk+=dt;
  if(q.vp===0){if(q.wk<2)return;q.wk=0;q.vp=1;tacOpenWin(inc,B,x,q.cs);radio(inc,q.cs,'破窗（V）：'+nm+'開口完成，觀察室內煙況。');return}
  if(q.vp===1){if(q.wk<2)return;q.wk=0;q.vp=2;
-  const nd=B.L.N[q.lc];let lk=0;
-  for(const o of nd.nb){if(tacOpn(B,q.lc,o))continue;const key=tacDK(B,q.lf,q.lc,o);if(tacDGone(B,key)){lk=1;continue}B.cd.add(key);if(tacDLeak(B.dm&&B.dm.get(key)))lk=1}
+  let lk=0;
+  for(const o of tacNb(B,q.lf,q.lc)){if(tacOpn(B,q.lc,o,q.lf))continue;const key=tacDK(B,q.lf,q.lc,o);if(tacDGone(B,key)){lk=1;continue}B.cd.add(key);if(tacDLeak(B.dm&&B.dm.get(key)))lk=1}
   radio(inc,q.cs,'由窗口進入（E），先關上房門隔離（I）'+(lk?'：門有通風口、玻璃窗或已損壞，煙熱還是會進來，加快搜索':'')+'。');tacSay(q,'veis');return}
  if(q.vp===2){const tm=7*((TAC_RK[tacK(B,q.lf,q.lc)]||{sr:1}).sr)*tacLowPost(x)*tacSk(q).t;if(q.wk<tm)return;q.wk=0;q.vp=3;
   if(x.hid){x.vic+=x.hid;x.hid=0}
@@ -127,8 +127,8 @@ function tacTgtOK(B,q,k,f,c){
   case'plug':case'ident':return!!(B.leak&&B.leak.f===f&&B.leak.c===c)||(x.cz||0)>.05||(x.hz||0)>0;
   case'beat':return x.h>.05&&/grass|reed|shrub|forest/.test(tacK(B,f,c)||'');
   case'brk':return x.h<.02&&/grass|reed|shrub|forest/.test(tacK(B,f,c)||'');
-  case'force':return n.nb.some(o=>B.lk.has(tacDK(B,f,c,o)));
-  case'dctrl':return n.nb.some(o=>!tacOpn(B,c,o)&&(B.lk.has(tacDK(B,f,c,o))||tacCel(B,f,o).h>.05||tacCel(B,f,o).s>.4));
+  case'force':return tacNb(B,f,c).some(o=>B.lk.has(tacDK(B,f,c,o)));
+  case'dctrl':return tacNb(B,f,c).some(o=>!tacOpn(B,c,o,f)&&(B.lk.has(tacDK(B,f,c,o))||tacCel(B,f,o).h>.05||tacCel(B,f,o).s>.4));
   case'dcool':return!tacDcoolCan(B,q,f,c);
   case'veis':return!tacVeisCan(B,q,f,c);
   case'rope':return!!x.ledge&&x.vic>0;
@@ -163,8 +163,8 @@ function tacTgtDraw(g,G,B,vf,T,qs){
 // 有排煙行動（破窗、負壓、正壓、垂直排煙、屋頂出入口）時：開口往外的灰色箭頭、門與開口間由濃往淡的煙流方向
 function tacSmokeArrows(g,G,B,vf,T){
  if(B.out||vf>=B.F)return;
- const W=B.W,np=B.npvS||new Set(),pp=B.ppvS||new Set();
- const act=B.ppv||np.size||B.roof||B.cells.some(x=>x.v||x.vv);if(!act)return;
+ const W=B.W,N=B.cells.length,np=B.npvS||TAC_ESET,pp=B.ppvS||TAC_ESET,fp=B.fp&&B.fp.hotEdges;
+ const act=B.ppv||np.size||B.roof||(fp&&fp.size)||B.cells.some(x=>x.v||x.vv);if(!act)return;
  const arrow=(x0,y0,x1,y1,w,col)=>{const a=Math.atan2(y1-y0,x1-x0),L=Math.hypot(x1-x0,y1-y0);if(L<4)return;
   g.strokeStyle=col;g.lineWidth=w;g.setLineDash([5,4]);g.lineDashOffset=-T*18;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);
   g.fillStyle=col;g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-Math.cos(a-.5)*(5+w),y1-Math.sin(a-.5)*(5+w));g.lineTo(x1-Math.cos(a+.5)*(5+w),y1-Math.sin(a+.5)*(5+w));g.closePath();g.fill()};
@@ -173,13 +173,15 @@ function tacSmokeArrows(g,G,B,vf,T){
  for(const n of B.L.N){const x=tacCel(B,vf,n.c),key=vf*W+n.c,c=G.ctr(n.c);
   // 破窗／負壓排風：往窗外
   if((x.v||np.has(key))&&x.s>.06&&n.wins&&n.wins.length&&vf>=B.bf){const sd=n.wins.find(w=>B.sd[w]&&B.sd[w].road)||n.wins[0],w=tacWinPt(G,n.c,sd),dv=TAC_SDV[sd];
-   arrow(c[0]+(w[0]-c[0])*.35,c[1]+(w[1]-c[1])*.35,w[0]+dv[0]*18,w[1]+dv[1]*18,np.has(key)?3.5:2.5,col(x.s))}
+   arrow(c[0]+(w[0]-c[0])*.35,c[1]+(w[1]-c[1])*.35,w[0]+dv[0]*18,w[1]+dv[1]*18,np.has(key)?3.5:2.5,x.h>.4?'rgba(255,138,76,.88)':col(x.s))}
   // 垂直排煙、頂樓樓梯間屋頂出入口：往上
   if((x.vv||(n.ty==='stair'&&vf===B.F-1&&B.roof))&&x.s>.04){g.strokeStyle=col(x.s);g.lineWidth=2;g.beginPath();g.arc(c[0],c[1],11,0,TAU);g.stroke();
    arrow(c[0],c[1]+7,c[0],c[1]-8,2.5,col(x.s))}
-  // 門與開口之間：由濃往淡（正壓送風路徑上順著送風方向）
+  // 門與開口之間：由濃往淡（通風路徑拉火以橘紅色呈現，一般排煙以灰色呈現）
   for(const o of tacNb(B,vf,n.c)){if(o<n.c||tacShut(B,vf,n.c,o))continue;const y=tacCel(B,vf,o),d=x.s-y.s;
-   const ppd=pp.has(key)&&pp.has(vf*W+o);if(Math.abs(d)<.06&&!ppd)continue;
-   const [a,b]=d>=0?[n.c,o]:[o,n.c],m=tacDoorMid(G,a,b),ca=G.ctr(a),cb=G.ctr(b),la=Math.hypot(cb[0]-ca[0],cb[1]-ca[1])||1,ux=(cb[0]-ca[0])/la,uy=(cb[1]-ca[1])/la;
-   arrow(m[0]-ux*12,m[1]-uy*12,m[0]+ux*12,m[1]+uy*12,1.5+Math.min(2,Math.abs(d)*4),col(Math.max(x.s,y.s)))}}
+   const ia=key,ib=vf*W+o,fpAB=fp&&fp.has(ia*N+ib),fpBA=fp&&fp.has(ib*N+ia);
+   const ppd=pp.has(key)&&pp.has(ib);if(Math.abs(d)<.06&&!ppd&&!fpAB&&!fpBA)continue;
+   const [a,b]=fpAB?[n.c,o]:fpBA?[o,n.c]:d>=0?[n.c,o]:[o,n.c],m=tacDoorMid(G,a,b),ca=G.ctr(a),cb=G.ctr(b),la=Math.hypot(cb[0]-ca[0],cb[1]-ca[1])||1,ux=(cb[0]-ca[0])/la,uy=(cb[1]-ca[1])/la;
+   const hotFP=fpAB||fpBA;
+   arrow(m[0]-ux*13,m[1]-uy*13,m[0]+ux*13,m[1]+uy*13,hotFP?2.8:1.5+Math.min(2,Math.abs(d)*4),hotFP?'rgba(255,148,72,.88)':col(Math.max(x.s,y.s)))}}
  g.restore()}

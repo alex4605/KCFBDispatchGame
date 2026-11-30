@@ -34,8 +34,8 @@ function tacOutCan(B,q,k,f,c){
  if(k==='force'||k==='dctrl')return'露天區域沒有門；請點有門的建物或道路（場區入口）';
  if(k==='ladder')return'雲梯救援請點有受困者的建物';
  return''}
-// 人員受熱：露天的熱氣往上散，同樣火勢下人員承受的熱比室內低（以八成計）
-const tacHx=(B,x)=>tacOpenAir(B,x)?x.h*.8:x.h;
+// 人員受熱：露天的熱氣往上散，同樣火勢下人員承受的熱比室內低（以八成計）；室內高溫熱煙層（gh，如未關防火門的樓梯間）同樣危及人員
+const tacHx=(B,x)=>tacOpenAir(B,x)?x.h*.8:Math.max(x.h,(x.gh||0)*.68);
 // 露天空間每秒的煙：順風飄散（風越大散得越快）
 const tacOutSmokeOut=B=>.3+.35*(B.wind?B.wind.v:.3);
 // 繪製：露天燃燒的煙順風飄走（灰色流動箭頭）

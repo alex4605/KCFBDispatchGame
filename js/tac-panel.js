@@ -185,6 +185,7 @@ function tacDoing(B,q){
  if(q.task==='veis')return tacVeisDoing(q);
  if(q.dpK)return q.line&&q.pf>0?'門控：開關門脈衝射水（第 '+(q.dpN+1)+' 輪）':'門控：開門觀察煙況';
  const at=q.f>=0&&q.f===q.tf&&q.c===q.tc;
+ if(q.task==='trans'&&q.tHold)return'持線警戒（'+(q.tWhy||'控溫待命')+'）';
  if(q.task==='sky'||q.task==='trans'||q.task==='cover'||(q.ty==='ladder'&&q.task==='master'))return q.line&&q.pf>0?'射水中':'等待出水';
  if(q.ty==='ladder')return q.ext<1?'架設雲梯中':'作業中';
  if((q.task==='force'||q.task==='dctrl')&&q.f<0)return q.frc>0||q.wk>0?'破壞中':q.side===q.dside?'控門中':'前往入口';

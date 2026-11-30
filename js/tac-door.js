@@ -23,7 +23,7 @@ function tacDoorMat(B,f,a,b,key){
 function tacDoorInit(inc,B){
  B.dm=new Map();if(B.out)return;
  const L=B.L;
- for(let f=0;f<B.F;f++)for(const n of L.N)for(const o of n.nb){if(o<n.c||tacOpn(B,n.c,o))continue;
+ for(let f=0;f<B.F;f++)for(const n of L.N)for(const o of tacNb(B,f,n.c)){if(o<n.c||tacOpn(B,n.c,o,f))continue;
   const key=tacDK(B,f,n.c,o);B.dm.set(key,{m:tacDoorMat(B,f,n.c,o,key),st:'ok'})}}
 // 關著卻擋不住煙熱：具通風口、玻璃窗門、或已被破壞
 const tacDLeak=d=>!!d&&(d.m==='louv'||d.m==='gwin'||d.st==='brk');

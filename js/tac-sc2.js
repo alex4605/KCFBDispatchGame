@@ -155,7 +155,31 @@ function tacSc2Draw(g,G,B,n,x,r,k,dark,rnd){
  if(n.ty==='hall'&&n.safe){g.fillStyle='rgba(93,202,165,.08)';g.fillRect(r[0],r[1],r[2],r[3]);g.fillStyle='rgba(93,202,165,.6)';g.font='10px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText(n.twin?'對向隧道（避難）':'避難坑道',r[0]+4,r[1]+3)}
  if(n.ty==='hall'&&n.tube&&!n.portal){g.fillStyle='rgba(0,0,0,.18)';g.fillRect(r[0],r[1],r[2],r[3])}}
 
-// 格局後處理（所有建物）：天井、露天作業區不燃、不需搜索、露天；透天一樓有時是店面
+// 格局後處理（所有建物）：天井、露天作業區不燃、不需搜索、露天；透天與住商混合 1F 騎樓店面打通與捲門配置
 function tacLayPost(inc,B){
- for(const x of B.cells)if(B.L.N[x.c].court){x.fu=0;x.v=1;x.srch=1;x.sl=2;x.fk=0}
- if(inc.k==='mfire'&&Math.random()<.35){const lv=B.L.N.find(n=>n.kind==='living'&&n.edge.length);if(lv){const x=tacCel(B,B.bf,lv.c);x.k='shop';x.fk=TAC_RK.shop.fk;B.L.shopF=1}}}
+ const L=B.L;
+ for(const x of B.cells)if(L.N[x.c].court){x.fu=0;x.v=1;x.srch=1;x.sl=2;x.fk=0}
+ if(B.out||B.sc)return;
+ const roads=TAC_SIDES.filter(s=>B.sd&&B.sd[s]&&B.sd[s].road).sort((a,b)=>B.sd[b].road-B.sd[a].road||(a===B.arr?-1:1));
+ if(!roads.length)return;
+ const isHouse=inc.k==='mfire'&&(L.hv==='wide'||Math.random()<.62);
+ const isMixed=(B.F-B.bf)>=3&&(B.T&&(B.T.unit||TAC_UNIT[inc.k]))&&!(B.T&&B.T.blast)&&inc.k!=='skyscraper'&&Math.random()<.6;
+ if(!isHouse&&!isMixed)return;
+ // 挑選最寬臨路側作為騎樓店面立面（優先有前廳／店面房間的那側）
+ const pickS=roads.find(s=>L.N.some(n=>n.ty==='room'&&!n.court&&n.kind!=='bath'&&n.edge.includes(s)&&(isHouse?n.kind==='living'||n.kind==='shop':tacCel(B,B.bf,n.c).k==='shop'||n.uent)))||roads[0];
+ const front=L.N.filter(n=>n.ty==='room'&&!n.court&&n.kind!=='bath'&&n.edge.includes(pickS));
+ if(!front.length)return;
+ L.arcade=pickS;L.shopF=1;
+ if(isHouse)L.nm=(L.hv==='deep'?'騎樓街屋':L.hv==='wide'?'寬面騎樓店住':L.hv==='studio_house'?'騎樓套房透天':'騎樓透天');
+ const shopSet=new Set();
+ for(const n of front){
+  const x=tacCel(B,B.bf,n.c);
+  if(isHouse||x.k==='shop'||n.uent||!n.small){x.k='shop';x.fk=TAC_RK.shop.fk;shopSet.add(n.c);
+   if(!B.ents.some(e=>e.c===n.c&&e.side===pickS&&tacEF(B,e)===B.bf))B.ents.push({side:pickS,c:n.c,shop:1,lock:Math.random()<.75?1:0,pt:tacEntPt(L,n,pickS)})}}
+ // 1F 相鄰店面區打通成開放式營業空間（無隔牆、無門洞門楣；2F 以上維持原隔間牆）
+ const open1=(a,b)=>{L.op1=L.op1||new Set();L.op1.add(Math.min(a.c,b.c)*1000+Math.max(a.c,b.c));
+  if(!a.nb1)a.nb1=a.nb.slice();if(!b.nb1)b.nb1=b.nb.slice();
+  if(!a.nb1.includes(b.c))a.nb1.push(b.c);if(!b.nb1.includes(a.c))b.nb1.push(a.c);
+  B.cd.delete(tacDK(B,B.bf,a.c,b.c));B.lk.delete(tacDK(B,B.bf,a.c,b.c))};
+ for(const c of shopSet){const a=L.N[c];
+  for(const o of a.wl.concat(a.nb)){if(o<=c||!shopSet.has(o))continue;open1(a,L.N[o])}}}

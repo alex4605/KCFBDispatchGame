@@ -13,18 +13,18 @@ function tacLayStep(inc,B,dt){
   // 室外開放空間沒有煙層（煙直接飄走）；隧道、管道、貨櫃、有牆的建物照算
   if(B.out&&!n.tube&&!n.pipe&&!n.hole&&!n.walled&&!n.xp&&n.kind!=='cont')tg=1;
   else if(x.s<.03)tg=1;
-  else{tg=1-x.s*(.75+.35*x.h);
+  else{tg=1-x.s*(.75+.35*Math.max(x.h,(x.gh||0)*.8));
    const key=x.f*W+x.c,up=x.vv||(B.npvS&&B.npvS.has(key))||(x.ty==='stair'&&x.f===B.F-1&&B.roof);
    if(up)tg=Math.max(tg,.6)+.1;
    else if(x.v)tg=Math.max(tg,.45)+.05;
-   else if(n.nb.some(o=>!tacShut(B,x.f,x.c,o)&&B.cells[x.f*W+o].s<x.s-.1))tg=Math.max(tg,.3);
+   else if(tacNb(B,x.f,x.c).some(o=>!tacShut(B,x.f,x.c,o)&&B.cells[x.f*W+o].s<x.s-.1))tg=Math.max(tg,.3);
    if(ps&&ps.has(key))tg+=.2}
   tg=Math.max(0,Math.min(1,tg));
   const old=x.lay===undefined?tg:x.lay;x.lay=old+(tg-old)*Math.min(1,st*.6);x.layD=(x.lay-old)/st}
- // 滾燃（Rollover）：煙層快速下降、天花板出現火舌，是閃燃前兆
- for(const x of B.cells){if(x.fl||x.vv||x.lay>=.25||x.h<.55||!(x.layD<-.03)||x.lyW>S.t)continue;
+ // 滾燃（Rollover）：煙層快速下降、天花板出現火舌（含鄰室灌入的高溫熱煙層），是閃燃前兆
+ for(const x of B.cells){if(x.fl||x.vv||x.lay>=.25||(x.h<.55&&(x.gh||0)<.62)||!(x.layD<-.03)||x.lyW>S.t)continue;
   x.lyW=S.t+90;
-  const near=B.sq.some(q=>tacIn(q)&&q.f===x.f&&(q.c===x.c||B.L.N[x.c].nb.includes(q.c))&&!q.down);
+  const near=B.sq.some(q=>tacIn(q)&&q.f===x.f&&(q.c===x.c||tacNb(B,x.f,x.c).includes(q.c))&&!q.down);
   radio(inc,'安全官',tacNm(B,x.f,x.c)+'煙層快速下降到約 '+tacLayM(x)+' 公尺，天花板出現火舌（滾燃）'+(near?'，閃燃前兆！附近小組撤出或射水冷卻煙層！':'，閃燃前兆！'));
   tacEvt(inc,B,'warn','滾燃：'+tacNm(B,x.f,x.c),near)}}
 // 低姿前進：煙層低於腰部（約 1.35 公尺）要蹲低或爬行，移動與搜索變慢

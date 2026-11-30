@@ -39,7 +39,7 @@ function tacChemStep(inc,B,dt){
  if(lk&&lk.on){const x=tacCel(B,lk.f,lk.c);x.cz=1;
   if(B.chem.fuel&&x.fu<.8)x.fu=.8; // 油品持續外洩，起火點撲不熄
   if(B.chem.fuel&&x.h>.05)x.h=Math.max(x.h,.35)}
- const add=new Float32Array(B.cells.length);
+ const N=B.cells.length,add=(B._cadd&&B._cadd.length===N?B._cadd:(B._cadd=new Float32Array(N))).fill(0);
  for(const x of B.cells){if(!(x.cz>0))continue;
   for(const cc of tacNb(B,x.f,x.c)){const y=B.cells[x.f*W+cc];
    const wf=B.wind?tacWF(B,x.c,cc):1,m=dt*(B.out?.05:.022)*(x.cz-(y.cz||0))*wf*(tacShut(B,x.f,x.c,cc)?.2:1)*tacCbBar(B,x);if(m>0)add[x.f*W+cc]+=m}
@@ -74,10 +74,12 @@ function tacHazStep(inc,B,q,dt){
   if(!q.hzW){q.hzW=1;radio(inc,q.cs,'人員遭受化學暴露（'+(B.chemK?B.chem.n:'不明化學品')+'），防護等級不足！');tacEvt(inc,B,'danger',q.cs+' 化學暴露（'+tacNm(B,q.f,q.c)+'）',1)}
   if(q.hp<.3)tacDown(inc,B,q,'化學暴露')}
  else q.hzW=0;
- // 化學防護衣不耐火
- if(!P.fire&&x.h>.25){q.hp-=dt*.05*x.h;if(!q.htW){q.htW=1;radio(inc,q.cs,TAC_PPE[lv].n+'防護衣不耐火，遇火受熱，立即撤離！')}
+ // 化學防護衣不耐火（禁水固體以乾砂／D 類滅火劑覆蓋時可短時承受較高輻射熱）
+ const wrNeut=q.task==='neut'&&B.chem&&tacCP(B.chem).wr;
+ if(!P.fire&&!wrNeut&&x.h>.25){q.hp-=dt*.05*x.h;if(!q.htW){q.htW=1;radio(inc,q.cs,TAC_PPE[lv].n+'防護衣不耐火，遇火受熱，立即撤離！')}
   if(q.task!=='exit'){q.prev=null;q.task='exit';q.tf=-1;q.tc=0}
   if(q.hp<.3)tacDown(inc,B,q,'防護衣受熱損壞')}
+ else if(!P.fire&&wrNeut&&x.h>.85)q.hp-=dt*.008;
  // C 級沒有空氣呼吸器：不耗氣，但不能進濃煙、缺氧或高濃度區
  if(lv==='C'){q.air=1;
   if(x.s>.3||x.o2<19.5||hz>1||(B.chem&&B.chem.noC&&hz>0)){q.hp-=dt*.02;if(!q.cW){q.cW=1;radio(inc,q.cs,(q.sdb?'沒有空氣呼吸器，遇到':'C 級濾毒罐無法應付')+(hz>1?'高濃度化學品':x.o2<19.5?'缺氧環境':'濃煙')+'，撤出！')}
@@ -123,7 +125,9 @@ function tacHazCan(B,q,k){
 // 幕僚建議
 function tacHazHints(inc,B,add){
  if(B.chem&&!B.chemK)add(1,'疑似化學品洩漏：派化災組'+(inc.epa===3?'或化災應變隊':'')+'化物辨識，辨識前進入熱區一律著 A 級。');
- if(B.leak&&B.leak.on)add(1,(B.chem.fuel?'油料持續外洩：先關閉緊急遮斷並止漏，泡沫車壓制油火（射水會擴大油火）。':'洩漏持續：派員著適當防護止漏'+(inc.epa===3?'（化災應變隊最快）':'')+'。'));
+ if(B.leak&&B.leak.on){const lc=tacCel(B,B.leak.f,B.leak.c),P=tacCP(B.chem);
+  if(lc.h>.25&&!B.chem.fuel)add(0,B.chemK&&P.wr?B.chem.n+'洩漏起火（禁水）：嚴禁射水！派著防護衣化災組以「中和／覆蓋」乾砂悶熄兼止漏。':'洩漏源同時起火（防護衣不耐火）：先由消防機器人、屋外砲塔／過渡射水'+(B.chem.fl?'或泡沫':'')+'壓制火勢，降溫後再派化災組著防護衣止漏。');
+  else add(1,(B.chem.fuel?'油料持續外洩：先關閉緊急遮斷並止漏，泡沫車壓制油火（射水會擴大油火）。':'洩漏持續：派員著適當防護止漏'+(inc.epa===3?'（化災應變隊最快）':'')+'。'))}
  if(B.chem&&!B.chem.fuel&&!B.st.decon&&(B.sq.some(q=>q.cont)||B.cells.some(x=>x.hz>=2)||B.pts.some(p=>p.cont)))add(1,'需開設除污站（設在上風處的暖區），受污染人員與傷患除污後才能再派、才能送醫。');
  if(tacCbOn(B)){const P=tacCP(B.chem),D=B.dcn;
   if(!B.zone&&(B.chemK||B.cells.some(x=>x.hz>0)))add(1,'劃設管制區：熱區、暖區、冷區，指揮站與集結區設在上風處（'+(tacUpSide(B)?TAC_SDN[tacUpSide(B)]+'側':'外圍')+'）。');

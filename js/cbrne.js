@@ -222,6 +222,6 @@ function tacCbAI(inc,B,free,take){
  const pick=k=>{const ok=free.filter(q=>out(q)&&!tacCbCan(B,q,k,lk.f,lk.c));
   const r=ok.find(q=>rk[q.ppe||'F']>=rk[need]);if(r)return r;
   const d=ok.find(q=>q.ty==='hazmat'||q.ty==='resc');if(d&&tacPPE(inc,B,d,need,1))take(d);return null};
- if(P.ph==='l'&&!lc.dike&&!B.sq.some(y=>y.task==='dike')){const r=pick('dike');if(r&&tacOrder(inc,r,'dike',lk.f,lk.c,1))take(r)}
- if(P.ph!=='g'&&!(lc.neu||lc.foam||lc.cover)&&(!lk.on||P.wr)&&!B.sq.some(y=>y.task==='neut')){const r=pick('neut');if(r&&tacOrder(inc,r,'neut',lk.f,lk.c,1))take(r)}
+ if(P.ph==='l'&&lc.h<=.25&&!lc.dike&&!B.sq.some(y=>y.task==='dike')){const r=pick('dike');if(r&&tacOrder(inc,r,'dike',lk.f,lk.c,1))take(r)}
+ if(P.ph!=='g'&&(P.wr||lc.h<=.25)&&!(lc.neu||lc.foam||lc.cover)&&(!lk.on||P.wr)&&!B.sq.some(y=>y.task==='neut')){const r=pick('neut');if(r&&tacOrder(inc,r,'neut',lk.f,lk.c,1))take(r)}
  const R=B.dwn;if(R&&R.r>.05&&!R.mode)tacDwSet(inc,B,inc.pol===2?'evac':'shelter')}
