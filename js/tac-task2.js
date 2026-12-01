@@ -30,15 +30,17 @@ function tacDcoolOrder(inc,B,q,f,c,quiet){
  if(!quiet)radio(inc,q.cs,'收到，門控冷卻：由'+tacNm(B,f,o)+'經門對'+tacNm(B,f,c)+'短促射水冷卻，不入室。');
  return true}
 function tacDcoolStep(inc,B,q,dt){
- const T2=q.dcT;if(!T2||q.f!==T2.f||!tacNb(B,q.f,q.c).includes(T2.c)){q.task='idle';q.dpK=null;return}
+ const T2=q.dcT;if(!T2||q.f!==T2.f||!tacNb(B,q.f,q.c).includes(T2.c)){q.task='idle';q.dpK=null;q.dpO=0;return}
  const y=tacCel(B,T2.f,T2.c),key=tacDK(B,q.f,q.c,T2.c),nm=tacNm(B,T2.f,T2.c);
- if(tacDGone(B,key)){q.dpK=null;q.task='hold';radio(inc,q.cs,'通往'+nm+'的門已燒毀，無法門控，原地守線。');return}
- if(!(q.line&&q.pf>0)){q.dpO=0;return}
- if(y.h<.25&&y.s<.7){q.dpK=null;q.dpO=0;B.cd.add(key);q.task='hold';radio(inc,q.cs,nm+'已冷卻壓制（約 '+tacParam(B,y).temp+' °C），門關上守住；火點仍需入室撲滅。');return}
+ if(!tacHasDoor(B,q.f,q.c,T2.c)){q.dpK=null;q.dpO=0;q.task='hold';radio(inc,q.cs,'通往'+nm+'沒有完整門扇，無法門控，原地守線。');return}
+ if(!(q.line&&q.pf>0)){q.dpK=null;q.dpO=0;return}
+ if(y.h<.25&&(y.gh||0)<.32&&!y.fl&&!tacVL(y)){q.dpK=null;q.dpO=0;B.cd.add(key);q.task='hold';radio(inc,q.cs,nm+'已冷卻壓制（約 '+tacParam(B,y).temp+' °C），門關上守住；火點仍需入室撲滅。');return}
  q.dkT+=dt;const ph=q.dkT%TAC_DP.cyc;q.dpK=key;q.dpO=ph<TAC_DP.open;q.dpN=Math.floor(q.dkT/TAC_DP.cyc);q.dpI={f:q.f,a:q.c,b:T2.c};
  if(!q.dcS){q.dcS=1;radio(inc,q.cs,'門控冷卻開始：開門、短促射水、關門，冷卻'+nm+'（約 '+tacParam(B,y).temp+' °C）。');tacSay(q,'dcool')}
  if(ph<TAC_DP.open){const pw=dt/TAC_DP.open*q.pf*Math.min(1.2,q.n/3);
   y.h=Math.max(y.fu>.05?.18:0,y.h-pw*.09); // 只打得到門口附近：不會撲滅火點
+  y.gh=Math.max(0,(y.gh||0)-pw*.1);
+  if(y.fl&&y.h<.25)y.fl=0;
   if(y.h>.3)y.lay=Math.min(1,tacLayV(y)+pw*.1);else{y.lay=Math.max(0,tacLayV(y)-pw*.08);y.s=Math.min(1,y.s+pw*.04)}
   y.o2=Math.min(20.9,y.o2+pw*.4);
   if(y.h>.6)q.hp=Math.max(.35,q.hp-pw*.01*y.h)} // 開門的瞬間會被熱氣撲到
