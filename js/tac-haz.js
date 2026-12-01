@@ -108,28 +108,28 @@ function tacPlug(inc,B,q,dt){
  lk.on=0;q.task='idle';
  radio(inc,q.cs,B.chem.plug?B.chem.plug:B.chem.fuel?'已關閉緊急遮斷閥並止漏，油料停止外洩。':'止漏完成，'+(B.chemK?B.chem.n:'化學品')+'停止外洩。');
  tacEvt(inc,B,'milestone','止漏完成（'+q.cs+'）')}
-// 化災應變隊到場：加入一組（自備 A／B／C 級，不受化災車套數限制）
+// 毒化災應變隊到場：加入一組（自備 A／B／C 級，不受化災車套數限制）
 function tacEpaSync(inc,B){
  if(inc.epa!==3||B.sq.some(q=>q.epa))return;
- B.sq.push({u:'epa',epa:1,cs:inc.epaTr?'實習化災應變隊':'化災應變隊',sk:inc.epaTr?'rookie':undefined,code:'環',ty:'epa',n:4,f:-1,c:0,nf:-1,nc:0,mt:0,tf:-1,tc:0,
+ B.sq.push({u:'epa',epa:1,cs:inc.epaTr?'實習毒化災應變隊':'毒化災應變隊',sk:inc.epaTr?'rookie':undefined,code:'毒',ty:'epa',n:4,f:-1,c:0,nf:-1,nc:0,mt:0,tf:-1,tc:0,
   task:'idle',air:1,hp:1,down:0,carry:0,line:0,lt:0,prev:null,resc:null,low:0,ext:0,wk:0,ppe:'B',
   tside:B.arr,side:B.arr,tmv:0,pf:0,len:0,src:null,burst:0,ent:null,ws:null,fat:0,cyl:3});
- tacEvt(inc,B,'milestone',inc.epaTr?'實習毒化災應變隊在場':'環保署化災應變隊到場')}
-// 指令限制：受污染需先除污；化災應變隊、化災組能做的事
+ tacEvt(inc,B,'milestone',inc.epaTr?'實習毒化災應變隊在場':'毒化災應變隊到場')}
+// 指令限制：受污染需先除污；毒化災應變隊、化災組能做的事
 function tacHazCan(B,q,k){
  if(q.cont&&!tacIn(q)&&k!=='exit'&&k!=='move'&&!/^ppe/.test(k))return'人員受化學污染，需先到除污站除污';
  if(q.task==='dress'&&!/^ppe/.test(k))return'換裝中';
- if(q.epa&&!['ident','plug','gas','move','exit','search','search2','zone','dike','neut','snatch','vent'].includes(k)&&!/^ppe/.test(k))return'化災應變隊只執行化物辨識、止漏、氣體偵測、通風與搜索';
- if(k==='ident'&&q.ty!=='hazmat'&&!q.epa)return'需要化災車的偵檢器材（化災組）或化災應變隊';
+ if(q.epa&&!['ident','plug','gas','move','exit','search','search2','zone','dike','neut','snatch','vent'].includes(k)&&!/^ppe/.test(k))return'毒化災應變隊只執行化物辨識、止漏、氣體偵測、通風與搜索';
+ if(k==='ident'&&q.ty!=='hazmat'&&!q.epa)return'需要化災車的偵檢器材（化災組）或毒化災應變隊';
  if(k==='plug'&&!(B.leak&&B.leak.on))return'目前沒有洩漏需要止漏';
  if(k==='plug'&&B.leak.np)return'管道內持續產生的硫化氫無法止漏，請往人孔送風（正壓排煙）';
  return''}
 // 幕僚建議
 function tacHazHints(inc,B,add){
- if(B.chem&&!B.chemK)add(1,'疑似化學品洩漏：派化災組'+(inc.epa===3?'或化災應變隊':'')+'化物辨識，辨識前進入熱區一律著 A 級。');
+ if(B.chem&&!B.chemK)add(1,'疑似化學品洩漏：派化災組'+(inc.epa===3?'或毒化災應變隊':'')+'化物辨識，辨識前進入熱區一律著 A 級。');
  if(B.leak&&B.leak.on){const lc=tacCel(B,B.leak.f,B.leak.c),P=tacCP(B.chem);
   if(lc.h>.25&&!B.chem.fuel)add(0,B.chemK&&P.wr?B.chem.n+'洩漏起火（禁水）：嚴禁射水！派著防護衣化災組以「中和／覆蓋」乾砂悶熄兼止漏。':'洩漏源同時起火（防護衣不耐火）：先由消防機器人、屋外砲塔／過渡射水'+(B.chem.fl?'或泡沫':'')+'壓制火勢，降溫後再派化災組著防護衣止漏。');
-  else add(1,(B.chem.fuel?'油料持續外洩：先關閉緊急遮斷並止漏，泡沫車壓制油火（射水會擴大油火）。':'洩漏持續：派員著適當防護止漏'+(inc.epa===3?'（化災應變隊最快）':'')+'。'))}
+  else add(1,(B.chem.fuel?'油料持續外洩：先關閉緊急遮斷並止漏，泡沫車壓制油火（射水會擴大油火）。':'洩漏持續：派員著適當防護止漏'+(inc.epa===3?'（毒化災應變隊最快）':'')+'。'))}
  if(B.chem&&!B.chem.fuel&&!B.st.decon&&(B.sq.some(q=>q.cont)||B.cells.some(x=>x.hz>=2)||B.pts.some(p=>p.cont)))add(1,'需開設除污站（設在上風處的暖區），受污染人員與傷患除污後才能再派、才能送醫。');
  if(tacCbOn(B)){const P=tacCP(B.chem),D=B.dcn;
   if(!B.zone&&(B.chemK||B.cells.some(x=>x.hz>0)))add(1,'劃設管制區：熱區、暖區、冷區，指揮站與集結區設在上風處（'+(tacUpSide(B)?TAC_SDN[tacUpSide(B)]+'側':'外圍')+'）。');
@@ -139,6 +139,6 @@ function tacHazHints(inc,B,add){
   if(B.chemK&&P.ph==='l'&&B.leak&&!B.cells.some(x=>x.dike))add(2,'外洩液體與射水的廢水要先圍堵（沙包、吸附棉），避免流入排水溝。');
   if(B.dwn&&B.dwn.r>.05&&!B.dwn.mode)add(1,'化學品飄向下風處民眾：疏散或廣播就地避難（關窗、關空調）。');
   if(B.pts.some(p=>p.cont)&&!B.st.mdecon&&B.pts.filter(p=>p.cont).length>=3)add(2,'受污染傷患多：開設大量除污（兩側消防車噴霧形成沖淋通道）。')}
- if(B.chem&&!B.chem.fuel&&EPA_K(inc.k)&&!inc.epa)add(2,'可請求環保署化災應變隊支援（集結約 5～8 分鐘）。');
+ if(B.chem&&!B.chem.fuel&&!inc.epa)add(2,'可請求毒化災應變隊支援（集結約 5～8 分鐘）。');
  if(B.wind&&B.sq.some(q=>!tacIn(q)&&q.ty==='pump'&&TAC_SDV[q.tside][0]*B.wind.d[0]+TAC_SDV[q.tside][1]*B.wind.d[1]>.5)&&B.cells.some(x=>x.h>.3))
   add(2,'有車輛停在下風側（'+B.wind.nm+'），濃煙與毒性煙流會吹向人車，指揮站與集結區應設在上風處。')}

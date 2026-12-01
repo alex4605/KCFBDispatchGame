@@ -141,10 +141,10 @@ function dExternal(inc){
   inc.pow===1?'<span class="tag" style="background:var(--amb)">台電處理中 '+Math.ceil(inc.powT)+' 秒</span>':
   '<span class="tag" style="background:var(--grn)">已確認斷電</span>';
  h+=maHTML(inc);
- if(EPA_K(inc.k))h+=!inc.epa?'<button data-ext="epa">請求環保署化災應變隊</button>':
-  inc.epa===1?'<span class="tag" style="background:#7f77dd">化災隊集結中 '+fmt(inc.epaT)+'</span>':
-  inc.epa===2?'<span class="tag" style="background:#7f77dd">化災隊前往中 '+Math.ceil(inc.epaT)+' 秒</span>':'<span class="tag" style="background:var(--grn)">化災隊已到場</span>';
- if(EPA_K(inc.k)&&!inc.epa)h+='<span class="sub">化災應變隊集結約 5～8 分鐘，精通化物辨識、止漏與除污</span>';
+ h+=!inc.epa?'<button data-ext="epa"'+(EPA_K(inc.k)?' class="on"':'')+' title="環境部毒化災應變隊：所有案件皆可主動呼叫，集結約 5～8 分鐘，精通化物辨識、氣體偵檢、止漏與除污">呼叫毒化災應變隊</button>':
+  inc.epa===1?'<span class="tag" style="background:#7f77dd;color:#fff">毒化隊集結中 '+fmt(inc.epaT)+'</span>':
+  inc.epa===2?'<span class="tag" style="background:#7f77dd;color:#fff">毒化隊前往中 '+Math.ceil(inc.epaT)+' 秒</span>':'<span class="tag" style="background:var(--grn)">毒化災應變隊已到場</span>';
+ if(EPA_K(inc.k)&&!inc.epa)h+='<span class="sub">建議呼叫毒化災應變隊（集結約 5～8 分鐘，精通化物辨識、止漏與除污）</span>';
  if(Kx.defl&&!inc.defl)h+='<button data-defl="1">轉報'+Kx.defl+'</button>';
  if(Kx.police)h+='<span class="sub">本案由警方轉報，現場已有警力</span>';
  if(inc.rev&&Kx.pol&&inc.pol<2)h+='<span class="sub" style="color:var(--amb)">此類案件須警方到場才能繼續處置</span>';
@@ -188,10 +188,10 @@ function dPackages(inc,d){
  const coverOf=pk=>{let v=0;for(const g2 of unmet)if(pk.l.some(it=>(ALT[it[0]]||[it[0]]).some(cd=>g2.c.indexOf(cd)>=0)))v+=1/Math.max(1,g2.c.length);return v}; // 涵蓋度依器材專屬程度加權：越少車種有的器材越重要
  const sizeOf=pk=>pk.l.reduce((a,it)=>a+it[1],0);
  const tags=new Set();
- if(d.mci)tags.add('mci');if(d.hz)tags.add('hz');if(d.tac)tags.add('tac');if(d.road)tags.add('road');
+ if(d.mci)tags.add('mci');if(d.hz)tags.add('hz');if(['tanker','chemfire','gasstn'].indexOf(inc.k)>=0)tags.add('hzf');if(d.tac)tags.add('tac');if(d.road)tags.add('road');
  if(inc.k==='evfire'||inc.k==='solarfire')tags.add('ev');if(inc.k==='grassfire'||inc.k==='forest')tags.add('grass');if(d.cls==='公務')tags.add('duty');
  if(['drown','swift','mob','kayak','fishing','diveacc'].indexOf(inc.k)>=0)tags.add('water');
- if(['collapse','slide','majorind','gasblast','search'].indexOf(inc.k)>=0)tags.add('usar');
+ if(['collapse','slide','majorind','gasblast'].indexOf(inc.k)>=0)tags.add('usar');
  if(inc.k==='ship')tags.add('ship');if(['aircraft','airlanding'].indexOf(inc.k)>=0)tags.add('air');if(inc.k==='tunnel')tags.add('tunnel');
   if(['psych','crisis','selfharm','suicall'].indexOf(inc.k)>=0)tags.add('behav');
  const scoreOf=pk=>{const cv=coverOf(pk);if(cv<=0)return -1;
@@ -214,8 +214,7 @@ function dPackages(inc,d){
     (best?'<span style="color:#111110;background:var(--grn);border-radius:3px;padding:0 4px;font-size:10px;margin-right:3px">建議</span>':'')+pk.n+
     '<br><span class="sub" style="color:'+col+'">'+(av[1]?av[0]+'/'+av[1]+' 可用':'已派遣')+'</span></button>'});
   h+='</div>'});
- h+='<div class="row" style="padding:6px 0 0"><span class="sub">現場多餘車輛可解除返隊</span>'+
-  '<button data-stand="1">解除多餘車輛</button></div></div>';
+ h+='</div>';
  return h}
 function dOnScene(inc){
  let h='';
@@ -239,7 +238,7 @@ function dIndividual(inc){
  const idle=S.units.filter(u=>u.st==='idle')
   .map(u=>({u,e:etaTo(u,inc),ok:sg.some(g=>match(g,u)),near:sg.some(g=>g.c.indexOf(u.code)>=0),ap:apInc&&u.lim==='arff'?1:0}))
   .sort((a,b)=>(b.ap-a.ap)||(b.ok-a.ok)||((a.e===null?9999:a.e)-(b.e===null?9999:b.e)));
- h+=fh('indiv','個別派遣 · 待命 '+idle.length+' 輛',1);
+ h+=fh('indiv','個別派遣 · 待命 '+idle.length+' 輛',1)+'<div class="indivg">';
  idle.slice(0,18).forEach(o=>{
   const u=o.u,unreach=o.e===null;
   let btn;
@@ -247,15 +246,15 @@ function dIndividual(inc){
   else if(isAmb(u)){
    const free=tpFree(u.si);
    const wantA=sg.some(g=>g.als&&(g.c.indexOf('91')>=0||g.c.indexOf('95')>=0));
-   btn='<span style="display:flex;gap:5px"><button data-send="'+u.id+'" data-mode="BLS"'+
+   btn='<span style="display:flex;gap:4px"><button data-send="'+u.id+'" data-mode="BLS"'+
     (o.ok&&!wantA?' class="on"':'')+'>BLS</button><button data-send="'+u.id+'" data-mode="ALS"'+
     (free<=0?' disabled':(wantA?' class="on"':''))+'>ALS</button></span>'}
   else btn='<button data-send="'+u.id+'"'+(o.ok?' class="on"':'')+'>出動</button>';
   const cov=sg.filter(g=>match(g,u)).map(g=>g.l.replace('（ALS）',''));
   const needALS=isAmb(u)&&!o.ok&&o.near&&sg.some(g=>g.als);
-  h+='<div class="row"><span class="mono">'+u.cs+' <span class="sub">'+stName(u)+' · '+CODE[u.code].n+
-   (cov.length?' · 可補 '+cov[0]+(cov.length>1?' 等 '+cov.length+' 項':''):
-    needALS?' · <span style="color:var(--amb)">此案需 ALS，請以 ALS 編組出動</span>':'')+' · '+
-   (unreach?'—':o.e+' 秒')+'</span></span>'+btn+'</div>'});
- h+='</div>';
+  h+='<div class="row"><span class="mono" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(u.cs+' '+stName(u)+' '+CODE[u.code].n+(cov.length?' · 可補 '+cov.join('、'):''))+'">'+u.cs+' <span class="sub">'+CODE[u.code].n+
+   (cov.length?' · <span style="color:var(--grn)">'+cov[0]+'</span>':
+    needALS?' · <span style="color:var(--amb)">需ALS</span>':'')+' · '+
+   (unreach?'—':o.e+'s')+'</span></span>'+btn+'</div>'});
+ h+='</div></div>';
  return h}

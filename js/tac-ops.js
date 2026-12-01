@@ -114,6 +114,17 @@ function tacStnStep(inc,B,dt){
     radio(inc,'安全官',q.cs+'，你們已入室 '+m+' 分'+(sec?' '+sec+' 秒':'')+'，請回報殘餘氣量。');B.chat={t:S.t+3+Math.random()*3,u:q.u}}}}
  // 氣瓶充填區：任一輛救助器材車到場即由司機自動開設（指揮官手動撤除後不再自動開設）
  if(!B.st.air&&!B.airOff&&onScene(inc).some(u=>u.code==='71'&&u.st==='work'))tacStnOpen(inc,B,'air',1);
+ // ROE 自動開設指揮站（41／行動指揮車到場）與依幕僚優先序自動分派
+ if(!B.done&&typeof tacRoe==='function'){
+  const roe=tacRoe(B);
+  if(roe.autoIcp&&!B.st.icp&&!B.icpOff&&onScene(inc).some(u=>(u.code==='41'||u.code==='指')&&u.st==='work'))tacStnOpen(inc,B,'icp',1);
+  if(B.st.icp&&tacStaffUsed(B)<tacRoleSlots(inc,B)){
+   for(const k of roe.staffOrder){
+    if(tacStaffUsed(B)>=tacRoleSlots(inc,B))break;
+    if(roe.staffEn&&roe.staffEn[k]===false)continue;
+    if(B.staffOff&&B.staffOff[k])continue;
+    if(k==='stage'){if(!B.st.stage)tacStnOpen(inc,B,'stage',1)}
+    else if(!B.role[k])tacRoleSet(inc,B,k,true)}}}
  for(const k of Object.keys(B.st)){const s=B.st[k];if(!s)continue;
   if(s.staff){if(!B.st.icp)tacStnClose(inc,B,k,'指揮站撤除，幕僚撤離');continue}
   if(s.u!==null&&!B.sq.some(q=>(q.epa||q.vol||q.sdb)&&q.u===s.u)){const u=S.units.find(x=>x.id===s.u);if(!u||u.inc!==inc.id||u.st!=='work')tacStnClose(inc,B,k,'人員離場，站點關閉')}
@@ -256,7 +267,7 @@ function tacAsk(inc,B,k){
   say('這棟'+(B.F-B.bf)+'層'+(B.bf?'、還有地下室':'')+'，每層大概 '+Math.max(1,Math.round(B.R/2))+' 戶，樓梯在'+TAC_SDN.w+'邊'+(!tacNoFire(B)&&B.sp?'，一樓外面有送水口':'')+'。')}}
 // 瓦斯桶：火燒到時爆炸，波及本室與相鄰空間
 function tacGas(inc,B){
- if(B.gas===undefined||B.gasX)return;
+ if(B.gas===undefined||B.gasX||B.gasOut)return;
  const x=tacCel(B,B.gasF,B.gas);if(x.h<.75||x.wet)return;
  B.gasX=1;x.h=1;x.fl=1;
  for(const o of B.L.N[B.gas].nb){const y=tacCel(B,B.gasF,o);y.h=Math.min(1,Math.max(y.h,.4)+.3)}

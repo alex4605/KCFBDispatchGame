@@ -46,16 +46,32 @@ function tacCanSide(B,q,s){
  if(!d.road)return'該側為'+d.nm+'，無法停車';
  if(BIG[q.code]&&!d.big)return'該側為'+d.nm+'，大型車禁入';
  return''}
-// 從某側進入建物到 (f,c) 最近的入口；hose=true 時以水帶條數計（含從車輛拉到入口）
-function tacBestEnt(B,side,f,c,hose){
+// 從某側進入建物到 (f,c) 最近的入口；hose=true 時以水帶條數計（含從車輛拉到入口）；非機器人且不拉水線時可評估已開通架梯立體入口
+function tacBestEnt(B,side,f,c,hose,q){
  let best=null,bd=INF;
+ const pOpt=q&&q.ty==='robot'?{ty:'robot'}:hose?{noLad:true}:null;
  for(const e of B.ents){
-  const d=(hose?tacOutLen(side,e.side):tacWalk(side,e.side)/2)+tacPath(B,tacEF(B,e),e.c,f,c).length+(e.lock?3:0)+(e.ramp?2:0);
+  const p=tacPath(B,tacEF(B,e),e.c,f,c,pOpt);
+  if(p.length===0&&(tacEF(B,e)!==f||e.c!==c))continue;
+  const d=(hose?tacOutLen(side,e.side):tacWalk(side,e.side)/2)+p.length+(e.lock?3:0)+(e.ramp?2:0);
   if(d<bd){bd=d;best=e}}
+ if(!hose&&!(q&&q.ty==='robot')&&B.ladders&&B.ladders.length){
+  for(const l of B.ladders){
+   if(!l.ready)continue;
+   const bar=typeof tacWinBar==='function'?tacWinBar(B,l.f,l.c,l.side):null;
+   if(bar&&bar.type!=='none'&&!bar.cut)continue;
+   const p=tacPath(B,l.f,l.c,f,c,null);
+   if(p.length===0&&(l.f!==f||l.c!==c))continue;
+   const d=tacWalk(side,l.side)/2+p.length+1.5;
+   if(d<bd){bd=d;best={side:l.side,f:l.f,c:l.c,isLad:1,kind:l.kind,open:1}}}}
  return best}
-// 人員離開建物時落在哪一側：同一節點有多個出口時，優先自己車輛那側
+// 人員離開建物時落在哪一側：若由架梯窗口脫困則落於該梯所在側；否則優先自己車輛那側
 function tacExitSide(B,q,c,f){
- const es=B.ents.filter(e=>e.c===c&&tacEF(B,e)===(f===undefined?B.bf:f));
+ const ef=f===undefined?B.bf:f;
+ const es=B.ents.filter(e=>e.c===c&&tacEF(B,e)===ef);
+ if(!es.length&&typeof tacLadderOpenAt==='function'){
+  const ls=tacLadderOpenAt(B,ef,c);
+  if(ls.length)return(ls.find(l=>l.side===q.tside)||ls.find(l=>l.side===q.side)||ls[0]).side}
  return(es.find(e=>e.side===q.tside)||es.find(e=>e.side===q.side)||es[0]||{side:B.arr}).side}
 // 水壓：水帶越長、樓層越高，出水越弱；連結送水管由地面加壓，只計樓層內的水帶
 // 中繼送水（rl）時長度與樓層的壓損減半
@@ -80,13 +96,13 @@ function tacLineTo(B,q,f,c){
  let best=null;
  const pumps=q.ty==='pump'?[q]:B.sq.filter(x=>x.ty==='pump'&&!x.tmv&&!x.down);
  for(const p of pumps){
-  const e=tacBestEnt(B,p.tside,f,c,true);if(!e)continue;
-  const len=tacOutLen(p.tside,e.side)+tacPath(B,tacEF(B,e),e.c,f,c).length+1+(p.xh||0);   // 車停在畫面外：多接幾條水帶
+  const e=tacBestEnt(B,p.tside,f,c,true,q);if(!e)continue;
+  const len=tacOutLen(p.tside,e.side)+tacPath(B,tacEF(B,e),e.c,f,c,{noLad:true}).length+1+(p.xh||0);   // 車停在畫面外：多接幾條水帶
   const rl=tacRelayOK(B,p.u);if(len>TAC_HOSE+(rl?TAC_RELAY_HOSE:0))continue;
   const pf=tacPf(len,Math.max(0,f-B.bf),0,rl);
   if(!best||pf>best.pf)best={src:'pump',u:p.u,len,pf,ent:e}}
  if(B.sp&&B.sp.on&&f>B.bf){
-  const len=tacPath(B,f,tacNearStair(B,f,c),f,c).length+2,pf=tacPf(len,f-B.bf,1,tacRelayOK(B,'sp'));
+  const sf=Math.min(f,B.F-1),len=tacPath(B,sf,tacNearStair(B,sf,c),f,c,{noLad:true}).length+2,pf=tacPf(len,f-B.bf,1,tacRelayOK(B,'sp'));
   if(!best||pf>best.pf)best={src:'sp',u:B.sp.u,len,pf,ent:null}}
  return best}
 // 消防栓那側要有幫浦車佔水，否則只能用車上水箱

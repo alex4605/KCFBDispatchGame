@@ -165,13 +165,13 @@ function tacFinishGo(inc,B,k){
   // 搜索：先初搜還沒搜的；都搜過但還有人沒找到，改次級搜索（浴室、儲藏室、臥室優先）
   const k2=k==='search'&&!B.cells.some(x=>x.ty==='room'&&x.sl<1&&x.h<.45)?'search2':k;
   const u2=new Set(B.sq.filter(y=>y.task===k2).map(y=>y.tf*B.W+y.tc));
-  const t=B.cells.filter(x=>(k2==='overhaul'?x.emb:(x.ty==='room'&&x.sl<(k2==='search2'?2:1)&&x.h<.45))&&!u2.has(x.f*B.W+x.c))
+  const t=B.cells.filter(x=>(k2==='overhaul'?x.emb:(x.ty==='room'&&x.sl<(k2==='search2'?2:1)&&x.h<.45&&(q.sk!=='vol'||tacVolClean(x))))&&!u2.has(x.f*B.W+x.c))
    .sort((a,b)=>Math.abs(a.f-B.of)-Math.abs(b.f-B.of)-((TAC_HIDE[tacK(B,a.f,a.c)]||0)-(TAC_HIDE[tacK(B,b.f,b.c)]||0))*20)[0];
   if(t&&tacOrder(inc,q,k2,t.f,t.c,n>0))n++}
  msg=n?'已派 '+n+' 組'+(k==='overhaul'?'殘火處理':'搜索'):'沒有可派的閒置或守線小組（需氣量足夠）';return n}
 // 搜索、殘火處理做完本層：往最近、還有目標的樓層續做（由任務自動銜接，不算玩家指揮）
 function tacNextFloor(inc,B,q,k){
- const pick=x=>k==='overhaul'?x.emb:(x.ty==='room'&&x.sl<(k==='search2'?2:1)&&x.h<tacHotLim(q));
+ const pick=x=>k==='overhaul'?x.emb:(x.ty==='room'&&x.sl<(k==='search2'?2:1)&&x.h<tacHotLim(q)&&(q.sk!=='vol'||tacVolClean(x)));
  for(let d=1;d<B.F;d++)for(const f of[q.f+d,q.f-d]){if(f<0||f>=B.F)continue;
   const t=B.cells.find(x=>x.f===f&&pick(x)&&!B.sq.some(y=>y!==q&&y.task===k&&y.tf===f&&y.tc===x.c));
   if(t&&q.air>.45&&tacOrder(inc,q,k,f,t.c,1)){radio(inc,q.cs,tacFlr(B,q.f)+'完成，往'+tacFlr(B,f)+'續行'+tacTN(B,k)+'。');return true}}

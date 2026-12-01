@@ -64,6 +64,8 @@ function tacHints(inc,B){
  {const gl=B.cells.filter(x=>x.gm&&x.gm.lel>=10&&S.t-x.gm.t<180).sort((a,b)=>b.gm.lel-a.gm.lel)[0];
   if(gl)add(0,tacNm(B,gl.f,gl.c)+'量到 LEL '+gl.gm.lel+'%：禁止任何火源與會產生火花的器材；悶燒空間開口前先射水冷卻、門控控制進氣，瓦斯外洩則先關斷氣源再通風排除。')}
  if(B.gasL&&B.gasL.t>0)add(1,'瓦斯管線持續供氣：起火點撲滅後仍會再燒，先防護周邊與搜救瓦礫，待欣高關閥後再撲滅。');
+ if(B.gas!==undefined&&B.gasK&&!B.gasX&&!B.gasOut){const gx=tacCel(B,B.gasF,B.gas),hot=gx.h>=.25||(gx.gh||0)>=.3||(gx.h>=.12&&!gx.wet);
+  add(hot?1:2,tacNm(B,B.gasF,B.gas)+'有桶裝瓦斯：'+(hot?'空間過熱，先以水線射水降溫後再下令「搬離瓦斯桶」移出。':'建議下令「搬離瓦斯桶」移出屋外，永久解除爆炸風險。'))}
  if(B.cells.some(x=>x.rub&&x.vic))add(1,'1F 瓦礫堆中有受困者：派救助組搜救，瓦礫搜索很慢，注意結構。');
  if(B.rf&&B.rf.h>0)add(1,'屋頂光電板起火'+(inc.pow>=2?'，台電已斷電，可派雲梯射水撲滅。':'，仍帶電：只能以雲梯水霧遠距射水，等待台電斷電。'));
  if(B.ext&&B.ext.h>0)add(1,tacNm(B,B.ext.f,B.ext.c)+'窗外室外機起火：派雲梯射水或入室由窗口射水，並檢查上一層同位置住戶。');
@@ -174,7 +176,7 @@ function tacGasRead(B,x){
  if(x.o2<15&&x.s>.55)lel+=(15-x.o2)*5+x.s*8; // 悶燒熱裂解產生的可燃氣體（爆燃前兆）
  if(x.li)lel+=x.h>.02||x.emb?18:6; // 鋰電池熱失控釋出氫氣等可燃氣體
  if(B.gasL&&B.gasL.t>0&&x.f===B.bf){const g=B.gasL.c;lel+=x.c===g?55:B.L.N[g].nb.includes(x.c)?28:x.ty==='hall'?10:0}
- if(B.gas!==undefined&&!B.gasX&&x.f===B.gasF&&x.c===B.gas&&x.h>.2)lel+=8; // 瓦斯桶受熱洩漏
+ if(B.gas!==undefined&&!B.gasX&&!B.gasOut&&x.f===B.gasF&&x.c===B.gas&&x.h>.2)lel+=8; // 瓦斯桶受熱洩漏
  if(B.k==='chemfire'&&k==='machine')h2s+=4+x.h*30+x.s*10;
  if(B.chem&&x.cz>0){if(B.chem.fl)lel+=x.cz*(B.chem.lelk||70);if(B.chem.h2s)h2s+=x.cz*150}
  if(k==='park'||k==='mech')h2s+=x.s*3;

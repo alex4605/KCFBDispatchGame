@@ -19,11 +19,11 @@
  <button id="btnPause">暫停</button>
  <button id="btnAI">AI 通話</button>
  <button id="btnShop">採購</button>
- <button id="btnRoster">名冊</button>
+ <button id="btnRoster" title="開啟名冊與各分隊即時車輛燈號">名冊</button>
+ <button id="btnRoe" title="開啟作戰規則（ROE）設定中心：41 自動開站、幕僚順序、開門與破門策略">ROE 規則</button>
  <button id="btnFs">全螢幕</button>
 </header>
 <main>
- <aside id="left"></aside>
  <section id="mapwrap">
   <canvas id="cv"></canvas>
   <div id="zc"><button id="zMin" aria-label="收合全市圖" title="收合／展開全市圖（把空間讓給案件詳情與 ARR 派遣）">▁</button><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:11px">全圖</button><button id="zSwap" aria-label="與現場畫面交換位置" title="切換：現場畫面放大到中央／大地圖放大到中央" style="background:#2a4a6a">⇄</button></div>
@@ -51,6 +51,7 @@
  <div id="tacMid"><canvas id="tcv"></canvas><div id="tacSide"></div></div>
  <div id="tacBot"></div>
 </div>
+<div id="roe"></div>
 <!-- 一般 script（非 module），雙擊 index.html 即可執行；各檔共用全域範圍，載入順序不可更動 -->
 <script src="js/config.js"></script>
 <script src="js/equipment.js"></script>
@@ -99,6 +100,9 @@
 <script src="js/tac-sop.js"></script>
 <script src="js/tac-dec.js"></script>
 <script src="js/tac-layer.js"></script>
+<script src="js/roe.js"></script>
+<script src="js/tac-roof.js"></script>
+<script src="js/tac-lad-civ.js"></script>
 <script src="js/strat-ai.js"></script>
 <script src="js/map.js"></script>
 <script src="js/map-sites.js"></script>

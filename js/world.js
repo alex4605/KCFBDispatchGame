@@ -298,14 +298,66 @@ function addU(si,code){
   slot:null,arm:null,parked:0,ox:0,oy:0,hd:0,tank:CODE[code].cap||0,back:null})}
 // 評鑑：累積制，增加有邊際效應（評鑑越高，同樣的表現加得越少）；扣分不打折，歸零即失去指揮權
 function repGain(base){if(base<=0)return 0;const g=base*150/(150+Math.max(0,S.rep));S.rep+=g;S.repLast={g,t:S.t};return g}
-// 救災救護大隊行動指揮車：一般分隊每 5 個成立一個大隊，隨機挑大隊內一個分隊配置「一大指、二大指…」
+// 救災救護大隊平均分配與動態新編：依一般分隊數每約 5 隊編成一個大隊，以地理分群＋人數平衡分配（各大隊所屬分隊數差不超過 1），隨新設分隊自動重算並在達門檻時成立新大隊與配置行動指揮車
 const BRIG_N=['一','二','三','四','五','六','七','八','九'];
+function assignBrigades(K){
+ const reg=[];for(let i=0;i<S.nst;i++)if(!/^特|^機場/.test(SPOT[i].n))reg.push(i);
+ const map={};
+ if(!reg.length){S.brigMap=map;return[]}
+ const k=Math.max(1,Math.min(K||1,reg.length));
+ const base=Math.floor(reg.length/k),rem=reg.length%k;
+ const caps=[];for(let b=0;b<k;b++)caps.push(base+(b<rem?1:0));
+ // 依地理位置（南北主軸、東西次軸）切分初始群心，使各大隊轄區連貫
+ const ord=reg.slice().sort((a,b)=>(SPOT[a].p[1]-SPOT[b].p[1])||(SPOT[a].p[0]-SPOT[b].p[0]));
+ let grp=[],idx=0;
+ for(let b=0;b<k;b++){grp.push(ord.slice(idx,idx+caps[b]));idx+=caps[b]}
+ // 6 輪容量限制地理分群（最大遺憾優先），同時兼顧地理鄰近與各大隊分隊數平均
+ for(let it=0;it<6;it++){
+  const ctr=grp.map(g=>{if(!g.length)return[0,0];let sx=0,sy=0;for(const i of g){sx+=SPOT[i].p[0];sy+=SPOT[i].p[1]}return[sx/g.length,sy/g.length]});
+  const ng=Array.from({length:k},()=>[]);
+  const cand=reg.map(i=>{
+   const ds=ctr.map((c,b)=>({b,d:Math.hypot(SPOT[i].p[0]-c[0],SPOT[i].p[1]-c[1])})).sort((a,b)=>a.d-b.d);
+   return{i,ds,regret:ds.length>1?ds[1].d-ds[0].d:0}});
+  cand.sort((a,b)=>b.regret-a.regret);
+  for(const item of cand){
+   const pick=item.ds.find(o=>ng[o.b].length<caps[o.b])||item.ds[0];
+   ng[pick.b].push(item.i)}
+  grp=ng}
+ // 依重心由南往北（或既有大隊編號）排序，並對每個大隊內分隊依編號排整齊
+ grp.forEach(g=>g.sort((a,b)=>a-b));
+ grp.sort((a,b)=>{
+  const ay=a.reduce((s,i)=>s+SPOT[i].p[1],0)/Math.max(1,a.length);
+  const by=b.reduce((s,i)=>s+SPOT[i].p[1],0)/Math.max(1,b.length);
+  return by-ay});
+ grp.forEach((g,b)=>{for(const i of g)map[i]=b+1});
+ S.brigMap=map;
+ return grp}
 function mcvBrigades(){
- const reg=[];for(let i=0;i<S.nst;i++)if(!/^特|^機場|^成功/.test(SPOT[i].n))reg.push(i);
- const want=Math.min(BRIG_N.length,Math.max(1,Math.floor(reg.length/5)));
- const have=S.units.filter(u=>u.brig).length;
- for(let b=have;b<want;b++){const free=reg.filter(i=>!S.units.some(u=>u.brig&&u.si===i)),si=free[Math.floor(Math.random()*free.length)];if(si===undefined)break;
-  addU(si,'指');const u=S.units[S.units.length-1];u.brig=b+1;u.cs=BRIG_N[b]+'大指'}}
+ const reg=[];for(let i=0;i<S.nst;i++)if(!/^特|^機場/.test(SPOT[i].n))reg.push(i);
+ const want=Math.min(BRIG_N.length,Math.max(1,Math.floor((reg.length+1)/5)));
+ const grp=assignBrigades(want);
+ const mcvs=S.units.filter(u=>u.brig).sort((a,b)=>a.brig-b.brig);
+ const created=[];
+ const hostOf=(g,usedSi)=>{
+  let sx=0,sy=0;for(const i of g){sx+=SPOT[i].p[0];sy+=SPOT[i].p[1]}
+  sx/=Math.max(1,g.length);sy/=Math.max(1,g.length);
+  const pool=g.filter(i=>SPOT[i].n!=='成功'&&!usedSi.has(i));
+  const list=pool.length?pool:g.filter(i=>!usedSi.has(i));
+  const src=list.length?list:g;
+  return src.slice().sort((a,b)=>Math.hypot(SPOT[a].p[0]-sx,SPOT[a].p[1]-sy)-Math.hypot(SPOT[b].p[0]-sx,SPOT[b].p[1]-sy))[0]};
+ const usedSi=new Set();
+ // 既有大隊行動指揮車若分隊已重編，且目前在隊待命，則平滑駐點到該大隊內最靠近重心之分隊
+ for(let b=0;b<mcvs.length&&b<grp.length;b++){
+  const m=mcvs[b],g=grp[b];
+  if(!g.includes(m.si)){const h=hostOf(g,usedSi);if(h!==undefined){m.si=h;if(m.st==='idle'){m.x=SPOT[h].x[0];m.y=SPOT[h].x[1]}}}
+  usedSi.add(m.si)}
+ // 達門檻時自動新成立救災救護大隊並配置行動指揮車
+ for(let b=mcvs.length;b<want&&b<grp.length;b++){
+  const si=hostOf(grp[b],usedSi);if(si===undefined)break;
+  usedSi.add(si);
+  addU(si,'指');const u=S.units[S.units.length-1];u.brig=b+1;u.cs=BRIG_N[b]+'大指';
+  created.push('第'+BRIG_N[b]+'救災救護大隊（'+u.cs+' 駐 '+SPOT[si].n+'分隊）')}
+ return created}
 // 車輛所屬分隊名稱（跨縣市支援車隊用原單位分隊）
 const ST_FULL={'特一':'第一特搜','特二':'第二特搜','機場':'機場消防隊','成功':'成功分隊（局本部）'};
 const stName=u=>u.stn||ST_FULL[SPOT[u.si].n]||SPOT[u.si].n;

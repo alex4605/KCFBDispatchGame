@@ -3,30 +3,16 @@
 const fmt=s=>{s=Math.max(0,Math.round(s));
  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-function leftHTML(){
- if(!leftOpen){let fr=0;for(let i=0;i<S.nst;i++)fr+=S.ix.idle[i];
-  return '<div class="lcol"><button class="tg" data-lc="1" title="展開車輛動態" aria-label="展開車輛動態" aria-expanded="false">›</button><div class="lvt">車輛動態</div><div class="lid">'+fr+'/'+S.units.length+'</div></div>'}
- const out=['<div class="lhd"><span class="hd">車輛動態</span><button class="tg" data-lc="1" title="收合車輛動態" aria-label="收合車輛動態" aria-expanded="true">‹</button></div>'];
- for(let i=0;i<S.nst;i++){
-  const us=S.ix.bySt[i].filter(u=>!u.ma&&!u.trainee),idle=S.ix.idle[i];
-  out.push('<div class="stn"><span>'+(ST_FULL[SPOT[i].n]||SPOT[i].n)+' <b>'+idle+'/'+us.length+'</b></span>'+
-   '<span class="mono" style="color:var(--fg3)">P'+tpFree(i)+'/'+S.tp[i]+'</span></div><div class="units">');
-  for(const u of us){const st=ST[u.st];
-   out.push('<div class="u'+(selU===u.id?' sel':'')+'" data-u="'+u.id+'"><span class="mono">'+u.cs+
-    (u.mode?'<span style="color:var(--fg3)">'+(u.mode==='ALS'?'ᴀ':'ʙ')+'</span>':'')+
-    '</span><span class="dot" style="background:'+st[1]+'" title="'+st[0]+'"></span></div>')}
-  out.push('</div>')}
- // 消防學校訓練假想單位（訓中）
- {const us=S.units.filter(u=>u.trainee&&!u.gone);if(us.length){
-  out.push('<div class="stn" style="color:#bfaaf0"><span>🎓 訓中（訓練） <b>'+us.length+'</b></span><span class="mono" style="color:var(--fg3)">菜鳥</span></div><div class="units">');
-  for(const u of us){const st=ST[u.st];out.push('<div class="u'+(selU===u.id?' sel':'')+'" data-u="'+u.id+'"><span class="mono">'+u.cs+'</span><span class="dot" style="background:'+st[1]+'" title="'+st[0]+'"></span></div>')}
-  out.push('</div>')}}
- // 跨縣市支援車隊另外分組
- for(const k in MA_DEF){const us=S.units.filter(u=>u.ma===k);if(!us.length)continue;
-  out.push('<div class="stn" style="color:#9ab8e8"><span>'+maGrp(k)+' <b>'+us.filter(u=>u.st==='work').length+'/'+us.length+'</b></span><span class="mono" style="color:var(--fg3)">支援</span></div><div class="units">');
-  for(const u of us){const st=ST[u.st];out.push('<div class="u'+(selU===u.id?' sel':'')+'" data-u="'+u.id+'"><span class="mono">'+u.cs+'</span><span class="dot" style="background:'+st[1]+'" title="'+st[0]+'"></span></div>')}
-  out.push('</div>')}
- return out.join('')}
+let rosterFilter='all',rosterSelU=null;
+const RF_OPTS=[
+ ['all','全部','#eceae3',()=>true],
+ ['idle','待命',ST.idle[1],u=>u.st==='idle'],
+ ['go','出勤',ST.go[1],u=>u.st==='go'||u.st==='dgo'||u.st==='duty'],
+ ['work','到達',ST.work[1],u=>u.st==='work'],
+ ['hosp','送醫',ST.hosp[1],u=>u.st==='hosp'||u.st==='give'||u.st==='tx'],
+ ['back','補水返隊',ST.back[1],u=>u.st==='back'||u.st==='fill'||u.st==='filling'||u.st==='clean'],
+ ['oos','報停',ST.oos[1],u=>u.st==='oos']
+];
 let callOrd=[],callOrdT=0,callsHover=false;
 // 戰略層已到場案件的可行動卡關項目（僅在到場確認後顯示，避免提前劇透）
 function incBlockers(i){
@@ -86,11 +72,11 @@ function logHTML(inc){
    (live?'輸入要問報案人的話，按 Enter 送出':inc.rev?'通話已結束（消防人員已到場）':'通話已結束')+'"'+(live?'':' disabled')+'>'+
    '<button data-aisend="1" style="flex:none;white-space:nowrap"'+(live&&!a.busy?'':' disabled')+'>送出</button></div>'}
  return out.join('')+'</div>'+chat+'</div>'}
-function unitHTML(u){
+function unitHTML(u,inRoster){
  const inc=S.inc.find(i=>i.id===u.inc),dy=S.duties.find(x=>x.id===u.duty);
  let h='<div class="hd">車輛資料</div><div class="mono" style="font-size:15px">'+u.cs+
   ' <span class="sub">'+CODE[u.code].n+' · '+(u.stn||stName(u)+'分隊')+'</span></div>';
- h+='<div class="sub" style="margin:6px 0">狀態：'+ST[u.st][0]+
+ h+='<div class="sub" style="margin:6px 0">狀態：<span style="color:'+ST[u.st][1]+'">● '+ST[u.st][0]+'</span>'+
   (u.turn>0?'（整裝中 '+Math.ceil(u.turn)+' 秒）':'')+
   (u.st==='oos'?'（'+Math.ceil(u.oosT)+' 秒後復歸）':'')+
   (u.mode?' · '+u.mode+' 編組 '+u.crew+' 人'+(u.tp?'、EMT-P 隨車':'、無 EMT-P'):'')+
@@ -99,26 +85,46 @@ function unitHTML(u){
  h+='<div class="hd mt">車上裝載</div><div class="chips">'+
   carries(u).map(x=>'<span class="tag" style="background:#2a2a27;color:#c9c6bd">'+x+'</span>').join('')+'</div>';
  h+='<div class="sub">'+(isBig(u.code)?'大型車：不可進入巷弄與山區產業道路':isBoat(u.code)?'救生艇：可於水域航行，也可經道路機動':'一般車：可進入巷弄與山區產業道路')+'</div>';
- h+='<div class="row">'+(u.st==='idle'?'<button data-oos="'+u.id+'">報停</button>':'')+
-  (u.st==='oos'?'<button data-ret="'+u.id+'">復歸</button>':'')+'<button data-uc="1">關閉</button></div>';
+ h+='<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px">'+(u.st==='idle'?'<button data-oos="'+u.id+'">報停</button>':'')+
+  (u.st==='oos'?'<button data-ret="'+u.id+'">復歸</button>':'')+
+  (inRoster?'<button data-ucenter="'+u.id+'">在地圖定位</button><button data-ruc="1">收起詳情</button>':'<button data-uc="1">關閉</button>')+'</div>';
  return h}
-// 名冊（Roster）：高雄市政府消防局編組：局本部、特種搜救大隊、各救災救護大隊與所屬分隊、機場消防隊
+// 名冊與即時車輛燈號（承接原左側車輛動態：含狀態篩選、EMT-P、訓中與跨縣市支援）
 function rosterHTML(){
- const chip=u=>{const st=ST[u.st];return'<span data-u="'+u.id+'" title="'+esc(LB[u.code]+' · '+st[0])+'"><i style="background:'+st[1]+'"></i><b class="mono">'+u.cs+'</b><em class="sub">'+LB[u.code]+'</em></span>'};
  const own=u=>!u.ma&&!u.trainee&&!u.gone;
- const row=(nm,us)=>'<div class="rs"><b>'+nm+' <span class="sub">'+us.filter(u=>u.st==='idle').length+'/'+us.length+'</span></b><div class="ru">'+us.map(chip).join('')+'</div></div>';
+ const activeAll=S.units.filter(u=>!u.gone);
+ const rfObj=RF_OPTS.find(o=>o[0]===rosterFilter)||RF_OPTS[0];
+ const passF=u=>rfObj[3](u);
+ const chip=u=>{const st=ST[u.st];return'<span class="'+(rosterSelU===u.id?'sel':'')+'" data-ru="'+u.id+'" title="'+esc(LB[u.code]+' · '+st[0]+(u.mode?' ('+u.mode+')':''))+'"><i style="background:'+st[1]+'"></i><b class="mono">'+u.cs+(u.mode?'<small style="color:var(--fg3);margin-left:1px">'+(u.mode==='ALS'?'ᴀ':'ʙ')+'</small>':'')+'</b><em class="sub">'+LB[u.code]+'</em></span>'};
+ const row=(nm,us,si)=>{
+  const vis=us.filter(passF);
+  if(rosterFilter!=='all'&&!vis.length)return '';
+  const tp=si>=0?'<span class="rp">P'+tpFree(si)+'/'+S.tp[si]+'</span>':'';
+  return'<div class="rs"><b><span>'+nm+' <span class="sub">'+us.filter(u=>u.st==='idle').length+'/'+us.length+'</span></span>'+tp+'</b><div class="ru">'+(vis.length?vis.map(chip).join(''):'<span class="sub" style="background:none;cursor:default">無</span>')+'</div></div>'};
  const stUs=i=>S.ix.bySt[i].filter(u=>own(u)&&!u.hq);
- let h='<div class="row" style="padding:0"><span class="hd" style="margin:0">高雄市政府消防局 · 名冊 <span class="sub">共 '+S.units.filter(own).length+' 輛</span></span><button data-rosterclose="1">關閉</button></div>';
+ let tpF=0,tpT=0;for(let i=0;i<S.nst;i++){tpF+=tpFree(i);tpT+=S.tp[i]}
+ const ownAll=S.units.filter(own),idleN=ownAll.filter(u=>u.st==='idle').length;
+ let h='<div class="row" style="padding:0"><span class="hd" style="margin:0">高雄市政府消防局 · 名冊與車輛燈號 <span class="sub">待命 <b class="mono" style="color:var(--grn)">'+idleN+'</b>/'+ownAll.length+' 輛 · EMT-P <b class="mono">'+tpF+'/'+tpT+'</b></span></span><button data-rosterclose="1">關閉</button></div>';
+ h+='<div class="rfbar">'+RF_OPTS.map(o=>{const n=activeAll.filter(o[3]).length;return'<button data-rf="'+o[0]+'" class="'+(rosterFilter===o[0]?'on':'')+'"><i style="background:'+o[2]+'"></i>'+o[1]+' <span class="mono" style="opacity:.75">'+n+'</span></button>'}).join('')+'</div>';
+ if(rosterSelU){const su=S.units.find(x=>x.id===rosterSelU&&!x.gone);if(su)h+='<div class="rudet">'+unitHTML(su,true)+'</div>'}
  const hq=S.units.filter(u=>own(u)&&u.hq);
- h+='<div class="rg">局本部 <span class="sub">與成功分隊同一廳舍辦公</span></div>'+row('局本部',hq);
- h+='<div class="rg">特種搜救大隊 <span class="sub">平時不出動一般救災救護，呼叫特一、特二時派遣</span></div>';
- for(const n of['特一','特二']){const i=SNAME.indexOf(n);if(i>=0&&i<S.nst)h+=row(ST_FULL[n]+'分隊',stUs(i))}
+ const hqRow=row('局本部',hq,-1);
+ if(hqRow)h+='<div class="rg">局本部 <span class="sub">與成功分隊同一廳舍辦公</span></div>'+hqRow;
+ {let sr='';for(const n of['特一','特二']){const i=SNAME.indexOf(n);if(i>=0&&i<S.nst)sr+=row(ST_FULL[n]+'分隊',stUs(i),i)}
+  if(sr)h+='<div class="rg">特種搜救大隊 <span class="sub">平時不出動一般救災救護，呼叫特一、特二時派遣</span></div>'+sr}
  const reg=[];for(let i=0;i<S.nst;i++)if(!/^特|^機場/.test(SPOT[i].n))reg.push(i);
- const mcv=S.units.filter(u=>u.brig).sort((a,b)=>a.brig-b.brig),grp=mcv.map(()=>[]);
- for(const i of reg){let b=0,bd=INF;mcv.forEach((m,k)=>{const d=Math.hypot(SPOT[m.si].p[0]-SPOT[i].p[0],SPOT[m.si].p[1]-SPOT[i].p[1]);if(d<bd){bd=d;b=k}});if(grp[b])grp[b].push(i)}
- mcv.forEach((m,k)=>{h+='<div class="rg">第'+BRIG_N[m.brig-1]+'救災救護大隊 <span class="sub">大隊行動指揮車 '+m.cs+'（駐 '+SPOT[m.si].n+'分隊）</span></div>';
-  for(const i of grp[k])h+=row(ST_FULL[SPOT[i].n]||SPOT[i].n+'分隊',stUs(i))});
- const ap=SNAME.indexOf('機場');if(ap>=0&&ap<S.nst)h+='<div class="rg">機場消防隊 <span class="sub">民航局所屬，機場範圍內勤務優先出動，其餘於呼叫機場消防時協力</span></div>'+row('機場消防隊',stUs(ap));
+ const mcv=S.units.filter(u=>u.brig).sort((a,b)=>a.brig-b.brig);
+ if(!S.brigMap||Object.keys(S.brigMap).length!==reg.length)assignBrigades(Math.max(1,mcv.length));
+ const grp=mcv.map(()=>[]);
+ for(const i of reg){const bi=(S.brigMap&&S.brigMap[i]?S.brigMap[i]-1:0);const k=Math.max(0,Math.min(grp.length-1,bi));if(grp[k])grp[k].push(i)}
+ mcv.forEach((m,k)=>{let br='';for(const i of grp[k])br+=row(ST_FULL[SPOT[i].n]||SPOT[i].n+'分隊',stUs(i),i);
+  if(br)h+='<div class="rg">第'+BRIG_N[m.brig-1]+'救災救護大隊 <span class="sub">所屬 '+grp[k].length+' 個分隊 · 大隊行動指揮車 '+m.cs+'（駐 '+SPOT[m.si].n+'分隊）</span></div>'+br});
+ const ap=SNAME.indexOf('機場');
+ if(ap>=0&&ap<S.nst){const ar=row('機場消防隊',stUs(ap),ap);if(ar)h+='<div class="rg">機場消防隊 <span class="sub">民航局所屬，機場範圍內勤務優先出動，其餘於呼叫機場消防時協力</span></div>'+ar}
+ {const trUs=S.units.filter(u=>u.trainee&&!u.gone);const trR=trUs.length?row('🎓 訓中（訓練隊）',trUs,-1):'';
+  if(trR)h+='<div class="rg" style="color:#bfaaf0">消防訓練中心 <span class="sub">教學與演練編組</span></div>'+trR}
+ {let maH='';for(const k in MA_DEF){const us=S.units.filter(u=>u.ma===k&&!u.gone);if(!us.length)continue;maH+=row(maGrp(k),us,-1)}
+  if(maH)h+='<div class="rg" style="color:#9ab8e8">跨縣市支援車隊 <span class="sub">任務完成後自動返防</span></div>'+maH}
  return h}
 // 採購：依分隊類型列出可購車種（特搜沒有一般救護車；機場消防隊可增購大傷巴士 95、救護車、機場消防車與救助器材車）
 const SHOP_REG=[['滅火',['11','16','57','61','21','31']],['救助',['71','43','艇','履']],['救護',['91']],['指揮與特種',['41','75','51','01','警']]];

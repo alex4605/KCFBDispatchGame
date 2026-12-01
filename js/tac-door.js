@@ -38,7 +38,8 @@ function tacDoorTxt(B,f,a,b){
  const key=tacDK(B,f,a,b),d=B.dm&&B.dm.get(key);if(!d)return null;
  const fdd=B.fd&&B.fd.get(key);
  let st=d.st==='ok'?(B.cd.has(key)?'完整':'開啟'):TAC_DSN[d.st];
- if(d.st==='brk'&&!B.cd.has(key))st='破壞、開啟';
+ if(d.st==='brk'&&!B.cd.has(key))st=d.panel?'門板破開':'破壞、開啟';
+ if(B.hoseDoor&&B.hoseDoor.has(key)&&!B.cd.has(key))st+='（水線卡門）';
  if(fdd&&fdd.t==='gone')return['防火門已拆除','#ff6a5a'];
  const lk=B.lk.has(key)&&d.st!=='warp'&&B.lkK&&B.lkK.has(key)?'、上鎖':'';
  const bad=d.st==='melt'||d.st==='burn'||d.st==='warp'||d.st==='brk',leak=B.cd.has(key)&&tacDLeak(d);
@@ -55,10 +56,11 @@ function tacDoorHeat(inc,B,x,cc,dt){
   radio(inc,'安全官',nm+'的鐵門受熱變形卡死：煙熱過不去，但打不開，要破壞才能通過。');return}
  d.st=d.m==='plas'?'melt':d.m==='glass'?'brk':'burn';B.cd.delete(key);B.lk.delete(key);
  radio(inc,'安全官',nm+'的'+TAC_DMN[d.m]+(d.st==='melt'?'熔毀':d.st==='brk'?'受熱破裂':'被燒穿')+'，火勢擴大！')}
-// 破壞進入：門鎖、門框被破壞，之後關上也擋不住煙熱
-function tacDoorBrk(B,key){const d=B.dm&&B.dm.get(key);if(d&&d.st!=='melt'&&d.st!=='burn')d.st='brk'}
+// 破壞進入：門鎖、門框或門板被破壞，之後關上也擋不住煙熱；panel=1 代表直接破開門板
+function tacDoorBrk(B,key,panel){const d=B.dm&&B.dm.get(key);if(d&&d.st!=='melt'&&d.st!=='burn'){d.st='brk';if(panel)d.panel=1}}
 // 變形的鐵門破壞較久
 const tacDoorHard=(B,key)=>{const d=B.dm&&B.dm.get(key);return d&&d.st==='warp'?2:d&&d.m==='steel'?1.3:1};
+const tacDoorPanelMult=(B,key)=>{const d=B.dm&&B.dm.get(key);return d&&d.m==='steel'?.9:.62};
 // ===== 門控進入（脈衝射水）=====
 // 門後有熱或濃煙：在門口反覆「開門 → 短促射水冷卻煙層 → 關門」（每輪 1.5 秒＝現場約 15 秒，開門 0.3 秒＝約 3 秒），
 // 門後溫度（以天花板附近煙層計）降到該組耐熱上限的 75%（正職約 340 °C、義消約 275 °C）且至少打過一輪才進去；最多 28 輪（現場約 7 分鐘）仍降不下來就直接入室攻擊。

@@ -2,7 +2,7 @@
 // 露天空間（堆置區、草地、車道、停車格）：沒有屋頂與門窗，煙順風飄散、不會累積成煙層、含氧量不會下降、不會閃燃或爆燃；
 // 場內有牆的建物（辦公室、便利商店、民宅、鐵皮屋、貨櫃、隧道、管道）照建物的規則
 'use strict';
-const tacOpenAir=(B,x)=>{if(!B.out)return false;const n=B.L.N[x.c];return!n.walled&&!n.tube&&!n.pipe&&!n.hole&&!n.xp&&n.kind!=='cont'};
+const tacOpenAir=(B,x)=>{if(x&&x.f===B.F)return true;if(!B.out)return false;const n=B.L.N[x.c];return!n.walled&&!n.tube&&!n.pipe&&!n.hole&&!n.xp&&n.kind!=='cont'};
 // 室外的任務名稱與說明（格式同 TAC_GRP：可執行｜目標｜效果｜注意）
 Object.assign(TAC_OUTN,{
  attack:['滅火攻擊','幫浦組、機器人｜點燃燒中的堆置區、車輛、草地或建物｜帶水線到火點射水，撲滅後自動往最近火點推進｜露天燃燒受風影響：從上風側往下風推進；堆置物深層悶燒要接著殘火處理'],

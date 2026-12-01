@@ -1,4 +1,4 @@
-// 外部支援：環保署化災應變隊（集結需要很長時間；到場後精通化物辨識、止漏與除污）
+// 外部支援：毒化災應變隊（環境部毒化災應變隊；所有案件皆可主動呼叫，到場後精通化物辨識、氣體偵檢、止漏與除污）
 'use strict';
 const EPA_KS=['wastefire','gasstn','schoollab','sewer','chemfire','tanker','chem','poolgas'];
 const EPA_K=k=>!!(KIND[k]&&(KIND[k].hz||EPA_KS.includes(k)));
@@ -7,14 +7,14 @@ function epaBase(){const s=SPOT.find(x=>x.n==='林園')||SPOT.find(x=>x.n==='大
 function epaCall(inc,ai){
  if(inc.epa)return;
  inc.epa=1;inc.epaT=300+Math.random()*180;inc.epaB=epaBase();
- radio(inc,'受理',(ai?'（AI 代理）':'')+'已通報環保署化災應變隊，隊員集結中，預估 '+Math.ceil(inc.epaT/60)+' 分鐘後出發。')}
+ radio(inc,'受理',(ai?'（AI 代理）':'')+'已通報毒化災應變隊，隊員集結中，預估 '+Math.ceil(inc.epaT/60)+' 分鐘後出發。')}
 // 狀態：1 集結中 → 2 前往現場 → 3 到場
 function epaStep(inc,dt){
  if(!inc.epa||inc.epa===3)return;
  inc.epaT-=dt;if(inc.epaT>0)return;
  if(inc.epa===1){inc.epa=2;const d=Math.hypot(inc.x-inc.epaB[0],inc.y-inc.epaB[1]);inc.epaT0=inc.epaT=40+d*2.2;
-  radio(inc,'化災隊','環保署化災應變隊集結完成，偵檢車與除污車出發，預估 '+Math.ceil(inc.epaT)+' 秒到場。')}
- else{inc.epa=3;radio(inc,'化災隊','環保署化災應變隊到場，可協助化物辨識、止漏與除污。')}}
+  radio(inc,'毒化隊','毒化災應變隊集結完成，偵檢車與除污車出發，預估 '+Math.ceil(inc.epaT)+' 秒到場。')}
+ else{inc.epa=3;radio(inc,'毒化隊','毒化災應變隊到場，可協助化物辨識、氣體偵檢、止漏與除污。')}}
 // 地圖上的位置：集結中在駐地，前往中沿直線移動
 function epaPos(inc){const k=inc.epa===2?Math.max(0,1-inc.epaT/inc.epaT0):inc.epa===3?1:0;
  return[inc.epaB[0]+(inc.x-inc.epaB[0])*k,inc.epaB[1]+(inc.y-inc.epaB[1])*k]}
@@ -28,7 +28,7 @@ function epaDraw(ctx,c){
    ctx.beginPath();ctx.arc(x,y,s*(.9+.3*pl),0,TAU);ctx.stroke()}
   const ox=inc.epa===3?c*.75:0,oy=inc.epa===3?-c*.75:0;
   ctx.fillStyle='#7f77dd';rr(x+ox-s/2,y+oy-s/2,s,s,3);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=1;ctx.stroke();
-  if(c>=10){ctx.fillStyle='#fff';ctx.font='600 '+(s*.55)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('環',x+ox,y+oy)}
-  if(c>=18&&inc.epa<3){const lb=inc.epa===1?'化災隊集結 '+fmt(inc.epaT):'化災隊 '+Math.ceil(inc.epaT)+' 秒';
+  if(c>=10){ctx.fillStyle='#fff';ctx.font='600 '+(s*.55)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('毒',x+ox,y+oy)}
+  if(c>=18&&inc.epa<3){const lb=inc.epa===1?'毒化隊集結 '+fmt(inc.epaT):'毒化隊 '+Math.ceil(inc.epaT)+' 秒';
    ctx.font='500 '+Math.max(10,c*.26)+'px '+FONT;const tw=ctx.measureText(lb).width+8;
    ctx.fillStyle='rgba(0,0,0,.8)';rr(x-tw/2,y+s*.62,tw,c*.34,3);ctx.fill();ctx.fillStyle='#d8d4f6';ctx.fillText(lb,x,y+s*.62+c*.17)}}}
