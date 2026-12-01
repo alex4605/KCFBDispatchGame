@@ -37,7 +37,8 @@ function stepIncident(i,dt){
   stepChatter(inc,Kd,dt,first);
   const blsGo=got===0&&inc.pm.cc!==undefined&&onScene(inc).some(u=>isAmb(u)&&(u.st==='work'||u.st==='tx'));
   // 玩家在戰術畫面親自指揮時，其他案件的時限暫停（時間視為無限），回到戰略層才繼續倒數
-  if(!((got>0||blsGo)&&wo&&!held&&flow>0)&&!tacFrozen(inc))inc.left-=dt*(first?(gm?.35:held?.75:.5):1);
+  const pioSlow=(inc.pio===2&&inc.pm.ohca)?.6:1;
+  if(!((got>0||blsGo)&&wo&&!held&&flow>0)&&!tacFrozen(inc))inc.left-=dt*(first?(gm?.35:held?.75:.5):1)*pioSlow;
   }
   if(inc.work>=inc.dur&&!inc.wrap&&first&&inc.phs[inc.phs.length-1]!=='到院交接'){
    inc.wrap=6+tot*1.6;
@@ -118,6 +119,9 @@ function stepAgencies(inc,Kd,dt,first){
   if(inc.pol===1){inc.polT-=dt;if(inc.polT<=0){inc.pol=2;radio(inc,'110','警方已到場，現場由警方協助管制。')}}
   epaStep(inc,dt);
   if(inc.pow===1){inc.powT-=dt;if(inc.powT<=0){inc.pow=2;radio(inc,'台電','台電回報該區已停電，確認無電壓。')}}
+  if(inc.pio===1){inc.pioT-=dt;if(inc.pioT<=0){
+   if(inc.pm.ohca){inc.pio=2;radio(inc,'急救先鋒','志願 CPR 人員已抵達現場接手高品質壓胸'+(inc.pioAed?'，並已貼上 AED 進行心律分析':'')+'！')}
+   else{inc.pio=-1;radio(inc,'急救先鋒','志願人員已抵達，確認傷患尚有意識與呼吸，陪同等候救護車。')}}}
   if(Kd.tac&&inc.clr>0&&first){
    inc.clr-=dt;
    if(!inc.fl.tc&&inc.clr<=0){inc.fl.tc=1;
@@ -148,7 +152,9 @@ function stepProgress(inc,dt,first,got,tot,cmd,bon,flow,wo,held,atH){
    if(inc.phs[inc.ph]==='到院交接')for(const u of onScene(inc))if(u.st==='give'||u.st==='clean'){atHosp=true;break}
    let ratio=atHosp?1:Math.pow(got/tot,1.35);
    if(!atHosp&&ratio<.3&&inc.pm.cc!==undefined&&onScene(inc).some(u=>isAmb(u)&&(u.st==='work'||u.st==='tx')))ratio=.3;
-   inc.work+=dt*ratio*cmd*bon*flow*(inc.slow||1)*(inc.epa===3?1.25:1)*(inc.dai&&inc.dai!=='none'?1.18:1);
+   const pioMul=(inc.pio===2&&inc.pm.ohca)?(inc.pioAed?1.25:1.15):1;
+   const nMul=(KIND[inc.k].cls==='救護'&&S.cc&&S.cc.nurse>0&&S.cc.nurseOn)?(S.cc.nurse>=2?1.22:1.12):1;
+   inc.work+=dt*ratio*cmd*bon*flow*(inc.slow||1)*(inc.epa===3?1.25:1)*(inc.dai&&inc.dai!=='none'?1.18:1)*pioMul*nMul;
    let txing=false;for(const u of onScene(inc))if(u.st==='tx'){txing=true;break}
    if(txing&&!atH){
     const capW=inc.dur*(inc.phs.length-1)/inc.phs.length-0.001;
@@ -199,7 +205,8 @@ function closeIncident(inc,i){
    let bonus=0,tail='';
    if(inc.pm.ohca){
     if(inc.dai==='cpr'){bonus+=500;S.money+=500;S.score+=80;repGain(2)}
-    else{S.rep-=3;tail='；OHCA 未實施 DA-CPR，預後不佳（評鑑 -3）'}}
+    else if(inc.pio!==2){S.rep-=3;tail='；OHCA 未實施 DA-CPR，預後不佳（評鑑 -3）'}
+    if(inc.pio===2){const pb=inc.pioAed?450:300;bonus+=pb;S.money+=pb;S.score+=60;repGain(inc.pioAed?2:1.2);tail+='；急救先鋒提前接手 CPR'+(inc.pioAed?'＋AED':'')}}
    if(Kd.hoax&&!inc.tac){const u0=onScene(inc)[0];radio(inc,u0?u0.cs:'現場','查證完畢，查無火煙與傷患，研判為'+(inc.pm.mal?'惡作劇謊報，建議轉報 110 究辦':'善意誤報')+'。')}
    if(Kd.hoax&&inc.pm.mal&&inc.pol===2){bonus+=600;S.money+=600;S.score+=60}
    S.money+=inc.pay;S.score+=Math.round(inc.pay/10);S.solved++;repGain(1+(KIND[inc.k].lv||0)*.5);

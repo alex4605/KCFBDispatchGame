@@ -83,7 +83,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();const i=ids.indexOf(sel);
  selInc(ids[i<0?0:(i+(e.key==='ArrowDown'?1:ids.length-1))%ids.length])});
 // 指揮中心面板的按鈕：點擊時依 data-* 屬性分派。新增按鈕屬性時要加進 MAIN_CLICK（tests/regress.js lint 會檢查）
-const MAIN_CLICK=['mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs','sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext','dai','defl','stand','tac','buy','hire','newst','shopclose','rosterclose','gosch','train','trainstop','trainskip'];
+const MAIN_CLICK=['mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs','sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext','dai','defl','stand','tac','buy','hire','newst','cc','cctog','shopclose','rosterclose','gosch','train','trainstop','trainskip'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
  const b=e.target.closest(MAIN_CLICK_SEL);
@@ -96,6 +96,16 @@ document.body.addEventListener('click',e=>{
  if(b.id==='rs'){reset();bgScale=0;dirty();return}
  if(D.rosterclose){rosterOn=false;rsh='';return}
  if(D.shopclose){shopOn=false;$('shop').classList.remove('open');sh='';return}
+ if(D.cc){
+  const cc=S.cc||(S.cc={disp:0,nurse:0,dispOn:1,nurseOn:1,t:0});
+  if(D.cc==='disp'&&cc.disp<3&&S.money>=5000){S.money-=5000;cc.disp++;cc.dispOn=1;msg='已增聘派遣員（Lv '+cc.disp+'，維護費 $400/日）'}
+  if(D.cc==='nurse'&&cc.nurse<2&&S.money>=4500){S.money-=4500;cc.nurse++;cc.nurseOn=1;msg='已增聘分流護理師（Lv '+cc.nurse+'，維護費 $350/日）'}
+  dirty();return}
+ if(D.cctog){
+  const cc=S.cc;if(cc){
+   if(D.cctog==='disp')cc.dispOn=cc.dispOn?0:1;
+   if(D.cctog==='nurse')cc.nurseOn=cc.nurseOn?0:1}
+  dirty();return}
  if(D.hire){if(S.money>=2500){S.money-=2500;S.tp[shopSt]++}dirty();return}
  if(D.buy){const c=D.buy;if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=CODE[c].c){S.money-=CODE[c].c;addU(shopSt,c)}dirty();return}
  if(D.newst){if(S.money>=12000&&S.nst<SPOT.length){S.money-=12000;
@@ -165,6 +175,7 @@ document.body.addEventListener('click',e=>{
  if(D.ext){
   if(D.ext==='pol')callPol(inc);
   if(D.ext==='epa')epaCall(inc);
+  if(D.ext==='pio')callPioneer(inc);
   if(D.ext==='pow'&&inc.pow===0){inc.pow=1;inc.powT=30+Math.random()*30;
    radio(inc,'受理','已通報台電，預估 '+Math.ceil(inc.powT)+' 秒完成斷電。')}
   dirty();return}

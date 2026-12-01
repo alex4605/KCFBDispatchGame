@@ -20,7 +20,7 @@ function match(g,u){
  return true}
 const isAmbCode=c=>c==='91'||c==='95';
 const isAmb=u=>!!(u&&isAmbCode(u.code));
-const isAirportInc=inc=>{if(!inc)return false;if(inc.z==='airport')return true;if(!AP)return false;const ix=Array.isArray(inc.x)?inc.x[0]:inc.x,iy=Array.isArray(inc.x)?inc.x[1]:inc.y;return ix>=AP.x0-1&&ix<=AP.x1+1&&iy>=AP.y0-1&&iy<=AP.y1+1};
+const isAirportInc=inc=>{if(!inc)return false;if(inc.z==='airport')return true;if(!AP)return false;const ix=Array.isArray(inc.x)?inc.x[0]:inc.x,iy=Array.isArray(inc.x)?inc.x[1]:inc.y;return ix>=AP.x0&&ix<=AP.x1&&iy>=AP.y0&&iy<=AP.y1};
 function fill(inc,wk){
  const r=inc.need.map(()=>0);let ex=0;
  for(const u of onScene(inc)){
@@ -233,6 +233,19 @@ function callPol(inc){
  if(inc.pol!==0)return;
  inc.pol=1;inc.polT=25+Math.random()*20;
  radio(inc,'受理','已轉報 110，警方預估 '+Math.ceil(inc.polT)+' 秒到場。')}
+// 急救先鋒（志願 CPR／AED 人員）：依人口密度決定響應機率與到場時間
+function callPioneer(inc){
+ if(!inc||inc.pio!==0)return;
+ const z=inc.z,dense=z==='city'||z==='airport'||z==='port';
+ const nBon=(S.cc&&S.cc.nurse>=2&&S.cc.nurseOn)?.15:0;
+ const prob=Math.min(.95,(dense?.78:z==='forest'?.18:.42)+nBon);
+ if(Math.random()<prob){
+  inc.pio=1;inc.pioT=(dense?14+Math.random()*18:24+Math.random()*24);
+  inc.pioAed=Math.random()<(dense?.62:.35)?1:0;
+  radio(inc,'受理','已推播「急救先鋒」，附近有志願 CPR 人員接單前往（預估 '+Math.ceil(inc.pioT)+' 秒'+(inc.pioAed?'，攜帶 AED':'')+'）。');
+ }else{
+  inc.pio=-1;
+  radio(inc,'受理','已推播「急救先鋒」，目前周邊暫無志願人員接單。')}}
 function sendPkg(inc,p){
  let n=0;
  for(const item of p.l){
@@ -290,14 +303,22 @@ function home(u){
  unpark(u);u.lead=false;
  // 跨縣市支援車隊：任務結束直接返回原縣市（離開轄區）
  if(u.ma){u.gone=1;u.inc=null;u.st='idle';u.path=[];return}
- const p=chase(baseF(SPOT[u.si],modeOf(u.code)),u);
- u.path=p||[];u.st='back';u.turn=0}
+ const st=SPOT[u.si],m=modeOf(u.code);
+ // 已在分隊原點：直接待命，避免空路徑卡在 back
+ if(Math.round(u.x)===st.x[0]&&Math.round(u.y)===st.x[1]){
+  u.x=st.x[0];u.y=st.x[1];u.path=[];u.st='idle';u.turn=0;crewDown(u);u.tank=CODE[u.code].cap||0;return}
+ let p=chase(baseF(st,m),u);
+ if((!p||!p.length)&&m!==0)p=chase(baseF(st,0),u);
+ if(!p||!p.length){u.x=st.x[0];u.y=st.x[1];u.path=[];u.st='idle';u.turn=0;crewDown(u);u.tank=CODE[u.code].cap||0;return}
+ u.path=p;u.st='back';u.turn=0}
 function release(inc,ok){
  onScene(inc).slice().forEach(u=>{
   if(u.st==='tx'||u.st==='give'||u.st==='clean'){u.inc=null;return}
   u.inc=null;unpark(u);
   if(ok&&isAmb(u)&&KIND[inc.k].carry&&!inc.pm.dead){
-   u.path=toHosp(u).p||[];u.st='hosp';u.turn=0}
+   const tp=toHosp(u).p;
+   if(tp&&tp.length){u.path=tp;u.st='hosp';u.turn=0}
+   else{u.path=[];u.wait=9;u.st='give';u.turn=0}}
   else home(u)})}
 function parkArms(inc){
  if(inc.pk)return inc.pk;
@@ -318,17 +339,19 @@ function parkArms(inc){
  return inc.pk}
 function stagePark(u){
  const inc=S.inc.find(i=>i.id===u.inc);if(!inc)return false;
- const pk=parkArms(inc),used=new Set();
+ const pk=parkArms(inc),used=new Set(),m=modeOf(u.code);
  for(const v of S.units)if(v!==u&&v.inc===inc.id&&v.arm)used.add(v.arm);
  const dx=Math.round(Math.cos(u.hd||0)),dy=Math.round(Math.sin(u.hd||0));
  const ux=Math.round(u.x),uy=Math.round(u.y);
+ const okSpot=p=>canEnter(kcls(K(p.x,p.y),m),m);
  let best=null,bv=1e9;
  for(const p of pk.spots){
-  if(used.has(p.key))continue;
+  if(used.has(p.key)||!okSpot(p))continue;
   const back=(p.x-inc.ax)*dx+(p.y-inc.ay)*dy<0?0:.4;
   const v2=p.d+Math.abs(p.x-ux)*.15+Math.abs(p.y-uy)*.15+back;
   if(v2<bv){bv=v2;best=p}}
- if(!best)best=pk.spots[pk.spots.length-1];
+ if(!best)best=pk.spots.find(okSpot)||pk.spots[pk.spots.length-1];
+ if(!best||!okSpot(best))return false;
  u.arm=best.key;u.slot=0;
  const perp=[best.dir[1],best.dir[0]];
  let side=Math.sign(perp[0]*(inc.x-best.x)+perp[1]*(inc.y-best.y));if(!side)side=-1;
@@ -338,12 +361,11 @@ function stagePark(u){
  // 由停車點沿 BFS 父節點回溯到進場口，再反轉成行進路徑
  const chain=[];let kk=K(best.x,best.y);const k0=K(inc.ax,inc.ay);let g2=0;
  while(kk!==k0&&kk!==undefined&&g2++<40){chain.push([(kk/N)|0,kk%N]);kk=pk.par.get(kk)}
- if(kk!==k0){const f2=field(best.x,best.y,modeOf(u.code)),p2=chase(f2,u);
+ const chainOK=kk===k0&&chain.every(pt=>canEnter(kcls(K(pt[0],pt[1]),m),m));
+ if(!chainOK||Math.round(u.x)!==inc.ax||Math.round(u.y)!==inc.ay){
+  const f2=field(best.x,best.y,m),p2=chase(f2,u);
   if(!p2||!p2.length)return false;u.path=p2;return true}
  chain.reverse();
- if(Math.round(u.x)!==inc.ax||Math.round(u.y)!==inc.ay){
-  const f2=field(best.x,best.y,modeOf(u.code)),p2=chase(f2,u);
-  if(!p2||!p2.length)return false;u.path=p2;return true}
  if(!chain.length)return false;
  u.path=chain;return true}
 function unpark(u){u.slot=null;u.arm=null;u.parked=0;u.ox=0;u.oy=0}

@@ -49,8 +49,13 @@ function tacCbStep(inc,B,dt){
   if(B.out)x.cz=Math.max(0,x.cz-dt*.003*(P.vd<.9?1:P.vd>1.5?-.4:0));
   // 射水：溶於水的才有稀釋效果（原本的消散已含一部分，不溶的扣回去）
   if(x.wet){x.cz=Math.max(0,x.cz-dt*.012*P.sol+dt*.008*(1-P.sol));
-   if(P.wr&&!x.wrW){x.wrW=1;x.h=Math.max(x.h,.45);x.fu=Math.max(x.fu,.6);x.cz=Math.min(1,x.cz+.3);(B.viol||(B.viol={})).wr=1;
-    radio(inc,'安全官',tacNm(B,x.f,x.c)+'遇水反應！'+B.chem.n+'碰到水產生可燃氣體起火，禁止射水，改用乾砂覆蓋！');tacEvt(inc,B,'danger','遇水反應（'+tacNm(B,x.f,x.c)+'）',1)}
+   if(P.wr&&x.cz>.05&&!x.cover&&!x.neu){
+    // 禁水性物質（金屬鈉、電石等）：未以乾砂覆蓋前，每次射水都會持續劇烈反應並復燃，不會因第二次射水就失效
+    x.h=Math.min(1,Math.max(x.h,.45)+dt*.16);x.fu=Math.max(x.fu,.6);x.cz=Math.min(1,x.cz+dt*.035);
+    (B.viol||(B.viol={})).wr=1;
+    if(!x.wrWT||S.t-x.wrWT>=14){x.wrWT=S.t;
+     radio(inc,'安全官',tacNm(B,x.f,x.c)+(x.wrW?'再次射水引發劇烈復燃！':'遇水反應！')+B.chem.n+'碰到水持續產生可燃氣體起火，嚴禁射水，改用乾砂覆蓋（中和／覆蓋）！');
+     if(!x.wrW){x.wrW=1;tacEvt(inc,B,'danger','遇水反應（'+tacNm(B,x.f,x.c)+'）',1)}}}
    if(P.hw&&!x.hwW&&x.cz>.3){x.hwW=1;for(const q of B.sq)if(q.f===x.f&&q.c===x.c&&!q.down&&q.ty!=='robot')q.hp-=.12;
     radio(inc,'安全官',tacNm(B,x.f,x.c)+'直接灌水，'+B.chem.n+'放熱噴濺！改用中和劑，水只能大量稀釋。')}
    // 含化學品的廢水：沒有圍堵就流進排水溝

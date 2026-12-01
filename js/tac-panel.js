@@ -167,9 +167,9 @@ function tacNoz(B,q){
  if(q.ty==='ladder')return q.task==='master'&&q.line?'雲梯瞄子':'無';
  if(q.task==='sky')return'車頂砲塔（朝天瞄）';
  if((q.ty==='pump'||q.vol)&&(q.line||TAC_WET[q.task])){
-  const foam=q.code==='57'||q.code==='01'||q.cafs;
+  const foam=q.code==='57'||q.code==='01'||q.code==='機'||q.cafs;
   const sup=q.vol&&q.lu?B.sq.find(x=>x.u===q.lu):null;
-  const nz=(foam&&q.f>=0&&tacCel(B,q.f,q.c).fuel)?'泡沫瞄':(q.task==='trans'||q.task==='cover'||q.task==='guard'||B.out||q.code==='57'?'2.5 吋瞄子':'1.5 吋瞄子');
+  const nz=(foam&&q.foam)?'🫧 泡沫瞄':(q.task==='trans'||q.task==='cover'||q.task==='guard'||B.out||q.code==='57'?'2.5 吋瞄子':'1.5 吋瞄子');
   return sup?nz+'（'+sup.cs+'）':nz}
  if(q.ty==='pump'||q.ty==='resc'||q.ty==='crew'||q.ty==='vent')return q.ty==='pump'?'無':'滅火器';
  return'無'}
@@ -222,7 +222,7 @@ function tacTagHTML(inc,B,q,i){
  else if(q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat')air=acc?'<span class="tbar"><i style="width:'+Math.round(q.air*100)+'%;background:'+(q.air<.33?'var(--red)':q.air<.5?'var(--amb)':'var(--grn)')+'"></i></span>':'<span class="sub">氣量 ？</span>';
  if(acc&&q.mk&&tacIn(q)&&q.airK>1.3)air+='<span class="sub" style="color:var(--amb)" title="高溫、破門、爬樓梯、搬運等負荷讓耗氣變快">耗氣×'+q.airK.toFixed(1)+'</span>';
  return'<div class="mtag ty-'+q.ty+(q.vol?(q.sk==='volp'?' volp':' vol'):'')+(q.u===TAC.sq||TAC.ms.indexOf(q.u)>=0?' sel':'')+(q.down?' dn':'')+(q.task==='idle'&&S.t-(q.seen||0)<15?' new':'')+'" data-tsq="'+q.u+'">'+
-  '<div class="mh"><b>'+(i<9?(i+1)+' ':'')+q.cs+'</b><span>'+(q.rtfLock?'<i class="ppe" style="background:#2563eb" title="正由警方護衛執行 RTF 任務，返抵冷區或威脅排除後恢復消防控制">🔒RTF隨警</i>':'')+(B.sop&&!q.pc&&!q.rtfLock?'<i class="ppe sopb" title="依標準作業（SOP）自動行動；你一下令就歸你指揮">SOP</i>':B.sop&&q.pc&&!q.rtfLock?'<button class="unsop" data-tunsop="'+q.u+'" title="解除手動接管，交回 SOP 自動指揮">交回SOP</button>':'')+(q.cafs?'<i class="ppe" style="background:#2a6a5a" title="CAFS：可打泡沫瞄，對油火有效、對一般火效果較好">CAFS</i>':'')+(q.ppe&&q.ppe!=='F'&&!q.sdb?'<i class="ppe">'+TAC_PPE[q.ppe].n+'</i>':'')+(q.cont?'<i class="ppe cont">污染</i>':'')+(q.ma?'<i class="ppe" style="background:#3d5a80">'+maGrp(q.ma).replace(/市消防局|縣消防局/,'')+'</i>':'')+(q.usar?'<i class="ppe" style="background:#6a4a9a">特搜</i>':q.sk&&q.sk!=='reg'||q.rookie?'<i class="ppe" style="background:'+(q.sk==='volp'?'#5a7a3a':'#7a6a3a')+'">'+sk.n+'</i>':'')+(TAC_TYN[q.ty]||'')+' '+q.n+'人</span></div>'+
+  '<div class="mh"><b>'+(i<9?(i+1)+' ':'')+q.cs+'</b><span>'+(q.rtfLock?'<i class="ppe" style="background:#2563eb" title="正由警方護衛執行 RTF 任務，返抵冷區或威脅排除後恢復消防控制">🔒RTF隨警</i>':'')+(B.sop&&!q.pc&&!q.rtfLock?'<i class="ppe sopb" title="依標準作業（SOP）自動行動；你一下令就歸你指揮">SOP</i>':B.sop&&q.pc&&!q.rtfLock?'<button class="unsop" data-tunsop="'+q.u+'" title="解除手動接管，交回 SOP 自動指揮">交回SOP</button>':'')+(q.foam&&tacCanFoam(q)?'<i class="ppe" style="background:#0e7490" title="目前出泡沫瞄（點指令列「泡沫瞄」可切換清水）">🫧泡沫</i>':'')+(q.cafs?'<i class="ppe" style="background:#2a6a5a" title="CAFS：可打泡沫瞄，對油火有效、對一般火效果較好">CAFS</i>':'')+(q.ppe&&q.ppe!=='F'&&!q.sdb?'<i class="ppe">'+TAC_PPE[q.ppe].n+'</i>':'')+(q.cont?'<i class="ppe cont">污染</i>':'')+(q.ma?'<i class="ppe" style="background:#3d5a80">'+maGrp(q.ma).replace(/市消防局|縣消防局/,'')+'</i>':'')+(q.usar?'<i class="ppe" style="background:#6a4a9a">特搜</i>':q.sk&&q.sk!=='reg'||q.rookie?'<i class="ppe" style="background:'+(q.sk==='volp'?'#5a7a3a':'#7a6a3a')+'">'+sk.n+'</i>':'')+(TAC_TYN[q.ty]||'')+' '+q.n+'人</span></div>'+
   '<div class="mb"><div><span class="sub">任務</span> '+task+(q.line?' 💧'+(q.burst>0?'燒破':Math.round(q.pf*100)+'%'):'')+'</div>'+
   (q.ty!=='robot'&&q.ty!=='boat'?(tacNoFire(B)&&!q.line&&!B.chem?(gear?'<div class="mg"><span class="sub">裝備</span> '+gear+'</div>':''):'<div class="mg"><span class="sub">水線</span> '+noz+(gear?'　<span class="sub">裝備</span> '+gear:'')+'</div>'):'')+
   '<div class="mf"><span class="sub">'+loc+'</span>'+(inT&&acc?'<span class="sub">入室 '+tacRF(inT)+'</span>':'')+air+(q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&q.fat>.4?'<span class="sub" style="color:'+(q.fat>.7?'var(--red)':'var(--amb)')+'">疲勞 '+Math.round(q.fat*100)+'%</span>':'')+'</div></div></div>'}

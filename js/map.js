@@ -215,6 +215,16 @@ function draw(){
    ctx.restore();ctx.textAlign='center';ctx.textBaseline='middle'}}
  for(const inc of S.inc){
   const d=KIND[inc.k];
+  if(!addrKnown(inc)){
+   // 報案人尚未報出地址前：以基地台模糊定位圈顯示大致區域，避免提早洩露精確座標
+   const jx=((inc.id*37%7)-3)*.45,jy=((inc.id*53%7)-3)*.45;
+   const fx=(inc.x+.5+jx)*c,fy=(inc.y+.5+jy)*c,fr2=Math.max(18,c*3.2),pl=.5+.5*Math.sin(S.t*4.5);
+   ctx.save();
+   ctx.fillStyle='rgba(233,161,59,'+(.06+.05*pl)+')';ctx.beginPath();ctx.arc(fx,fy,fr2,0,TAU);ctx.fill();
+   ctx.strokeStyle=sel===inc.id?'#fff':'rgba(233,161,59,.75)';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+   ctx.beginPath();ctx.arc(fx,fy,fr2,0,TAU);ctx.stroke();ctx.setLineDash([]);
+   if(c>=9){ctx.fillStyle='#f6c97a';ctx.font='500 '+Math.max(10,m*.32)+'px '+FONT;ctx.fillText('📍 定位中',fx,fy)}
+   ctx.restore();continue}
   if(live.has(inc.id)&&fa>=1){mapIncTag(inc,d,c,m);continue}
   if(inc.rev&&d.w&&inc.hp&&inc.hy&&inc.hooked&&!inc.tender){
    ctx.strokeStyle='rgba(93,202,165,.85)';ctx.lineWidth=Math.max(1.5,m*.12);

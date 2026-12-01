@@ -348,7 +348,7 @@ function tacSync(inc){
   if(u.st!=='work'||!TAC_SQ[u.code])continue;
   if(B.sq.some(q=>q.u===u.id))continue;
   const ty=TAC_SQ[u.code];
-  B.sq.push({rookie:u.trainee?1:0,cafs:u.cafs||u.code==='機'?1:0,usar:u.usar?1:0,ma:u.ma||null,u:u.id,cs:u.cs,code:u.code,ty,n:ty==='robot'?1:crewOf(u),f:-1,c:0,nf:-1,nc:0,mt:0,tf:-1,tc:0,
+  B.sq.push({rookie:u.trainee?1:0,cafs:u.cafs||u.code==='機'?1:0,foam:(u.code==='57'||u.code==='01'||u.code==='機')?1:0,usar:u.usar?1:0,ma:u.ma||null,u:u.id,cs:u.cs,code:u.code,ty,n:ty==='robot'?1:crewOf(u),f:-1,c:0,nf:-1,nc:0,mt:0,tf:-1,tc:0,
    task:'idle',air:1,hp:1,down:0,carry:0,line:0,lt:0,prev:null,resc:null,low:0,ext:0,wk:0,
    tside:B.arr,side:B.arr,tmv:0,pf:0,len:0,src:null,burst:0,ent:null,ws:null,fat:0,cyl:2})}
  tacEpaSync(inc,B);
@@ -442,8 +442,10 @@ function tacRefuse(B,q,k,f,c){
   return'拒絕：'+(tg?'目標':'路線經過的')+tacNm(B,hot[0],hot[1])+'煙層溫度約 '+tacTmp(B,x)+'°C，沒有水線掩護無法進入'+(lim<.5?'（'+tacSk(q).n+'耐熱上限較低）':'')+'，請先射水降溫'}
  return''}
 // 能力：回傳 '' 表示可以，否則為不可執行的原因
+const tacCanFoam=q=>!!(q&&(q.code==='57'||q.code==='01'||q.code==='機'||q.cafs));
 function tacCan(B,q,k,f,c){
  if(q.down)return'該組已倒地，等待 RIT 救援';
+ if(k==='foam')return tacCanFoam(q)?'':'此車無泡沫比例混合器／CAFS 系統，無法切換泡沫瞄';
  {const s6=tacSc6Can(B,q,k,f,c);if(s6!==null)return s6}
  {const cb=tacCbCan(B,q,k,f,c);if(cb!==null)return cb}
  {const s3=tacSc3Can(B,q,k,f,c);if(s3!==null)return s3}
@@ -519,6 +521,10 @@ function tacOrder(inc,q,k,f,c,quiet,side,door){
  return ok}
 function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
  if(q.rtfLock){if(!quiet)tacNo(inc,q,'該組正由警方護衛執行 RTF 任務，暫時不受消防單獨控制');return false}
+ if(k==='foam'){
+  const why=tacCan(B,q,'foam');if(why){if(!quiet)msg=q.cs+'：'+why;return false}
+  q.foam=q.foam?0:1;
+  radio(inc,q.cs,q.foam?'切換出泡沫瞄（CAFS／泡沫水線）！':'切換回清水瞄子。');return true}
  if(/^ppe/.test(k))return tacPPE(inc,B,q,k.slice(3),quiet);
  if(k==='relay')return tacRelayOrder(inc,B,q,quiet);
  let rOpen=0;if(k==='vent'&&f===B.F-1&&tacStair(B,c)){k='roof';rOpen=1} // 破窗排煙點頂樓樓梯間＝開啟屋頂出入口
@@ -827,10 +833,13 @@ function tacSquad(inc,B,q,dt,eff){
  if(k==='attack'){
   if(q.line&&eff>0&&q.pf>0&&Math.random()<dt*.1)tacSay(q,'attack');
   if(q.line&&eff>0&&q.pf>0){
-   // 泡沫：泡沫車、特殊化學車與 CAFS 幫浦車（泡沫瞄）對油火有效，對一般火也比清水好
-   const foam=q.code==='57'||q.code==='01'||q.code==='機'||q.cafs,fo=cl.fuel?(foam?(q.cafs?1:1.2):.3):(q.code==='57'?1.3:q.cafs?1.25:1),pw=.085*eff*q.pf*fo*(q.n/3)*cmd;
+   // 泡沫：泡沫車、特殊化學車、機場消防車與 CAFS 幫浦車切換泡沫瞄（q.foam）時對油火與一般火更有效，並降低復燃
+   if(cl.fuel&&!q.pc&&tacCanFoam(q)&&!q.foam)q.foam=1;
+   const isWr=!!(B.chem&&tacCP(B.chem).wr&&(cl.cz||0)>.05&&!cl.cover&&!cl.neu);
+   const foam=!!(tacCanFoam(q)&&q.foam),fo=cl.fuel?(foam?(q.cafs?1.05:1.25):.3):(foam?(q.code==='57'||q.code==='機'?1.3:1.25):1),pw=.085*eff*q.pf*fo*(q.n/3)*cmd;
    tacSteam(inc,B,q,cl,pw,dt);
-   cl.h=Math.max(0,cl.h-dt*pw);cl.wet=1;if(cl.h<.03){cl.h=0;cl.dw=1}
+   cl.wet=1;
+   if(!isWr){cl.h=Math.max(0,cl.h-dt*pw);if(foam&&cl.emb>0)cl.emb=Math.max(0,cl.emb-dt*.05);if(cl.h<.03){cl.h=0;cl.dw=1}}
    // 水霧也會冷卻門另一側的空間
    for(const cc of B.L.N[q.c].nb){const nb=tacCel(B,q.f,cc);nb.h=Math.max(0,nb.h-dt*pw*.2);if(nb.h<.02)nb.h=0}
    if(cl.h<.03){ // 本室已撲滅：推進到同層最近的火點

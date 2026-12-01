@@ -20,7 +20,7 @@ function detailHTML(){
  const d=KIND[inc.k],fw=fill(inc,1);
  let h=mm+'<div class="row" style="padding:0"><span style="font-size:16px">'+
   (inc.rev?(inc.nm||d.n)+(inc.pm.lvl>1?'（'+['','一級','二級','三級','四級'][inc.pm.lvl]+'火警）':''):'受理中 · '+d.cls+'類')+'</span>'+
-  '<span class="mono" style="color:var(--fg2)">'+esc(inc.addr)+' · '+fmt(inc.left)+'</span></div>'+
+  '<span class="mono" style="color:var(--fg2)">'+esc(addrText(inc))+' · '+fmt(inc.left)+'</span></div>'+
   '<div class="sub" style="margin-top:3px">同時進線 <span style="color:'+
   ((inc.calls||1)>=4?'var(--amb)':(inc.calls||1)===1?'var(--fg3)':'var(--fg2)')+'">'+(inc.calls||1)+
   ' 通</span>'+((inc.calls||1)===1?'（僅一通，真實性待查證）':(inc.calls||1)>=6?'（多通湧入，規模可能不小）':'')+'</div>';
@@ -69,6 +69,8 @@ function detailRevealed(inc,d,fw){
   h+=dSteps(inc);
   // 本階段所需器材
   h+=dPhaseReq(inc);
+  // 現場卡關警示（缺警方／斷電／斷水）
+  h+=dBlockers(inc);
   // 現場請求
   h+=dRequest(inc);
   // 災情參數

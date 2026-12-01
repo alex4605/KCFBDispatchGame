@@ -20,7 +20,10 @@ function tacDoor(G,s){const d=G.L.door[s]||[0,0];return[G.bx+d[0]*G.t,G.by+d[1]*
 // 某個入口的位置（店面鐵捲門、車道入口有自己的位置）
 function tacEDoor(G,e){if(!e.pt)return tacDoor(G,e.side);return[G.bx+e.pt[0]*G.t,G.by+e.pt[1]*G.t]}
 // 屋外人員在某側的站位（沿外牆排開）
-function tacStage(G,s,i){
+function tacStage(G,s,i,B){
+ if(B&&B.rtf){
+  const cr=tacCorners(G,B.arr)[0];
+  if(cr)return[cr[0]+14+(i%3)*18,cr[1]+30+Math.floor(i/3)*16]}
  const d=tacDoor(G,s),a=34+(i%8)*36,b=0;
  return s==='n'?[d[0]+a,G.by-22-b]:s==='s'?[d[0]+a,G.by+G.bh+22+b]:s==='w'?[G.bx-22-b,d[1]+a-G.t*.9]:[G.bx+G.bw+22+b,d[1]+a-G.t*.9]}
 // ===== 車輛停放（繪製） =====
@@ -31,7 +34,8 @@ function tacParkPlan(inc,B,G){
  const VS=G.vs,o0=2.5*VS/2+4,dr=2.5*VS+6,rowC=(s,r)=>{const b=bd[s];return s==='n'?b[1]+o0+r*dr:s==='s'?b[1]+b[3]-o0-r*dr:s==='w'?b[0]+o0+r*dr:b[0]+b[2]-o0-r*dr};
  for(const s of TAC_SIDES)edge[s]=s==='n'?[seg.n[1]-30,rowC('n',0)]:s==='s'?[seg.s[1]-30,rowC('s',0)]:s==='w'?[rowC('w',0),seg.w[1]-14]:[rowC('e',0),seg.e[1]-14];
  for(const u of onScene(inc)){if(u.st!=='work')continue;const sl=P.slots[u.id];if(!sl)continue;
-  if(sl.off){off.push({u,s:sl.s});continue}
+  // 高危攻擊（RTF）：消防與救護車輛統一停於外圍畫面外，建物周邊道路由警車與特勤廂型車進駐戒護
+  if(sl.off||B.rtf){off.push({u,s:sl.s});continue}
   const s=sl.s,[A,Z]=seg[s],ppm=(Z-A)/P.front[s],hz=s==='n'||s==='s',m=(A+Z)/2+sl.o*ppm,cc=rowC(s,sl.row);
   cars.push({u,s,ghost:sl.ghost,len:sl.len*VS,wid:(TAC_VWID[u.code]||2.5)*VS,vert:!hz,x:hz?m:cc,y:hz?cc:m,hp:hz?[m,cc]:[cc,m]})}
  return{cars,off,edge}}
@@ -272,7 +276,7 @@ function tacSqPos(B,G,q,i){
    if(tp&&(q.task==='idle'||q.task==='hold'||q.task==='sky')&&!q.prev&&!q.refill){const s=q.tside||q.side,hz=s==='n'||s==='s';
     const lane=s==='n'?G.by-22:s==='s'?G.by+G.bh+22:s==='w'?G.bx-22:G.bx+G.bw+22,o=((i%3)-1)*12;
     return hz?[tp[0]+o,lane]:[lane,tp[1]+o]}
-   return tacStage(G,q.side,i)}
+   return tacStage(G,q.side,i,B)}
   if(f!==vf)return null;
   const p=G.ctr(c),n=B.L.N[c],o=G.t*.2;
   return[p[0]+((i%3)-1)*o,p[1]+(Math.floor(i/3)%2?o:-o*.3)+(n.ty==='stair'?-G.t*.2:0)]};

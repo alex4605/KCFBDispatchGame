@@ -28,9 +28,19 @@ function leftHTML(){
   out.push('</div>')}
  return out.join('')}
 let callOrd=[],callOrdT=0,callsHover=false;
+// 戰略層已到場案件的可行動卡關項目（僅在到場確認後顯示，避免提前劇透）
+function incBlockers(i){
+ if(!i.rev||i.tac)return[];
+ const d=KIND[i.k],out=[];
+ if(d.pol&&i.pol===0)out.push({k:'pol',l:'未轉報 110'});
+ if(d.pow&&i.pow===0)out.push({k:'pow',l:'未通報台電斷電'});
+ if(d.w&&i.dry)out.push({k:'dry',l:'水箱見底'});
+ const gm=i.ph>=0&&typeof phaseMiss==='function'?phaseMiss(i):null;
+ if(gm&&gm.length)out.push({k:'eq',l:'缺'+gm[0]});
+ return out}
 function callsHTML(){
  const out=['<div class="hd">進線案件 '+(S.inc.length+S.duties.length+(S.mr||[]).length)+'</div>'];
- if(!S.inc.length&&!S.duties.length)out.push('<div class="sub">目前無受理案件。</div>');
+ if(!S.inc.length&&!S.duties.length&&!(S.mr&&S.mr.length))out.push('<div class="sub">目前無受理案件。</div>');
  // 依剩餘時間排序，但滑鼠停在列表上時凍結順序、平常每 2 秒才重排，避免點下去的瞬間換位
  const now=performance.now();
  if(!callsHover&&now-callOrdT>2000){callOrdT=now;callOrd=S.inc.slice().sort((a,b)=>a.left-b.left).map(i=>i.id)}
@@ -38,12 +48,15 @@ function callsHTML(){
  for(const i of list){
   const d=KIND[i.k],f=fill(i,0),got=f.reduce((a,b)=>a+b,0),tot=i.need.reduce((a,g)=>a+g.n,0);
   const urg=i.left/i.max<.35,col=i.rev?d.col:'#6b6960';
-  out.push('<div class="call'+(sel===i.id?' sel':'')+(i.req?' pend':'')+'" data-sel="'+i.id+'" style="border-left-color:'+col+'">'+
+  const blk=incBlockers(i),pend=!!i.req||blk.length>0;
+  out.push('<div class="call'+(sel===i.id?' sel':'')+(pend?' pend':'')+'" data-sel="'+i.id+'" style="border-left-color:'+col+'">'+
    '<div class="row" style="padding:0"><span class="tag" style="background:'+col+';color:'+(i.rev?'#111110':'#eceae3')+'">'+
    (i.rev?(i.nm||d.n)+(i.pm.lvl>1?' '+['','一級','二級','三級','四級'][i.pm.lvl]+'火警':'')+(i.pm.trap?' 困'+i.pm.trap:''):d.cls+'類 · 待確認')+'</span>'+
    '<span class="mono" style="color:'+(urg?'var(--red)':'var(--fg2)')+'">'+(tacFrozen(i)?'⏸ ':'')+fmt(i.left)+'</span></div>'+
-   '<div class="sub" style="margin-top:3px">'+esc(i.addr)+' · 同時 '+(i.calls||1)+' 通 · 編組 '+got+'/'+(i.rev?tot:'?')+
-   (i.rev&&i.ph>=0?' · '+i.phs[i.ph]:'')+(i.req?' · <b class="pendb">⚑ 待回覆 '+Math.ceil(i.reqT)+' 秒</b>':'')+(KIND[i.k].pol&&i.pol<2?' · 待警方':'')+(KIND[i.k].pow&&i.pow<2?' · 待斷電':'')+
+   '<div class="sub" style="margin-top:3px">'+esc(addrText(i))+' · 同時 '+(i.calls||1)+' 通 · 編組 '+got+'/'+(i.rev?tot:'?')+
+   (i.rev&&i.ph>=0?' · '+i.phs[i.ph]:'')+(i.req?' · <b class="pendb">⚑ 待回覆 '+Math.ceil(i.reqT)+' 秒</b>':'')+
+   (blk.length?' · <b class="pendb">⚠ 卡關：'+blk.map(b=>b.l).join('、')+'</b>':'')+
+   (i.rev&&d.pol&&i.pol===1?' · 警方出動中':'')+(i.rev&&d.pow&&i.pow===1?' · 台電處理中':'')+
    (i.note?' · '+esc(i.note):'')+'</div></div>')}
  for(const r of S.mr||[])
   out.push('<div class="call'+(sel===r.id?' sel':'')+(r.sent?'':' pend')+'" data-sel="'+r.id+'" style="border-left-color:#7f77dd">'+
@@ -57,13 +70,13 @@ function callsHTML(){
    '<div class="sub" style="margin-top:3px">'+esc(d.addr)+' · 需 '+CODE[d.code].n+'</div></div>');
  return out.join('')}
 function logHTML(inc){
- const el=S.t-inc.t0,vis=inc.log.filter(l=>l.t<=el).slice(-120);
+ const el=S.t-inc.t0,vis=inc.log.filter(l=>l.t<=el).sort((a,b)=>a.t-b.t).slice(-120);
  const out=[fh('log','通聯紀錄',1,' <span class="sub">共 '+vis.length+' 則</span>')+'<div class="talk" id="logbox">'];
  for(const l of vis){
   const col=l.w==='台'?'var(--fg3)':l.w==='場'?'var(--amb)':l.w==='警'?'var(--blu)':'var(--fg)';
   out.push('<div class="ln"><span class="who" style="color:'+col+'">'+
    (l.w==='台'?'受理':l.w==='場'?'現場':l.w==='警'?'警方':'報案')+'</span><span style="color:'+col+'">'+esc(l.s)+'</span></div>')}
- if(inc.log.some(l=>l.t>el))out.push('<div class="sub" style="padding-left:47px">通話中…</div>');
+ if(!inc.rev&&inc.log.some(l=>l.t>el))out.push('<div class="sub" style="padding-left:47px">通話中…</div>');
  const a=inc.ai;
  if(a&&a.busy)out.push('<div class="sub" style="padding-left:47px">報案人回應中…</div>');
  let chat='';
@@ -116,7 +129,15 @@ const shopList=i=>SPOT[i].n==='機場'?SHOP_AP:/^特/.test(SPOT[i].n)?SHOP_USAR:
 function shopHTML(){
  if(!shopOK(shopSt))shopSt=SPOT.findIndex((s,i)=>i<S.nst&&shopOK(i));
  const st=SPOT[shopSt],nm=ST_FULL[st.n]||st.n+'分隊',us=S.ix.bySt[shopSt]||[],cnt=c=>us.filter(u=>u.code===c).length;
+ const cc=S.cc||(S.cc={disp:0,nurse:0,dispOn:1,nurseOn:1,t:0});
+ const upkeep=cc.disp*400+cc.nurse*350;
  let h='<div class="row shophd"><span class="hd" style="margin:0">車輛採購 · 經費 <b class="mono">$'+S.money+'</b></span><button data-shopclose="1">關閉</button></div>';
+ h+='<div class="shopg">勤務指揮中心升級 <span class="sub">（每日維護費 $'+upkeep+'／一般分隊免維護費）</span></div><div class="buy">';
+ h+='<button data-cc="disp"'+(cc.disp>=3||S.money<5000?' disabled':'')+'><b>增聘派遣員</b> <span class="sub">Lv '+cc.disp+'/3</span><br><span class="sub">自動依編組派遣與補派 · $5000（維護 $400/日）</span></button>';
+ h+='<button data-cc="nurse"'+(cc.nurse>=2||S.money<4500?' disabled':'')+'><b>增聘分流護理師</b> <span class="sub">Lv '+cc.nurse+'/2</span><br><span class="sub">自動 DA-CPR、推播急救先鋒、救護加速 · $4500（維護 $350/日）</span></button>';
+ if(cc.disp>0)h+='<button data-cctog="disp" class="'+(cc.dispOn?'on':'')+'">自動派遣：'+(cc.dispOn?'開啟中':'已暫停')+'</button>';
+ if(cc.nurse>0)h+='<button data-cctog="nurse" class="'+(cc.nurseOn?'on':'')+'">護理師分流：'+(cc.nurseOn?'開啟中':'已暫停')+'</button>';
+ h+='</div>';
  h+='<select id="selSt" style="margin:8px 0;width:100%">';
  for(let i=0;i<S.nst;i++)if(shopOK(i))h+='<option value="'+i+'"'+(i===shopSt?' selected':'')+'>'+(ST_FULL[SPOT[i].n]||SPOT[i].n+'分隊')+'（'+(S.ix.bySt[i]||[]).length+' 輛 · EMT-P '+S.tp[i]+' 人）</option>';
  h+='</select>';
