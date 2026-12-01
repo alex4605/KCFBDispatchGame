@@ -640,7 +640,7 @@ function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
  if(k==='attack'||k==='guard'||k==='hydro'||k==='confine'){ln=tacLineTo(B,q,f,c);
   if(!ln){if(!quiet)msg=q.cs+'：水帶長度不足（上限 '+TAC_HOSE+' 條）'+(B.sp&&f>=1?'，請先做送水口加壓，改由各樓層出水口接線':'')+'，或移車到較近入口那側';return false}}
  if(B.sp&&B.sp.u===q.u&&k!=='stand'){B.sp.on=0;B.sp.u=null;radio(inc,q.cs,'離開送水口，連結送水管停止加壓！')}
- q.prev=null;q.wk=0;q.ext=0;q.ws=null;q.dcd=0;q.dpK=null;q.dpO=0;q.dpRisk=0;q.dpOpen=0;q.cSwpK=null;q.cSwpI=null;q.cSwpT=0;q.dto=(k==='force'||k==='dctrl')&&door!=null?door:null;
+ q.prev=null;q.wk=0;q.ext=0;q.ws=null;q.dcd=0;q.dpK=null;q.dpO=0;q.dpRisk=0;q.dpOpen=0;q.dpDone=null;q.cSwpK=null;q.cSwpI=null;q.cSwpT=0;q.dto=(k==='force'||k==='dctrl')&&door!=null?door:null;
  if(ln)q.lu=ln.u;
  q.ent=ln&&ln.ent&&ln.src==='pump'&&(ln.u===q.u||q.vol)?ln.ent:(f>=0&&q.ty!=='ladder'?tacBestEnt(B,q.side,f,c,false,q):null);
  if(k==='exit'){q.task='exit';q.tf=-1;q.tc=0}
@@ -818,10 +818,11 @@ function tacSquad(inc,B,q,dt,eff){
      radio(inc,q.cs,'注意！'+tacNm(B,ns[0],ns[1])+'門把發燙（門後約 '+tacParam(B,farCel).temp+' °C），自動改採門控入室！')}}
    if((closedInt||openIntRisk||(resumingDp&&q.dpK===cdk))&&tacDPulse(inc,B,q,farCel,cdk,dt,{f:q.f,a:q.c,b:ns[1]}))return;
    if((closedEnt||openEntRisk||(resumingDp&&q.ent&&q.dpK==='E'+q.ent.side))&&tacDPulse(inc,B,q,farCel,'E'+q.ent.side,dt,{e:q.ent.side}))return}
+  if(q.dpK)tacDPClear(q);
   // 沒有門的室內開口（無牆開口、門已燒毀／熔毀／拆除／門板破開）：入室前帶水線先掃射天花板把掉落物掃下來
   if(cdk&&!hasIntDoor&&farCel&&tacCeilSweep(inc,B,q,farCel,cdk,dt,{f:q.f,a:q.c,b:ns[1]}))return;
   q.frc=0;q.mt+=dt;
-  if(q.mt>=tacStepTime(B,q,ns)){q.mt=0;const pc=q.c,pf=q.f;
+  if(q.mt>=tacStepTime(B,q,ns)){q.mt=0;q.dpDone=null;const pc=q.c,pf=q.f;
    if(q.f>=0&&ns[0]>q.f&&Math.random()<.3)tacSay(q,'stair');
    if(pf===B.F-1&&ns[0]===B.F&&!B.roof){B.roof=1;radio(inc,q.cs,'開啟頂樓屋頂出入口，登上屋頂分區。')}
    if(q.f<0&&ns[0]>=0&&q.ent){if(!q.ent.open&&!q.ent.isLad){q.ent.open=1;tacDoorIn(inc,B,q,farCel,hotHandle?'dctrl':tacEntryMode(B,q))}B.eo[q.ent.side]=S.t;q.inEnt=q.ent;q.inT=S.t;
@@ -851,7 +852,7 @@ function tacSquad(inc,B,q,dt,eff){
    if(q.f>=0&&q.line){const tr=q.hoseTrail||(q.hoseTrail=[]),ix=tr.findIndex(p=>p[0]===q.f&&p[1]===q.c);if(ix>=0)tr.length=ix+1;else tr.push([q.f,q.c])}
    if(q.f<0){q.side=tacExitSide(B,q,pc,pf);B.eo[q.side]=S.t;q.ent=null;q.inEnt=null;tacOutside(inc,B,q)}}
   return}
- q.mt=0;q.cSwpK=null;q.cSwpI=null;q.nf=q.f;q.nc=q.c;
+ q.mt=0;q.cSwpK=null;q.cSwpI=null;if(q.task!=='dcool'&&q.task!=='dctrl'){q.dpDone=null;if(q.dpK)tacDPClear(q)}q.nf=q.f;q.nc=q.c;
  const k=q.task;
  if(TAC_SAY[k]&&k!=='search'&&k!=='search2'&&k!=='attack'&&Math.random()<dt*.05)tacSay(q,q.carry?'carry':k);
  if(!inside){
@@ -1016,7 +1017,8 @@ function tacSquad(inc,B,q,dt,eff){
    if(B.lk.has(dk)){q.wk+=dt;q.frc=q.wk;if(q.wk<(q.ty==='resc'?4:9)/(q.usar?1.6:1)*1.5*tacDoorHard(B,dk))return;q.wk=0;q.frc=0;B.lk.delete(dk);tacDoorBrk(B,dk)}
    const dtoCel=tacCel(B,q.f,q.dto);
    if((B.cd.has(dk)||(tacHasDoor(B,q.f,q.c,q.dto)&&tacDoorRisk(B,dtoCel)))&&tacDPulse(inc,B,q,dtoCel,dk,dt,{f:q.f,a:q.c,b:q.dto}))return;
-   q.wk+=dt;if(q.wk<1)return;q.wk=0;q.dcd=1;B.cd.delete(dk);
+   if(q.dpK)tacDPClear(q);
+   q.wk+=dt;if(q.wk<1)return;q.wk=0;q.dcd=1;q.dpDone=null;B.cd.delete(dk);
    radio(inc,q.cs,'門控開門：'+tacNm(B,q.f,q.dto)+'的門控制開度中。');tacDoorIn(inc,B,q,tacCel(B,q.f,q.dto),'dctrl');return}
   if(!q.dcd){q.wk+=dt;if(q.wk<3)return;q.wk=0;q.dcd=1;
    const nd=B.L.N[q.c];let sh=nd.nb.filter(o=>{const y=tacCel(B,q.f,o);return y.h>.05||y.s>.35});

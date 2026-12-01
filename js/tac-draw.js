@@ -455,6 +455,104 @@ function tacMan(g,x,y,r,col,a,opt){
  g.fillStyle=col;g.beginPath();g.arc(r*.1,0,r*.62,0,TAU);g.fill();
  g.fillStyle='rgba(0,0,0,.35)';g.fillRect(r*.35,-r*.25,r*.3,r*.5);
  g.restore()}
+// 俯視受困／待救民眾：依狀態繪製倒地（含四肢、衣物、頭髮、意識揮手與危急警示圈）、臥床（含床墊枕頭棉被）、站立／揮手呼救、蹲姿待救或擔架搬運
+const TAC_VSHIRT=['#5b8fb9','#c97a63','#5f9e86','#c29a4b','#8d74a8','#6d8ea0'];
+const TAC_VPANT=['#334155','#3f3f46','#475569','#2e3440'];
+const TAC_VHAIR=['#1f1b18','#332820','#4a3c32','#635a52'];
+function tacVicDraw(g,x,y,sc,ang,opt){
+ opt=opt||{};
+ const pose=opt.pose||'lie',sd=Math.abs((opt.seed||0)|0),vh=opt.vh===undefined?1:opt.vh,T=opt.T||0;
+ const shirt=opt.coat||TAC_VSHIRT[sd%TAC_VSHIRT.length],pant=TAC_VPANT[sd%TAC_VPANT.length],hair=TAC_VHAIR[sd%TAC_VHAIR.length],skin='#e8c6ad';
+ g.save();g.translate(x,y);g.rotate(ang||0);
+ if(pose==='stand'||pose==='crouch'){
+  const r=sc,crouch=pose==='crouch';
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(1,1.5,r*(crouch?1.15:1.2),r*(crouch?1.0:1.15),0,0,TAU);g.fill();
+  // 兩臂（呼救時揮動手臂）
+  const wv=opt.wave?Math.sin(T*10+sd)*.55:0;
+  g.strokeStyle=shirt;g.lineWidth=Math.max(1.5,r*.38);g.lineCap='round';
+  g.beginPath();
+  g.moveTo(0,-r*.85);g.lineTo(r*(opt.wave?1.25:.65),-r*(opt.wave?.75-wv:.95));
+  g.moveTo(0,r*.85);g.lineTo(r*(crouch?.55:.85),r*(crouch?.65:.75));
+  g.stroke();
+  g.fillStyle=skin;
+  g.beginPath();g.arc(r*(opt.wave?1.3:.7),-r*(opt.wave?.75-wv:.95),r*.22,0,TAU);
+  g.arc(r*(crouch?.6:.9),r*(crouch?.65:.75),r*.22,0,TAU);g.fill();
+  // 肩膀與上衣
+  g.fillStyle=shirt;g.beginPath();g.ellipse(0,0,r*(crouch?.78:.72),r*1.12,0,0,TAU);g.fill();
+  g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=.7;g.stroke();
+  // 頭部與自然髮帽（不戴消防頭盔，一眼可辨為民眾）
+  g.fillStyle=skin;g.beginPath();g.arc(r*.14,0,r*.54,0,TAU);g.fill();
+  g.fillStyle=hair;g.beginPath();g.arc(r*.04,0,r*.52,Math.PI*.55,Math.PI*1.45);g.closePath();g.fill();
+  g.beginPath();g.ellipse(-r*.04,0,r*.34,r*.46,0,0,TAU);g.fill();
+  g.lineCap='butt';g.restore();return}
+ // 倒地（lie）／臥床（bed）／擔架搬運（carry）：人朝 +x（頭在右、腳在左）
+ const L=sc;
+ if(pose==='bed'){
+  // 病床／床墊、枕頭、棉被
+  g.fillStyle='rgba(0,0,0,.34)';scRR(g,-L*1.08+1.5,-L*.58+1.5,L*2.18,L*1.16,L*.16);g.fill();
+  g.fillStyle='#dce4ec';scRR(g,-L*1.08,-L*.58,L*2.18,L*1.16,L*.16);g.fill();
+  g.strokeStyle='rgba(70,85,105,.65)';g.lineWidth=.9;g.stroke();
+  g.fillStyle='#f8fafc';scRR(g,L*.46,-L*.42,L*.5,L*.84,L*.12);g.fill(); // 枕頭
+  // 人體上身與手臂
+  g.fillStyle=shirt;scRR(g,-L*.1,-L*.34,L*.64,L*.68,L*.18);g.fill();
+  g.strokeStyle=shirt;g.lineWidth=Math.max(1.5,L*.18);g.lineCap='round';
+  g.beginPath();g.moveTo(L*.38,-L*.32);g.lineTo(-L*.05,-L*.42);g.moveTo(L*.38,L*.32);g.lineTo(-L*.05,L*.42);g.stroke();
+  // 棉被覆蓋下半身
+  g.fillStyle='#7ca8c9';scRR(g,-L*.98,-L*.48,L*1.06,L*.96,L*.12);g.fill();
+  g.fillStyle='rgba(255,255,255,.32)';g.fillRect(L*.02,-L*.48,L*.1,L*.96); // 被緣摺邊
+  // 頭與髮型
+  g.fillStyle=skin;g.beginPath();g.arc(L*.68,0,L*.24,0,TAU);g.fill();
+  g.fillStyle=hair;g.beginPath();g.arc(L*.72,0,L*.23,-Math.PI*.48,Math.PI*.48);g.closePath();g.fill();
+  g.lineCap='butt';g.restore();return}
+ if(pose==='carry'){
+  // 橘色／鋁合金救護擔架＋固定帶＋受困民眾
+  g.fillStyle='rgba(0,0,0,.38)';scRR(g,-L*1.05+1,-L*.52+1,L*2.1,L*1.04,L*.2);g.fill();
+  g.fillStyle='#e5e7eb';scRR(g,-L*1.05,-L*.52,L*2.1,L*1.04,L*.2);g.fill();
+  g.strokeStyle='#d97706';g.lineWidth=Math.max(1.2,L*.12);g.stroke();
+  // 雙腿與上身
+  g.strokeStyle=pant;g.lineWidth=Math.max(1.4,L*.2);g.lineCap='round';
+  g.beginPath();g.moveTo(-L*.18,-L*.14);g.lineTo(-L*.82,-L*.15);g.moveTo(-L*.18,L*.14);g.lineTo(-L*.82,L*.15);g.stroke();
+  g.fillStyle=shirt;scRR(g,-L*.22,-L*.3,L*.68,L*.6,L*.18);g.fill();
+  g.fillStyle=skin;g.beginPath();g.arc(L*.64,0,L*.23,0,TAU);g.fill();
+  g.fillStyle=hair;g.beginPath();g.arc(L*.68,0,L*.22,-Math.PI*.48,Math.PI*.48);g.closePath();g.fill();
+  // 擔架固定帶
+  g.fillStyle='rgba(30,41,59,.75)';g.fillRect(-L*.48,-L*.44,L*.12,L*.88);g.fillRect(L*.12,-L*.44,L*.12,L*.88);
+  g.lineCap='butt';g.restore();return}
+ // 一般倒地／受困民眾（pose==='lie'）
+ const crit=vh<.5,pu=.5+.5*Math.sin(T*(crit?7:3.5)+sd);
+ g.strokeStyle=crit?'rgba(239,68,68,'+(.35+.45*pu).toFixed(2)+')':'rgba(251,191,36,'+(.22+.32*pu).toFixed(2)+')';
+ g.lineWidth=Math.max(1.1,L*.1);g.beginPath();g.ellipse(0,0,L*1.08,L*.66,0,0,TAU);g.stroke();
+ g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(1,1.5,L*.92,L*.46,0,0,TAU);g.fill();
+ // 雙腿與鞋子（微彎呈現倒地自然姿態）
+ const bent=crit?.16:.08;
+ g.strokeStyle=pant;g.lineWidth=Math.max(1.6,L*.21);g.lineCap='round';
+ g.beginPath();
+ g.moveTo(-L*.16,-L*.14);g.lineTo(-L*.54,-L*(.18+bent));g.lineTo(-L*.88,-L*.16);
+ g.moveTo(-L*.16,L*.14);g.lineTo(-L*.52,L*(.22+bent));g.lineTo(-L*.84,L*.26);
+ g.stroke();
+ g.fillStyle='#1c1917';
+ g.beginPath();g.arc(-L*.92,-L*.16,L*.1,0,TAU);g.arc(-L*.88,L*.26,L*.1,0,TAU);g.fill();
+ // 軀幹與衣領
+ g.fillStyle=shirt;scRR(g,-L*.22,-L*.31,L*.64,L*.62,L*.2);g.fill();
+ g.strokeStyle='rgba(0,0,0,.32)';g.lineWidth=.7;g.stroke();
+ // 雙臂與手掌（仍有意識時單手微微晃動求救）
+ const wv=!crit?Math.sin(T*5+sd)*.16:0;
+ g.strokeStyle=shirt;g.lineWidth=Math.max(1.4,L*.16);
+ g.beginPath();
+ g.moveTo(L*.32,-L*.28);g.lineTo(L*(.52+wv),-L*(.52-wv*.5));
+ g.moveTo(L*.32,L*.28);g.lineTo(L*.08,L*.52);
+ g.stroke();
+ g.fillStyle=skin;
+ g.beginPath();g.arc(L*(.55+wv),-L*(.54-wv*.5),L*.1,0,TAU);g.arc(L*.06,L*.54,L*.1,0,TAU);g.fill();
+ // 頭部與髮型
+ g.fillStyle=skin;g.beginPath();g.arc(L*.62,0,L*.25,0,TAU);g.fill();
+ g.fillStyle=hair;g.beginPath();g.arc(L*.66,0,L*.24,-Math.PI*.52,Math.PI*.52);g.closePath();g.fill();
+ g.lineCap='butt';g.restore();
+ // 生命徵象微血條（血量低於 95% 時顯示，方便指揮官判讀優先搶救）
+ if(vh<.95){
+  const bw=Math.max(14,L*1.7),bh=2.8,bx=x-bw/2,by=y+L*.78;
+  g.fillStyle='rgba(0,0,0,.7)';g.fillRect(bx,by,bw,bh);
+  g.fillStyle=vh>.6?'#5dcaa5':vh>.35?'#f59e0b':'#ef4444';g.fillRect(bx,by,bw*Math.max(0,Math.min(1,vh)),bh)}}
 // 兩個相鄰空間之間的門（共用邊的中點）
 function tacDoorMid(G,a,b){const ra=G.r(a),rb=G.r(b);return[(Math.max(ra[0],rb[0])+Math.min(ra[0]+ra[2],rb[0]+rb[2]))/2,(Math.max(ra[1],rb[1])+Math.min(ra[1]+ra[3],rb[1]+rb[3]))/2]}
 // 屋外水帶：車 → 垂直拉到牆外通道 → 沿通道（轉角處轉彎）→ 入口門外 → 門口；o 為並排錯開量
@@ -595,7 +693,7 @@ function drawTac(){
   // 屋頂避難民眾（安置於屋頂空地或中央）
   const vc=openHost?[openHost[0]+openHost[2]/2,openHost[1]+openHost[3]/2]:[G.bx+G.bw*.62,G.by+G.bh*.5];
   if(B.roofV>0){
-   if(B.roofS){for(let k=0;k<B.roofV;k++){const a=k*1.3;tacMan(g,vc[0]+Math.cos(a)*t*.22,vc[1]+Math.sin(a)*t*.22,5.5,'#d9bfae',a,{coat:'#7a4a9a'})}
+   if(B.roofS){for(let k=0;k<B.roofV;k++){const a=k*1.3;tacVicDraw(g,vc[0]+Math.cos(a)*t*.22,vc[1]+Math.sin(a)*t*.22,5.5,a,{pose:'stand',wave:1,seed:k+3,T})}
     g.fillStyle='#ff5a4a';g.font='600 11px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('屋頂避難 '+B.roofV+' 名',vc[0],vc[1]-t*.32)}
    else{g.fillStyle='#e9a13b';g.font='600 11px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('通報：有民眾逃往屋頂（尚未確認）',vc[0],vc[1])}}
   // 屋頂帶電警示橫條
@@ -661,10 +759,18 @@ function drawTac(){
     tacFlameGlow(g,fx,fy,fr*1.6)}}
   if(n.ty==='room'){
    if(x.srch>=1){
-    for(let k=0;k<x.vic;k++){const vx=r[0]+r[2]*.25+k*t*.16,vy=r[1]+r[3]*.72;
-     g.fillStyle='#7a4a9a';g.beginPath();g.ellipse(vx,vy,t*.07,t*.03,0,0,TAU);g.fill();
-     g.fillStyle='#d9bfae';g.beginPath();g.arc(vx+t*.08,vy,t*.025,0,TAU);g.fill()}
-    if(x.vic&&(T*2)%1<.6){g.fillStyle='#ff5a4a';g.font='600 10px '+FONT;g.textAlign='left';g.textBaseline='bottom';g.fillText('受困 '+x.vic+(x.bedv?'（臥床 '+x.bedv+'）':''),r[0]+r[2]*.18,r[1]+r[3]*.64)}
+    if(x.vic>0){
+     const cols=Math.min(x.vic,x.vic>2?2:x.vic),rows=Math.ceil(x.vic/cols),sc=Math.max(5.5,Math.min(11,t*.125));
+     for(let k=0;k<x.vic;k++){
+      const ci=k%cols,ri=Math.floor(k/cols),isBed=k<(x.bedv||0);
+      const vx=r[0]+r[2]*((ci+.5)/cols*.68+.16),vy=r[1]+r[3]*(rows===1?.66:.48+ri*.28);
+      const ang=isBed?0:((n.c*11+k*17)%5-2)*.28;
+      tacVicDraw(g,vx,vy,sc,ang,{pose:isBed?'bed':'lie',vh:x.vh,seed:n.c*7+k,T})}
+     if((T*2)%1<.75){
+      const lb='受困 '+x.vic+(x.bedv?'（臥床 '+x.bedv+'）':'');
+      g.font='600 10px '+FONT;const tw=g.measureText(lb).width+8,tx=r[0]+r[2]/2,ty=r[1]+r[3]-11;
+      g.fillStyle='rgba(16,12,12,.82)';scRR(g,tx-tw/2,ty-7,tw,14,3);g.fill();
+      g.fillStyle=x.vh<.5?'#ff5a4a':'#fbbf24';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,tx,ty)}}
     if(!x.vic&&!B.wild&&!(B.sc&&B.out)&&!n.court){g.fillStyle=x.sl>=2?'rgba(93,202,165,.75)':'rgba(233,161,59,.75)';g.font='600 10px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText(x.sl>=2?'次搜✓':'初搜',r[0]+4,r[1]+4)}
     if(x.sl===1&&x.s2>0&&x.s2<1){g.fillStyle='rgba(93,202,165,.85)';g.fillRect(r[0]+4,r[1]+r[3]-6,(r[2]-8)*x.s2,3)}}
    else{
@@ -817,17 +923,17 @@ function drawTac(){
   if(cv.atWin&&n2.wins&&n2.wins.length){
    const ws=cv.winSide||n2.wins[0],wp=tacWinPt(G,cv.c,ws),dv=TAC_SDV[ws];
    const px=wp[0]-dv[0]*9,py=wp[1]-dv[1]*9,ang=Math.atan2(dv[1],dv[0]);
-   tacMan(g,px,py,5,'#f3d6c2',ang,{coat:'#38bdf8'});
+   tacVicDraw(g,px,py,5.2,ang,{pose:'stand',wave:1,coat:'#38bdf8',seed:cv.c+1,T});
    const wv=Math.sin(T*10)*4;
    g.strokeStyle='#fde047';g.lineWidth=2;g.beginPath();
-   g.moveTo(px+dv[0]*3,py+dv[1]*3);g.lineTo(px+dv[0]*11+(dv[1]?wv:0),py+dv[1]*11+(dv[0]?wv:0));g.stroke();
+   g.moveTo(px+dv[0]*4,py+dv[1]*4);g.lineTo(px+dv[0]*12+(dv[1]?wv:0),py+dv[1]*12+(dv[0]?wv:0));g.stroke();
    if((T*2.5)%1<.75){g.fillStyle='#fbbf24';g.font='600 9.5px '+FONT;g.textAlign='center';g.textBaseline='middle';
     g.fillText('👋臨窗呼救',wp[0]+dv[0]*24,wp[1]+dv[1]*16)}}
   else{
    const ct=G.ctr(cv.c);
-   tacMan(g,ct[0]+t*.12,ct[1]+t*.1,5,'#f3d6c2',0,{coat:'#38bdf8'});
+   tacVicDraw(g,ct[0]+t*.12,ct[1]+t*.1,5.2,0,{pose:'crouch',coat:'#38bdf8',seed:cv.c+2,T});
    g.fillStyle='#7dd3fc';g.font='600 9.5px '+FONT;g.textAlign='center';g.textBaseline='bottom';
-   g.fillText('關門待救',ct[0]+t*.12,ct[1]+t*.1-7)}}
+   g.fillText('關門待救',ct[0]+t*.12,ct[1]+t*.1-8)}}
  // 已架設之雙節梯與雲梯立體出入口
  for(const l of B.ladders||[]){
   if(!l.ready||vf>l.f||vf<B.bf)continue;
@@ -1009,8 +1115,7 @@ function drawTac(){
    g.fillStyle='rgba(170,210,245,.5)';const rch=t*.4*Math.max(.25,q.pf);
    for(let k=0;k<7;k++){const ph=(T*2.2+k/7)%1,sp=(k%3-1)*.25;
     g.beginPath();g.arc(p[0]+Math.cos(a+sp)*(fr*2+ph*rch),p[1]+Math.sin(a+sp)*(fr*2+ph*rch),fr*(.3+ph*.7),0,TAU);g.fill()}}
-  if(q.carry){g.fillStyle='rgba(236,234,227,.95)';g.save();g.translate(p[0],p[1]);g.rotate(a);g.fillRect(-fr*3,-fr*.6,fr*2.4,fr*1.2);
-   g.fillStyle='#7a4a9a';g.fillRect(-fr*2.8,-fr*.4,fr*1.6,fr*.8);g.restore()}
+  if(q.carry){tacVicDraw(g,p[0]-Math.cos(a)*fr*1.9,p[1]-Math.sin(a)*fr*1.9,fr*1.35,a,{pose:'carry',seed:q.u||1,T})}
   if(q.carryGas){tacGasCylDraw(g,p[0]+Math.cos(a+Math.PI/2)*fr*1.8,p[1]+Math.sin(a+Math.PI/2)*fr*1.8,.7,'carry',T)}
   if(q.task==='decon'&&!q.dqw&&q.dcNeed>0){g.fillStyle='rgba(0,0,0,.65)';g.fillRect(p[0]-15,p[1]+fr*2.2,30,4);g.fillStyle=tacDcn(B).mode==='dry'?'#fbbf24':'#38bdf8';g.fillRect(p[0]-15,p[1]+fr*2.2,30*Math.min(1,q.wk/q.dcNeed),4)}
   g.font='10px '+FONT;g.textAlign='left';g.textBaseline='bottom';
