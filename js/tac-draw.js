@@ -362,13 +362,12 @@ function tacVeh(g,u,T,L,W,mv){
   g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x+w*.1,y+h*.15,w*.8,Math.max(.6,h*.12))};
  if(st==='pump'){
   rollups(4);reflect(-hw+W*.03);reflect(hw-W*.09);silver();
-  R(x0,ry0,bl*.22,rh,'rgba(0,0,0,.32)');                                                // 後方水帶床
-  for(let i=0;i<5;i++)R(x0+1,ry0+1+i*rh/5,bl*.2,rh/5-1.2,i%2?'#c9b48a':'#e7dcc0');
-  ladder(x0+bl*.25,x0+bl*.99,hw*.53,W*.28);                                             // 雙節梯
-  suction(x0+bl*.3,x0+bl*.86,-hw*.66);suction(x0+bl*.3,x0+bl*.86,-hw*.34);              // 河川硬管 ×2
-  box(x0+bl*.27,-hw*.15,bl*.24,W*.18);                                                  // 裝備箱
+  // 台灣幫浦車車尾沒有水帶床：水帶收在側邊器材箱，車頂為雙節梯、裝備箱、河川硬管與砲塔
+  ladder(x0+bl*.05,x0+bl*.99,hw*.53,W*.28);                                             // 雙節梯
+  suction(x0+bl*.12,x0+bl*.8,-hw*.66);suction(x0+bl*.12,x0+bl*.8,-hw*.34);              // 河川硬管 ×2
+  box(x0+bl*.06,-hw*.15,bl*.3,W*.18);                                                   // 裝備箱
   monitor(x0+bl*.62,-hw*.04);
-  if(c==='57'){g.fillStyle='#facc15';g.font='700 '+Math.max(5,W*.18).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('泡沫',x0+bl*.39,-hw*.06)}}
+  if(c==='57'){g.fillStyle='#facc15';g.font='700 '+Math.max(5,W*.18).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('泡沫',x0+bl*.21,-hw*.06)}}
  else if(st==='aerial'||st==='platform'){
   reflect(-hw+W*.03);reflect(hw-W*.09);silver();
   const tx=x0+bl*.18;g.fillStyle='#4b5058';g.beginPath();g.arc(tx,0,W*.33,0,TAU);g.fill();    // 轉台
@@ -395,7 +394,7 @@ function tacVeh(g,u,T,L,W,mv){
    R(hl-.5,-W*.2,W*.16,W*.4,'#1f2328');g.strokeStyle='#9aa3ad';g.lineWidth=.8;g.beginPath();
    for(let k=1;k<4;k++){g.moveTo(hl+W*.04*k,-W*.18);g.lineTo(hl+W*.04*k,W*.18)}g.stroke();
    R(hl+W*.15,-W*.03,W*.08,W*.06,'#c9a227')}                                               // 絞盤鉤
-  for(let i=0;i<3;i++)box(x0+W*.35+i*(bl-W*.4)*.31,-hw*.62,(bl-W*.4)*.27,W*.34);              // 車頂器材箱
+  if(c!=='搜')for(let i=0;i<3;i++)box(x0+W*.35+i*(bl-W*.4)*.31,-hw*.62,(bl-W*.4)*.27,W*.34);   // 車頂器材箱（都市搜救車無）
   g.fillStyle='#e5e7eb';g.beginPath();g.arc(x0+bl*.55,hw*.45,W*.12,0,TAU);g.fill();g.strokeStyle='#64748b';g.lineWidth=1;g.stroke()}  // 照明燈塔
  else if(st==='fan'){
   rollups(3);reflect(-hw+W*.04);reflect(hw-W*.1);
@@ -421,7 +420,9 @@ function tacVeh(g,u,T,L,W,mv){
  else if(st==='arff'){
   R(x0,-W*.05,bl,W*.1,red);g.fillStyle='#3a3d44';g.beginPath();g.arc(x0+bl*.75,0,W*.18,0,TAU);g.fill();
   R(x0+bl*.75,-W*.05,W*.7,W*.1,'#e5e7eb')}
- else if(st==='pol'){R(x0,-W*.06,bl+cabL*.5,W*.12,'#2f6fd0')}
+ else if(st==='pol'){g.save();scRR(g,-hl,-hw,L,W,W*.12);g.clip();R(hl-cabL*.3,-hw,cabL*.3,W,'#1e2a5a');R(-hl,-hw,L*.16,W,'#1e2a5a');g.restore()}   // 警車：車頭車尾深藍
+ // 車側警示燈（車頂燈條之外，車身兩側前、中、後各一，交替閃爍）
+ tacSideLights(g,[hl-cabL*.18,x0+bl*.5,-hl+W*.14],hw,W,T*4+u.id*.37,white?'#3b82f6':'#f8fafc');
  // 頭燈（駛入中）與煞車燈（減速時）
  if(mv>0){
   const hg=g.createRadialGradient(hl,0,0,hl,0,W*1.6);hg.addColorStop(0,'rgba(255,250,220,'+(.35*mv).toFixed(2)+')');hg.addColorStop(1,'rgba(255,250,220,0)');
@@ -429,6 +430,15 @@ function tacVeh(g,u,T,L,W,mv){
  R(hl-1.2,-hw*.85,1.2,W*.18,'#fff7d6');R(hl-1.2,hw*.67,1.2,W*.18,'#fff7d6');
  const br=mv>0?'#ff2d20':'#7f1d1d';R(-hl,-hw*.85,1.4,W*.18,br);R(-hl,hw*.67,1.4,W*.18,br);
  if(mv>0){g.fillStyle='rgba(255,45,32,'+(.3*mv).toFixed(2)+')';g.beginPath();g.arc(-hl,-hw*.75,W*.35,0,TAU);g.arc(-hl,hw*.75,W*.35,0,TAU);g.fill()}}
+// 車側警示燈：xs 為沿車身的位置；兩色（紅＋白／藍）依燈位交替閃爍，並在路面投出光暈
+function tacSideLights(g,xs,hw,W,ph,col2){
+ const lw=Math.max(2,W*.18),lh=Math.max(1.2,W*.07);
+ for(let i=0;i<xs.length;i++)for(const sy of [-1,1]){
+  const on=((ph+i*.5+(sy>0?.25:0))%1)<.5,col=on?'#ff3b30':col2,x=xs[i],y=sy*(hw-lh/2);
+  if(on){const gr=g.createRadialGradient(x,sy*hw,0,x,sy*hw,W*.6);gr.addColorStop(0,'rgba(255,59,48,.3)');gr.addColorStop(1,'rgba(255,59,48,0)');
+   g.fillStyle=gr;g.beginPath();g.arc(x,sy*hw,W*.6,0,TAU);g.fill()}
+  g.fillStyle=on?col:'rgba(90,20,20,.9)';g.fillRect(x-lw/2,y-lh/2,lw,lh);
+  if(!on){g.fillStyle=col2;g.globalAlpha=.55;g.fillRect(x-lw/2,y-lh/2,lw/2,lh);g.globalAlpha=1}}}
 // 俯視人員：頭盔、空氣瓶、肩膀
 function tacMan(g,x,y,r,col,a,opt){
  g.save();g.translate(x,y);g.rotate(a);

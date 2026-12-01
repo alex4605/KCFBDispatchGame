@@ -359,7 +359,7 @@ function tacRtfDrawPerimeter(g,G,B,R,T){
   // 建物在車的哪一側（+1：車輛右側）
   const toB=[bcx-cx,bcy-cy],rx=-Math.sin(rot),ry=Math.cos(rot),bSide=toB[0]*rx+toB[1]*ry>0?1:-1;
   g.save();g.translate(cx,cy);g.rotate(rot);
-  tacRtfCar(g,p.tier,len,wid,flash,ar>=1?bSide:0,p.id);
+  tacRtfCar(g,p.tier,len,wid,flash,ar>=1?bSide:0,p.id,T);
   g.restore();
   if(ar<1)continue;
   // 4) 車旁戒護：員警蹲在開啟的車門後持槍警戒；特勤車留一名隊員持長槍警戒
@@ -381,14 +381,15 @@ function tacRtfDrawPerimeter(g,G,B,R,T){
 
 // 俯視警用車輛（車頭朝 +x）：巡邏車（白車身藍腰線、紅藍燈條、車頂「警察」）、霹靂小組廂型車、NPASOG 裝甲車
 // door：0 關門，±1 開啟該側駕駛門（作為掩體）
-function tacRtfCar(g,tier,len,wid,flash,door,id){
+function tacRtfCar(g,tier,len,wid,flash,door,id,T){
  const hl=len/2,hw=wid/2;
  g.fillStyle='rgba(0,0,0,.38)';g.fillRect(-hl+2,-hw+2,len,wid);
  g.fillStyle='#0b0f17';for(const [x,y] of [[hl*.55,-hw],[hl*.55,hw],[-hl*.6,-hw],[-hl*.6,hw]])g.fillRect(x-len*.08,y-wid*.07,len*.16,wid*.14);   // 輪胎
  if(tier==='patrol'){
   g.fillStyle='#f8fafc';scRR(g,-hl,-hw,len,wid,wid*.28);g.fill();
   g.strokeStyle='#94a3b8';g.lineWidth=.8;g.stroke();
-  g.fillStyle='#1d4ed8';g.fillRect(-hl*.92,-hw,len*.92,wid*.12);g.fillRect(-hl*.92,hw-wid*.12,len*.92,wid*.12);   // 藍色腰線
+  g.save();scRR(g,-hl,-hw,len,wid,wid*.28);g.clip();
+  g.fillStyle='#1e2a5a';g.fillRect(hl*.48,-hw,hl*.52,wid);g.fillRect(-hl,-hw,hl*.38,wid);g.restore();   // 車頭（引擎蓋）與車尾深藍
   g.fillStyle='#1e293b';g.beginPath();g.moveTo(hl*.22,-hw*.78);g.lineTo(hl*.48,-hw*.66);g.lineTo(hl*.48,hw*.66);g.lineTo(hl*.22,hw*.78);g.closePath();g.fill();   // 擋風玻璃
   g.fillRect(-hl*.62,-hw*.7,len*.09,wid*.7);                                         // 後擋
   g.fillStyle='#e2e8f0';g.fillRect(-hl*.38,-hw*.74,len*.3,wid*.74);                  // 車頂
@@ -415,6 +416,8 @@ function tacRtfCar(g,tier,len,wid,flash,door,id){
  const gr=g.createRadialGradient(lx,0,0,lx,0,wid*1.1);
  gr.addColorStop(0,on?'rgba(239,68,68,.32)':'rgba(59,130,246,.32)');gr.addColorStop(1,'rgba(0,0,0,0)');
  g.fillStyle=gr;g.beginPath();g.arc(lx,0,wid*1.1,0,TAU);g.fill();
+ // 車側警示燈（前、後葉子板，紅藍交替）
+ if(typeof tacSideLights==='function')tacSideLights(g,[hl*.72,-hl*.78],hw,wid,(T||0)*4+id*.37,'#3b82f6');
  // 開啟的駕駛門（約 55° 外開）
  if(door){
   const hx=hl*.2,hy=door*hw;
