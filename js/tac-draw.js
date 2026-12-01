@@ -338,34 +338,65 @@ function tacVeh(g,u,T,L,W,mv){
  // 車身（後段設備區）
  const x0=-hl+1.5,bl=cabX-x0-1.5;   // 設備區起點與長度
  const reflect=y=>{R(x0,y,bl,Math.max(1,W*.06),old?'rgba(240,230,200,.5)':'#f3d34a')};   // 反光腰線
- const rollups=(n)=>{g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=.8;for(let i=1;i<n;i++){const x=x0+bl*i/n;g.beginPath();g.moveTo(x,-hw);g.lineTo(x,-hw+W*.16);g.moveTo(x,hw);g.lineTo(x,hw-W*.16);g.stroke()}};
+ const rollups=(n)=>{g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=.8;for(let i=1;i<n;i++){const x=x0+bl*i/n;g.beginPath();g.moveTo(x,-hw);g.lineTo(x,-hw+W*.1);g.moveTo(x,hw);g.lineTo(x,hw-W*.1);g.stroke()}};
+ // 後半截銀色金屬車頂（花紋鋼板）；可登頂作業的車種才有，ARFF、都市搜救、指揮、排煙車維持紅色
+ const ry0=-hw+W*.1,rh=W*.8;
+ const silver=()=>{
+  const gr=g.createLinearGradient(0,ry0,0,ry0+rh);gr.addColorStop(0,old?'#a3a39c':'#c3c8ce');gr.addColorStop(.5,old?'#bdbdb6':'#e1e4e8');gr.addColorStop(1,old?'#9a9a93':'#b4bac1');
+  g.fillStyle=gr;g.fillRect(x0,ry0,bl,rh);g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.7;g.strokeRect(x0,ry0,bl,rh);
+  g.strokeStyle='rgba(90,96,104,.28)';g.lineWidth=.6;g.beginPath();const d=Math.max(2.5,W*.13);
+  for(let x=x0+d*.5,i=0;x<x0+bl;x+=d,i++)for(let y=ry0+d*.5+(i%2)*d*.5;y<ry0+rh;y+=d){g.moveTo(x-d*.18,y-d*.12);g.lineTo(x+d*.18,y+d*.12)}g.stroke()};
+ // 河川硬管（黑色螺紋吸水管）
+ const suction=(xa,xb,y)=>{const h=W*.115;g.fillStyle='#16181b';scRR(g,xa,y-h/2,xb-xa,h,h/2);g.fill();
+  g.strokeStyle='rgba(255,255,255,.16)';g.lineWidth=.6;g.beginPath();for(let x=xa+2;x<xb-1;x+=Math.max(1.6,W*.08)){g.moveTo(x,y-h/2+.5);g.lineTo(x,y+h/2-.5)}g.stroke();
+  R(xa-W*.04,y-h*.55,W*.07,h*1.1,'#8a9099');R(xb-W*.03,y-h*.55,W*.07,h*1.1,'#8a9099')};   // 兩端接頭
+ // 車頂水砲
+ const monitor=(x,y)=>{g.fillStyle='#2b2e34';g.beginPath();g.arc(x,y,W*.13,0,TAU);g.fill();g.strokeStyle='#9aa3ad';g.lineWidth=.7;g.stroke();
+  R(x,y-W*.035,W*.36,W*.07,'#d4d8dc');R(x+W*.32,y-W*.055,W*.07,W*.11,'#a7aeb7')};
+ // 車頂雙節梯（兩節錯開疊放）
+ const ladder=(xa,xb,y,h)=>{for(const [a,b,o] of [[xa,xb-(xb-xa)*.18,0],[xa+(xb-xa)*.18,xb,h*.18]]){
+  g.strokeStyle=old?'#8c8c86':'#5d646d';g.lineWidth=Math.max(.8,W*.04);g.beginPath();g.moveTo(a,y-h/2+o);g.lineTo(b,y-h/2+o);g.moveTo(a,y+h/2+o-h*.18);g.lineTo(b,y+h/2+o-h*.18);
+  for(let x=a+1.5;x<b;x+=Math.max(2.2,W*.16)){g.moveTo(x,y-h/2+o);g.lineTo(x,y+h/2+o-h*.18)}g.stroke()}};
+ // 車頂裝備箱
+ const box=(x,y,w,h)=>{g.fillStyle=old?'#7a7a74':'#6b7280';g.fillRect(x,y,w,h);g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=.7;g.strokeRect(x,y,w,h);
+  g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x+w*.1,y+h*.15,w*.8,Math.max(.6,h*.12))};
  if(st==='pump'){
-  rollups(4);reflect(-hw+W*.04);reflect(hw-W*.1);
-  R(x0+1,-hw*.62,bl*.34,W*.62,'rgba(0,0,0,.28)');                                    // 後方水帶床
-  for(let i=0;i<4;i++)R(x0+2,-hw*.55+i*W*.15,bl*.3,W*.09,i%2?'#c9b48a':'#e7dcc0');
-  R(x0+bl*.4,-hw*.75,bl*.55,W*.14,'#a7aeb7');R(x0+bl*.4,hw*.61,bl*.55,W*.14,'#a7aeb7');  // 車頂拉梯
-  g.fillStyle='#3a3d44';g.beginPath();g.arc(x0+bl*.62,0,W*.16,0,TAU);g.fill();          // 車頂水砲
-  R(x0+bl*.62,-W*.04,W*.4,W*.08,'#d4d8dc');
-  if(c==='57'){g.fillStyle='#facc15';g.font='700 '+Math.max(6,W*.3).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('泡沫',x0+bl*.2,0)}}
+  rollups(4);reflect(-hw+W*.03);reflect(hw-W*.09);silver();
+  R(x0,ry0,bl*.22,rh,'rgba(0,0,0,.32)');                                                // 後方水帶床
+  for(let i=0;i<5;i++)R(x0+1,ry0+1+i*rh/5,bl*.2,rh/5-1.2,i%2?'#c9b48a':'#e7dcc0');
+  ladder(x0+bl*.25,x0+bl*.99,hw*.53,W*.28);                                             // 雙節梯
+  suction(x0+bl*.3,x0+bl*.86,-hw*.66);suction(x0+bl*.3,x0+bl*.86,-hw*.34);              // 河川硬管 ×2
+  box(x0+bl*.27,-hw*.15,bl*.24,W*.18);                                                  // 裝備箱
+  monitor(x0+bl*.62,-hw*.04);
+  if(c==='57'){g.fillStyle='#facc15';g.font='700 '+Math.max(5,W*.18).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('泡沫',x0+bl*.39,-hw*.06)}}
  else if(st==='aerial'||st==='platform'){
-  reflect(-hw+W*.04);reflect(hw-W*.1);
+  reflect(-hw+W*.03);reflect(hw-W*.09);silver();
   const tx=x0+bl*.18;g.fillStyle='#4b5058';g.beginPath();g.arc(tx,0,W*.33,0,TAU);g.fill();    // 轉台
-  g.fillStyle='#d8d4c8';const lw=W*.42;R(tx,-lw/2,hl-tx-cabL*.25,lw,'rgba(0,0,0,.25)');      // 梯架（伸至車頭上方）
+  const lw=W*.42;R(tx,-lw/2,hl-tx-cabL*.25,lw,'rgba(0,0,0,.3)');                            // 梯架（伸至車頭上方）
   g.strokeStyle='#e6e2d6';g.lineWidth=1.2;g.beginPath();g.moveTo(tx,-lw/2);g.lineTo(hl-cabL*.25,-lw/2);g.moveTo(tx,lw/2);g.lineTo(hl-cabL*.25,lw/2);
   for(let x=tx+3;x<hl-cabL*.25;x+=Math.max(3,W*.18)){g.moveTo(x,-lw/2);g.lineTo(x,lw/2)}g.stroke();
   if(st==='platform'){g.fillStyle='#f3f4f6';g.fillRect(hl-cabL*.3,-lw*.75,W*.4,lw*1.5);g.strokeStyle='#64748b';g.strokeRect(hl-cabL*.3,-lw*.75,W*.4,lw*1.5)}
   for(const sx of [x0+bl*.05,x0+bl*.75])for(const sy of [-1,1])R(sx,sy>0?hw-1:-hw-W*.12+1,W*.2,W*.12,'#f3d34a')}   // 外伸支撐腳
  else if(st==='tank'){
-  reflect(hw-W*.1);
-  const gr=g.createLinearGradient(0,-hw,0,hw);gr.addColorStop(0,redD);gr.addColorStop(.35,old?'#b86a60':'#e0574f');gr.addColorStop(1,redD);
-  g.fillStyle=gr;scRR(g,x0+1,-hw*.86,bl-1,W*.86,W*.4);g.fill();                         // 圓筒水槽
-  g.fillStyle='rgba(255,255,255,.35)';for(let i=1;i<4;i++)g.fillRect(x0+bl*i/4,-hw*.86,1,W*.86);
-  g.fillStyle='#3a3d44';g.beginPath();g.arc(x0+bl*.5,0,W*.12,0,TAU);g.fill()}            // 人孔蓋
+  // 水庫車：與幫浦車同為長方形銀色車頂，無雙節梯；河川硬管＋車頂水砲＋水槽人孔
+  rollups(3);reflect(-hw+W*.03);reflect(hw-W*.09);silver();
+  suction(x0+bl*.08,x0+bl*.7,-hw*.66);suction(x0+bl*.08,x0+bl*.7,-hw*.34);
+  for(const mx of [x0+bl*.2,x0+bl*.48]){g.fillStyle='#4b5058';g.beginPath();g.arc(mx,hw*.42,W*.13,0,TAU);g.fill();g.strokeStyle='#9aa3ad';g.lineWidth=.7;g.stroke()}
+  box(x0+bl*.62,hw*.18,bl*.2,W*.26);monitor(x0+bl*.82,-hw*.1)}
  else if(st==='rescue'){
-  rollups(5);reflect(-hw+W*.04);reflect(hw-W*.1);
-  if(c==='搜'){R(x0,-hw*.15,bl,W*.15,'#f97316')}
-  for(let i=0;i<3;i++)R(x0+2+i*bl*.31,-hw*.6,bl*.27,W*.6,'rgba(0,0,0,.18)');            // 車頂器材箱
-  g.fillStyle='#e5e7eb';g.beginPath();g.arc(x0+bl*.15,0,W*.12,0,TAU);g.fill();g.strokeStyle='#64748b';g.lineWidth=1;g.stroke()}  // 照明燈塔
+  rollups(5);reflect(-hw+W*.03);reflect(hw-W*.09);
+  if(c==='搜')R(x0,-hw*.15,bl,W*.15,'#f97316');                                         // 都市搜救車：維持紅色車頂
+  else{
+   silver();
+   // 車尾小型黑色吊臂（與車尾平行橫放）：基座在一角，臂桿沿車尾橫跨
+   g.fillStyle='#111317';g.beginPath();g.arc(x0+W*.16,-hw*.62,W*.13,0,TAU);g.fill();
+   R(x0+W*.1,-hw*.68,W*.12,hw*1.36,'#16181b');R(x0+W*.12,hw*.62,W*.08,W*.08,'#f3d34a');    // 吊鉤
+   // 車頭前保險桿絞盤
+   R(hl-.5,-W*.2,W*.16,W*.4,'#1f2328');g.strokeStyle='#9aa3ad';g.lineWidth=.8;g.beginPath();
+   for(let k=1;k<4;k++){g.moveTo(hl+W*.04*k,-W*.18);g.lineTo(hl+W*.04*k,W*.18)}g.stroke();
+   R(hl+W*.15,-W*.03,W*.08,W*.06,'#c9a227')}                                               // 絞盤鉤
+  for(let i=0;i<3;i++)box(x0+W*.35+i*(bl-W*.4)*.31,-hw*.62,(bl-W*.4)*.27,W*.34);              // 車頂器材箱
+  g.fillStyle='#e5e7eb';g.beginPath();g.arc(x0+bl*.55,hw*.45,W*.12,0,TAU);g.fill();g.strokeStyle='#64748b';g.lineWidth=1;g.stroke()}  // 照明燈塔
  else if(st==='fan'){
   rollups(3);reflect(-hw+W*.04);reflect(hw-W*.1);
   const fx=x0+bl*.35,fr=W*.36;g.fillStyle='#2a2d33';g.beginPath();g.arc(fx,0,fr,0,TAU);g.fill();
@@ -376,7 +407,7 @@ function tacVeh(g,u,T,L,W,mv){
   g.strokeStyle='#d4d8dc';g.lineWidth=1;g.beginPath();g.moveTo(x0+bl*.2,-hw*.4);g.lineTo(x0+bl*.2,-hw*.4-W*.3);g.moveTo(x0+bl*.3,hw*.4);g.lineTo(x0+bl*.3,hw*.4+W*.25);g.stroke();   // 天線
   g.fillStyle='#f3d34a';g.font='700 '+Math.max(6,W*.32).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('指揮',x0+bl*.5,0)}
  else if(st==='hazmat'){
-  rollups(4);R(x0,-hw*.1,bl,W*.1,'#facc15');
+  rollups(4);silver();R(x0,-hw*.1,bl,W*.1,'#facc15');
   const dx=x0+bl*.4,d=W*.28;g.fillStyle='#facc15';g.beginPath();g.moveTo(dx,-d);g.lineTo(dx+d,0);g.lineTo(dx,d);g.lineTo(dx-d,0);g.closePath();g.fill();
   g.strokeStyle='#111';g.lineWidth=.8;g.stroke();g.fillStyle='#111';g.font='700 '+Math.max(5,W*.22).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('!',dx,0)}
  else if(st==='amb'||st==='bus'){
