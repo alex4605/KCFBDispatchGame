@@ -209,6 +209,7 @@ function tacDoing(B,q){
  if(q.carryGas)return q.nf!==q.f&&q.mt?'搬離瓦斯桶下樓中':'搬離瓦斯桶撤出中';
  if(q.task==='veis')return tacVeisDoing(q);
  if(q.dpK)return q.line&&q.pf>0?'門控：開關門脈衝射水（第 '+(q.dpN+1)+' 輪）':'門控：開門觀察煙況';
+ if(q.cSwpK)return'入室前掃射天花板';
  const at=q.f>=0&&q.f===q.tf&&q.c===q.tc;
  if(q.task==='trans'&&q.tHold)return'持線警戒（'+(q.tWhy||'控溫待命')+'）';
  if(q.task==='sky'||q.task==='trans'||q.task==='cover'||(q.ty==='ladder'&&q.task==='master'))return q.line&&q.pf>0?'射水中':'等待出水';

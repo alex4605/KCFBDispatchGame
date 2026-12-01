@@ -25,8 +25,9 @@ function incBlockers(i){
  if(gm&&gm.length)out.push({k:'eq',l:'缺'+gm[0]});
  return out}
 function callsHTML(){
- const out=['<div class="hd">進線案件 '+(S.inc.length+S.duties.length+(S.mr||[]).length)+'</div>'];
- if(!S.inc.length&&!S.duties.length&&!(S.mr&&S.mr.length))out.push('<div class="sub">目前無受理案件。</div>');
+ const nAll=S.inc.length+S.duties.length+(S.mr||[]).length;
+ const out=['<div class="hd chd"><span>進線案件</span><span class="ccnt">'+nAll+'</span></div>'];
+ if(!nAll)out.push('<div class="sub cempty">目前無受理案件，待命監聽 119 進線中…</div>');
  // 依剩餘時間排序，但滑鼠停在列表上時凍結順序、平常每 2 秒才重排，避免點下去的瞬間換位
  const now=performance.now();
  if(!callsHover&&now-callOrdT>2000){callOrdT=now;callOrd=S.inc.slice().sort((a,b)=>a.left-b.left).map(i=>i.id)}
@@ -35,25 +36,34 @@ function callsHTML(){
   const d=KIND[i.k],f=fill(i,0),got=f.reduce((a,b)=>a+b,0),tot=i.need.reduce((a,g)=>a+g.n,0);
   const urg=i.left/i.max<.35,col=i.rev?d.col:'#6b6960';
   const blk=incBlockers(i),pend=!!i.req||blk.length>0;
+  const meta=['編組 '+got+'/'+(i.rev?tot:'?')];
+  if(i.rev&&i.ph>=0)meta.push(i.phs[i.ph]);
+  if(i.rev&&d.pol&&i.pol===1)meta.push('警方出動中');
+  if(i.rev&&d.pow&&i.pow===1)meta.push('台電處理中');
+  if(i.note)meta.push(esc(i.note));
+  const alerts=[];
+  if(i.req)alerts.push('<span class="pendb">⚑ 待回覆 '+Math.ceil(i.reqT)+' 秒</span>');
+  if(blk.length)alerts.push('<span class="pendb">⚠ 卡關：'+blk.map(b=>b.l).join('、')+'</span>');
   out.push('<div class="call'+(sel===i.id?' sel':'')+(pend?' pend':'')+'" data-sel="'+i.id+'" style="border-left-color:'+col+'">'+
    '<div class="row" style="padding:0"><span class="tag" style="background:'+col+';color:'+(i.rev?'#111110':'#eceae3')+'">'+
    (i.rev?(i.nm||d.n)+(i.pm.lvl>1?' '+['','一級','二級','三級','四級'][i.pm.lvl]+'火警':'')+(i.pm.trap?' 困'+i.pm.trap:''):d.cls+'類 · 待確認')+'</span>'+
-   '<span class="mono" style="color:'+(urg?'var(--red)':'var(--fg2)')+'">'+(tacFrozen(i)?'⏸ ':'')+fmt(i.left)+'</span></div>'+
-   '<div class="sub" style="margin-top:3px">'+esc(addrText(i))+' · 同時 '+(i.calls||1)+' 通 · 編組 '+got+'/'+(i.rev?tot:'?')+
-   (i.rev&&i.ph>=0?' · '+i.phs[i.ph]:'')+(i.req?' · <b class="pendb">⚑ 待回覆 '+Math.ceil(i.reqT)+' 秒</b>':'')+
-   (blk.length?' · <b class="pendb">⚠ 卡關：'+blk.map(b=>b.l).join('、')+'</b>':'')+
-   (i.rev&&d.pol&&i.pol===1?' · 警方出動中':'')+(i.rev&&d.pow&&i.pow===1?' · 台電處理中':'')+
-   (i.note?' · '+esc(i.note):'')+'</div></div>')}
+   '<span class="mono ctime" style="color:'+(urg?'var(--red)':'var(--fg2)')+'">'+(tacFrozen(i)?'⏸ ':'')+fmt(i.left)+'</span></div>'+
+   '<div class="sub caddr">'+esc(addrText(i))+' · '+(i.calls||1)+' 通</div>'+
+   '<div class="sub cmeta">'+meta.join(' · ')+'</div>'+
+   (alerts.length?'<div class="calert">'+alerts.join(' · ')+'</div>':'')+
+   '</div>')}
  for(const r of S.mr||[])
   out.push('<div class="call'+(sel===r.id?' sel':'')+(r.sent?'':' pend')+'" data-sel="'+r.id+'" style="border-left-color:#7f77dd">'+
-   '<div class="row" style="padding:0"><span class="tag" style="background:#7f77dd">跨縣市支援請求 · '+r.from+'</span>'+
-   '<span class="mono" style="color:var(--fg2)">'+(r.sent?'支援中':'<b class="pendb">⚑ 待回覆</b> '+fmt(r.left))+'</span></div>'+
-   '<div class="sub" style="margin-top:3px">'+r.n+' · 請求 '+r.need.map(g=>(g.c==='usar'?'USAR':LB[g.c]||g.c)+'×'+g.n).join('、')+' · 評鑑 +'+r.rep+'</div></div>');
+   '<div class="row" style="padding:0"><span class="tag" style="background:#7f77dd;color:#fff">跨縣市支援 · '+r.from+'</span>'+
+   '<span class="mono ctime" style="color:var(--fg2)">'+(r.sent?'支援中':'<b class="pendb">⚑</b> '+fmt(r.left))+'</span></div>'+
+   '<div class="sub caddr">'+r.n+' · 評鑑 +'+r.rep+'</div>'+
+   '<div class="sub cmeta">請求 '+r.need.map(g=>(g.c==='usar'?'USAR':LB[g.c]||g.c)+'×'+g.n).join('、')+'</div></div>');
  for(const d of S.duties)
   out.push('<div class="call'+(sel===d.id?' sel':'')+'" data-sel="'+d.id+'" style="border-left-color:var(--pur)">'+
    '<div class="row" style="padding:0"><span class="tag" style="background:var(--pur)">公務 · '+d.n+'</span>'+
-   '<span class="mono" style="color:var(--fg2)">'+(d.unit?'執行中':fmt(d.left))+'</span></div>'+
-   '<div class="sub" style="margin-top:3px">'+esc(d.addr)+' · 需 '+CODE[d.code].n+'</div></div>');
+   '<span class="mono ctime" style="color:var(--fg2)">'+(d.unit?'執行中':fmt(d.left))+'</span></div>'+
+   '<div class="sub caddr">'+esc(d.addr)+'</div>'+
+   '<div class="sub cmeta">需 '+CODE[d.code].n+'</div></div>');
  return out.join('')}
 function logHTML(inc){
  const el=S.t-inc.t0,vis=inc.log.filter(l=>l.t<=el).sort((a,b)=>a.t-b.t).slice(-120);

@@ -16,7 +16,7 @@ function detailHTML(){
  const dy=S.duties.find(x=>x.id===sel);
  if(dy)return dutyDetailHTML(dy,mm);
  const inc=S.inc.find(x=>x.id===sel);
- if(!inc)return mm+'<div class="hd">案件詳情</div><div class="sub">在右上進線列表點選案件，或按上方「名冊」查看各分隊車輛燈號與 EMT-P 狀態。'+
+ if(!inc)return mm+'<div class="hd">案件詳情</div><div class="sub">在左側進線列表點選案件，或按上方「名冊」查看各分隊車輛燈號與 EMT-P 狀態。'+
   '地圖上灰色「？」代表尚未到場、災情不明。</div>';
  const d=KIND[inc.k],fw=fill(inc,1),fa=fill(inc,0);
  const got=fa.reduce((a,b)=>a+b,0),tot=inc.need.reduce((a,g)=>a+g.n,0);

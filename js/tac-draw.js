@@ -301,7 +301,12 @@ function tacFloorPat(g,r,n,kd){
 // mv：0~1 行駛中程度（駛入時頭燈亮、煞車燈隨停車變亮）
 const TAC_VSTYLE={
  '11':'pump','16':'pump','57':'pump','21':'aerial','31':'platform','61':'tank','71':'rescue','搜':'rescue',
- '75':'fan','41':'cmd','51':'hazmat','01':'hazmat','91':'amb','99':'amb','95':'bus','機':'arff','履':'robot','艇':'boat','警':'pol','43':'pol'};
+ '75':'fan','41':'cmd','指':'cmd','51':'hazmat','01':'hazmat','91':'amb','99':'amb','95':'bus','機':'arff','履':'robot','艇':'boat','警':'pol','43':'pol'};
+// 依真實車長寬比例換算俯視繪製尺寸，供戰略現場與地圖同步使用
+function tacVehDim(code,scale,minW){
+ const vl=(typeof TAC_VLEN!=='undefined'&&TAC_VLEN[code])||8;
+ const vw=(typeof TAC_VWID!=='undefined'&&TAC_VWID[code])||2.5;
+ return[vl*scale,Math.max(vw*scale*1.12,minW||0)]}
 function tacVeh(g,u,T,L,W,mv){
  const c=u.code,st=TAC_VSTYLE[c]||'pump',hl=L/2,hw=W/2,old=!!u.trainee;
  const white=st==='amb'||st==='bus'||st==='pol',red=old?'#9a4a40':'#c8332c',redD=old?'#7a3a32':'#9c2420';
