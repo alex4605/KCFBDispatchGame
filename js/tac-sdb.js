@@ -21,8 +21,8 @@ const S2=B.sdb={tr:tr?1:0,lv,n:lv==='good'?tacRint(4,6):lv==='avg'?tacRint(3,4):
   if(/nursing|hospfire/.test(inc.k)&&!B.staff)B.staff={n:2,t:20};
   S2.act.push('人員清點完成')}
  else if(lv==='avg'){let c=0;for(const x of burn)for(const k of doors(x))if(Math.random()<.5){B.cd.add(k);c++}if(c)S2.act.push('部分房門有關上')}
- else{for(const x of burn)for(const k of doors(x))B.cd.delete(k);
-  for(const[k,d]of B.fd)if(burn.some(x=>x.f===d.f)&&d.t!=='gone'&&Math.random()<.5){d.t='wedge';B.cd.delete(k)}}}
+ else{for(const x of burn)for(const k of doors(x)){B.cd.delete(k);B.lk.delete(k)}
+  for(const[k,d]of B.fd)if(burn.some(x=>x.f===d.f)&&d.t!=='gone'&&Math.random()<.5){d.t='wedge';B.cd.delete(k);B.lk.delete(k)}}}
 // 消防隊到場：自衛消防編組向指揮站報到，加入一組（沒有空氣呼吸器，以 C 級處理：不耗氣、不能進煙熱缺氧區）
 function tacSdbSync(inc,B){
  const S2=B.sdb;if(!S2||S2.on)return;S2.on=1;S2.t0=S.t;S2.gap=S2.lv==='good'?90:S2.lv==='avg'?50:25;S2.nx=S.t+S2.gap;

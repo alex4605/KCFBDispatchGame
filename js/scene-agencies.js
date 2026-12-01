@@ -96,12 +96,13 @@ function scPolice(inc,g,d,c,X,Y,cx,cy){
     g.fillStyle=bl?'#ff4d4d':'#4da3ff';g.fillRect(L*.04,-W*.5,c*.07,W*.5);
     g.fillStyle=bl?'#4da3ff':'#ff4d4d';g.fillRect(L*.04,0,c*.07,W*.5)}
    else{
-    const L=c*.6,W=c*.3;
-    g.fillStyle='#f2f2ee';scRR(g,-L/2,-W/2,L,W,c*.06);g.fill();
-    g.fillStyle='#1d4fa3';g.fillRect(-L/2,-W*.1,L,W*.2);
-    g.fillStyle='rgba(30,44,70,.6)';g.fillRect(L*.2,-W/2,L*.12,W);g.fillRect(-L*.32,-W/2,L*.1,W);
-    g.fillStyle=bl?'#ff4d4d':'#4da3ff';g.fillRect(-c*.02,-W*.5,c*.07,W*.5);
-    g.fillStyle=bl?'#4da3ff':'#ff4d4d';g.fillRect(-c*.02,0,c*.07,W*.5)}
+    if(typeof tacVeh==='function'){const [L,W]=typeof tacVehDim==='function'?tacVehDim('警',c*.095,c*.19):[c*.54,c*.22];tacVeh(g,{code:'警',id:vi+100},S.t,L,W,0)}
+    else{const L=c*.6,W=c*.3;
+     g.fillStyle='#f2f2ee';scRR(g,-L/2,-W/2,L,W,c*.06);g.fill();
+     g.fillStyle='#1d4fa3';g.fillRect(-L/2,-W*.1,L,W*.2);
+     g.fillStyle='rgba(30,44,70,.6)';g.fillRect(L*.2,-W/2,L*.12,W);g.fillRect(-L*.32,-W/2,L*.1,W);
+     g.fillStyle=bl?'#ff4d4d':'#4da3ff';g.fillRect(-c*.02,-W*.5,c*.07,W*.5);
+     g.fillStyle=bl?'#4da3ff':'#ff4d4d';g.fillRect(-c*.02,0,c*.07,W*.5)}}
    g.restore()};
   if(d.tac){
    if(['armedfight','tactical','lonewolf'].indexOf(inc.k)>=0){polVeh('car');polVeh('car');polVeh('car');polVeh('car');polVeh('van')}

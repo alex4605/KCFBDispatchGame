@@ -260,9 +260,10 @@ function draw(){
   if(u.st==='idle'||u.st==='oos'||u.st==='away'||(fa>=1&&liveU.has(u.id)))continue;
   const cx=(u.x+.5+(u.ox||0))*c,cy=(u.y+.5+(u.oy||0))*c;
   const wk=K(Math.round(u.x),Math.round(u.y)),afloat=!RD[wk]&&TR[wk]===1;
+  const useTac=!afloat&&c>=18&&typeof tacVeh==='function';
   ctx.save();ctx.translate(cx,cy);ctx.rotate(u.hd||0);
-  ctx.fillStyle=CODE[u.code].col;
   if(afloat){
+   ctx.fillStyle=CODE[u.code].col;
    ctx.beginPath();
    ctx.moveTo(-m*.3,-m*.16);ctx.lineTo(m*.16,-m*.16);
    ctx.lineTo(m*.32,0);ctx.lineTo(m*.16,m*.16);
@@ -270,20 +271,30 @@ function draw(){
    ctx.fillStyle='rgba(255,255,255,.5)';
    ctx.fillRect(-m*.46,-m*.03,m*.14,Math.max(1,m*.06));
    ctx.fillRect(-m*.62,m*.07,m*.1,Math.max(1,m*.05))}
-  else{rr(-m*.3,-m*.17,m*.6,m*.34,Math.max(1,m*.06));ctx.fill();
+  else if(useTac){
+   const [vl,vw]=typeof tacVehDim==='function'?tacVehDim(u.code,m*.088,m*.18):[m*.72,m*.26];
+   tacVeh(ctx,u,S.t,vl,vw,(u.st==='go'||u.st==='dgo')?.75:0)}
+  else{
+   ctx.fillStyle=CODE[u.code].col;
+   rr(-m*.3,-m*.17,m*.6,m*.34,Math.max(1,m*.06));ctx.fill();
    ctx.fillStyle='rgba(255,255,255,.22)';ctx.fillRect(m*.12,-m*.17,m*.06,m*.34)}
-  ctx.restore();
-  if((u.st==='go'||u.st==='dgo'||u.st==='work')&&c>=10){
+  ctx.restore();ctx.textAlign='center';ctx.textBaseline='middle';
+  if(!useTac&&(u.st==='go'||u.st==='dgo'||u.st==='work')&&c>=10){
    ctx.fillStyle=(S.t*6|0)%2?'#ffffff':'#3a6fd8';
    ctx.beginPath();ctx.arc(cx,cy-m*.3,Math.max(1.2,m*.07),0,TAU);ctx.fill()}
-  if(selU===u.id){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()}
-  if(c>=12){ctx.fillStyle='#120f0e';ctx.font='500 '+(m*.26)+'px '+FONT;ctx.fillText(u.code,cx,cy)}
+  if(selU===u.id){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,Math.max(m*.38,10),0,TAU);ctx.stroke()}
+  if(!useTac&&c>=12){ctx.fillStyle='#120f0e';ctx.font='500 '+(m*.26)+'px '+FONT;ctx.fillText(u.code,cx,cy)}
+  if(useTac&&c<26){
+   ctx.font='600 '+Math.max(8,m*.24)+'px '+FONT;
+   const tw=ctx.measureText(u.code).width+5;
+   ctx.fillStyle='rgba(0,0,0,.78)';rr(cx-tw/2,cy+m*.2,tw,m*.28,2.5);ctx.fill();
+   ctx.fillStyle='#e6e3db';ctx.fillText(u.code,cx,cy+m*.34)}
   if(c>=26){
    const lb=u.cs+(u.mode?' '+u.mode:'');
    ctx.font='500 '+(m*.25)+'px '+FONT;
    const tw=ctx.measureText(lb).width+6;
-   ctx.fillStyle='rgba(0,0,0,.8)';rr(cx-tw/2,cy+m*.21,tw,m*.31,3);ctx.fill();
-   ctx.fillStyle='#e6e3db';ctx.fillText(lb,cx,cy+m*.37)}}
+   ctx.fillStyle='rgba(0,0,0,.8)';rr(cx-tw/2,cy+m*.24,tw,m*.31,3);ctx.fill();
+   ctx.fillStyle='#e6e3db';ctx.fillText(lb,cx,cy+m*.4)}}
   epaDraw(ctx,c);
  // 地圖現場模式：選取中的車輛外框
  if(fa>=1&&selU&&liveU.has(selU)){const u=S.units.find(x=>x.id===selU);

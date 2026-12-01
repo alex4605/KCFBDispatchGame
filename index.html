@@ -24,6 +24,7 @@
  <button id="btnFs">全螢幕</button>
 </header>
 <main>
+ <aside id="calls" aria-label="進線案件"></aside>
  <section id="mapwrap">
   <canvas id="cv"></canvas>
   <div id="zc"><button id="zMin" aria-label="收合全市圖" title="收合／展開全市圖（把空間讓給案件詳情與 ARR 派遣）">▁</button><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:11px">全圖</button><button id="zSwap" aria-label="與現場畫面交換位置" title="切換：現場畫面放大到中央／大地圖放大到中央" style="background:#2a4a6a">⇄</button></div>
@@ -38,7 +39,6 @@
   <div id="aipanel"></div>
  </section>
  <div id="right">
-  <div id="calls"></div>
   <div id="scenewrap" style="display:none"><canvas id="sc"></canvas><div id="szc"><button id="sOut" aria-label="縮小現場">－</button><button id="sFit" aria-label="還原現場大小" title="還原預設大小" style="font-size:11px">1:1</button><button id="sIn" aria-label="放大現場">＋</button></div></div>
   <div id="detail"></div>
  </div>
