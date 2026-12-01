@@ -32,6 +32,14 @@ function dRequest(inc){
      '<button data-req="1">收到</button>')+
     '<span class="sub" style="align-self:center">'+Math.ceil(inc.reqT)+' 秒後自動處理</span></div></div>'}
  return h}
+function dBlockers(inc){
+ const blk=incBlockers(inc).filter(b=>b.k==='pol'||b.k==='pow'||b.k==='dry');
+ if(!blk.length)return '';
+ const btns=[];
+ if(blk.some(b=>b.k==='pol'))btns.push('<button data-ext="pol" class="on">立即轉報 110</button>');
+ if(blk.some(b=>b.k==='pow'))btns.push('<button data-ext="pow" class="on">立即通報台電斷電</button>');
+ return '<div class="req"><div class="txt">⚠ 現場作業卡關：'+blk.map(b=>b.l).join('、')+'（處理前作業無法推進）</div>'+
+  (btns.length?'<div style="display:flex;gap:6px;flex-wrap:wrap">'+btns.join('')+'</div>':'')+'</div>'}
 function dWater(inc,d){
  let h='';
   // 水情
@@ -94,7 +102,9 @@ function dMedRescue(inc,d){
      '　預估車程 '+(hb?Math.round(hf.d/CODE['91'].s):'—')+' 秒</span><span class="tag" style="background:'+
      (als&&!hasALS?'var(--red)':'var(--grn)')+'">'+(als?(hasALS?'ALS 已到場':'待 ALS'):'BLS 處置')+'</span></div>';
     if(inc.pm.ohca)h+='<div class="sub">DA-CPR：'+(inc.dai==='cpr'?'<span style="color:var(--grn)">線上指導中</span>':
-     '<span style="color:var(--red)">未實施</span>')+'</div>';h+='</div>'}
+     '<span style="color:var(--red)">未實施</span>')+' · 急救先鋒：'+(inc.pio===2?'<span style="color:var(--grn)">壓胸中'+(inc.pioAed?'（AED）':'')+'</span>':
+     inc.pio===1?'<span style="color:var(--amb)">前往中 '+Math.ceil(inc.pioT)+' 秒</span>':
+     inc.pio===-1?'<span style="color:var(--fg3)">暫無響應</span>':'<span style="color:var(--fg3)">未推播</span>')+'</div>';h+='</div>'}
    else if(d.cls==='救助'||d.tac){
     const trap0=inc.pm.trap||1,saved=Math.min(trap0,Math.round(trap0*Math.min(1,inc.work/inc.dur)));
     const ritOK=onScene(inc).some(u=>u.st==='work'&&(u.code==='71'||u.code==='搜'));
@@ -124,10 +134,10 @@ function dExternal(inc){
  // 外部支援與線上指導
  const Kx=KIND[inc.k];
  h+=fh('ext','外部支援',1)+'<div class="row" style="padding:0;gap:6px;justify-content:flex-start;flex-wrap:wrap">';
- h+=inc.pol===0?'<button data-ext="pol">轉報 110</button>':
+ h+=inc.pol===0?'<button data-ext="pol"'+(inc.rev&&Kx.pol?' class="on"':'')+'>轉報 110</button>':
   inc.pol===1?'<span class="tag" style="background:var(--amb)">警方出動中 '+Math.ceil(inc.polT)+' 秒</span>':
   '<span class="tag" style="background:var(--grn)">警方已到場</span>';
- h+=inc.pow===0?'<button data-ext="pow">通報台電斷電</button>':
+ h+=inc.pow===0?'<button data-ext="pow"'+(inc.rev&&Kx.pow?' class="on"':'')+'>通報台電斷電</button>':
   inc.pow===1?'<span class="tag" style="background:var(--amb)">台電處理中 '+Math.ceil(inc.powT)+' 秒</span>':
   '<span class="tag" style="background:var(--grn)">已確認斷電</span>';
  h+=maHTML(inc);
@@ -137,25 +147,41 @@ function dExternal(inc){
  if(EPA_K(inc.k)&&!inc.epa)h+='<span class="sub">化災應變隊集結約 5～8 分鐘，精通化物辨識、止漏與除污</span>';
  if(Kx.defl&&!inc.defl)h+='<button data-defl="1">轉報'+Kx.defl+'</button>';
  if(Kx.police)h+='<span class="sub">本案由警方轉報，現場已有警力</span>';
- if(Kx.pol&&inc.pol<2)h+='<span class="sub">此類案件須警方到場才能繼續處置</span>';
- if(Kx.pow&&inc.pow<2)h+='<span class="sub">未確認斷電前不得射水</span>';
+ if(inc.rev&&Kx.pol&&inc.pol<2)h+='<span class="sub" style="color:var(--amb)">此類案件須警方到場才能繼續處置</span>';
+ if(inc.rev&&Kx.pow&&inc.pow<2)h+='<span class="sub" style="color:var(--amb)">未確認斷電前不得射水</span>';
+ const deadCase=inc.pm.cc!==undefined&&MED[inc.pm.cc]&&MED[inc.pm.cc].dead;
  if(!inc.dai){
-  const deadCase=inc.pm.cc!==undefined&&MED[inc.pm.cc]&&MED[inc.pm.cc].dead;
   if(deadCase)h+='<button data-dai="dead">確認明顯死亡徵象</button>';
   else if(Kx.cls==='救護')h+='<button data-dai="cpr">轉接 DA-CPR</button>';
   if(inc.k==='birth')h+='<button data-dai="birth">線上生產指導</button>';
   if(Kx.cls==='救助'&&!deadCase)h+='<button data-dai="bleed">線上止血指導</button>';
   if(Kx.fire||Kx.hoax)h+='<button data-dai="esc">指導疏散避難</button>';
  }else h+='<span class="tag" style="background:var(--blu)">線上指導中</span>';
+ if(Kx.cls==='救護'&&!deadCase){
+  h+=inc.pio===0?'<button data-ext="pio" title="向周邊志願 CPR／AED 人員發送推播，提前到場壓胸">推播急救先鋒</button>':
+   inc.pio===1?'<span class="tag" style="background:var(--amb)">急救先鋒前往中 '+Math.ceil(inc.pioT)+' 秒'+(inc.pioAed?'（AED）':'')+'</span>':
+   inc.pio===2?'<span class="tag" style="background:var(--grn)">急救先鋒壓胸中'+(inc.pioAed?'（AED）':'')+'</span>':
+   '<span class="tag" style="background:#3a3a35;color:var(--fg2)">急救先鋒無響應／已解除</span>'}
  h+='</div></div>';
  return h}
 function dPackages(inc,d){
  let h='';
  // 分類派遣（ARR 編組）
  h+=fh('pkg','分類派遣（ARR 編組）',1);
- const availOf=pk=>{let need=0,got=0;const opt={lim:pk.lim,st:pk.st};
+ const apInc=isAirportInc(inc);
+ const availOf=pk=>{let need=0,got=0;const opt={lim:pk.lim,st:pk.st},used=new Set();
   for(const it of pk.l){const codes=ALT[it[0]]||[it[0]];need+=it[1];
-   let n2=0;for(const u of S.units)if(u.st==='idle'&&codes.indexOf(u.code)>=0&&limOK(u,codes,opt,inc)&&(!it[2]||!isAmb(u)||tpFree(u.si)>0))n2++;
+   let n2=0;
+   for(const u of S.units){
+    if(used.has(u.id)||u.st!=='idle')continue;
+    const arffSub=apInc&&u.code==='機'&&codes.some(c=>c==='11'||c==='16'||c==='57'||c==='01');
+    if(codes.indexOf(u.code)<0&&!arffSub&&!(u.usar&&codes.indexOf('搜')>=0))continue;
+    if(!limOK(u,codes,opt,inc))continue;
+    if(it[2]&&isAmb(u)&&tpFree(u.si)<=0)continue;
+    if(etaTo(u,inc)===null)continue;
+    used.add(u.id);
+    n2+=(u.code==='95'&&codes.indexOf('91')>=0)?Math.min(3,it[1]-n2):1;
+    if(n2>=it[1])break}
    got+=Math.min(it[1],n2)}
   return[got,need]};
  const fwA=fill(inc,0),unmet=inc.need.filter((g2,i2)=>fwA[i2]<g2.n); // 以未滿足需求計算各編組涵蓋度，挑出最佳建議
@@ -164,7 +190,7 @@ function dPackages(inc,d){
  const tags=new Set();
  if(d.mci)tags.add('mci');if(d.hz)tags.add('hz');if(d.tac)tags.add('tac');if(d.road)tags.add('road');
  if(inc.k==='evfire'||inc.k==='solarfire')tags.add('ev');if(inc.k==='grassfire'||inc.k==='forest')tags.add('grass');if(d.cls==='公務')tags.add('duty');
- if(['drown','swift','mob','kayak'].indexOf(inc.k)>=0)tags.add('water');
+ if(['drown','swift','mob','kayak','fishing','diveacc'].indexOf(inc.k)>=0)tags.add('water');
  if(['collapse','slide','majorind','gasblast','search'].indexOf(inc.k)>=0)tags.add('usar');
  if(inc.k==='ship')tags.add('ship');if(['aircraft','airlanding'].indexOf(inc.k)>=0)tags.add('air');if(inc.k==='tunnel')tags.add('tunnel');
   if(['psych','crisis','selfharm','suicall'].indexOf(inc.k)>=0)tags.add('behav');

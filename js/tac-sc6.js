@@ -512,7 +512,53 @@ function tacSc6Step(inc,B,dt){
    tacRtfSyncVis(B,R,dt);
    return}
 
-  // 2) 警力逐步自主增援（最高 8 組：員警 2~4 / 霹靂小組 4~6 / NPASOG 4~6）
+  // 初始化戰術進階狀態（嫌犯反鎖門、煙霧彈、火警警報干擾、警方階段與震撼彈）
+  if(!R.locks)R.locks=new Set();
+  if(!R.smokes)R.smokes=[];
+  if(!R.flashes)R.flashes=[];
+  if(!R.phase)R.phase='cordon';
+  if(R.intel===undefined)R.intel=0;
+  if(R.alarmT>0)R.alarmT=Math.max(0,R.alarmT-dt);
+  for(let i=R.smokes.length-1;i>=0;i--){R.smokes[i].t-=dt;if(R.smokes[i].t<=0)R.smokes.splice(i,1)}
+  for(let i=R.flashes.length-1;i>=0;i--){R.flashes[i].t-=dt;if(R.flashes[i].t<=0)R.flashes.splice(i,1)}
+  const edgeKey=(f,a,b)=>f+':'+(a<b?a+'-'+b:b+'-'+a);
+  const hasSpec=R.pol.some(x=>x.tier==='swat'||x.tier==='npasog');
+
+  // 1.2) 戰爭迷霧：初始化最後目擊位置（LKP）＋ 接觸小組目視 ／ SWAT・NPASOG 屋外狙擊組窗外觀測
+  for(const t of activeT){
+   if(t.lkpF===undefined){t.lkpF=t.f;t.lkpC=t.c;t.seen=0;t.seenBy=''}
+   const inSmoke=R.smokes.some(sm=>sm.f===t.f&&sm.c===t.c);
+   const byContact=!inSmoke&&R.pol.some(p=>p.f===t.f&&(p.c===t.c||B.L.N[p.c].nb.includes(t.c)));
+   const hasWin=!!(B.L.N[t.c]&&B.L.N[t.c].win);
+   const bySniper=!inSmoke&&hasSpec&&hasWin;
+   const wasSeen=!!t.seen;
+   if(byContact||bySniper){
+    t.seen=1;t.seenBy=byContact?'contact':'sniper';
+    const moved=t.lkpF!==t.f||t.lkpC!==t.c;
+    t.lkpF=t.f;t.lkpC=t.c;
+    if(!wasSeen||moved){
+     radio(inc,bySniper&&!byContact?'狙擊觀測組':'接觸小組',
+      (bySniper&&!byContact?'透過窗戶目視鎖定':'目視接觸')+t.nm+'位於'+tacNm(B,t.f,t.c)+'！')}}
+   else if(wasSeen){
+    t.seen=0;t.seenBy='';
+    radio(inc,'警方指揮','失去'+t.nm+'目視！最後目擊位置（LKP）為'+tacNm(B,t.lkpF,t.lkpC)+'，警組展開搜索！')}}
+
+  // 1.5) 警方戰術階段推進：圍堵封鎖（cordon）→ 蒐集情報（intel）→ 搜索推進（search）→ 破門攻堅（assault）
+  if(R.intel<100){
+   R.intel=Math.min(100,R.intel+dt*(R.mode==='active'?14:9)*(1+R.pol.length*.12));
+   if(R.intel>=25&&R.phase==='cordon'){
+    R.phase='intel';
+    radio(inc,'警方指揮','外圍封鎖線建立完成，警組正詢問目擊者並調閱監控蒐集嫌犯情資！')}
+   if(R.intel>=100){
+    R.phase=hasSpec?'assault':'search';
+    const fls=[...new Set(activeT.map(t=>tacFlr(B,t.lkpF!==undefined?t.lkpF:t.f)))].join('、');
+    radio(inc,'警方指揮','情報確認：最後目擊（LKP）研判武裝威脅共 '+activeT.length+' 名（約位於 '+fls+'），接觸小組展開搜索！');
+    tacEvt(inc,B,'milestone','警方完成情資蒐集，展開戰術搜索')}}
+  else if(hasSpec&&R.phase!=='assault'){
+   R.phase='assault';
+   radio(inc,'警方指揮','特勤編組與屋外狙擊觀測組就位，切換為破門攻堅階段！')}
+
+  // 2) 警力逐步自主增援（最高 8 組：員警 2~4 / 霹靂小組 4~6 / NPASOG 4~6；同步增加外圍警車與特勤廂型車）
   if(R.pol.length<R.maxPol){
    R.nextPolT-=dt;
    if(R.nextPolT<=0){
@@ -522,18 +568,58 @@ function tacSc6Step(inc,B,dt){
     tacRtfSpawnPol(inc,B,tier,false);
     R.nextPolT=w<=4?16:w<=6?18:20}}
 
-  // 3) 威脅移動、攻擊與還擊槍火
+  // 3) 嫌犯戰術 AI：位移、撤退、繞背、反鎖房門、干擾（觸發火警警報／少見煙霧彈）與還擊
   let zDirty=false;
   for(const t of activeT){
-   t.mvT-=dt*(t.state==='pinned'?.18:1);
+   if(t.stunT>0){t.stunT=Math.max(0,t.stunT-dt);t.state='pinned';continue}
+   t.mvT-=dt*(t.state==='pinned'?.25:1);
    if(t.mvT<=0){
-    t.mvT=t.mobile?tacRint(14,22):tacRint(28,40);
-    if(t.state!=='pinned'){
-     const adj=tacAdj(B,t.f,t.c).filter(([nf,nc])=>nf===t.f&&!R.pol.some(p=>p.f===nf&&p.c===nc));
-     if(adj.length&&(t.mobile||Math.random()<.35)){
-      const pick=adj[Math.floor(Math.random()*adj.length)];
+    t.mvT=t.mobile?tacRint(12,19):tacRint(22,34);
+    const adj=tacAdj(B,t.f,t.c).filter(([nf,nc])=>nf===t.f&&!R.pol.some(p=>p.f===nf&&p.c===nc));
+    const polSameF=R.pol.filter(p=>p.f===t.f);
+    // 3a) 低血量或遭特勤壓制：戰術撤退並嘗試反鎖房門
+    const lowHp=t.hp<.55;
+    if(adj.length&&(lowHp||t.state!=='pinned')){
+     let pick=null,mode='move';
+     if(lowHp&&polSameF.length){
+      // 挑選離警力最遠的房間撤退
+      let bestScore=-1;
+      for(const cand of adj){
+       const pt=tacRtfCellPt(B,cand[1]);
+       const minD=Math.min(...polSameF.map(p=>Math.hypot(pt[0]-(p.vgx||0),pt[1]-(p.vgy||0))));
+       const rmBon=B.L.N[cand[1]].ty==='room'?1.2:0;
+       if(minD+rmBon>bestScore){bestScore=minD+rmBon;pick=cand;mode='retreat'}}}
+     else if(polSameF.length&&adj.length>=2&&Math.random()<.42){
+      // 繞背：挑一個尚未被警力正對盯住的相鄰格機動
+      const flankers=adj.filter(cand=>!polSameF.some(p=>p.c===cand[1]||p.tgtC===cand[1]));
+      if(flankers.length){pick=flankers[Math.floor(Math.random()*flankers.length)];mode='flank'}}
+     else if(t.mobile||Math.random()<.38){
+      pick=adj[Math.floor(Math.random()*adj.length)]}
+     if(pick){
+      const oldC=t.c;
       t.f=pick[0];t.c=pick[1];zDirty=true;
-      radio(inc,'警方指揮','通報指揮中心：'+t.nm+'移動至'+tacNm(B,t.f,t.c)+'，注意熱區變動！')}}}
+      // 退入房間時有機會反鎖房門，逼迫警方破門攻堅
+      if(B.L.N[t.c].ty==='room'&&(mode==='retreat'||Math.random()<.35)){
+       const ek=edgeKey(t.f,oldC,t.c);
+       if(!R.locks.has(ek)){
+        R.locks.add(ek);
+        if(t.seen)radio(inc,'警方指揮','通報：'+t.nm+'退入'+tacNm(B,t.f,t.c)+'並反鎖房門！特勤準備破門攻堅！')}}
+      else if(t.seen&&mode==='flank'){
+       radio(inc,'警方指揮','警戒！'+t.nm+'利用側門繞道移動至'+tacNm(B,t.f,t.c)+'，注意側翼與熱區變化！')}
+      else if(t.seen&&mode==='retreat'){
+       radio(inc,'警方指揮',t.nm+'遭火力壓制，正退守'+tacNm(B,t.f,t.c)+'！')}
+      else if(t.seen){
+       radio(inc,'警方指揮','通報指揮中心：'+t.nm+'移動至'+tacNm(B,t.f,t.c)+'，注意熱區變動！')}}}}
+   // 3b) 干擾行為：觸發火警警鈴或少見投擲煙霧彈（遮蔽視線降低命中）
+   t.disT=(t.disT===undefined?tacRint(18,32):t.disT)-dt;
+   if(t.disT<=0&&t.state!=='down'){
+    t.disT=tacRint(26,42);
+    if(!R.alarmT&&Math.random()<.28){
+     R.alarmT=18;
+     radio(inc,'警方指揮','干擾通報：嫌犯刻意觸發建物火警警報混淆視聽（現場確認無火煙）！')}
+    else if(R.smokes.length<2&&Math.random()<.18){
+     R.smokes.push({f:t.f,c:t.c,t:26});
+     radio(inc,'警方指揮','警戒！'+t.nm+'於'+tacNm(B,t.f,t.c)+'投擲煙霧彈掩護，視線受阻！')}}
    // 若與無警力戒護的傷患同格，會造成額外傷害
    t.atkT-=dt;
    if(t.atkT<=0){
@@ -551,9 +637,8 @@ function tacSc6Step(inc,B,dt){
      R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(Math.random()-.5)*.16,y1:pp[1]+(Math.random()-.5)*.16,fromPol:0,tier:'threat',t:.28,maxT:.28})}}}
   if(zDirty)tacRtfZones(B);
 
-  // 4) 自主警力行動（持續通報傷患＋護衛 RTF＋對峙／交火壓制威脅＋冷區員警急救搬運）
+  // 4) 自主警力行動（圍堵→情報→搜索→破門震撼彈攻堅→交火壓制＋護衛 RTF＋冷區員警急救搬運）
   const engageMap=new Map();
-  const hasSpec=R.pol.some(x=>x.tier==='swat'||x.tier==='npasog');
   const e0=B.ents[0]||{c:0},ef0=tacEF(B,e0);
   for(const p of R.pol){
    const cfg=TAC_POL_TIER[p.tier]||TAC_POL_TIER.patrol;
@@ -606,17 +691,49 @@ function tacSc6Step(inc,B,dt){
     if(p.f!==ef0||p.c!==e0.c){p.mt-=dt;if(p.mt<=0){const pt=tacPath(B,p.f,p.c,ef0,e0.c);if(pt.length){p.f=pt[0][0];p.c=pt[0][1];p.mt=cfg.spd}}}
     continue}
 
-   // 找最近的未排除威脅推進、對峙或交火壓制
-   let bestT=activeT[0],bestD=999,bestP=null;
+   // 對峙模式且情資尚未完成前，一般員警維持圍堵封鎖不盲目突入
+   if(R.mode==='standoff'&&R.intel<100&&p.tier==='patrol'){
+    p.state=R.phase==='intel'?'intel':'cordon';p.tgtF=-1;p.tgtC=-1;continue}
+
+   // 找最近的未排除威脅：已目視者直追真實位置；未目視者先搜索最後目擊位置（LKP），到了沒人再搜相鄰房間
+   let bestT=activeT[0],bestD=999,bestP=null,bestGoal=null;
    for(const t of activeT){
-    const pt=tacPath(B,p.f,p.c,t.f,t.c);
-    if(pt.length<bestD){bestD=pt.length;bestT=t;bestP=pt}}
+    const gf=t.seen?t.f:(t.lkpF!==undefined?t.lkpF:t.f);
+    const gc=t.seen?t.c:(t.lkpC!==undefined?t.lkpC:t.c);
+    const pt=tacPath(B,p.f,p.c,gf,gc);
+    if(pt.length<bestD){bestD=pt.length;bestT=t;bestP=pt;bestGoal=[gf,gc]}}
    if(!bestT)continue;
-   p.tgtF=bestT.f;p.tgtC=bestT.c;
-   if(bestD<=1){
+   // 若警組已抵達 LKP 卻未目視嫌犯：就近向相鄰格搜索（推進 LKP 並誘發接觸）
+   if(!bestT.seen&&bestD===0){
+    const adjS=tacAdj(B,p.f,p.c);
+    if(adjS.length){
+     // 朝嫌犯方向或隨機相鄰格推進搜索
+     const toward=tacPath(B,p.f,p.c,bestT.f,bestT.c);
+     const nx=toward.length?toward[0]:adjS[Math.floor(Math.random()*adjS.length)];
+     bestT.lkpF=nx[0];bestT.lkpC=nx[1];
+     bestP=[nx];bestD=1;bestGoal=nx}}
+   const realD=(p.f===bestT.f&&(p.c===bestT.c||B.L.N[p.c].nb.includes(bestT.c)))?1:99;
+   p.tgtF=bestGoal[0];p.tgtC=bestGoal[1];
+   if(bestT.seen&&realD<=1){
+    // 檢查門是否遭嫌犯反鎖：一般員警對峙待特勤，霹靂／NPASOG 破門＋投擲震撼彈突入！
+    const lk=p.f===bestT.f?edgeKey(p.f,p.c,bestT.c):null;
+    if(lk&&R.locks.has(lk)){
+     if(p.tier==='patrol'){
+      p.state='standoff';continue}
+     p.state='breach';
+     p.brT=(p.brT||0)+dt;
+     if(p.brT>=(p.tier==='npasog'?1.8:2.5)){
+      p.brT=0;R.locks.delete(lk);
+      bestT.stunT=3.8;bestT.state='pinned';
+      const tp=bestT.vgx!==undefined?[bestT.vgx,bestT.vgy]:tacRtfCellPt(B,bestT.c);
+      R.flashes.push({f:bestT.f,x:tp[0],y:tp[1],t:.75,maxT:.75});
+      radio(inc,p.cs,'破門成功！投擲震撼彈突入'+tacNm(B,bestT.f,bestT.c)+'攻堅！')}
+     continue}
+    p.brT=0;
     const isStandoff=R.mode==='standoff'&&p.tier==='patrol'&&!hasSpec;
     p.state=isStandoff?'standoff':'engage';
-    const mult=isStandoff?.45:1;
+    const inSmoke=R.smokes.some(sm=>sm.f===bestT.f&&sm.c===bestT.c);
+    const mult=(isStandoff?.45:1)*(inSmoke?.55:1);
     engageMap.set(bestT.id,(engageMap.get(bestT.id)||0)+cfg.atk*mult*(1+p.n*.06));
     if(bestT.state==='active'&&cfg.pin>=.55)bestT.state='pinned';
     // 同樓層對峙／交火槍火特效與節流無線電通報
@@ -634,7 +751,7 @@ function tacSc6Step(inc,B,dt){
        R.lastComT=S.t;
        radio(inc,p.cs,isStandoff?'與'+bestT.nm+'於'+tacNm(B,bestT.f,bestT.c)+'外持槍對峙警戒中，已封鎖通道待特勤到場！':'於'+tacNm(B,bestT.f,bestT.c)+'與'+bestT.nm+'駁火壓制中，持續火力牽制！')}}}}
    else{
-    p.state='advance';
+    p.brT=0;p.state='advance';
     p.mt-=dt;
     if(p.mt<=0&&bestP&&bestP.length){p.f=bestP[0][0];p.c=bestP[0][1];p.mt=cfg.spd}}}
 
@@ -649,7 +766,7 @@ function tacSc6Step(inc,B,dt){
      t.state='down';anyDown=true;
      radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）已遭警方開火壓制制伏！');
      tacEvt(inc,B,'milestone',t.nm+'已遭制伏')}}
-   else if(t.state==='pinned')t.state='active'}
+   else if(t.state==='pinned'&&!(t.stunT>0))t.state='active'}
   if(anyDown)tacRtfZones(B);
 
   // 5) 定期重算區域防漂移 ＋ 平滑更新 2D 座標朝向
@@ -980,7 +1097,8 @@ function tacSc6HTML(inc,B){
   h+='</div>';return h}
  return''}
 
-const TAC_POL_ST={cordon:'警戒待命',advance:'推進中',standoff:'持槍對峙',engage:'交火壓制',escort:'RTF 護衛',sweep:'逐室清場',aid:'現場急救',carry:'搬運傷患',clear:'淨空警戒'};
+const TAC_POL_ST={cordon:'圍堵警戒',intel:'情資蒐集',advance:'搜索推進',standoff:'持槍對峙',breach:'破門攻堅',engage:'交火壓制',escort:'RTF 護衛',sweep:'逐室清場',aid:'現場急救',carry:'搬運傷患',clear:'淨空警戒'};
+const TAC_POL_PH={cordon:'圍堵封鎖',intel:'情資蒐集',search:'戰術搜索',assault:'破門攻堅',sweep:'逐室淨空'};
 
 function tacSc6Rows(B,x){
  const out=[];
@@ -1080,6 +1198,9 @@ function tacSc6Overlay(g,G,B,vf,T){
   const R=B.rtf,ur=Math.max(3.3,Math.min(5.2,G.t*.065));
   const toPx=(gx,gy)=>[G.bx+gx*G.t,G.by+gy*G.t];
 
+  // 0) 外圍警車、警用廂型車、外圍戒護警力與冷區消防集結點（在 1F 呈現，隨警力增援逐步停滿道路）
+  if(vf===B.bf||vf===0)tacRtfDrawPerimeter(g,G,B,R,t);
+
   // 1) 熱／暖區透明底色（威脅未排除）或警方清場淨空標記（威脅已排除）
   for(const n of B.L.N){
    const r=G.r(n.c);if(!r)continue;
@@ -1095,11 +1216,43 @@ function tacSc6Overlay(g,G,B,vf,T){
     g.fillRect(r[0]+1,r[1]+1,r[2]-2,r[3]-2);
     g.fillStyle='rgba(134,239,172,.82)';g.font='700 9px '+FONT;g.textAlign='right';g.textBaseline='bottom';
     g.fillText('✓淨空',r[0]+r[2]-4,r[1]+r[3]-3)}
+   // 嫌犯投擲煙霧彈：局部濃密翻滾煙霧
+   if(R.smokes&&R.smokes.some(sm=>sm.f===vf&&sm.c===n.c)){
+    g.save();
+    for(let si=0;si<5;si++){
+     const ox=Math.sin(t*1.6+si*1.4)*r[2]*.18,oy=Math.cos(t*1.3+si*1.9)*r[3]*.18;
+     g.fillStyle='rgba(203,213,225,.42)';
+     g.beginPath();g.arc(r[0]+r[2]/2+ox,r[1]+r[3]/2+oy,Math.min(r[2],r[3])*(.24+(si%3)*.08),0,TAU);g.fill()}
+    g.fillStyle='#e2e8f0';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='top';
+    g.fillText('💨 煙霧彈',r[0]+r[2]/2,r[1]+3);g.restore()}
+   // 嫌犯反鎖房門標示
+   if(R.locks&&R.locks.size){
+    for(const nb of n.nb){
+     const ek=vf+':'+(n.c<nb?n.c+'-'+nb:nb+'-'+n.c);
+     if(n.c<nb&&R.locks.has(ek)){
+      const r2=G.r(nb);if(r2){
+       const mx=(r[0]+r[2]/2+r2[0]+r2[2]/2)/2,my=(r[1]+r[3]/2+r2[1]+r2[3]/2)/2;
+       g.save();g.fillStyle='#dc2626';g.beginPath();g.arc(mx,my,6.5,0,TAU);g.fill();
+       g.fillStyle='#fff';g.font='700 8px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('🔒',mx,my);g.restore()}}}}
    // 警方通報倒地民眾提示
    const x=tacCel(B,vf,n.c);
    if(x&&x.polRep&&x.vic>0){
     g.fillStyle='rgba(59,130,246,.9)';g.font='700 9px '+FONT;g.textAlign='left';g.textBaseline='bottom';
     g.fillText('📡警通報倒人',r[0]+4,r[1]+r[3]-3)}}
+  // 嫌犯觸發火警警鈴干擾：頂部紅閃提示
+  if(R.alarmT>0&&Math.floor(t*4)%2===0){
+   g.save();g.strokeStyle='rgba(239,68,68,.85)';g.lineWidth=3;g.strokeRect(G.bx-2,G.by-2,G.bw+4,G.bh+4);
+   g.fillStyle='rgba(220,38,38,.9)';g.fillRect(G.bx+G.bw/2-86,G.by-16,172,15);
+   g.fillStyle='#fff';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='middle';
+   g.fillText('🚨 嫌犯觸發火警警鈴（無火煙）',G.bx+G.bw/2,G.by-8.5);g.restore()}
+  // 震撼彈（Flashbang）白光擴散特效
+  if(R.flashes&&R.flashes.length){
+   for(const fl of R.flashes){
+    if(fl.f!==vf)continue;
+    const fr=Math.max(0,Math.min(1,fl.t/(fl.maxT||.75)));
+    const [fx,fy]=toPx(fl.x,fl.y);
+    g.save();g.fillStyle='rgba(255,255,255,'+(fr*.85).toFixed(2)+')';
+    g.beginPath();g.arc(fx,fy,G.t*(.25+(1-fr)*.85),0,TAU);g.fill();g.restore()}}
 
   // 2) RTF 消防組與護衛警組連線
   for(const q of B.sq){
@@ -1115,11 +1268,32 @@ function tacSc6Overlay(g,G,B,vf,T){
    const [px,py]=p.vgx!==undefined?toPx(p.vgx,p.vgy):G.ctr(p.c);
    tacRtfDrawPol(g,p,px,py,ur,t)}
 
-  // 4) 武裝威脅俯視圖（活動／壓制中／已制伏）
+  // 4) 武裝威脅俯視圖（僅接觸小組目視／狙擊組窗外觀測／已制伏時顯示真實位置；未目視只顯示最後目擊位置 LKP）
+  const hasSpecVis=R.pol.some(x=>x.tier==='swat'||x.tier==='npasog');
   for(const th of R.threats){
-   if(th.f!==vf)continue;
-   const [tx,ty]=th.vgx!==undefined?toPx(th.vgx,th.vgy):G.ctr(th.c);
-   tacRtfDrawThreat(g,th,tx,ty,ur,t)}
+   if(th.state==='down'||th.seen){
+    if(th.f!==vf)continue;
+    const [tx,ty]=th.vgx!==undefined?toPx(th.vgx,th.vgy):G.ctr(th.c);
+    // 狙擊組透過窗戶目視鎖定：從屋外繪製綠色觀測瞄準線
+    if(th.seenBy==='sniper'&&hasSpecVis&&th.state!=='down'){
+     const sx=G.bx+G.bw+26,sy=G.by+18;
+     g.save();g.strokeStyle='rgba(74,222,128,.65)';g.lineWidth=1.4;g.setLineDash([5,4]);
+     g.beginPath();g.moveTo(sx,sy);g.lineTo(tx,ty);g.stroke();g.setLineDash([]);
+     g.fillStyle='#15803d';g.beginPath();g.arc(sx,sy,5,0,TAU);g.fill();
+     g.fillStyle='#86efac';g.font='700 8px '+FONT;g.textAlign='center';g.textBaseline='bottom';
+     g.fillText('🎯狙擊觀測',sx,sy-6);g.restore()}
+    tacRtfDrawThreat(g,th,tx,ty,ur,t)}
+   else{
+    const lf=th.lkpF!==undefined?th.lkpF:th.f,lc=th.lkpC!==undefined?th.lkpC:th.c;
+    if(lf!==vf)continue;
+    const [lx,ly]=G.ctr(lc),pulse=(t*1.4)%1;
+    g.save();
+    g.strokeStyle='rgba(251,191,36,'+(0.85-pulse*.5).toFixed(2)+')';g.lineWidth=1.8;g.setLineDash([4,3]);
+    g.beginPath();g.arc(lx,ly,ur*2.2+pulse*ur*1.4,0,TAU);g.stroke();g.setLineDash([]);
+    g.fillStyle='#fde047';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='middle';
+    g.fillText('？ LKP',lx,ly);
+    g.fillStyle='rgba(254,240,138,.85)';g.font='500 8px '+FONT;g.textBaseline='top';
+    g.fillText('最後目擊（未目視）',lx,ly+ur*2.2);g.restore()}}
 
   // 5) 開槍彈道、槍口火光與彈著火花
   if(R.shots&&R.shots.length){
@@ -1311,5 +1485,78 @@ function tacRtfDrawThreat(g,th,tx,ty,ur,T){
  g.fillStyle='rgba(15,23,42,.85)';g.fillRect(bx-1,by-1,bw+2,bh+2);
  g.fillStyle='#ef4444';g.fillRect(bx,by,bw*Math.max(0,th.hp),bh);
  g.fillStyle='#fecaca';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';
- g.fillText(th.state==='pinned'?'武裝威脅(壓制)':'武裝威脅!',tx,by-2);
+ g.fillText(th.stunT>0?'⚡震懾中!':th.state==='pinned'?'武裝威脅(壓制)':'武裝威脅!',tx,by-2);
  g.restore()}
+
+// 外圍警方部署繪製：隨警力增援逐步於道路停滿巡邏警車、霹靂／維安警用廂型車、外圍戒護警力與冷區消防集結點
+function tacRtfDrawPerimeter(g,G,B,R,T){
+ const bd=G.band,VS=G.vs||8,ur=Math.max(3.1,Math.min(4.8,G.t*.06));
+ const seg={n:[bd.w[0]+bd.w[2],bd.e[0]],s:[bd.w[0]+bd.w[2],bd.e[0]],w:[bd.n[1]+bd.n[3],bd.s[1]],e:[bd.n[1]+bd.n[3],bd.s[1]]};
+ const roadSides=TAC_SIDES.filter(s=>B.sd[s]&&B.sd[s].road);
+ if(!roadSides.length)return;
+ const flash=Math.floor(T*6)%2;
+ const vehs=[];
+ for(let i=0;i<R.pol.length;i++){
+  const p=R.pol[i];
+  vehs.push({tier:p.tier,van:p.tier==='swat'||p.tier==='npasog',cs:p.cs})}
+ // 警方外圍封鎖線
+ g.save();
+ g.strokeStyle='rgba(59,130,246,.55)';g.lineWidth=2;g.setLineDash([7,5]);
+ g.strokeRect(G.bx-14,G.by-14,G.bw+28,G.bh+28);
+ g.setLineDash([]);
+ const sideIdx={};for(const s of roadSides)sideIdx[s]=0;
+ for(let i=0;i<vehs.length;i++){
+  const v=vehs[i],s=roadSides[i%roadSides.length],idx=sideIdx[s]++;
+  const [A,Z]=seg[s],hz=s==='n'||s==='s',span=Math.max(60,Z-A);
+  const len=(v.van?6.4:5.1)*VS,wid=(v.van?2.45:2.1)*VS;
+  const slotsPerSide=Math.max(2,Math.floor(span/(len+10)));
+  const frac=(idx%slotsPerSide+0.5)/slotsPerSide;
+  const row=Math.floor(idx/slotsPerSide);
+  const b=bd[s],offRow=(wid*.6+5)+row*(wid+5);
+  const cx=hz?(A+span*frac):(s==='w'?b[0]+offRow:b[0]+b[2]-offRow);
+  const cy=hz?(s==='n'?b[1]+offRow:b[1]+b[3]-offRow):(A+span*frac);
+  // 1) 警車／警用廂型車 2D 俯視圖
+  g.save();g.translate(cx,cy);if(!hz)g.rotate(Math.PI/2);
+  g.fillStyle='rgba(0,0,0,.38)';g.fillRect(-len/2+1.5,-wid/2+1.5,len,wid);
+  if(v.van){
+   g.fillStyle=v.tier==='npasog'?'#18181b':'#1e3a5f';
+   rr2(g,-len/2,-wid/2,len,wid,3);g.fill();
+   g.strokeStyle=v.tier==='npasog'?'#22c55e':'#60a5fa';g.lineWidth=1;g.stroke();
+   g.fillStyle='rgba(148,163,184,.3)';g.fillRect(len*.26,-wid*.38,len*.16,wid*.76);
+   g.strokeStyle='rgba(255,255,255,.22)';g.strokeRect(-len*.36,-wid*.32,len*.5,wid*.64);
+  }else{
+   g.fillStyle='#1f2937';rr2(g,-len/2,-wid/2,len,wid,3.5);g.fill();
+   g.fillStyle='#f1f5f9';g.fillRect(-len*.26,-wid*.44,len*.52,wid*.88);
+   g.fillStyle='rgba(56,189,248,.35)';g.fillRect(len*.22,-wid*.36,len*.12,wid*.72);
+   g.strokeStyle='#94a3b8';g.lineWidth=.8;rr2(g,-len/2,-wid/2,len,wid,3.5);g.stroke()}
+  const ly1=-wid*.24,ly2=wid*.24;
+  g.fillStyle=flash?'#ef4444':'#3b82f6';g.fillRect(-2.2,ly1-2,4.4,4);
+  g.fillStyle=flash?'#3b82f6':'#ef4444';g.fillRect(-2.2,ly2-2,4.4,4);
+  g.globalAlpha=.35;
+  g.fillStyle=flash?'#ef4444':'#3b82f6';g.beginPath();g.arc(0,ly1,wid*.55,0,TAU);g.fill();
+  g.fillStyle=flash?'#3b82f6':'#ef4444';g.beginPath();g.arc(0,ly2,wid*.55,0,TAU);g.fill();
+  g.globalAlpha=1;g.restore();
+  // 2) 車旁外圍戒護警力（朝建物方向持槍警戒）
+  const gx=cx+(hz?0:(s==='w'?wid*.9:-wid*.9));
+  const gy=cy+(hz?(s==='n'?wid*.9:-wid*.9):0);
+  const aim=Math.atan2(G.by+G.bh/2-gy,G.bx+G.bw/2-gx)+Math.sin(T*1.4+i)*.14;
+  g.save();g.translate(gx,gy);g.rotate(aim);
+  g.fillStyle='rgba(59,130,246,.12)';g.beginPath();g.moveTo(0,0);g.arc(0,0,ur*5.5,-.28,.28);g.closePath();g.fill();
+  g.fillStyle=v.van?'#0f172a':'#1d4ed8';g.beginPath();g.ellipse(0,0,ur*.75,ur*1.05,0,0,TAU);g.fill();
+  g.strokeStyle='#93c5fd';g.lineWidth=.9;g.stroke();
+  g.strokeStyle='#cbd5e1';g.lineWidth=1.5;g.beginPath();g.moveTo(ur*.4,0);g.lineTo(ur*1.7,0);g.stroke();
+  g.fillStyle='#0f172a';g.beginPath();g.arc(ur*.1,0,ur*.5,0,TAU);g.fill();
+  g.restore()}
+ // 3) 冷區消防／救護集結點標記（僅此處有我方人員，消防車輛停於畫面外）
+ if(typeof tacCorners==='function'){
+  const cr=tacCorners(G,B.arr)[0];
+  if(cr){
+   g.fillStyle='rgba(234,179,8,.14)';g.fillRect(cr[0]+3,cr[1]+3,cr[2]-6,cr[3]-6);
+   g.strokeStyle='rgba(250,204,21,.7)';g.lineWidth=1.4;g.setLineDash([4,3]);
+   g.strokeRect(cr[0]+3,cr[1]+3,cr[2]-6,cr[3]-6);g.setLineDash([]);
+   g.fillStyle='#fde047';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='top';
+   g.fillText('🚒 冷區集結點',cr[0]+cr[2]/2,cr[1]+5);
+   g.fillStyle='rgba(254,240,138,.8)';g.font='500 8px '+FONT;
+   g.fillText('消防車停畫面外',cr[0]+cr[2]/2,cr[1]+16)}}
+ g.restore()}
+function rr2(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.quadraticCurveTo(x+w,y,x+w,y+r);g.lineTo(x+w,y+h-r);g.quadraticCurveTo(x+w,y+h,x+w-r,y+h);g.lineTo(x+r,y+h);g.quadraticCurveTo(x,y+h,x,y+h-r);g.lineTo(x,y+r);g.quadraticCurveTo(x,y,x+r,y);g.closePath()}

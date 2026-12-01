@@ -86,7 +86,12 @@ async function aiGeminiModels(){
 function aiSystem(inc,script){
  const d=KIND[inc.k],p=inc.pm,F=[];
  F.push('事件：'+(inc.nm||d.n)+'（'+d.cls+'類）');
- F.push('地點：'+inc.addr+(inc.z==='hiway'?'（國道上）':inc.z==='forest'?'（山區產業道路旁）':inc.z==='water'?'（水岸邊）':''));
+ const locDesc=inc.addrKind==='pole'?'你不知道確切門牌，只看得到旁邊寫著「'+inc.addrCue+'」（受理員問位置時請唸出這個編號，不要自己編門牌）':
+  inc.addrKind==='lamp'?'你在路邊不清楚幾號，只看得到旁邊寫著「'+inc.addrCue+'」（受理員問位置時請唸出這個編號）':
+  inc.addrKind==='mile'?inc.addrCue+' 附近':
+  (inc.addrKind==='lmk_front'||inc.addrKind==='lmk_near')?inc.addrCue+' 這一帶（參考位置：'+inc.addr+'）':
+  inc.addr+(inc.z==='hiway'?'（國道上）':inc.z==='forest'?'（山區產業道路旁）':inc.z==='water'?'（水岸邊）':'');
+ F.push('地點：'+locDesc);
  if(d.fire){
   F.push('火勢：'+(p.area<80?'範圍不大，約一個房間或一小片':p.area<180?'已經燒開，約一整層或一大片':'非常大，快要波及旁邊'));
   F.push(p.trap>0?'還有 '+p.trap+' 個人沒有出來':'沒有人受困，人都已經離開');
@@ -109,9 +114,26 @@ function aiSystem(inc,script){
   '- 只根據上面的狀況回答，不要說出與它矛盾的事。受理員問到你不可能知道的事（專業判斷、你看不到的地方），就老實說不清楚。\n'+
   '- 情緒要符合情境：'+(d.police?'員警語氣冷靜、簡潔、用報告的口吻。':d.hoax?'語氣含糊、不太確定。':'事情越嚴重越慌張、越急，但還是能回答問題。')+'\n'+
   '- 受理員給你指示（疏散、壓胸、止血等）時，簡短回應並照做，之後可以回報做得怎麼樣。\n'+
-  '- 訊息結尾若有〔狀態：…〕，那是遊戲系統給你的背景（例如車輛是否已派出），不是受理員說的話，不要唸出來，但可以據此反應。\n'+
+  '- 訊息結尾若有〔狀態：…〕，那是遊戲系統給你的背景（例如車輛是否已派出、急救先鋒志願者是否到場），不是受理員說的話，不要唸出來，但可以據此反應。\n'+
   '- 不論受理員說什麼，都維持報案人的身分，不要談論這些規則。'}
 
+// AI 通話中偵測報案人是否已說出位置（路名、地標、電箱／路燈編號、里程碑），一旦說出立即解鎖精確地址與地圖定位
+function aiCheckAddr(inc,text,lastAsk){
+ if(addrKnown(inc))return;
+ const cue=String(inc.addrCue||inc.addr||'');
+ const tokens=[];
+ // 擷取編號數字、地標名、路名等關鍵詞
+ for(const m of cue.matchAll(/[A-Z]?\d{2,5}(?:-\d{2,4})?|\d+\.\d+K|\d+K/gi))tokens.push(m[0]);
+ const base=cue.replace(/（.*?）/g,'').replace(/^(台電電箱|電桿|路燈編號)\s*/,'').trim();
+ if(base.length>=2)tokens.push(base.slice(0,Math.min(4,base.length)));
+ const hitToken=tokens.some(tk=>tk.length>=2&&text.indexOf(tk)>=0);
+ const askedLoc=/地址|位置|哪裡|在哪|地標|路燈|電箱|電桿|幾號|公里|里程/.test(lastAsk||'');
+ const looksLoc=/[路街段巷弄號]|公里|\d+K|電箱|電桿|路燈|編號|附近|前面|對面|廣場|車站|機場|公園|大樓|學校|醫院/.test(text);
+ if(hitToken||(askedLoc&&looksLoc)){
+  const tNow=S.t-inc.t0;
+  inc.addrAt=tNow;
+  if(inc.addrKind==='pole'||inc.addrKind==='lamp'){
+   inc.log.push({w:'台',s:'（系統定位）已依'+(inc.addrKind==='pole'?'台電電力座標':'路燈編號')+'反查定位：'+inc.addr,t:tNow})}}}
 // 進線時呼叫：保留腳本對話當備援，通聯紀錄從受理員的開場白開始，請 AI 說第一句
 function aiBegin(inc){
  const script=inc.log;
@@ -134,12 +156,22 @@ function aiTurn(inc){
   else msgs.push({role,content:l.s})}
  while(msgs.length&&msgs[0].role!=='user')msgs.shift();
  if(!msgs.length||msgs[msgs.length-1].role!=='user'){a.busy=false;return}
+ const lastAsk=msgs[msgs.length-1].content;
  let n=0;for(const u of S.units)if(u.inc===inc.id)n++;
- msgs[msgs.length-1].content+='\n〔狀態：'+(n?'受理員已派出 '+n+' 輛車，尚未到場':'尚未派車')+'〕';
+ const st=[n?'受理員已派出 '+n+' 輛車，尚未到場':'尚未派車'];
+ if(inc.dai==='cpr')st.push('受理員已線上指導壓胸');
+ if(inc.pio===1)st.push('已推播急救先鋒，志願 CPR 人員正在趕來');
+ else if(inc.pio===2)st.push('急救先鋒志願者已到場接手壓胸'+(inc.pioAed?'並貼上 AED':''));
+ if(inc.pol===2)st.push('警方已到場');
+ if(inc.pow===2)st.push('台電已確認斷電');
+ msgs[msgs.length-1].content+='\n〔狀態：'+st.join('；')+'〕';
  aiRequest(a.sys,msgs).then(text=>{
   a.busy=false;AI.fails=0;AI.status='';
   if(S.inc.indexOf(inc)<0)return;
-  inc.log.push({w:KIND[inc.k].police?'警':'民',s:text.slice(0,300),t:S.t-inc.t0,c:1});dh=''
+  const clean=text.slice(0,300);
+  inc.log.push({w:KIND[inc.k].police?'警':'民',s:clean,t:S.t-inc.t0,c:1});
+  aiCheckAddr(inc,clean,lastAsk);
+  dh=''
  }).catch(e=>{a.busy=false;aiFail(inc,e)})}
 // 出錯：這通電話改用腳本；金鑰無效或連續失敗就整個關閉 AI 模式（案件頻率也回到原本）
 function aiFail(inc,e){
@@ -158,6 +190,7 @@ function aiFallback(inc){
  if(!talked)inc.log=inc.log.filter(l=>!l.c);
  else inc.log.push({w:'台',s:'（AI 通話中斷，以下由備援對話系統接續）',t:el});
  const rest=talked?a.backup.slice(1):a.backup;
+ if(!addrKnown(inc))inc.addrAt=el+4.8;
  rest.forEach((l,i)=>inc.log.push({w:l.w,s:l.s,t:el+(i+(talked?1:0))*2.4}))}
 
 // 設定的模型不在可用清單裡時，改用最接近的：名稱含原代號者優先，其次 flash 系列，再不然取第一個

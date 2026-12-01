@@ -3,16 +3,52 @@
 function step(dt){
  if(S.over)return;
  reindex();
- S.t+=dt;if(S.t>200*S.day)S.day++;
+ S.t+=dt;
+ if(S.t>200*S.day){
+  S.day++;
+  // 指揮中心升級維護費（每日結算；一般分隊不收維護費）
+  const cc=S.cc;
+  if(cc&&(cc.disp||cc.nurse)){
+   const fee=cc.disp*400+cc.nurse*350;
+   if(S.money>=fee){S.money-=fee;msg='第 '+S.day+' 天指揮中心人事維護費 -$'+fee+'（派遣員×'+cc.disp+'、護理師×'+cc.nurse+'）'}
+   else{cc.dispOn=0;cc.nurseOn=0;msg='第 '+S.day+' 天經費不足支付維護費（$'+fee+'），自動派遣與護理師分流已暫停'}}}
  if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=(Math.max(19,42-S.day*3)+Math.random()*12)*(aiActive()?AI_SLOW:1)}
  S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+Math.random()*80}
  for(const u of S.units)stepUnit(u,dt);
  if(S.units.some(u=>u.gone)){S.units=S.units.filter(u=>!u.gone);if(selU&&!S.units.some(u=>u.id===selU))selU=null;reindex()}
  stepDuties(dt);
  mrStep(dt);
- // 玩家在戰術畫面時，由戰略 AI 代理指揮中心
+ // 玩家在戰術畫面時，由戰略 AI 代理指揮中心；平時若有增聘派遣員／護理師則由指揮中心人力協助
  if(TAC.open)stratAI(dt);
+ else stepCC(dt);
  for(let i=S.inc.length-1;i>=0;i--)stepIncident(i,dt)}
+// 指揮中心增聘人力（派遣員自動派遣、分流護理師線上急救分流）
+function stepCC(dt){
+ const cc=S.cc;if(!cc||(!cc.disp&&!cc.nurse))return;
+ cc.t=(cc.t||0)-dt;if(cc.t>0)return;
+ cc.t=cc.disp>=3?3.5:cc.disp===2?6.5:10;
+ for(const inc of S.inc){
+  if(inc.train||!addrKnown(inc))continue;
+  const d=KIND[inc.k];
+  // 分流護理師：自動判斷 OHCA 啟動 DA-CPR＋推播急救先鋒，以及生產／外傷線上指導
+  if(cc.nurse>0&&cc.nurseOn){
+   const deadCase=inc.pm.cc!==undefined&&MED[inc.pm.cc]&&MED[inc.pm.cc].dead;
+   if(inc.pm.ohca&&!inc.dai){inc.dai='cpr';
+    inc.log.push({w:'台',s:'（分流護理師）確認無呼吸，立刻開始線上指導胸外按壓，雙手交疊壓胸口正中央！',t:S.t-inc.t0})}
+   if(inc.pm.ohca&&!inc.pio)callPioneer(inc);
+   if(inc.k==='birth'&&!inc.dai){inc.dai='birth';
+    inc.log.push({w:'台',s:'（分流護理師）讓產婦側躺深呼吸不要用力，準備乾淨毛巾等候救護車。',t:S.t-inc.t0})}
+   if(d.cls==='救助'&&!deadCase&&!inc.dai&&inc.pm.trap>0){inc.dai='bleed';
+    inc.log.push({w:'台',s:'（分流護理師）請先以乾淨布料直接加壓止血，切勿任意搬動傷患。',t:S.t-inc.t0})}}
+  // 增聘派遣員：自動為已確認位置的進線案件派遣／補派、並回覆一般現場請求
+  if(cc.disp>0&&cc.dispOn){
+   if(inc.req)answer(inc,true,false);
+   if(!onScene(inc).length){
+    if(d.cls==='火警'&&!d.wild&&!d.road&&!(inc.al|0)){sendLv(inc,(inc.calls||1)>=4?2:1);reindex()}
+    auto(inc);reindex();break}
+   else if(inc.rev&&cc.disp>=2){
+    const fw=fill(inc,0);
+    if(inc.need.some((g,idx)=>fw[idx]<g.n)){auto(inc);reindex();break}}}}}
 // 單一車輛：報停計時、整裝、補水、公務、沿路徑移動與抵達後的狀態轉換
 function stepUnit(u,dt){
   // 支援外縣市：派出期間不在轄區，時間到返回分隊待命
@@ -49,7 +85,8 @@ function stepUnit(u,dt){
      S.duties.splice(S.duties.indexOf(d),1);u.duty=null;home(u)}}
    return}
   if(u.path.length){
-   const t=u.path[0],sp=CODE[u.code].s*MULT[kcls(K(t[0],t[1]),modeOf(u.code))]*dt;
+   const t=u.path[0],tk=K(t[0],t[1]),tc=t[2]?4:(kcls(tk,modeOf(u.code))||(HWL[tk]?4:2));
+   const sp=CODE[u.code].s*MULT[tc]*dt;
    const dx=t[0]-u.x,dy=t[1]-u.y,d=Math.hypot(dx,dy);
    if(d<=sp){u.x=t[0];u.y=t[1];u.path.shift()}
    else{u.x+=dx/d*sp;u.y+=dy/d*sp}
@@ -64,7 +101,9 @@ function stepUnit(u,dt){
     else{u.st='idle';crewDown(u);u.tank=CODE[u.code].cap||0;
      // 戰術現場有隊員受傷或殉職：返隊後報停
      if(u.oosAfter){u.st='oos';u.oosT=u.oosAfter;u.oosAfter=0;return}
-     if(Math.random()<.04){u.st='oos';u.oosT=45+Math.random()*45}}}}}
+     if(Math.random()<.04){u.st='oos';u.oosT=45+Math.random()*45}}}}
+  else if(u.st==='back'){u.st='idle';crewDown(u);u.tank=CODE[u.code].cap||0}
+  else if(u.st==='hosp'){u.wait=9;u.st='give'}}
 // 公務勤務：逾時未派遣扣評鑑
 function stepDuties(dt){
  for(let i=S.duties.length-1;i>=0;i--){

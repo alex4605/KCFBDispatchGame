@@ -280,7 +280,7 @@ function etaTo(u,o){const f=getF(o,modeOf(u.code)),d=f.D[K(Math.round(u.x),Math.
 function chase(f,u){let k=K(Math.round(u.x),Math.round(u.y));
  if(!f)return null;
  if(f.D[k]===INF){if(HWL[k]&&f.D[NN+HLI[k]]!==INF)k=NN+HLI[k];else return null}   // 車在高架上
- const p=[];while(f.P[k]>=0){k=f.P[k];const c=cellOf(k);p.push([(c/N)|0,c%N])}return p}
+ const p=[];while(f.P[k]>=0){k=f.P[k];const c=cellOf(k);p.push(k>=NN?[(c/N)|0,c%N,1]:[(c/N)|0,c%N])}return p}
 const pathTo=(u,o)=>chase(getF(o,modeOf(u.code)),u);
 
 // 下一輛的呼號：同車種依序編號（11、12、13…），與其他車種撞號時再往後跳
@@ -324,7 +324,8 @@ const onDuty=u=>u.st==='work'||u.st==='tx'||u.st==='give'||u.st==='clean';
 function reset(){
  build();
  S={day:1,t:0,money:15000,rep:100,score:0,solved:0,units:[],inc:[],duties:[],
-  spawn:10,dspawn:90,nst:14,over:false,hyd:[],tp:SPOT.map(s=>s.tp)};
+  spawn:10,dspawn:90,nst:14,over:false,hyd:[],tp:SPOT.map(s=>s.tp),
+  cc:{disp:0,nurse:0,dispOn:1,nurseOn:1,t:0}};
  for(let x=0;x<N;x++)for(let y=0;y<N;y++){const k=K(x,y);
   if(RD[k]&&RD[k]<4&&(TR[k]===7?Math.random()<.14:!TR[k]&&(inCity(x,y)?(RC.indexOf(x)>=0||RR.indexOf(y)>=0)&&Math.random()<.085:Math.random()<.05)))S.hyd.push([x,y])}
  // 消防訓練中心：火災模擬屋前的道路固定有一支消防栓

@@ -9,6 +9,7 @@ function stratAI(dt){
   if(inc.req)answer(inc,true,false);
   if(inc.pm.ohca&&!inc.dai){inc.dai='cpr';
    inc.log.push({w:'台',s:'（AI 代理）請把他平放在硬地面，兩手壓在胸口正中央，跟著我的節奏用力壓。',t:S.t-inc.t0})}
+  if(inc.pm.ohca&&!inc.pio)callPioneer(inc);
   if(d.fire&&!inc.dai&&!d.wild&&!d.road){inc.dai='esc';
    inc.log.push({w:'台',s:'（AI 代理）請所有人往樓下或上風處疏散，低姿勢用濕毛巾摀住口鼻，不要搭電梯。',t:S.t-inc.t0})}
   if(d.pow&&inc.pow===0){inc.pow=1;inc.powT=30+Math.random()*30;
