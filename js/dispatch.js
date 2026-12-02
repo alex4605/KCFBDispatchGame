@@ -10,10 +10,10 @@ function spawnDuty(){
  S.duties.push({id:uid++,n:t.n,code:t.c,dur:t.d,pay:t.p,x:c[0],y:c[1],ax:a[0],ay:a[1],
   left:75,unit:null,run:0,addr:pick(RDN)+'路'})}
 function match(g,u){
- // 特搜醫療組只支援 USAR 編組，不擔任一般救護
- if(u.code==='99'&&g.k!=='usar')return false;
+ // 特搜醫療組支援 USAR 與大傷（MCI）編組（具大傷包與醫療帳篷），不擔任一般單人救護後送
+ if(u.code==='99'&&g.k!=='usar'&&g.k!=='mci')return false;
  if(!g.items||!g.items.length){
-  const ok=g.c.indexOf(u.code)>=0||(u.usar&&g.c.indexOf('搜')>=0)||(u.code==='95'&&g.c.indexOf('91')>=0)||(u.code==='機'&&g.c.some(c=>c==='11'||c==='16'||c==='57'||c==='01'));
+  const ok=g.c.indexOf(u.code)>=0||(u.usar&&g.c.indexOf('搜')>=0)||(u.code==='95'&&g.c.indexOf('91')>=0)||(u.code==='機'&&g.c.some(c=>c==='11'||c==='16'||c==='57'||c==='51'));
   return ok&&(!g.als||u.tp)}
  const set=eqSet(u);
  for(const i of g.items)if(!set.has(i))return false;
@@ -199,7 +199,7 @@ function send(inc,u,mode){
  const p=pathTo(u,inc);
  if(!p){msg=u.cs+' 無法進場（'+(isBig(u.code)?'大型車受巷弄或山區道路限制':isBoat(u.code)?'無水域或道路可通達':'無可行路線')+'）';return false}
  if(!crewUp(u,mode))return false;
- u.path=p;u.st='go';u.turn=u.code==='搜'?(26+Math.random()*18):(5+Math.random()*4);
+ u.path=p;u.st='go';u.turn=u.code==='搜'?Math.round((26+Math.random()*18)*(u.vstats?u.vstats.k9Turn||1:1)):(5+Math.random()*4);
  u.inc=inc.id;u.duty=null;
  u.lead=LEADC[u.code]&&Math.random()<.22;
  if(u.code==='搜')radio(inc,u.cs,'特搜人員與搜救犬集結中，預計 '+Math.round(u.turn)+' 秒後出發。');
@@ -219,7 +219,7 @@ function nearest(inc,codes,als,opt){
  const apInc=isAirportInc(inc),mci=!!(inc&&((KIND[inc.k]&&KIND[inc.k].mci)||(inc.tac&&inc.tac.pts&&inc.tac.pts.length>=3)));
  let best=null,bd=INF,bAp=2,bBus=2;
  for(const u of S.units){
-  const arffSub=apInc&&u.code==='機'&&codes.some(c=>c==='11'||c==='16'||c==='57'||c==='01');
+  const arffSub=apInc&&u.code==='機'&&codes.some(c=>c==='11'||c==='16'||c==='57'||c==='51');
   if(u.st!=='idle'||(codes.indexOf(u.code)<0&&!arffSub&&!(u.usar&&codes.indexOf('搜')>=0)))continue;
   if(!limOK(u,codes,opt,inc))continue;
   if(als&&isAmb(u)&&tpFree(u.si)<=0)continue;
@@ -318,7 +318,7 @@ function release(inc,ok){
   if(ok&&isAmb(u)&&KIND[inc.k].carry&&!inc.pm.dead){
    const tp=toHosp(u).p;
    if(tp&&tp.length){u.path=tp;u.st='hosp';u.turn=0}
-   else{u.path=[];u.wait=9;u.st='give';u.turn=0}}
+   else{u.path=[];u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give';u.turn=0}}
   else home(u)})}
 function parkArms(inc){
  if(inc.pk)return inc.pk;

@@ -176,28 +176,30 @@ function tacNoz(B,q){
  if(q.ty==='ladder')return q.task==='master'&&q.line?'雲梯瞄子':'無';
  if(q.task==='sky')return'車頂砲塔（朝天瞄）';
  if((q.ty==='pump'||q.vol)&&(q.line||TAC_WET[q.task])){
-  const foam=q.code==='57'||q.code==='01'||q.code==='機'||q.cafs;
+  const cl=q.f>=0&&typeof tacCel==='function'?tacCel(B,q.f,q.c):null;
+  const useFoam=typeof tacFoamUse==='function'?tacFoamUse(B,q,cl):false;
   const sup=q.vol&&q.lu?B.sq.find(x=>x.u===q.lu):null;
-  const nz=(foam&&q.foam)?'🫧 泡沫瞄':(q.task==='trans'||q.task==='cover'||q.task==='guard'||B.out||q.code==='57'?'2.5 吋瞄子':'1.5 吋瞄子');
+  const nz=useFoam?'🫧 泡沫瞄（ROE）':(q.task==='trans'||q.task==='cover'||q.task==='guard'||B.out||q.code==='57'?'2.5 吋瞄子':'1.5 吋瞄子');
   return sup?nz+'（'+sup.cs+'）':nz}
  if(q.ty==='pump'||q.ty==='resc'||q.ty==='crew'||q.ty==='vent')return q.ty==='pump'?'無':'滅火器';
  return'無'}
-// 單位看板：攜帶裝備（依車輛器材與目前任務）
-const TAC_PORT=[['TIC 熱顯像儀','TIC'],['RIT 快速救援包','RIT 包'],['破壞器材組','破門器具'],['三用敲棒','三用敲棒'],['油壓剪','油壓剪'],['照明索','照明索'],['四用氣體偵測器','氣體偵測器'],['正壓排煙機','送風機'],['負壓排煙機與排煙管','排風機'],['SKED 軟式擔架','SKED 擔架'],['生命探測器','生命探測器']];
+// 單位看板：攜帶裝備（同步車輛實際改裝器材與目前任務）
+const TAC_PORT=[['手提＋個人用高解析 TIC','個人高解析 TIC'],['手提高解析 TIC','高解析 TIC'],['TIC 熱顯像儀','TIC'],['RIT 包（高壓快充管＋拖行帶）','快充 RIT 包'],['RIT 包（備用氣瓶與面罩）','RIT 包'],['RIT 快速救援包','RIT 包'],['破壞器材組','破門器具'],['三用敲棒','三用敲棒'],['電壓破壞剪','電壓剪'],['油壓剪','油壓剪'],['電壓撐開器','電壓撐開器'],['油壓撐開器','油壓撐開器'],['電池無刷軍刀鋸','無刷軍刀鋸'],['軍刀鋸','軍刀鋸'],['照明索','照明索'],['四用氣體偵測器','氣體偵測器'],['正壓排煙機','送風機'],['負壓排煙機與排煙管','排風機'],['SKED 軟式擔架','SKED 擔架'],['生命探測器','生命探測器'],['大傷包','大傷包'],['醫療帳篷','醫療帳篷']];
 function tacGear(B,q){
  if(q.ty==='ladder'||q.ty==='robot'||q.ty==='boat')return'';
- const eq=EQ[q.code]||[],g=[];
+ const uObj=typeof S!=='undefined'&&S.units?S.units.find(x=>x.id===q.u):null;
+ const eq=uObj&&typeof carries==='function'?carries(uObj):(EQ[q.code]||[]),g=[];
  for(const [k,n] of TAC_PORT){if(!eq.includes(k))continue;
-  if(n==='RIT 包'&&!(q.task==='rit'||q.task==='ritgo'))continue;
+  if((n==='RIT 包'||n==='快充 RIT 包')&&!(q.task==='rit'||q.task==='ritgo'))continue;
   if((n==='送風機'&&!(B.ppv&&q.task==='ppv'))||(n==='排風機'&&q.task!=='npv'))continue;
-  if(n==='生命探測器'&&!(q.task==='search'||q.task==='search2'))continue;
+  if(n==='生命探測器'&&!(q.task==='search'||q.task==='search2'||q.task==='locate'))continue;
   if(n==='SKED 擔架'&&!(q.task==='search'||q.task==='search2'||(q.carry&&!q.escort)))continue;
-  if(n==='油壓剪'&&q.task!=='force'&&q.task!=='dctrl'&&!(q.task==='pitchlad'&&q.ladCut))continue;
+  if((n==='油壓剪'||n==='電壓剪'||n==='油壓撐開器'||n==='電壓撐開器'||n==='軍刀鋸'||n==='無刷軍刀鋸')&&q.task!=='force'&&q.task!=='dctrl'&&q.task!=='extr'&&!(q.task==='pitchlad'&&q.ladCut))continue;
   g.push(n)}
  if(q.escort&&q.buddyMask&&!g.includes('共生面罩'))g.unshift('共生面罩');
  if(q.task==='gas'&&!g.includes('氣體偵測器'))g.push('氣體偵測器');
- if(tacTIC(q)&&!g.includes('TIC'))g.unshift('TIC');
- if(!tacTIC(q))g.push('無 TIC');
+ if(tacTIC(q)&&!g.some(x=>/TIC/.test(x)))g.unshift('TIC');
+ if(!tacTIC(q)&&q.ty!=='med')g.push('無 TIC');
  if(q.vol)g.push('手電筒');
  return g.join('、')||'—'}
 // 單位看板：現行動作（括號內）
@@ -224,10 +226,10 @@ function tacDoing(B,q){
  const D={attack:q.line&&q.pf>0?'射水中':'等待出水',hold:'守線中',confine:q.line&&q.pf>0?'射水降溫中':'等待出水',guard:'射水中',
   search:'搜索中',search2:'搜索中',carrygas:'關閉瓦斯閥、準備搬離',overhaul:'翻搜中',force:'破壞中',dctrl:q.dcd?'控門中':'關門中',vent:'破窗中',npv:'排煙中',hydro:'排煙中',
   gas:'偵測中',shore:'支撐中',relay:'中繼送水中',rit:'待命中',ritgo:'救援中',vvent:'開孔中',stand:'加壓中',fwdgo:'設置中',fwdref:'換瓶休息中',station:'駐守中',roofres:'救援中',ident:'偵檢中',plug:'止漏中',
-  bsrch:q.bCarry&&q.bCarry.length?'載回 '+q.bCarry.length+' 人返岸':'水面搜救中',throw:'拋繩救援中',trv:'架設橫渡繩中',rtf:q.rtfPh==='treat'?'暖區止血處置中':q.rtfPh==='out'||q.rtfPh==='retreat'?'隨警撤回冷區':'隨警進入暖區'};
+  bsrch:q.bCarry&&q.bCarry.length?'載回 '+q.bCarry.length+' 人返岸':'水面搜救中',throw:'拋繩救援中',trv:'架設橫渡繩中',rtf:q.hotLagT>0?'察覺熱區異狀…':q.rtfPh==='retreat'?'熱區突變・緊急撤退':q.rtfPh==='treat'?'暖區止血處置中':q.rtfPh==='out'?'隨警撤回冷區':'隨警進入暖區'};
  return D[q.task]||'作業中'}
 function tacTagHTML(inc,B,q,i){
- const acc=tacAcc(B),inT=tacIn(q)&&q.inT?S.t-q.inT:0;
+ const acc=tacAcc(B),tele=!!(q.vcfg&&q.vcfg.scbaTele),showAir=acc||tele,inT=tacIn(q)&&q.inT?S.t-q.inT:0;
  const dn=tacDoing(B,q),tName=q.task==='carry'&&q.escort?'引導撤離':(tacTN(B,q.task)||q.task);
  const task=q.down?'倒地待救（MAYDAY）':(q.task==='idle'?'待命':q.task==='station'?tacStnDef(q.stn).n:tName)+(q.prev?'（換瓶後續行）':dn?'（'+dn+'）':'');
  const noz=tacNoz(B,q),gear=tacGear(B,q),sk=tacSk(q);
@@ -235,13 +237,13 @@ function tacTagHTML(inc,B,q,i){
  const loc=offS&&!tacIn(q)&&(q.task==='idle'||q.ty==='pump')?'已抵達（畫面外）':q.ty==='ladder'&&q.lf!==undefined&&q.task!=='idle'?'雲梯→'+tacNm(B,q.lf,q.lc):tacIn(q)?tacNm(B,q.f,q.c):(q.ty==='pump'||q.ty==='ladder'?(q.tmv?'移車往'+TAC_SDN[q.tgt]+'側':TAC_SDN[q.tside]+'側'):'屋外');
  let air='';
  if(q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&tacIn(q)&&!q.mk&&!B.wild&&!B.water&&!B.rtf)air='<span class="sub" title="在安全區，尚未接上肺力閥，不耗氣">面罩未接</span>';
- else if(q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat')air=acc?'<span class="tbar"><i style="width:'+Math.round(q.air*100)+'%;background:'+(q.air<.33?'var(--red)':q.air<.5?'var(--amb)':'var(--grn)')+'"></i></span>':'<span class="sub">氣量 ？</span>';
- if(acc&&q.mk&&tacIn(q)&&q.airK>1.3)air+='<span class="sub" style="color:var(--amb)" title="高溫、破門、爬樓梯、搬運或使用共生面罩共用氣瓶讓耗氣變快">耗氣×'+q.airK.toFixed(1)+'</span>';
+ else if(q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat')air=showAir?'<span class="tbar" title="'+(tele&&!acc?'SCBA 數位氣量遙測即時回傳':'人員管制板監測')+'"><i style="width:'+Math.round(q.air*100)+'%;background:'+(q.air<.33?'var(--red)':q.air<.5?'var(--amb)':'var(--grn)')+'"></i></span>'+(tele?'<span class="sub" style="color:var(--blu);font-family:var(--mono)" title="數位 SCBA 遙測氣量">'+Math.round(q.air*100)+'%</span>':''):'<span class="sub">氣量 ？</span>';
+ if(showAir&&q.mk&&tacIn(q)&&q.airK>1.3)air+='<span class="sub" style="color:var(--amb)" title="高溫、破門、爬樓梯、搬運或使用共生面罩共用氣瓶讓耗氣變快">耗氣×'+q.airK.toFixed(1)+'</span>';
  return'<div class="mtag ty-'+q.ty+(q.vol?(q.sk==='volp'?' volp':' vol'):'')+(q.u===TAC.sq||TAC.ms.indexOf(q.u)>=0?' sel':'')+(q.down?' dn':'')+(q.task==='idle'&&S.t-(q.seen||0)<15?' new':'')+'" data-tsq="'+q.u+'">'+
-  '<div class="mh"><b>'+(i<9?(i+1)+' ':'')+q.cs+'</b><span>'+(q.rtfLock?'<i class="ppe" style="background:#2563eb" title="正由警方護衛執行 RTF 任務，返抵冷區或威脅排除後恢復消防控制">🔒RTF隨警</i>':'')+(q.escort&&q.carry?(q.escWait?'<i class="ppe" style="background:#b91c1c" title="撤離路線皆為高溫區，帶民眾就地避難待援">🔥避熱待援</i>':q.buddyMask?'<i class="ppe" style="background:#0284c7" title="與可行動民眾共用共生面罩通過濃煙，氣瓶消耗加快">🫧共生面罩</i>':'<i class="ppe" style="background:#15803d" title="徒步引導可行動民眾優先沿無煙路線撤離">🚶引導民眾</i>'):'')+(B.sop&&!q.pc&&!q.rtfLock?'<i class="ppe sopb" title="依標準作業（SOP）自動行動；你一下令就歸你指揮">SOP</i>':B.sop&&q.pc&&!q.rtfLock?'<button class="unsop" data-tunsop="'+q.u+'" title="解除手動接管，交回 SOP 自動指揮">交回SOP</button>':'')+(q.foam&&tacCanFoam(q)?'<i class="ppe" style="background:#0e7490" title="目前出泡沫瞄（點指令列「泡沫瞄」可切換清水）">🫧泡沫</i>':'')+(q.cafs?'<i class="ppe" style="background:#2a6a5a" title="CAFS：可打泡沫瞄，對油火有效、對一般火效果較好">CAFS</i>':'')+(q.ppe&&q.ppe!=='F'&&!q.sdb?'<i class="ppe">'+TAC_PPE[q.ppe].n+'</i>':'')+(q.cont?'<i class="ppe cont">污染</i>':'')+(q.ma?'<i class="ppe" style="background:#3d5a80">'+maGrp(q.ma).replace(/市消防局|縣消防局/,'')+'</i>':'')+(q.usar?'<i class="ppe" style="background:#6a4a9a">特搜</i>':q.sk&&q.sk!=='reg'||q.rookie?'<i class="ppe" style="background:'+(q.sk==='volp'?'#5a7a3a':'#7a6a3a')+'">'+sk.n+'</i>':'')+(TAC_TYN[q.ty]||'')+' '+q.n+'人</span></div>'+
+  '<div class="mh"><b>'+(i<9?(i+1)+' ':'')+q.cs+'</b><span>'+(q.rtfLock?'<i class="ppe" style="background:'+(q.rtfPh==='retreat'?'#b91c1c':'#2563eb')+'" title="正由警方護衛執行 RTF 任務，返抵冷區或威脅排除後恢復消防控制">'+(q.rtfPh==='retreat'?'⚡RTF急撤':'🔒RTF隨警')+'</i>':'')+(q.escort&&q.carry?(q.escWait?'<i class="ppe" style="background:#b91c1c" title="撤離路線皆為高溫區，帶民眾就地避難待援">🔥避熱待援</i>':q.buddyMask?'<i class="ppe" style="background:#0284c7" title="與可行動民眾共用共生面罩通過濃煙，氣瓶消耗加快">🫧共生面罩</i>':'<i class="ppe" style="background:#15803d" title="徒步引導可行動民眾優先沿無煙路線撤離">🚶引導民眾</i>'):'')+(B.sop&&!q.pc&&!q.rtfLock?'<i class="ppe sopb" title="依標準作業（SOP）自動行動；你一下令就歸你指揮">SOP</i>':B.sop&&q.pc&&!q.rtfLock?'<button class="unsop" data-tunsop="'+q.u+'" title="解除手動接管，交回 SOP 自動指揮">交回SOP</button>':'')+((typeof tacFoamUse==='function'&&tacFoamUse(B,q,q.f>=0?tacCel(B,q.f,q.c):null))?'<i class="ppe" style="background:#0e7490" title="依 ROE 策略自動出泡沫瞄（可於 ROE 設定頁切換）">🫧泡沫</i>':'')+(q.cafs?'<i class="ppe" style="background:#2a6a5a" title="CAFS：省水 35% 並依 ROE 自動出泡沫瞄">CAFS</i>':'')+(q.vcfg&&q.vcfg.repeater?'<i class="ppe" style="background:#375a7f" title="車載數位無線電＋中繼台：提升全場指令穩定度">📡中繼</i>':'')+(q.ppe&&q.ppe!=='F'&&!q.sdb?'<i class="ppe">'+TAC_PPE[q.ppe].n+'</i>':'')+(q.cont?'<i class="ppe cont">污染</i>':'')+(q.ma?'<i class="ppe" style="background:#3d5a80">'+maGrp(q.ma).replace(/市消防局|縣消防局/,'')+'</i>':'')+(q.usar?'<i class="ppe" style="background:#6a4a9a">特搜</i>':q.sk&&q.sk!=='reg'||q.rookie?'<i class="ppe" style="background:'+(q.sk==='volp'?'#5a7a3a':'#7a6a3a')+'">'+sk.n+'</i>':'')+(TAC_TYN[q.ty]||'')+' '+q.n+'人</span></div>'+
   '<div class="mb"><div><span class="sub">任務</span> '+task+(q.line?' 💧'+(q.burst>0?'燒破':Math.round(q.pf*100)+'%'):'')+'</div>'+
   (q.ty!=='robot'&&q.ty!=='boat'?(tacNoFire(B)&&!q.line&&!B.chem?(gear?'<div class="mg"><span class="sub">裝備</span> '+gear+'</div>':''):'<div class="mg"><span class="sub">水線</span> '+noz+(gear?'　<span class="sub">裝備</span> '+gear:'')+'</div>'):'')+
-  '<div class="mf"><span class="sub">'+loc+'</span>'+(inT&&acc?'<span class="sub">入室 '+tacRF(inT)+'</span>':'')+air+(q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&q.fat>.4?'<span class="sub" style="color:'+(q.fat>.7?'var(--red)':'var(--amb)')+'">疲勞 '+Math.round(q.fat*100)+'%</span>':'')+'</div></div></div>'}
+  '<div class="mf"><span class="sub">'+loc+'</span>'+(inT&&showAir?'<span class="sub">入室 '+tacRF(inT)+'</span>':'')+air+(q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&q.fat>.4?'<span class="sub" style="color:'+(q.fat>.7?'var(--red)':'var(--amb)')+'">疲勞 '+Math.round(q.fat*100)+'%</span>':'')+'</div></div></div>'}
 // 指令能否下給這一組：回傳不可執行的原因（'' 表示可以）；需點目標的指令只看小組本身，目標相關的限制等點了再判斷
 function tacOrdWhy(B,q,k){
  if(q.rtfLock)return'該組正由警方護衛執行 RTF 任務，暫時不受消防單獨控制';

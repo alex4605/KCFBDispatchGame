@@ -92,10 +92,13 @@ function unitHTML(u,inRoster){
   (u.mode?' · '+u.mode+' 編組 '+u.crew+' 人'+(u.tp?'、EMT-P 隨車':'、無 EMT-P'):'')+
   (inc?' · 執行 '+KIND[inc.k].n+' '+esc(inc.addr):'')+(dy?' · '+dy.n:'')+'</div>';
  if(CODE[u.code].cap)h+='<div class="sub">水箱 '+Math.round(u.tank)+' / '+CODE[u.code].cap+' L</div>';
+ if(typeof vehSummaryTags==='function'&&vehSupports(u.code)){
+  const tags=vehSummaryTags(u);
+  if(tags.length)h+='<div class="sub" style="margin-top:4px;color:var(--blu)">改裝配置：'+tags.map(esc).join(' · ')+'</div>'}
  h+='<div class="hd mt">車上裝載</div><div class="chips">'+
   carries(u).map(x=>'<span class="tag" style="background:#2a2a27;color:#c9c6bd">'+x+'</span>').join('')+'</div>';
  h+='<div class="sub">'+(isBig(u.code)?'大型車：不可進入巷弄與山區產業道路':isBoat(u.code)?'救生艇：可於水域航行，也可經道路機動':'一般車：可進入巷弄與山區產業道路')+'</div>';
- h+='<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px">'+(u.st==='idle'?'<button data-oos="'+u.id+'">報停</button>':'')+
+ h+='<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px">'+(typeof vehSupports==='function'&&vehSupports(u.code)?'<button data-garage="u:'+u.id+'">局本部改裝</button>':'')+(u.st==='idle'?'<button data-oos="'+u.id+'">報停</button>':'')+
   (u.st==='oos'?'<button data-ret="'+u.id+'">復歸</button>':'')+
   (inRoster?'<button data-ucenter="'+u.id+'">在地圖定位</button><button data-ruc="1">收起詳情</button>':'<button data-uc="1">關閉</button>')+'</div>';
  return h}
@@ -119,7 +122,7 @@ function rosterHTML(){
  if(rosterSelU){const su=S.units.find(x=>x.id===rosterSelU&&!x.gone);if(su)h+='<div class="rudet">'+unitHTML(su,true)+'</div>'}
  const hq=S.units.filter(u=>own(u)&&u.hq);
  const hqRow=row('局本部',hq,-1);
- if(hqRow)h+='<div class="rg">局本部 <span class="sub">與成功分隊同一廳舍辦公</span></div>'+hqRow;
+ if(hqRow)h+='<div class="rg" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>局本部 <span class="sub">與成功分隊同一廳舍辦公</span></span><button data-garage="tpl:11" style="padding:2px 8px;font-size:11px">消防車改裝中心</button></div>'+hqRow;
  {let sr='';for(const n of['特一','特二']){const i=SNAME.indexOf(n);if(i>=0&&i<S.nst)sr+=row(ST_FULL[n]+'分隊',stUs(i),i)}
   if(sr)h+='<div class="rg">特種搜救大隊 <span class="sub">平時不出動一般救災救護，呼叫特一、特二時派遣</span></div>'+sr}
  const reg=[];for(let i=0;i<S.nst;i++)if(!/^特|^機場/.test(SPOT[i].n))reg.push(i);
@@ -137,7 +140,7 @@ function rosterHTML(){
   if(maH)h+='<div class="rg" style="color:#9ab8e8">跨縣市支援車隊 <span class="sub">任務完成後自動返防</span></div>'+maH}
  return h}
 // 採購：依分隊類型列出可購車種（特搜沒有一般救護車；機場消防隊可增購大傷巴士 95、救護車、機場消防車與救助器材車）
-const SHOP_REG=[['滅火',['11','16','57','61','21','31']],['救助',['71','43','艇','履']],['救護',['91']],['指揮與特種',['41','75','51','01','警']]];
+const SHOP_REG=[['滅火',['11','16','57','61','21','31']],['救助',['71','43','艇','履']],['救護',['91']],['指揮與特種',['41','75','51','機','警']]];
 const SHOP_USAR=[['滅火',['11','16']],['救助',['搜','71','43','履']],['救護',['99']],['指揮與特種',['41','75']]];
 const SHOP_AP=[['救護',['95','91']],['滅火',['機']],['救助',['71']]];
 const shopOK=i=>!!SPOT[i];
@@ -160,8 +163,11 @@ function shopHTML(){
  h+='<div class="sub" style="margin-bottom:6px">'+nm+'現有：'+(us.length?us.map(u=>u.cs).join('、'):'無')+'</div>';
  for(const[gn,cs]of shopList(shopSt)){h+='<div class="shopg">'+gn+'</div><div class="buy">';
   if(gn==='救護')h+='<button data-hire="1"'+(S.money<2500?' disabled':'')+'><b>高級救護技術員</b> <span class="sub">現有 '+S.tp[shopSt]+' 人</span><br><span class="sub">EMT-P 招募 · $2500</span></button>';
-  for(const c of cs){const d=CODE[c];h+='<button data-buy="'+c+'"'+(S.money<d.c?' disabled title="經費不足"':'')+'><span class="mono">'+unitCsNext(shopSt,c)+'</span> <span class="sub">'+(cnt(c)?'現有 '+cnt(c):'新車種')+'</span><br>'+
-   '<span class="sub">'+d.n+(d.cap?' '+d.cap+'L':'')+' · $'+d.c+'</span></button>'}
+  for(const c of cs){const d=CODE[c];
+   const tplExtra=(typeof vehSupports==='function'&&vehSupports(c)&&VEH_STORE.autoApply[c])?vehDiffCost(c,vehFactoryCfg(c,false),vehGetTemplate(c)):0;
+   const totP=d.c+tplExtra;
+   h+='<button data-buy="'+c+'"'+(S.money<totP?' disabled title="經費不足"':'')+'><span class="mono">'+unitCsNext(shopSt,c)+'</span> <span class="sub">'+(cnt(c)?'現有 '+cnt(c):'新車種')+'</span><br>'+
+   '<span class="sub">'+d.n+(d.cap?' '+d.cap+'L':'')+' · $'+totP+(tplExtra?'（含範本）':'')+'</span></button>'}
   h+='</div>'}
  if(S.nst<SPOT.length){const n2=SPOT[S.nst].n,rur=SABS[n2]||SABSN[n2];
   h+='<button data-newst="1" class="newst"'+(S.money<12000?' disabled':'')+'>增設 '+n2+'分隊 · $12000<br><span class="sub">附編幫浦車 3 輛（第一輛為 CAFS）、救護車 1 輛、指揮車 1 輛'+(rur?'、越野警備車 1 輛（鄉間分隊）':'')+'</span></button>'}

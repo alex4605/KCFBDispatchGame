@@ -309,164 +309,347 @@ function tacFloorPat(g,r,n,kd){
 // mv：0~1 行駛中程度（駛入時頭燈亮、煞車燈隨停車變亮）
 const TAC_VSTYLE={
  '11':'pump','16':'pump','57':'pump','21':'aerial','31':'platform','61':'tank','71':'rescue','搜':'rescue',
- '75':'fan','41':'cmd','指':'cmd','51':'hazmat','01':'hazmat','91':'amb','99':'amb','95':'bus','機':'arff','履':'robot','艇':'boat','警':'util','43':'util4'};
-// 依真實車長寬比例換算俯視繪製尺寸，供戰略現場與地圖同步使用
-function tacVehDim(code,scale,minW){
- const vl=(typeof TAC_VLEN!=='undefined'&&TAC_VLEN[code])||8;
+ '75':'fan','41':'cmd','指':'cmd','51':'hazmat','91':'amb','99':'amb','95':'bus','機':'arff','履':'robot','艇':'boat','警':'util','43':'util4'};
+// 依真實車長寬比例換算俯視繪製尺寸，供戰略現場與地圖同步使用（支援 21/31 雲梯高度動態車長）
+function tacVehDim(code,scale,minW,u){
+ const vl=(u&&u.vstats&&u.vstats.ladLen)||(typeof TAC_VLEN!=='undefined'&&TAC_VLEN[code])||8;
  const vw=(typeof TAC_VWID!=='undefined'&&TAC_VWID[code])||2.5;
  return[vl*scale,Math.max(vw*scale*1.12,minW||0)]}
 function tacVeh(g,u,T,L,W,mv){
  const c=u.code,st=TAC_VSTYLE[c]||'pump',hl=L/2,hw=W/2,old=!!u.trainee;
- const white=st==='amb'||st==='bus',red=old?'#9a4a40':'#c8332c',redD=old?'#7a3a32':'#9c2420';
- const body=white?(old?'#d8d6cc':'#f4f4f0'):st==='arff'?(old?'#b8a24a':'#d9c23a'):red;
- const cabL=Math.min(L*.24,W*1.15),cabX=hl-cabL;           // 駕駛艙（車頭）長度
+ const cfg=u.cfg&&u.cfg.body?u.cfg.body:null;
+ const noLv=st==='robot'||st==='boat';
+ const lv=noLv?1:(old?0:Math.max(1,Math.min(3,(u.vstats&&u.vstats.chassisLv)||(cfg&&cfg.chassis)||1)));
+ const strobe=!!((u.vstats&&u.vstats.strobe)||(cfg&&cfg.light==='strobe'));
+ const rep=!!((u.vstats&&u.vstats.repeater)||(cfg&&(cfg.radio==='repeater'||cfg.cmdradio==='repeater'||cfg.cmdradio==='dual_hi')));
+ const hiRep=!!(cfg&&cfg.cmdradio==='dual_hi');
+ const satcom=!!((u.vstats&&u.vstats.satcom)||(cfg&&cfg.satcom==='sat'));
+ const auxGen=!!((u.vstats&&u.vstats.hasAuxGen)||(u.cfg&&u.cfg.items&&u.cfg.items.some(it=>it.slot==='auxgen'&&it.tier!=='none')));
+ const white=st==='amb'||st==='bus';
+ // 底盤世代塗裝差異：Lv.0（訓練中心舊漆）→ Lv.1（傳統標準）→ Lv.2（電控現代雙色飾線）→ Lv.3（現代高頂流線旗艦）
+ const red=lv===0?'#964b41':lv===1?'#c8332c':lv===2?'#d12d26':'#dc2626';
+ const redD=lv===0?'#763830':lv===1?'#9c2420':lv===2?'#991f1b':'#8f1818';
+ const arffCol=lv===0?'#a89748':lv===1?'#d9c23a':lv===2?'#d4d936':'#bef264';
+ const body=white?(lv===0?'#d5d2c7':lv===1?'#f2f2ec':lv===2?'#f7f8fa':'#ffffff'):st==='arff'?arffCol:red;
+ const cabL=Math.min(L*(lv>=3?.265:lv===0?.225:.24),W*(lv>=3?1.24:1.15)),cabX=hl-cabL;   // 駕駛艙長度（Lv.3 高頂流線略長）
+ const cabR=lv===0?W*.05:lv===1?W*.11:lv===2?W*.14:W*.19;
  const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
  // 陰影與輪胎（依車長 2～3 軸）
- g.fillStyle='rgba(0,0,0,.38)';scRR(g,-hl+2,-hw+2.5,L,W,W*.14);g.fill();
+ g.fillStyle='rgba(0,0,0,.38)';scRR(g,-hl+2,-hw+2.5,L,W,cabR);g.fill();
  const ax=L>W*4.2?[hl-cabL*.55,-hl+L*.28,-hl+L*.14]:[hl-cabL*.55,-hl+L*.2];
  g.fillStyle='#0b0d10';for(const x of ax){g.fillRect(x-W*.2,-hw-W*.06,W*.4,W*.14);g.fillRect(x-W*.2,hw-W*.08,W*.4,W*.14)}
- if(st==='robot'){ // 消防機器人：履帶＋水砲
+ if(st==='robot'){ // 消防機器人：履帶＋水砲（不做 Lv.0~Lv.3 底盤差異，僅呈現選配模組細節）
   R(-hl,-hw,L,W*.26,'#1f2328');R(-hl,hw-W*.26,L,W*.26,'#1f2328');
   g.strokeStyle='#4b5058';g.lineWidth=1;for(let x=-hl+2;x<hl;x+=3.5){g.beginPath();g.moveTo(x,-hw);g.lineTo(x,-hw+W*.26);g.moveTo(x,hw);g.lineTo(x,hw-W*.26);g.stroke()}
-  R(-hl*.8,-hw*.5,L*.8,W*.5,red);g.fillStyle='#3a3d44';g.beginPath();g.arc(0,0,W*.22,0,TAU);g.fill();
-  R(0,-W*.05,hl*.95,W*.1,'#c9d0d8');return}
- if(st==='boat'){ // 救生艇＋拖車
+  if(cfg&&cfg.robofront==='plow'){ // 前掛液壓清障推鏟
+   R(hl*.82,-hw*.92,L*.16,W*.92,'#d97706');R(hl*.92,-hw*.95,L*.08,W*.95,'#f59e0b')}
+  R(-hl*.8,-hw*.5,L*.8,W*.5,'#c8332c');
+  if(cfg&&cfg.robovent==='micro_mist'){ // 後置微型水霧排煙風扇
+   g.fillStyle='#0284c7';g.beginPath();g.arc(-hl*.55,0,W*.22,0,TAU);g.fill();
+   g.strokeStyle='#bae6fd';g.lineWidth=1;g.beginPath();g.arc(-hl*.55,0,W*.15,0,TAU);g.stroke()}
+  g.fillStyle='#3a3d44';g.beginPath();g.arc(0,0,W*.22,0,TAU);g.fill();
+  R(0,-W*.05,hl*.95,W*.1,cfg&&cfg.robonoz==='cafs'?'#38bdf8':'#c9d0d8');
+  if(cfg&&cfg.robocomm==='lidar_hop'){ // 光達圓頂＋跳頻天線
+   g.fillStyle='#38bdf8';g.beginPath();g.arc(hl*.32,-hw*.32,W*.09,0,TAU);g.fill();
+   g.strokeStyle='#e2e8f0';g.lineWidth=1;g.beginPath();g.moveTo(-hl*.6,hw*.34);g.lineTo(-hl*.92,hw*.52);g.stroke()}
+  return}
+ if(st==='boat'){ // 救生艇＋拖車（不做 Lv.0~Lv.3 底盤差異）
   R(-hl,-W*.06,L*.2,W*.12,'#3a3d44');
   g.fillStyle='#ea580c';g.beginPath();g.moveTo(-hl*.6,-hw);g.lineTo(hl*.5,-hw);g.quadraticCurveTo(hl,0,hl*.5,hw);g.lineTo(-hl*.6,hw);g.closePath();g.fill();
   g.strokeStyle='#7c2d12';g.lineWidth=W*.12;g.stroke();R(-hl*.3,-hw*.45,L*.35,W*.45,'#1e293b');R(-hl*.62,-W*.12,L*.06,W*.24,'#cbd5e1');return}
- // 車身
- g.fillStyle=body;scRR(g,-hl,-hw,L,W,W*.12);g.fill();
- g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=.8;g.stroke();
- // 駕駛艙：車頂、擋風玻璃、後照鏡、警示燈條
- const cabCol=white?(old?'#cfcdc3':'#e8e8e2'):st==='arff'?'#c8b030':redD;
- g.fillStyle=cabCol;scRR(g,cabX,-hw+1,cabL-1,W-2,W*.1);g.fill();
- g.fillStyle='#1b2733';g.beginPath();g.moveTo(hl-cabL*.28,-hw*.82);g.lineTo(hl-1.2,-hw*.7);g.lineTo(hl-1.2,hw*.7);g.lineTo(hl-cabL*.28,hw*.82);g.closePath();g.fill();
- g.fillStyle='rgba(180,210,235,.25)';g.fillRect(hl-cabL*.26,-hw*.6,cabL*.08,W*.3);   // 玻璃反光
- R(hl-cabL*.4,-hw-W*.1,W*.14,W*.12,'#2a2f36');R(hl-cabL*.4,hw-W*.02,W*.14,W*.12,'#2a2f36');
- const bx=cabX+cabL*.22,bw=Math.max(2,cabL*.13),on=(T*3+u.id*.37)%1<.5;
- g.fillStyle=on?'#ff3b30':(st==='amb'||st==='bus'||st==='pol'?'#3b82f6':'#f8fafc');g.fillRect(bx,-hw*.78,bw,hw*.74);
- g.fillStyle=on?(st==='amb'||st==='bus'||st==='pol'?'#3b82f6':'#f8fafc'):'#ff3b30';g.fillRect(bx,hw*.04,bw,hw*.74);
- const gl=g.createRadialGradient(bx,0,0,bx,0,W*1.05);gl.addColorStop(0,on?'rgba(255,59,48,.26)':'rgba(255,255,255,.14)');gl.addColorStop(1,'rgba(0,0,0,0)');
- g.fillStyle=gl;g.beginPath();g.arc(bx,0,W*1.05,0,TAU);g.fill();
+ // 車身主體
+ g.fillStyle=body;scRR(g,-hl,-hw,L,W,cabR);g.fill();
+ g.strokeStyle=lv>=3?'rgba(15,23,42,.55)':'rgba(0,0,0,.42)';g.lineWidth=lv>=3?.95:.8;g.stroke();
+ // 駕駛艙（Lv.0 方正舊車頭 → Lv.1 標準 → Lv.2 雙色流線強化 → Lv.3 高頂流線＋立體導流脊＋大面積全景前擋）
+ const cabCol=white?(lv===0?'#c7c3b7':lv===1?'#e7e7e0':lv===2?'#eef2f6':'#f8fafc'):st==='arff'?(lv===0?'#96863d':lv>=3?'#a3e635':'#c8b030'):redD;
+ g.fillStyle=cabCol;scRR(g,cabX,-hw+1,cabL-1,W-2,cabR*.85);g.fill();
+ if(lv===0){
+  g.fillStyle='#24303c';g.fillRect(hl-cabL*.24,-hw*.74,cabL*.18,W*.74);
+  R(cabX+cabL*.12,-hw*.68,cabL*.46,W*.68,'rgba(0,0,0,.11)');
+  R(hl-cabL*.4,-hw-W*.08,W*.12,W*.1,'#3a3e44');R(hl-cabL*.4,hw-W*.02,W*.12,W*.1,'#3a3e44');
+ }else if(lv===1){
+  g.fillStyle='#1b2733';g.beginPath();g.moveTo(hl-cabL*.28,-hw*.82);g.lineTo(hl-1.2,-hw*.7);g.lineTo(hl-1.2,hw*.7);g.lineTo(hl-cabL*.28,hw*.82);g.closePath();g.fill();
+  g.fillStyle='rgba(180,210,235,.25)';g.fillRect(hl-cabL*.26,-hw*.6,cabL*.08,W*.3);
+  R(hl-cabL*.4,-hw-W*.1,W*.14,W*.12,'#2a2f36');R(hl-cabL*.4,hw-W*.02,W*.14,W*.12,'#2a2f36');
+ }else if(lv===2){
+  g.fillStyle='#162230';g.beginPath();g.moveTo(hl-cabL*.34,-hw*.85);g.lineTo(hl-1,-hw*.7);g.lineTo(hl-1,hw*.7);g.lineTo(hl-cabL*.34,hw*.85);g.closePath();g.fill();
+  g.fillStyle='rgba(186,230,253,.3)';g.fillRect(hl-cabL*.3,-hw*.64,cabL*.09,W*.36);
+  R(cabX+cabL*.06,-hw*.62,cabL*.44,W*.08,white?'rgba(30,64,175,.28)':'rgba(255,255,255,.2)');
+  R(cabX+cabL*.06,hw*.54,cabL*.44,W*.08,white?'rgba(30,64,175,.28)':'rgba(255,255,255,.2)');
+  R(hl-cabL*.42,-hw-W*.12,W*.16,W*.13,'#1f2937');R(hl-cabL*.42,hw-W*.01,W*.16,W*.13,'#1f2937');
+ }else{
+  g.fillStyle=white?'#e2e8f0':st==='arff'?'#84cc16':'#b91c1c';
+  scRR(g,cabX+cabL*.06,-hw*.76,cabL*.54,W*.76,cabR*.65);g.fill();
+  g.strokeStyle=white?'rgba(100,116,139,.45)':'rgba(254,202,202,.42)';g.lineWidth=.8;g.stroke();
+  R(cabX+cabL*.12,-hw*.46,cabL*.38,W*.06,'rgba(255,255,255,.35)');
+  R(cabX+cabL*.12,hw*.4,cabL*.38,W*.06,'rgba(255,255,255,.35)');
+  g.fillStyle='#0f1a28';
+  g.beginPath();g.moveTo(hl-cabL*.38,-hw*.88);g.quadraticCurveTo(hl-.6,-hw*.74,hl-.8,-hw*.58);
+  g.lineTo(hl-.8,hw*.58);g.quadraticCurveTo(hl-.6,hw*.74,hl-cabL*.38,hw*.88);g.closePath();g.fill();
+  g.fillStyle='rgba(191,219,254,.36)';g.fillRect(hl-cabL*.33,-hw*.68,cabL*.09,W*.42);
+  g.fillStyle='rgba(255,255,255,.2)';g.fillRect(hl-cabL*.2,-hw*.6,cabL*.04,W*.26);
+  R(hl-cabL*.44,-hw-W*.14,W*.18,W*.14,'#111827');R(hl-cabL*.44,hw,W*.18,W*.14,'#111827');
+  R(hl-cabL*.4,-hw-W*.13,W*.1,W*.04,'#94a3b8');R(hl-cabL*.4,hw+W*.09,W*.1,W*.04,'#94a3b8')}
  // 車身（後段設備區）
- const x0=-hl+1.5,bl=cabX-x0-1.5;   // 設備區起點與長度
- const reflect=y=>{R(x0,y,bl,Math.max(1,W*.06),old?'rgba(240,230,200,.5)':'#f3d34a')};   // 反光腰線
- const rollups=(n)=>{g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=.8;for(let i=1;i<n;i++){const x=x0+bl*i/n;g.beginPath();g.moveTo(x,-hw);g.lineTo(x,-hw+W*.1);g.moveTo(x,hw);g.lineTo(x,hw-W*.1);g.stroke()}};
- // 後半截銀色金屬車頂（花紋鋼板）；可登頂作業的車種才有，ARFF、都市搜救、指揮、排煙車維持紅色
+ const x0=-hl+1.5,bl=cabX-x0-1.5;
+ const reflect=y=>{
+  if(lv===0){R(x0,y,bl,Math.max(1,W*.05),'rgba(235,226,196,.48)')}
+  else if(lv===1){R(x0,y,bl,Math.max(1,W*.06),'#f3d34a')}
+  else if(lv===2){
+   R(x0,y,bl,Math.max(1.1,W*.065),'#facc15');
+   R(x0,y+(y<0?W*.06:-W*.04),bl,Math.max(.8,W*.03),'rgba(248,250,252,.78)')}
+  else{
+   R(x0,y,bl,Math.max(1.2,W*.075),'#bef264');
+   R(x0,y+(y<0?W*.07:-W*.04),bl,Math.max(.8,W*.035),'#f8fafc')}};
+ const rollups=(n)=>{g.strokeStyle=lv>=2?'rgba(15,23,42,.38)':'rgba(0,0,0,.28)';g.lineWidth=.8;for(let i=1;i<n;i++){const x=x0+bl*i/n;g.beginPath();g.moveTo(x,-hw);g.lineTo(x,-hw+W*.1);g.moveTo(x,hw);g.lineTo(x,hw-W*.1);g.stroke()}};
  const ry0=-hw+W*.1,rh=W*.8;
  const silver=()=>{
-  const gr=g.createLinearGradient(0,ry0,0,ry0+rh);gr.addColorStop(0,old?'#a3a39c':'#c3c8ce');gr.addColorStop(.5,old?'#bdbdb6':'#e1e4e8');gr.addColorStop(1,old?'#9a9a93':'#b4bac1');
-  g.fillStyle=gr;g.fillRect(x0,ry0,bl,rh);g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.7;g.strokeRect(x0,ry0,bl,rh);
+  const gr=g.createLinearGradient(0,ry0,0,ry0+rh);
+  gr.addColorStop(0,lv===0?'#9a9a92':lv>=3?'#d2d8e0':'#c3c8ce');
+  gr.addColorStop(.5,lv===0?'#b5b5ad':lv>=3?'#eef2f6':'#e1e4e8');
+  gr.addColorStop(1,lv===0?'#909088':lv>=3?'#bec6d0':'#b4bac1');
+  g.fillStyle=gr;g.fillRect(x0,ry0,bl,rh);g.strokeStyle=lv>=3?'rgba(30,41,59,.45)':'rgba(0,0,0,.35)';g.lineWidth=.7;g.strokeRect(x0,ry0,bl,rh);
   g.strokeStyle='rgba(90,96,104,.28)';g.lineWidth=.6;g.beginPath();const d=Math.max(2.5,W*.13);
   for(let x=x0+d*.5,i=0;x<x0+bl;x+=d,i++)for(let y=ry0+d*.5+(i%2)*d*.5;y<ry0+rh;y+=d){g.moveTo(x-d*.18,y-d*.12);g.lineTo(x+d*.18,y+d*.12)}g.stroke()};
- // 河川硬管（黑色螺紋吸水管）
  const suction=(xa,xb,y)=>{const h=W*.115;g.fillStyle='#16181b';scRR(g,xa,y-h/2,xb-xa,h,h/2);g.fill();
   g.strokeStyle='rgba(255,255,255,.16)';g.lineWidth=.6;g.beginPath();for(let x=xa+2;x<xb-1;x+=Math.max(1.6,W*.08)){g.moveTo(x,y-h/2+.5);g.lineTo(x,y+h/2-.5)}g.stroke();
-  R(xa-W*.04,y-h*.55,W*.07,h*1.1,'#8a9099');R(xb-W*.03,y-h*.55,W*.07,h*1.1,'#8a9099')};   // 兩端接頭
- // 車頂水砲
+  R(xa-W*.04,y-h*.55,W*.07,h*1.1,'#8a9099');R(xb-W*.03,y-h*.55,W*.07,h*1.1,'#8a9099')};
  const monitor=(x,y)=>{g.fillStyle='#2b2e34';g.beginPath();g.arc(x,y,W*.13,0,TAU);g.fill();g.strokeStyle='#9aa3ad';g.lineWidth=.7;g.stroke();
   R(x,y-W*.035,W*.36,W*.07,'#d4d8dc');R(x+W*.32,y-W*.055,W*.07,W*.11,'#a7aeb7')};
- // 車頂雙節梯（兩節錯開疊放）
  const ladder=(xa,xb,y,h)=>{for(const [a,b,o] of [[xa,xb-(xb-xa)*.18,0],[xa+(xb-xa)*.18,xb,h*.18]]){
-  g.strokeStyle=old?'#8c8c86':'#5d646d';g.lineWidth=Math.max(.8,W*.04);g.beginPath();g.moveTo(a,y-h/2+o);g.lineTo(b,y-h/2+o);g.moveTo(a,y+h/2+o-h*.18);g.lineTo(b,y+h/2+o-h*.18);
+  g.strokeStyle=lv===0?'#8c8c86':'#5d646d';g.lineWidth=Math.max(.8,W*.04);g.beginPath();g.moveTo(a,y-h/2+o);g.lineTo(b,y-h/2+o);g.moveTo(a,y+h/2+o-h*.18);g.lineTo(b,y+h/2+o-h*.18);
   for(let x=a+1.5;x<b;x+=Math.max(2.2,W*.16)){g.moveTo(x,y-h/2+o);g.lineTo(x,y+h/2+o-h*.18)}g.stroke()}};
- // 車頂裝備箱
- const box=(x,y,w,h)=>{g.fillStyle=old?'#7a7a74':'#6b7280';g.fillRect(x,y,w,h);g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=.7;g.strokeRect(x,y,w,h);
-  g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x+w*.1,y+h*.15,w*.8,Math.max(.6,h*.12))};
+ const box=(x,y,w,h)=>{g.fillStyle=lv===0?'#7a7a74':lv>=3?'#475569':'#6b7280';g.fillRect(x,y,w,h);g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=.7;g.strokeRect(x,y,w,h);
+  g.fillStyle='rgba(255,255,255,.2)';g.fillRect(x+w*.1,y+h*.15,w*.8,Math.max(.6,h*.12))};
+ const drawWinch=(isElec)=>{
+  R(hl-.5,-W*.2,W*.16,W*.4,isElec?'#1e293b':'#1f2328');
+  g.strokeStyle=isElec?'#38bdf8':'#9aa3ad';g.lineWidth=.85;g.beginPath();
+  for(let k=1;k<4;k++){g.moveTo(hl+W*.04*k,-W*.18);g.lineTo(hl+W*.04*k,W*.18)}g.stroke();
+  R(hl+W*.15,-W*.03,W*.08,W*.06,isElec?'#facc15':'#c9a227')};
  if(st==='pump'){
   rollups(4);reflect(-hw+W*.03);reflect(hw-W*.09);silver();
-  // 台灣幫浦車車尾沒有水帶床：水帶收在側邊器材箱，車頂為雙節梯、裝備箱、河川硬管與砲塔
-  ladder(x0+bl*.05,x0+bl*.99,hw*.53,W*.28);                                             // 雙節梯
-  suction(x0+bl*.12,x0+bl*.8,-hw*.66);suction(x0+bl*.12,x0+bl*.8,-hw*.34);              // 河川硬管 ×2
-  box(x0+bl*.06,-hw*.15,bl*.3,W*.18);                                                   // 裝備箱
+  ladder(x0+bl*.05,x0+bl*.99,hw*.53,W*.28);
+  suction(x0+bl*.12,x0+bl*.8,-hw*.66);suction(x0+bl*.12,x0+bl*.8,-hw*.34);
+  box(x0+bl*.06,-hw*.15,bl*.3,W*.18);
   monitor(x0+bl*.62,-hw*.04);
-  if(c==='57'){g.fillStyle='#facc15';g.font='700 '+Math.max(5,W*.18).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('泡沫',x0+bl*.21,-hw*.06)}}
+  const fMode=(cfg&&(cfg.foam||cfg.foam57))||(u.cafs?'cafs':c==='57'?'cafs':'none');
+  if(fMode==='cafs'||fMode==='cafs_hi'||fMode==='foam'){
+   g.fillStyle=fMode==='cafs_hi'?'#34d399':fMode==='cafs'?'#38bdf8':'#facc15';
+   g.font='700 '+Math.max(4.8,W*.17).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';
+   g.fillText(fMode==='cafs_hi'?'CAFS+':fMode==='cafs'?'CAFS':'泡沫',x0+bl*.21,-hw*.06)}}
  else if(st==='aerial'||st==='platform'){
   reflect(-hw+W*.03);reflect(hw-W*.09);silver();
-  const tx=x0+bl*.18;g.fillStyle='#4b5058';g.beginPath();g.arc(tx,0,W*.33,0,TAU);g.fill();    // 轉台
-  const lw=W*.42;R(tx,-lw/2,hl-tx-cabL*.25,lw,'rgba(0,0,0,.3)');                            // 梯架（伸至車頭上方）
-  g.strokeStyle='#e6e2d6';g.lineWidth=1.2;g.beginPath();g.moveTo(tx,-lw/2);g.lineTo(hl-cabL*.25,-lw/2);g.moveTo(tx,lw/2);g.lineTo(hl-cabL*.25,lw/2);
-  for(let x=tx+3;x<hl-cabL*.25;x+=Math.max(3,W*.18)){g.moveTo(x,-lw/2);g.lineTo(x,lw/2)}g.stroke();
-  if(st==='platform'){g.fillStyle='#f3f4f6';g.fillRect(hl-cabL*.3,-lw*.75,W*.4,lw*1.5);g.strokeStyle='#64748b';g.strokeRect(hl-cabL*.3,-lw*.75,W*.4,lw*1.5)}
-  for(const sx of [x0+bl*.05,x0+bl*.75])for(const sy of [-1,1])R(sx,sy>0?hw-1:-hw-W*.12+1,W*.2,W*.12,'#f3d34a')}   // 外伸支撐腳
+  const tx=x0+bl*.18;g.fillStyle=lv>=3?'#334155':'#4b5058';g.beginPath();g.arc(tx,0,W*.33,0,TAU);g.fill();
+  const lw=W*.42;R(tx,-lw/2,hl-tx-cabL*.25,lw,'rgba(0,0,0,.3)');
+  const rungSp=Math.max(2.6,W*(cfg&&(cfg.lad21==='50'||cfg.lad31==='70')?.14:.18));
+  g.strokeStyle=lv===0?'#b5b0a2':lv>=3?'#f8fafc':'#e6e2d6';g.lineWidth=1.2;g.beginPath();
+  g.moveTo(tx,-lw/2);g.lineTo(hl-cabL*.25,-lw/2);g.moveTo(tx,lw/2);g.lineTo(hl-cabL*.25,lw/2);
+  for(let x=tx+3;x<hl-cabL*.25;x+=rungSp){g.moveTo(x,-lw/2);g.lineTo(x,lw/2)}g.stroke();
+  if(st==='platform'){g.fillStyle=lv>=3?'#e2e8f0':'#f3f4f6';g.fillRect(hl-cabL*.3,-lw*.75,W*.4,lw*1.5);g.strokeStyle='#475569';g.strokeRect(hl-cabL*.3,-lw*.75,W*.4,lw*1.5)}
+  if(cfg&&cfg.ladnozzle==='curtain'){
+   g.fillStyle='#38bdf8';g.beginPath();g.arc(hl-cabL*.25,-lw*.45,W*.07,0,TAU);g.arc(hl-cabL*.25,lw*.45,W*.07,0,TAU);g.fill()}
+  const stabCol=lv>=3?'#bef264':'#f3d34a';
+  for(const sx of [x0+bl*.05,x0+bl*.75])for(const sy of [-1,1])R(sx,sy>0?hw-1:-hw-W*.12+1,W*.2,W*.12,stabCol);
+  const ladH=(u.vstats&&u.vstats.ladH)||(cfg&&(+(cfg.lad21||cfg.lad31)))||0;
+  if(ladH&&W>=18){g.fillStyle='#f8fafc';g.font='700 '+Math.max(4.6,W*.16).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(ladH+'m',tx,0)}}
  else if(st==='tank'){
-  // 水庫車：與幫浦車同為長方形銀色車頂，無雙節梯；河川硬管＋車頂水砲＋水槽人孔
   rollups(3);reflect(-hw+W*.03);reflect(hw-W*.09);silver();
   suction(x0+bl*.08,x0+bl*.7,-hw*.66);suction(x0+bl*.08,x0+bl*.7,-hw*.34);
-  for(const mx of [x0+bl*.2,x0+bl*.48]){g.fillStyle='#4b5058';g.beginPath();g.arc(mx,hw*.42,W*.13,0,TAU);g.fill();g.strokeStyle='#9aa3ad';g.lineWidth=.7;g.stroke()}
-  box(x0+bl*.62,hw*.18,bl*.2,W*.26);monitor(x0+bl*.82,-hw*.1)}
+  for(const mx of [x0+bl*.2,x0+bl*.48]){g.fillStyle=lv>=3?'#334155':'#4b5058';g.beginPath();g.arc(mx,hw*.42,W*.13,0,TAU);g.fill();g.strokeStyle='#9aa3ad';g.lineWidth=.7;g.stroke()}
+  box(x0+bl*.62,hw*.18,bl*.2,W*.26);
+  if(cfg&&cfg.subpump61==='elec'){R(x0+bl*.65,hw*.24,bl*.12,W*.14,'#0ea5e9')}
+  monitor(x0+bl*.82,-hw*.1)}
  else if(st==='rescue'){
   rollups(5);reflect(-hw+W*.03);reflect(hw-W*.09);
-  if(c==='搜')R(x0,-hw*.15,bl,W*.15,'#f97316');                                         // 都市搜救車：維持紅色車頂
-  else{
+  const elecW=!!(cfg&&cfg.winch==='elec');
+  if(c==='搜'){
    silver();
-   // 車尾小型黑色吊臂（與車尾平行橫放）：基座在一角，臂桿沿車尾橫跨
+   R(x0,-hw*.14,bl,W*.14,lv===0?'#b45309':lv>=3?'#fb923c':'#f97316');
+   box(x0+bl*.08,-hw*.68,bl*.36,W*.34);box(x0+bl*.52,-hw*.68,bl*.34,W*.34);
+   // USAR 無人機停機坪標記
+   if(u.cfg&&u.cfg.items&&u.cfg.items.some(it=>it.slot==='drone'&&it.tier!=='none')){
+    g.strokeStyle='#38bdf8';g.lineWidth=.8;g.strokeRect(x0+bl*.1,hw*.22,bl*.24,W*.38);
+    g.fillStyle='#38bdf8';g.font='700 '+Math.max(4.5,W*.16).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('H',x0+bl*.22,hw*.41)}
+   drawWinch(elecW);
+  }else{
+   silver();
    g.fillStyle='#111317';g.beginPath();g.arc(x0+W*.16,-hw*.62,W*.13,0,TAU);g.fill();
-   R(x0+W*.1,-hw*.68,W*.12,hw*1.36,'#16181b');R(x0+W*.12,hw*.62,W*.08,W*.08,'#f3d34a');    // 吊鉤
-   // 車頭前保險桿絞盤
-   R(hl-.5,-W*.2,W*.16,W*.4,'#1f2328');g.strokeStyle='#9aa3ad';g.lineWidth=.8;g.beginPath();
-   for(let k=1;k<4;k++){g.moveTo(hl+W*.04*k,-W*.18);g.lineTo(hl+W*.04*k,W*.18)}g.stroke();
-   R(hl+W*.15,-W*.03,W*.08,W*.06,'#c9a227')}                                               // 絞盤鉤
-  if(c!=='搜')for(let i=0;i<3;i++)box(x0+W*.35+i*(bl-W*.4)*.31,-hw*.62,(bl-W*.4)*.27,W*.34);   // 車頂器材箱（都市搜救車無）
-  g.fillStyle='#e5e7eb';g.beginPath();g.arc(x0+bl*.55,hw*.45,W*.12,0,TAU);g.fill();g.strokeStyle='#64748b';g.lineWidth=1;g.stroke()}  // 照明燈塔
+   R(x0+W*.1,-hw*.68,W*.12,hw*1.36,'#16181b');R(x0+W*.12,hw*.62,W*.08,W*.08,'#f3d34a');
+   drawWinch(elecW);
+   for(let i=0;i<3;i++)box(x0+W*.35+i*(bl-W*.4)*.31,-hw*.62,(bl-W*.4)*.27,W*.34)}
+  // 71 / 搜 空壓機艙（電動／數位空壓機加上散熱鰭片與數位指示燈）
+  const cp=cfg&&cfg.comp?cfg.comp:'mech';
+  if(cp!=='mech'){
+   const cx2=x0+W*.38,cw2=(bl-W*.4)*.38;
+   R(cx2,hw*.14,cw2,W*.28,cp==='digital'?'#1e293b':'#334155');
+   g.strokeStyle='rgba(148,163,184,.5)';g.lineWidth=.6;g.strokeRect(cx2,hw*.14,cw2,W*.28);
+   if(cp==='digital'){R(cx2+cw2*.18,hw*.22,cw2*.26,W*.1,'#38bdf8')}}
+  g.fillStyle='#e5e7eb';g.beginPath();g.arc(x0+bl*.74,hw*.45,W*.12,0,TAU);g.fill();g.strokeStyle='#64748b';g.lineWidth=1;g.stroke()}
  else if(st==='fan'){
-  rollups(3);reflect(-hw+W*.04);reflect(hw-W*.1);
-  const fx=x0+bl*.35,fr=W*.36;g.fillStyle='#2a2d33';g.beginPath();g.arc(fx,0,fr,0,TAU);g.fill();
-  g.strokeStyle='#9aa3ad';g.lineWidth=1;g.stroke();g.strokeStyle='#c9d0d8';g.lineWidth=1.4;g.beginPath();
-  for(let k=0;k<5;k++){const a=k*TAU/5+T*7;g.moveTo(fx,0);g.lineTo(fx+Math.cos(a)*fr*.88,Math.sin(a)*fr*.88)}g.stroke()}
+  rollups(3);reflect(-hw+W*.04);reflect(hw-W*.1);silver();
+  const fMode=(cfg&&cfg.fan75)||'std';
+  if(fMode==='mistcannon'){
+   // 水霧排煙砲：大型旋轉砲座＋錐形水霧砲筒＋藍色噴霧環
+   const fx=x0+bl*.42,fr=W*.34;
+   g.fillStyle='#1e293b';g.beginPath();g.arc(fx,0,fr,0,TAU);g.fill();
+   g.strokeStyle='#94a3b8';g.lineWidth=1;g.stroke();
+   g.fillStyle='#334155';g.beginPath();g.moveTo(fx-fr*.4,-W*.24);g.lineTo(fx+bl*.42,-W*.16);g.lineTo(fx+bl*.42,W*.16);g.lineTo(fx-fr*.4,W*.24);g.closePath();g.fill();
+   g.strokeStyle='#38bdf8';g.lineWidth=1.1;g.beginPath();g.moveTo(fx+bl*.42,-W*.17);g.lineTo(fx+bl*.42,W*.17);g.stroke();
+   g.fillStyle='#38bdf8';g.beginPath();g.arc(fx,0,W*.1,0,TAU);g.fill();
+  }else if(fMode==='hiflow'){
+   // 高風量排煙機：前後雙大型渦輪風鼓
+   for(const ox of [x0+bl*.26,x0+bl*.64]){
+    const fr=W*.3;g.fillStyle='#1f2937';g.beginPath();g.arc(ox,0,fr,0,TAU);g.fill();
+    g.strokeStyle='#cbd5e1';g.lineWidth=.9;g.stroke();
+    g.strokeStyle='#e2e8f0';g.lineWidth=1.2;g.beginPath();
+    for(let k=0;k<6;k++){const a=k*TAU/6+T*9;g.moveTo(ox,0);g.lineTo(ox+Math.cos(a)*fr*.84,Math.sin(a)*fr*.84)}g.stroke()}
+  }else{
+   // 標準車載排煙機：單圓風扇
+   const fx=x0+bl*.35,fr=W*.36;g.fillStyle='#2a2d33';g.beginPath();g.arc(fx,0,fr,0,TAU);g.fill();
+   g.strokeStyle='#9aa3ad';g.lineWidth=1;g.stroke();g.strokeStyle='#c9d0d8';g.lineWidth=1.4;g.beginPath();
+   for(let k=0;k<5;k++){const a=k*TAU/5+T*7;g.moveTo(fx,0);g.lineTo(fx+Math.cos(a)*fr*.88,Math.sin(a)*fr*.88)}g.stroke()}}
  else if(st==='cmd'){
-  reflect(hw-W*.1);R(x0+bl*.1,-hw*.6,bl*.75,W*.6,'rgba(0,0,0,.2)');
-  g.strokeStyle='#d4d8dc';g.lineWidth=1;g.beginPath();g.moveTo(x0+bl*.2,-hw*.4);g.lineTo(x0+bl*.2,-hw*.4-W*.3);g.moveTo(x0+bl*.3,hw*.4);g.lineTo(x0+bl*.3,hw*.4+W*.25);g.stroke();   // 天線
-  g.fillStyle='#f3d34a';g.font='700 '+Math.max(6,W*.32).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('指揮',x0+bl*.5,0)}
+  reflect(-hw+W*.03);reflect(hw-W*.1);
+  R(x0+bl*.08,-hw*.62,bl*.78,W*.62,lv>=3?'rgba(15,23,42,.36)':'rgba(0,0,0,.2)');
+  if(c==='指'){rollups(3);silver();R(x0+bl*.08,-hw*.58,bl*.78,W*.58,lv>=3?'rgba(30,41,59,.45)':'rgba(15,23,42,.28)')}
+  g.strokeStyle='#d4d8dc';g.lineWidth=1;g.beginPath();g.moveTo(x0+bl*.2,-hw*.4);g.lineTo(x0+bl*.2,-hw*.4-W*.3);g.moveTo(x0+bl*.3,hw*.4);g.lineTo(x0+bl*.3,hw*.4+W*.25);g.stroke();
+  if(satcom){
+   const sx=x0+bl*.24;g.fillStyle='#f8fafc';g.beginPath();g.arc(sx,0,W*.22,0,TAU);g.fill();
+   g.strokeStyle='#0ea5e9';g.lineWidth=.8;g.stroke();g.fillStyle='#cbd5e1';g.beginPath();g.arc(sx,0,W*.07,0,TAU);g.fill()}
+  g.fillStyle=lv>=3?'#bef264':'#f3d34a';g.font='700 '+Math.max(5.5,W*(c==='指'?.24:.3)).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';
+  g.fillText(c==='指'?'MCV':'指揮',x0+bl*(satcom?.64:.5),0)}
  else if(st==='hazmat'){
-  rollups(4);silver();R(x0,-hw*.1,bl,W*.1,'#facc15');
-  const dx=x0+bl*.4,d=W*.28;g.fillStyle='#facc15';g.beginPath();g.moveTo(dx,-d);g.lineTo(dx+d,0);g.lineTo(dx,d);g.lineTo(dx-d,0);g.closePath();g.fill();
-  g.strokeStyle='#111';g.lineWidth=.8;g.stroke();g.fillStyle='#111';g.font='700 '+Math.max(5,W*.22).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('!',dx,0)}
+  rollups(4);reflect(-hw+W*.03);reflect(hw-W*.09);silver();
+  R(x0,-hw*.1,bl,W*.1,lv===0?'#b59c3c':lv>=3?'#bef264':'#facc15');
+  const dx=x0+bl*.38,d=W*.28;g.fillStyle=lv===0?'#c4aa45':'#facc15';g.beginPath();g.moveTo(dx,-d);g.lineTo(dx+d,0);g.lineTo(dx,d);g.lineTo(dx-d,0);g.closePath();g.fill();
+  g.strokeStyle='#111';g.lineWidth=.8;g.stroke();g.fillStyle='#111';g.font='700 '+Math.max(5,W*.22).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('!',dx,0);
+  if(cfg&&cfg.decon_sys==='heated_tent'){
+   R(x0+bl*.66,-hw*.52,bl*.24,W*.52,'#1e293b');g.strokeStyle='#38bdf8';g.lineWidth=.7;g.strokeRect(x0+bl*.66,-hw*.52,bl*.24,W*.52);
+   R(x0+bl*.72,-hw*.12,bl*.12,W*.12,'#f97316')}}
  else if(st==='amb'||st==='bus'){
-  R(x0,-hw+W*.06,bl+cabL*.6,W*.09,c==='99'?'#2f8f6a':'#d8362f');R(x0,hw-W*.15,bl+cabL*.6,W*.09,c==='99'?'#2f8f6a':'#d8362f');
+  const ambStripe=c==='99'?(lv===0?'#4b7a67':lv>=3?'#10b981':'#2f8f6a'):(lv===0?'#a64b42':lv>=3?'#dc2626':'#d8362f');
+  R(x0,-hw+W*.06,bl+cabL*.6,W*.09,ambStripe);R(x0,hw-W*.15,bl+cabL*.6,W*.09,ambStripe);
+  if(lv>=2){R(x0,-hw+W*.16,bl+cabL*.3,W*.035,lv>=3?'#bef264':'#facc15');R(x0,hw-W*.195,bl+cabL*.3,W*.035,lv>=3?'#bef264':'#facc15')}
   if(st==='bus'){g.fillStyle='rgba(30,41,59,.55)';for(let x=x0+3;x<cabX-4;x+=W*.45){g.fillRect(x,-hw+W*.18,W*.3,W*.08);g.fillRect(x,hw-W*.26,W*.3,W*.08)}}
-  R(x0+bl*.1,-hw*.45,bl*.25,W*.45,'#d4d8dc');                                           // 車頂空調
-  const sx=x0+bl*.62,s=W*.2;g.fillStyle='#2563eb';                                       // 生命之星
+  if(c==='99'){
+   // 99 特搜醫療車頂醫療帳篷模組（天幕 / 帳篷 / 速充式負壓帳）
+   const mt=(cfg&&cfg.medtent)||'tent';
+   if(mt==='neg_tent'){
+    g.fillStyle='#0f766e';scRR(g,x0+bl*.08,-hw*.46,bl*.36,W*.46,W*.1);g.fill();
+    g.strokeStyle='#38bdf8';g.lineWidth=.8;g.stroke();R(x0+bl*.14,-hw*.14,bl*.12,W*.14,'#38bdf8');
+   }else if(mt==='tent'){
+    R(x0+bl*.1,-hw*.44,bl*.3,W*.44,'#15803d');g.strokeStyle='rgba(255,255,255,.45)';g.lineWidth=.65;g.strokeRect(x0+bl*.1,-hw*.44,bl*.3,W*.44);
+   }else{
+    R(x0+bl*.12,-hw*.38,bl*.22,W*.38,'#cbd5e1');g.strokeStyle='#64748b';g.lineWidth=.6;g.strokeRect(x0+bl*.12,-hw*.38,bl*.22,W*.38)}
+  }else if(lv===0){R(x0+bl*.12,-hw*.48,bl*.28,W*.48,'#b8b8b0');g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.7;g.strokeRect(x0+bl*.12,-hw*.48,bl*.28,W*.48)}
+  else if(lv>=3){g.fillStyle='#cbd5e1';scRR(g,x0+bl*.08,-hw*.42,bl*.3,W*.42,W*.12);g.fill();g.strokeStyle='#64748b';g.lineWidth=.65;g.stroke()}
+  else R(x0+bl*.1,-hw*.45,bl*.25,W*.45,'#d4d8dc');
+  const sx=x0+bl*.64,s=W*.2;g.fillStyle=c==='99'?'#0f766e':lv===0?'#4b6b99':'#2563eb';
   for(let k=0;k<3;k++){g.save();g.translate(sx,0);g.rotate(k*Math.PI/3);g.fillRect(-s,-s*.28,s*2,s*.56);g.restore()}
   g.fillStyle='#fff';g.fillRect(sx-s*.07,-s*.6,s*.14,s*1.2);
-  R(-hl,-hw*.6,1.4,W*.6,'rgba(0,0,0,.35)')}                                             // 後門縫
+  R(-hl,-hw*.6,1.4,W*.6,'rgba(0,0,0,.35)');
+  if(cfg&&cfg.stretcher==='elec_lift'){
+   R(-hl-W*.1,-hw*.54,W*.12,W*.54,'#94a3b8');g.strokeStyle='#334155';g.lineWidth=.6;g.strokeRect(-hl-W*.1,-hw*.54,W*.12,W*.54)}}
  else if(st==='arff'){
-  R(x0,-W*.05,bl,W*.1,red);g.fillStyle='#3a3d44';g.beginPath();g.arc(x0+bl*.75,0,W*.18,0,TAU);g.fill();
-  R(x0+bl*.75,-W*.05,W*.7,W*.1,'#e5e7eb')}
+  reflect(-hw+W*.04);reflect(hw-W*.1);
+  R(x0,-W*.06,bl,W*.12,red);
+  if(cfg&&cfg.arff_turret==='hret'){
+   // HRET 伸縮臂穿刺噴嘴（Snozzle）
+   g.fillStyle='#1e293b';g.beginPath();g.arc(x0+bl*.22,0,W*.22,0,TAU);g.fill();
+   R(x0+bl*.22,-W*.08,bl*.68,W*.16,'#334155');
+   R(x0+bl*.32,-W*.04,bl*.58,W*.08,'#e2e8f0');
+   g.fillStyle='#38bdf8';g.beginPath();g.moveTo(hl-cabL*.15,-W*.07);g.lineTo(hl+W*.18,0);g.lineTo(hl-cabL*.15,W*.07);g.closePath();g.fill();
+  }else{
+   g.fillStyle='#3a3d44';g.beginPath();g.arc(x0+bl*.75,0,W*.18,0,TAU);g.fill();
+   R(x0+bl*.75,-W*.05,W*.7,W*.1,'#e5e7eb')}}
  else if(st==='util'){
-  // 消防警備車：紅色休旅／廂型車身、白色反光腰帶、車頂行李架與後擋玻璃（與警方藍白巡邏車明確區隔）
-  R(x0,-hw+W*.05,bl+cabL*.3,W*.07,'rgba(248,250,252,.82)');R(x0,hw-W*.12,bl+cabL*.3,W*.07,'rgba(248,250,252,.82)');
-  R(x0+bl*.08,-hw*.68,bl*.74,W*.68,'rgba(0,0,0,.16)');
-  g.strokeStyle='rgba(203,213,225,.55)';g.lineWidth=.8;
+  reflect(-hw+W*.03);reflect(hw-W*.09);
+  R(x0+bl*.08,-hw*.68,bl*.74,W*.68,lv>=3?'rgba(15,23,42,.28)':'rgba(0,0,0,.16)');
+  g.strokeStyle=lv>=3?'rgba(226,232,240,.75)':'rgba(203,213,225,.55)';g.lineWidth=.8;
   g.strokeRect(x0+bl*.16,-hw*.54,bl*.54,W*.54);
   R(x0,-hw*.66,bl*.09,W*.66,'#1b2733');
   g.fillStyle='#f8fafc';g.font='700 '+Math.max(5.5,W*.26).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('警備',x0+bl*.43,0)}
  else if(st==='util4'){
-  // 越野警備車（43）：紅色四驅雙廂皮卡＋黑色後貨斗、防滾架、裝備箱、前絞盤
   reflect(-hw+W*.04);reflect(hw-W*.1);
   const bedL=bl*.64;
   R(x0,-hw*.76,bedL,W*.76,'#22262c');g.strokeStyle='rgba(255,255,255,.15)';g.lineWidth=.7;g.strokeRect(x0,-hw*.76,bedL,W*.76);
-  R(x0+bedL-W*.12,-hw*.76,W*.1,W*.76,'#525864');                                            // 防滾架
-  box(x0+bedL*.12,-hw*.62,bedL*.36,W*.56);                                                   // 後斗裝備箱
-  R(x0+bedL*.55,-hw*.55,bedL*.28,W*.22,'#e9a13b');R(x0+bedL*.55,hw*.18,bedL*.28,W*.22,'#5dcaa5'); // 搜救／水袋裝備
-  R(hl-.5,-W*.18,W*.14,W*.36,'#1f2328');R(hl+W*.1,-W*.03,W*.07,W*.06,'#c9a227')}             // 前保險桿絞盤
- // 車側警示燈（車頂燈條之外，車身兩側前、中、後各一，交替閃爍）
- tacSideLights(g,[hl-cabL*.18,x0+bl*.5,-hl+W*.14],hw,W,T*4+u.id*.37,white?'#3b82f6':'#f8fafc');
+  R(x0+bedL-W*.12,-hw*.76,W*.1,W*.76,'#525864');
+  box(x0+bedL*.12,-hw*.62,bedL*.36,W*.56);
+  R(x0+bedL*.55,-hw*.55,bedL*.28,W*.22,'#e9a13b');R(x0+bedL*.55,hw*.18,bedL*.28,W*.22,'#5dcaa5');
+  drawWinch(!!(cfg&&cfg.winch==='elec'))}
+ // Lv.2 / Lv.3 車體世代細節：前設備區發電機組散熱格柵＋Lv.3 智慧配電盤與車尾高能見度反光斜紋
+ if(lv>=2&&bl>W*.65){
+  const gx=cabX-Math.min(bl*.16,W*.36),gw=Math.min(bl*.13,W*.28);
+  R(gx,-hw*.46,gw,W*.46,lv>=3?'#1e293b':'#374151');
+  g.strokeStyle='rgba(203,213,225,.42)';g.lineWidth=.6;
+  for(let y=-hw*.36;y<=hw*.36;y+=Math.max(1.5,W*.12)){g.beginPath();g.moveTo(gx+1,y);g.lineTo(gx+gw-1,y);g.stroke()}
+  if(lv>=3){R(gx+gw*.22,-hw*.22,gw*.36,W*.1,'#34d399');R(gx+gw*.22,hw*.12,gw*.36,W*.1,'#38bdf8')}}
+ if(lv>=3){
+  const chW=Math.max(1.8,L*.028);
+  for(let sy=-hw*.78,k=0;sy<hw*.7;sy+=W*.22,k++){
+   R(-hl+.6,sy,chW,Math.min(W*.2,hw*.78-sy),k%2?'#bef264':'#dc2626')}}
+ // 外掛小型發電機（獨立於底盤等級）
+ if(auxGen&&bl>W*.5){
+  R(x0+bl*.03,hw*.52,Math.max(3,bl*.12),W*.22,'#d97706');
+  g.strokeStyle='#111827';g.lineWidth=.6;g.strokeRect(x0+bl*.03,hw*.52,Math.max(3,bl*.12),W*.22)}
+ // 數位無線電中繼台天線（獨立於底盤等級；雙頻高功率顯示雙天線）
+ if(rep){
+  const rx=cabX+cabL*.1,ry=-hw*.46;
+  g.fillStyle='#e2e8f0';g.beginPath();g.arc(rx,ry,Math.max(1.4,W*.09),0,TAU);g.fill();
+  g.strokeStyle='#0ea5e9';g.lineWidth=.8;g.stroke();
+  g.strokeStyle='#f8fafc';g.lineWidth=.9;g.beginPath();g.moveTo(rx,ry);g.lineTo(rx-W*.18,ry-W*.26);g.stroke();
+  if(hiRep){
+   const ry2=hw*.46;g.fillStyle='#e2e8f0';g.beginPath();g.arc(rx,ry2,Math.max(1.4,W*.09),0,TAU);g.fill();
+   g.strokeStyle='#38bdf8';g.lineWidth=.8;g.stroke();
+   g.strokeStyle='#f8fafc';g.lineWidth=.9;g.beginPath();g.moveTo(rx,ry2);g.lineTo(rx-W*.18,ry2+W*.26);g.stroke()}}
+ // 警示燈條（完全獨立於底盤等級：僅在改裝「高亮度爆閃燈」時改為現代薄型全幅 LED 爆閃燈條）
+ const bx=cabX+cabL*(lv>=3?.28:.22);
+ const secCol=st==='amb'||st==='bus'||st==='pol'?'#3b82f6':'#f8fafc';
+ if(!strobe){
+  // 傳統警燈（雙區鹵素旋轉／閃爍燈條）
+  const bw=Math.max(2.4,cabL*.15),on=(T*3+u.id*.37)%1<.5;
+  g.fillStyle='#1f2937';g.fillRect(bx-.5,-hw*.78,bw+1,hw*1.56);
+  g.fillStyle=on?'#ff3b30':secCol;g.fillRect(bx,-hw*.76,bw,hw*.7);
+  g.fillStyle=on?secCol:'#ff3b30';g.fillRect(bx,hw*.06,bw,hw*.7);
+  const gl=g.createRadialGradient(bx+bw/2,0,0,bx+bw/2,0,W*.95);
+  gl.addColorStop(0,on?'rgba(255,59,48,.24)':'rgba(255,255,255,.12)');gl.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gl;g.beginPath();g.arc(bx+bw/2,0,W*.95,0,TAU);g.fill();
+ }else{
+  // 高亮度爆閃燈（現代薄型全幅透明 LED 燈條＋雙連閃脈衝＋高亮度光芯與大範圍反光暈）
+  const bw=Math.max(2,cabL*.12),p=(T*5.5+u.id*.37)%1;
+  const fA=p<.16||(p>.22&&p<.38),fB=p>=.5&&(p<.66||(p>.72&&p<.88));
+  g.fillStyle='rgba(226,232,240,.88)';scRR(g,bx-.4,-hw*.86,bw+.8,hw*1.72,bw*.4);g.fill();
+  g.fillStyle='#1e293b';g.fillRect(bx,-hw*.14,bw,hw*.28);
+  g.fillStyle=fA?'#ff2424':'#7f1d1d';g.fillRect(bx,-hw*.82,bw,hw*.62);
+  g.fillStyle=fB?(white?'#38bdf8':'#ffffff'):(white?'#1e3a8a':'#94a3b8');g.fillRect(bx,hw*.2,bw,hw*.62);
+  if(fA){g.fillStyle='#fff';g.fillRect(bx+bw*.2,-hw*.68,bw*.6,hw*.34)}
+  if(fB){g.fillStyle='#fff';g.fillRect(bx+bw*.2,hw*.34,bw*.6,hw*.34)}
+  if(fA||fB){
+   const gl=g.createRadialGradient(bx+bw/2,0,0,bx+bw/2,0,W*1.38);
+   gl.addColorStop(0,fA?'rgba(255,48,48,.42)':(white?'rgba(56,189,248,.4)':'rgba(255,255,255,.34)'));
+   gl.addColorStop(1,'rgba(0,0,0,0)');
+   g.fillStyle=gl;g.beginPath();g.arc(bx+bw/2,0,W*1.38,0,TAU);g.fill()}}
+ // 車側警示燈（高亮度爆閃燈改裝亦同步升級側燈亮度與脈衝）
+ tacSideLights(g,[hl-cabL*.18,x0+bl*.5,-hl+W*.14],hw,W,T*(strobe?6.5:4)+u.id*.37,white?'#3b82f6':'#f8fafc',strobe);
  // 頭燈（駛入中）與煞車燈（減速時）
  if(mv>0){
   const hg=g.createRadialGradient(hl,0,0,hl,0,W*1.6);hg.addColorStop(0,'rgba(255,250,220,'+(.35*mv).toFixed(2)+')');hg.addColorStop(1,'rgba(255,250,220,0)');
   g.fillStyle=hg;g.beginPath();g.moveTo(hl,-hw*.7);g.lineTo(hl+W*1.6,-hw*1.4);g.lineTo(hl+W*1.6,hw*1.4);g.lineTo(hl,hw*.7);g.closePath();g.fill()}
- R(hl-1.2,-hw*.85,1.2,W*.18,'#fff7d6');R(hl-1.2,hw*.67,1.2,W*.18,'#fff7d6');
+ const hdCol=lv>=3?'#e0f2fe':'#fff7d6';
+ R(hl-1.2,-hw*.85,1.2,W*.18,hdCol);R(hl-1.2,hw*.67,1.2,W*.18,hdCol);
  const br=mv>0?'#ff2d20':'#7f1d1d';R(-hl,-hw*.85,1.4,W*.18,br);R(-hl,hw*.67,1.4,W*.18,br);
  if(mv>0){g.fillStyle='rgba(255,45,32,'+(.3*mv).toFixed(2)+')';g.beginPath();g.arc(-hl,-hw*.75,W*.35,0,TAU);g.arc(-hl,hw*.75,W*.35,0,TAU);g.fill()}}
-// 車側警示燈：xs 為沿車身的位置；兩色（紅＋白／藍）依燈位交替閃爍，並在路面投出光暈
-function tacSideLights(g,xs,hw,W,ph,col2){
- const lw=Math.max(2,W*.18),lh=Math.max(1.2,W*.07);
+// 車側警示燈：xs 為沿車身的位置；兩色（紅＋白／藍）依燈位交替閃爍，並在路面投出光暈；hi=true 為高亮度 LED 爆閃模式
+function tacSideLights(g,xs,hw,W,ph,col2,hi){
+ const lw=Math.max(2,W*(hi?.2:.18)),lh=Math.max(1.2,W*.07);
  for(let i=0;i<xs.length;i++)for(const sy of [-1,1]){
-  const on=((ph+i*.5+(sy>0?.25:0))%1)<.5,col=on?'#ff3b30':col2,x=xs[i],y=sy*(hw-lh/2);
-  if(on){const gr=g.createRadialGradient(x,sy*hw,0,x,sy*hw,W*.6);gr.addColorStop(0,'rgba(255,59,48,.3)');gr.addColorStop(1,'rgba(255,59,48,0)');
-   g.fillStyle=gr;g.beginPath();g.arc(x,sy*hw,W*.6,0,TAU);g.fill()}
+  const p=(ph+i*.5+(sy>0?.25:0))%1;
+  const on=hi?(p<.18||(p>.26&&p<.44)):(p<.5),col=on?'#ff3b30':col2,x=xs[i],y=sy*(hw-lh/2);
+  if(on){const rad=W*(hi?.82:.6);const gr=g.createRadialGradient(x,sy*hw,0,x,sy*hw,rad);
+   gr.addColorStop(0,hi?'rgba(255,59,48,.42)':'rgba(255,59,48,.3)');gr.addColorStop(1,'rgba(255,59,48,0)');
+   g.fillStyle=gr;g.beginPath();g.arc(x,sy*hw,rad,0,TAU);g.fill()}
   g.fillStyle=on?col:'rgba(90,20,20,.9)';g.fillRect(x-lw/2,y-lh/2,lw,lh);
+  if(on&&hi){g.fillStyle='#fff';g.fillRect(x-lw*.25,y-lh*.35,lw*.5,lh*.7)}
   if(!on){g.fillStyle=col2;g.globalAlpha=.55;g.fillRect(x-lw/2,y-lh/2,lw/2,lh);g.globalAlpha=1}}}
 // 俯視人員：頭盔、空氣瓶、肩膀
 function tacMan(g,x,y,r,col,a,opt){
@@ -1198,7 +1381,7 @@ function drawTac(){
   if(shown){LBL.push([lx,ly-11,lw,11]);
   g.fillStyle=q.down?'#ff5a4a':q.escort&&q.escWait?'#fca5a5':q.escort&&q.buddyMask?'#7dd3fc':q.escort?'#86efac':q.rtfLock?'#93c5fd':q.task==='decon'?'#7dd3fc':sel?'#e9a13b':'rgba(236,234,227,.9)';
   g.fillText(lt,lx,ly);
-  if(q.ty!=='robot'&&q.ty!=='boat'&&tacAcc(B)){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(lx,ly+1,26,3);
+  if(q.ty!=='robot'&&q.ty!=='boat'&&(tacAcc(B)||(q.vcfg&&q.vcfg.scbaTele))){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(lx,ly+1,26,3);
    g.fillStyle=tacIn(q)&&!q.mk&&!B.wild?'#7a7870':q.air<.25?'#e2564f':q.air<.5?'#e9a13b':'#5dcaa5';g.fillRect(lx,ly+1,26*q.air,3)}}
   TAC.hits.unshift({t:'sq',id:q.u,x:p[0]-fr*3.5,y:p[1]-fr*4,w:fr*7,h:fr*7})}
  // 對話泡泡：入室小組喊話（約 3 秒）

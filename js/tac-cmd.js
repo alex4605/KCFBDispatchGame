@@ -82,9 +82,10 @@ function tacHints(inc,B){
    add(3,'水線走'+(st.findIndex(n=>B.atkS.has(n.c))+1)+'號梯（攻擊梯，防火門被水帶卡住會進煙），'+(st.indexOf(ev)+1)+'號梯維持關門作為避難梯。')}}
  H.sort((a,b)=>a[0]-b[0]);return H.slice(0,5).map(h=>h[1])}
 // ===== 戰術畫面請求增援 =====
-const TAC_REQ=[['pump','幫浦車',['11','16','機']],['ladder','雲梯車',['21','31']],['resc','救助車',['71','搜']],['vent','排煙車',['75']],['hazmat','化災車',['51','01']],['foam','泡沫車',['機','57']],
+const TAC_REQ=[['pump','幫浦車',['11','16','機']],['ladder','雲梯車',['21','31']],['resc','救助車',['71','搜']],['vent','排煙車',['75']],['hazmat','化災車',['51','機']],['foam','泡沫車',['機','57']],
  ['boat','救生艇',['艇']],['amb','救護車',['91','95']],['cmd','指揮車',['41']],['tank','水庫車',['61']]];
 function tacReinf(inc,B,k){
+ if(inc.train){msg='訓練關卡僅使用消防學校訓中編組，不派遣外勤分隊';return}
  const r=TAC_REQ.find(x=>x[0]===k);if(!r)return;
  const wantA=k==='amb'&&B.pts.some(p=>p.sev==='red');
  const u=nearest(inc,r[2],wantA)||nearest(inc,r[2],false);

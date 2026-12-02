@@ -70,7 +70,11 @@ $('calls').addEventListener('pointerenter',()=>{callsHover=true});
 $('calls').addEventListener('pointerleave',()=>{callsHover=false});
 // ↑／↓ 在進線案件間切換；空白鍵暫停／繼續（輸入框內不作用）
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&typeof garageOn!=='undefined'&&garageOn){garageClose();return}
  if(e.key==='Escape'&&typeof roeOn!=='undefined'&&roeOn){roeClose();return}
+ if(typeof garageOn!=='undefined'&&garageOn){
+  if((e.key==='r'||e.key==='R')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();garageRotateSel()}
+  return}
  if(TAC.open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
  if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();paused=!paused;$('btnPause').textContent=paused?'繼續':'暫停';return}
  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
@@ -78,7 +82,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();const i=ids.indexOf(sel);
  selInc(ids[i<0?0:(i+(e.key==='ArrowDown'?1:ids.length-1))%ids.length])});
 // 指揮中心面板的按鈕：點擊時依 data-* 屬性分派。新增按鈕屬性時要加進 MAIN_CLICK（tests/regress.js lint 會檢查）
-const MAIN_CLICK=['mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs','sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext','dai','defl','stand','tac','buy','hire','newst','cc','cctog','shopclose','rosterclose','gosch','train','trainstop','trainskip','dtab','rf','ru','ruc','ucenter'];
+const MAIN_CLICK=['mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs','sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext','dai','defl','stand','tac','buy','hire','newst','cc','cctog','shopclose','rosterclose','gosch','train','trainstop','trainskip','dtab','rf','ru','ruc','ucenter','garage'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
  const b=e.target.closest(MAIN_CLICK_SEL);
@@ -106,13 +110,23 @@ document.body.addEventListener('click',e=>{
    if(D.cctog==='disp')cc.dispOn=cc.dispOn?0:1;
    if(D.cctog==='nurse')cc.nurseOn=cc.nurseOn?0:1}
   dirty();return}
+ if(D.garage){
+  if(typeof garageOpen==='function'){
+   const [k,v]=String(D.garage).split(':');
+   if(k==='u')garageOpen({unitId:+v});
+   else if(k==='tpl')garageOpen({mode:'tpl',cls:v||'11'});
+   else garageOpen()}
+  return}
  if(D.hire){if(S.money>=2500){S.money-=2500;S.tp[shopSt]++}dirty();return}
- if(D.buy){const c=D.buy;if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=CODE[c].c){S.money-=CODE[c].c;addU(shopSt,c)}dirty();return}
+ if(D.buy){const c=D.buy;
+  const tplExtra=(typeof vehSupports==='function'&&vehSupports(c)&&VEH_STORE.autoApply[c])?vehDiffCost(c,vehFactoryCfg(c,false),vehGetTemplate(c)):0;
+  const totP=CODE[c].c+tplExtra;
+  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;addU(shopSt,c,true)}dirty();return}
  if(D.newst){if(S.money>=12000&&S.nst<SPOT.length){S.money-=12000;
   const i=S.nst++;addU(i,'11');addU(i,'11');addU(i,'11');addU(i,'91');addU(i,'41');
   // 鄉間分隊另配越野警備車；新設分隊的第一輛幫浦車為新式 CAFS
   if(SABS[SPOT[i].n]||SABSN[SPOT[i].n])addU(i,'43');
-  const nu=S.units.find(u=>u.si===i&&u.code==='11');if(nu)nu.cafs=1;
+  const nu=S.units.find(u=>u.si===i&&u.code==='11');if(nu){nu.cafs=1;if(typeof vehInitUnit==='function')vehInitUnit(nu,false,true)}
   const nb=mcvBrigades();
   msg='已增設 '+SPOT[i].n+'分隊'+(nb&&nb.length?'，並新成立 '+nb.join('、')+'！':'，各救災救護大隊轄區已自動平均重編。')}dirty();return}
  if(D.u){selU=+D.u;const u=S.units.find(x=>x.id===selU);if(u&&u.st!=='idle')center(u);dirty();return}
@@ -207,6 +221,7 @@ document.body.addEventListener('input',e=>{
 document.body.addEventListener('change',e=>{if(e.target.id==='selSt'){shopSt=+e.target.value;sh=''}});
 $('btnPause').onclick=e=>{paused=!paused;e.target.textContent=paused?'繼續':'暫停'};
 $('btnShop').onclick=()=>{shopOn=!shopOn;sh=''};
+$('btnGarage').onclick=()=>{if(typeof garageOpen==='function')garageOpen()};
 $('btnRoster').onclick=()=>{rosterOn=!rosterOn;rsh=''};
 $('btnRoe').onclick=()=>{if(typeof roeOpen==='function')roeOpen('global')};
 $('btnFs').onclick=()=>{

@@ -6,10 +6,10 @@ const TAC_STN=[
  {k:'stage',n:'待命集結區',need:'指揮站已開設，由一名幕僚開設（佔用一個幕僚名額）',codes:[],staff:1,fx:'新到小組直接在集結區整裝報到，約 2～3 秒即可派用；沒有集結區時，小組要先自行整裝（要背空氣呼吸器的案件約 10～12 秒，沒有煙火的救助案件約 3～6 秒）；幫浦組不足時自動請求增援'},
  {k:'air',n:'氣瓶充填區',need:'救助器材車（氣瓶灌充機）',codes:['71'],drv:1,fx:'任一輛救助器材車到場即由司機自動開設（不佔用救助組）；換瓶 3 秒、不限數量。未開設前每組只有車上 2 支備用瓶，用完就無法再換瓶'},
  {k:'rehab',n:'後勤照護區',need:'救護車或大傷巴士一輛',codes:['91','95'],fx:'隊員休息、補水與生命徵象監測，疲勞恢復快 5 倍'},
- {k:'triage',n:'救護檢傷站',need:'救護車或大傷巴士一輛',codes:['91','95'],fx:'依傷勢優先後送；裝載較快；紅色傷患惡化減緩'},
- {k:'treat',n:'救護醫療站',need:'有 EMT-P 的救護車或大傷巴士',codes:['91','95'],tp:1,fx:'等待後送的傷患惡化減為三成'},
+ {k:'triage',n:'救護檢傷站',need:'救護車、大傷巴士或特搜醫療車',codes:['91','95','99'],fx:'依傷勢優先後送；裝載較快；紅色傷患惡化減緩（特搜醫療車可搭設醫療帳篷）'},
+ {k:'treat',n:'救護醫療站',need:'有 EMT-P 的救護車、大傷巴士或特搜醫療車',codes:['91','95','99'],tp:1,fx:'等待後送的傷患惡化減為三成（搭配升級救護器材或醫療帳篷效果更佳）'},
  {k:'fwd',n:'前進指揮所',need:'指揮站已開設，五層以上建物，且一組屋外待命的幫浦或救助組',codes:['11','16','57','71','搜'],fx:'設在起火層下兩層、備用氣瓶 8 支：低壓的小組就近換瓶休息，不必下到一樓'},
- {k:'decon',n:'除污站',need:'化災車或環保署化災應變隊',codes:['51','01'],fx:'設在上風處的暖區；可切換乾除污（快，蒸氣與粉末、遇水反應的化學品）或濕除污（液體、腐蝕性一定要）；一次一組，其餘排隊；受污染傷患要先除污才能送醫；化災車或環保署應變隊在場時，亦可由待命幫浦／支援組操作以保留化災專責人員偵檢止漏'},
+ {k:'decon',n:'除污站',need:'化災車、機場化學消防車或環保署化災應變隊',codes:['51','機'],fx:'設在上風處的暖區；可切換乾除污（快，蒸氣與粉末、遇水反應的化學品）或濕除污（液體、腐蝕性一定要）；一次一組，其餘排隊；受污染傷患要先除污才能送醫；化災車或環保署應變隊在場時，亦可由待命幫浦／支援組操作以保留化災專責人員偵檢止漏'},
  {k:'mdecon',n:'大量除污',need:'除污站已開設，且一輛屋外待命的幫浦車',codes:['11','16','57'],fx:'兩側消防車噴霧形成沖淋通道：受污染民眾與傷患每人約 4 秒、同時 3 人除污'},
  {k:'media',n:'聯訪處',need:'指揮站已開設，且警方到場或另一輛指揮車',codes:['41','警'],fx:'統一對媒體與家屬發布，避免扣評鑑；結案評鑑 +2'}];
 const TAC_ROLE=[
@@ -28,7 +28,7 @@ function tacStnPick(inc,B,k,auto){
  if(k==='fwd'&&(!B.st.icp||B.F-B.bf<5))return{why:!B.st.icp?'需先開設指揮站':'五層以上建物才需要'};
  if(d.staff){if(!B.st.icp)return{why:'需先開設指揮站（由幕僚開設）'};if(tacStaffUsed(B)>=tacRoleSlots(inc,B))return{why:'幕僚不足（指揮車 2 名、行動指揮車 4 名）'};return{u:null,staff:1}}
  if(k==='decon'){
-  const hasHzEq=onScene(inc).some(u=>(u.code==='51'||u.code==='01')&&u.st==='work')||B.sq.some(q=>q.epa);
+  const hasHzEq=onScene(inc).some(u=>(u.code==='51'||u.code==='機')&&u.st==='work')||B.sq.some(q=>q.epa);
   if(!hasHzEq)return{why:'需要'+d.need};
   const hzActive=B.sq.filter(q=>(q.ty==='hazmat'||q.epa)&&!q.down&&q.task!=='station');
   const needHz=!!(B.chem&&!B.chem.fuel&&(!B.chemK||tacLeakOn(B)));
@@ -55,7 +55,7 @@ function tacStnPick(inc,B,k,auto){
  for(const code of d.codes)for(const u of onScene(inc)){
   if(u.code!==code||u.st!=='work'||tacStnBusy(B,u.id)||u.load)continue;
   if(d.drv)return{u:u.id};                 // 由司機操作，不看小組狀態
-  if(d.tp&&!u.tp)continue;
+  if(d.tp&&!u.tp&&u.code!=='99')continue;
   const q=B.sq.find(x=>x.u===u.id);
   if(q&&(tacIn(q)||q.down||q.cont||(q.task!=='idle'&&q.task!=='rit')||q.tmv))continue; // 受污染的小組要先除污
   return{u:u.id}}
@@ -69,7 +69,9 @@ function tacStnOpen(inc,B,k,quiet){
  if(r.selfDcn){tacEvt(inc,B,'milestone','開設'+tacStnDef(k).n);radio(inc,'現場',tacStnDef(k).n+'已架設完成（由化災器材／司機支援），受污染人員可前往除污。');return true}
  if(k==='air')B.airOff=0;
  if(tacStnDef(k).drv){const u=S.units.find(x=>x.id===r.u);tacEvt(inc,B,'milestone','開設'+tacStnDef(k).n);
-  radio(inc,u?u.cs:'現場',(u?u.cs+'司機':'司機')+'開設氣瓶充填區，灌充機運轉，各組可前來換瓶。');
+  const cpId=u&&u.cfg&&u.cfg.body?u.cfg.body.comp:'mech';
+  const cpNm=cpId==='digital'?'數位空壓機（極速自動灌充）':cpId==='elec'?'電動空壓機（高速灌充）':'機械空壓機';
+  radio(inc,u?u.cs:'現場',(u?u.cs+'司機':'司機')+'開設氣瓶充填區，'+cpNm+'運轉，各組可前來換瓶。');
   for(const q of B.sq)if(q.refill==='none')q.refill=null;
   return true}
  const q=B.sq.find(x=>x.u===r.u);if(q){q.task='station';q.stn=k;q.prev=null}
@@ -77,7 +79,10 @@ function tacStnOpen(inc,B,k,quiet){
  if(k==='fwd'&&q){B.fwd={f:B.fwdF,stock:8};q.task='fwdgo';q.tf=B.fwd.f;q.tc=0;q.ent=null;
   radio(inc,q.cs,'攜帶備用氣瓶前往'+tacFlr(B,B.fwd.f)+'設置前進指揮所。');return true}
  const u=S.units.find(x=>x.id===r.u);
- radio(inc,u?u.cs:q?q.cs:'110',tacStnDef(k).n+'開設完成'+(u||q?'，由本車人員負責':'，由到場警方協助')+'。');
+ const t99=u&&u.code==='99'&&u.cfg&&u.cfg.body?u.cfg.body.medtent:'tent';
+ const tentNm=t99==='neg_tent'?'速充式負壓帳':t99==='canopy'?'醫療天幕':'醫療帳篷';
+ const tentNote=u&&u.code==='99'&&(k==='triage'||k==='treat')?'，已搭設'+tentNm+'並展開大傷包':'';
+ radio(inc,u?u.cs:q?q.cs:'110',tacStnDef(k).n+'開設完成'+(u||q?'，由本車人員負責'+tentNote:'，由到場警方協助')+'。');
  return true}
 function tacStnClose(inc,B,k,why){
  const s=B.st[k];if(!s)return;
@@ -91,16 +96,17 @@ const tacStaffUsed=B=>Object.values(B.role).filter(Boolean).length+TAC_STN.filte
 // 職務名額：指揮站開設後，每輛在場指揮車 2 名
 function tacRoleSlots(inc,B){
  if(!B.st.icp)return 0;
- return onScene(inc).filter(u=>u.st==='work').reduce((a,u)=>a+(u.code==='41'?2:u.code==='指'?4:0),0)}
+ return onScene(inc).filter(u=>u.st==='work').reduce((a,u)=>a+(u.code==='41'?2:u.code==='指'?(4+(u.vstats&&u.vstats.cmdWall?1:0)):0),0)}
 function tacRoleSet(inc,B,k,on){
  if(on&&!B.role[k]){
   if(tacStaffUsed(B)>=tacRoleSlots(inc,B)){msg=B.st.icp?'幕僚不足（指揮車 2 名、行動指揮車 4 名）':'需先開設指揮站';return}
   B.role[k]=1;radio(inc,'受理','指派'+TAC_ROLE.find(x=>x.k===k).n+'。')}
  else if(!on&&B.role[k]){B.role[k]=0;radio(inc,'受理','解除'+TAC_ROLE.find(x=>x.k===k).n+'。')}}
-// 人員管制板：安全官就位約 10 秒後在入口設好，才能掌握各組入室時間與氣量
-const tacAcc=B=>!!(B.role.safety&&B.accT>=10);
+// 人員管制板：安全官就位約 10 秒後設好，或指揮站具備「遙測管制站／指揮螢幕牆」時自動啟用電子管制
+const tacAcc=B=>!!((B.role.safety&&B.accT>=10)||(B.st.icp&&B._teleBoard));
 // 每幀：站點人員仍在場、聯訪處、集結區增援、人員管制板
 function tacStnStep(inc,B,dt){
+ B._teleBoard=B.st.icp&&onScene(inc).some(u=>u.st==='work'&&(u.code==='41'||u.code==='指')&&u.vstats&&u.vstats.teleBoard)?1:0;
  if(B.role.safety){const was=B.accT||0;B.accT=was+dt;
   if(was<10&&B.accT>=10){const e=B.ents.find(x=>x.side===B.arr)||B.ents[0];
    radio(inc,'安全官','已於'+(e?TAC_SDN[e.side]+'側':'')+'入口設置人員管制板，開始登錄各組入室時間與氣量。');tacEvt(inc,B,'milestone','設置人員管制板')}}
@@ -164,11 +170,20 @@ function tacPatient(inc,B,vh,who,cont,opt){
  return true}
 const TAC_SEVN={red:'紅',yellow:'黃',green:'綠'},TAC_SEVP={red:0,yellow:1,green:2};
 function tacEMS(inc,B,dt){
- // 等待中惡化：醫療站處置可大幅減緩，檢傷站也能減緩紅色
+ // 等待中惡化：醫療站處置可大幅減緩，檢傷站也能減緩紅色；91 升級監視器／IVIO 輸液包與 99 醫療帳篷進一步穩固傷患
+ let bestStab=1,bestTri=1,bestTent=1,bestStair=1;
+ for(const u of onScene(inc)){if(u.st==='work'&&u.vstats){
+  if(u.vstats.emsStab<bestStab)bestStab=u.vstats.emsStab;
+  if(u.vstats.triSpd>bestTri)bestTri=u.vstats.triSpd;
+  if(u.vstats.stairMult<bestStair)bestStair=u.vstats.stairMult;
+  if(u.code==='99'&&u.vstats.tentMult>bestTent)bestTent=u.vstats.tentMult*(u.vstats.negPress?1.15:1)}}
+ B._stairMult=bestStair;
+ const has99=B.sq.some(q=>q.ty==='med'&&!tacIn(q))||onScene(inc).some(u=>u.code==='99'&&u.st==='work');
  for(const p of B.pts.slice()){
   let r=p.sev==='red'?.006:p.sev==='yellow'?.0018:0;
   if(B.st.treat)r*=.3;else if(B.st.triage&&p.sev==='red')r*=.75;
-  if(B.sq.some(q=>q.ty==='med'&&!tacIn(q)))r*=.5; // 特搜醫療組在場：現場醫療處置
+  if(bestStab<1)r*=bestStab;
+  if(has99)r*=.42/bestTent; // 特搜醫療組（大傷包＋醫療帳篷／負壓帳）在場：現場醫療處置與帳篷收治
   p.hp-=dt*r;
   if(p.sev==='yellow'&&p.hp<.4){p.sev='red';radio(inc,'救護組','一名黃色傷患惡化為紅色。')}
   if(p.hp<=0){B.pts.splice(B.pts.indexOf(p),1);B.lost++;B.dws=(B.dws||0)+1;S.rep-=3;
@@ -195,7 +210,8 @@ function tacEMS(inc,B,dt){
   const take=u.code==='95'?q.slice(0,6):(q[0].sev!=='red'&&q[1]&&q[1].sev!=='red'?[q[0],q[1]]:[q[0]]);
   for(const p of take)B.pts.splice(B.pts.indexOf(p),1);
   {const cn=take.filter(p=>p.cont>0).length;if(cn){B.ctx=(B.ctx||0)+cn;S.rep-=cn;tacEvt(inc,B,'warn','受污染傷患未除污即送醫（'+u.cs+'）');radio(inc,'受理',u.cs+'載運未除污的受污染傷患，救護車與急診受到污染（評鑑 -'+cn+'）！')}}
-  u.carryP=take;u.load=u.code==='95'?(B.st.triage?6:9):(B.st.triage?4:7)}
+  const lm=(u.vstats?(u.vstats.loadMult||1)*(u.vstats.stairMult||1):1)/bestTri;
+  u.carryP=take;u.load=(u.code==='95'?(B.st.triage?6:9):(B.st.triage?4:7))*lm}
  B.ambT=(B.ambT||0)-dt}
 // 請求救護車（玩家按鈕或救護組長自動）
 function tacAmbReq(inc,B,quiet){

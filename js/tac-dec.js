@@ -17,7 +17,7 @@ function tacDecHTML(B){const d=B.dec;if(!d)return'';
 // 挑一組：優先待命、在屋外的；排除倒地、RIT、搬運、破壞中
 function tacDecQ(B,ok){const c=B.sq.filter(q=>!q.down&&!q.gone&&q.ty!=='robot'&&!/^(rit|ritgo|carry|extr|station|care)$/.test(q.task)&&ok(q));
  const r=c.filter(q=>q.decT!==S.t).sort((a,b)=>(a.task==='idle'?0:1)-(b.task==='idle'?0:1)||(tacIn(a)?1:0)-(tacIn(b)?1:0))[0]||null;if(r)r.decT=S.t;return r}
-const tacFoamQ=q=>q.code==='57'||q.code==='01'||q.code==='機'||!!q.cafs;
+const tacFoamQ=q=>q.code==='57'||q.code==='機'||!!q.cafs||!!(q.vcfg&&q.vcfg.foamSys);
 // 受困者：派一組破壞救援（未穩固／未支撐就先做）
 function tacDecExtr(inc,B,x){const r=tacDecQ(B,q=>q.usar||q.ty==='resc'||q.ty==='pump');if(!r)return;
  const k=x.rub?(x.shore?'extr':'shore'):(x.stab?'extr':'stab');tacOrder(inc,r,k==='shore'&&r.ty==='pump'?'extr':k,x.f,x.c)}

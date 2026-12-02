@@ -68,7 +68,7 @@ function tacVeisCan(B,q,f,c){
  const fl=f-B.bf;
  if(fl>0&&q.ty!=='ladder')return'2F 以上要由雲梯組架梯執行 VEIS';
  if(fl>8)return'VEIS 只做到 9F';
- if(q.ty==='ladder'&&fl>=(TAC_LADR[q.code]||7))return'超出雲梯可達高度';
+ if(q.ty==='ladder'&&fl>=(typeof tacLadMax==='function'?tacLadMax(q):(TAC_LADR[q.code]||7)))return'超出雲梯可達高度';
  if(q.ty!=='ladder'&&q.fat>=.85)return'拒絕：隊員體力透支，需先休息';
  if(tacVeisSide(B,q,c)==null)return'沒有大型車可停靠的道路，雲梯無法架設';
  return''}
@@ -123,9 +123,9 @@ function tacTgtOK(B,q,k,f,c){
   case'hydro':return room&&wins&&x.s>.2;
   case'npv':return room&&wins&&(x.s>.2||(B.chem&&B.chem.vap&&(x.cz||0)>.08));
   case'vvent':return f===B.F-1&&!x.vv;
-  case'ladder':case'master':return room&&road&&(q.ty!=='ladder'||fl<(TAC_LADR[q.code]||7));
+  case'ladder':case'master':return room&&road&&(q.ty!=='ladder'||fl<(typeof tacLadMax==='function'?tacLadMax(q):(TAC_LADR[q.code]||7)));
   case'pitchlad':return typeof tacLadCan==='function'?!tacLadCan(B,q,'pitchlad',f,c):wins&&road&&fl>=0&&fl<=2;
-  case'aeriallad':return typeof tacLadCan==='function'?!tacLadCan(B,q,'aeriallad',f,c):wins&&road&&fl>=0&&(q.ty!=='ladder'||fl<(TAC_LADR[q.code]||7));
+  case'aeriallad':return typeof tacLadCan==='function'?!tacLadCan(B,q,'aeriallad',f,c):wins&&road&&fl>=0&&(q.ty!=='ladder'||fl<(typeof tacLadMax==='function'?tacLadMax(q):(TAC_LADR[q.code]||7)));
   case'shore':return!!x.rub;
   case'care':return x.vic>0;
   case'locate':return!!x.rub&&!x.loc;

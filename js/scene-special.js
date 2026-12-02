@@ -63,7 +63,7 @@ function scHazmat(inc,g,d,crew,fx,fy,c,X,Y,cx,cy){
   if(c>=17){const lx2=cx+Math.cos(ea2)*c*2,ly2=cy+Math.sin(ea2)*c*2;
    g.fillStyle='#c9c4f5';g.font='600 '+(c*.16)+'px '+FONT;g.textAlign='center';g.fillText('除污走廊',lx2,ly2-c*.36)}
   // 防護人員：需化災車到場
-  if(onScene(inc).some(u=>u.st==='work'&&(u.code==='51'||u.code==='01'))){
+  if(onScene(inc).some(u=>u.st==='work'&&(u.code==='51'||u.code==='機'))){
    const r3=Math.max(1.6,c*.11);
    for(let i=0;i<2;i++){const an=S.t*.5+i*Math.PI;
     figure(g,cx+Math.cos(an)*c*.7,cy+Math.sin(an)*c*.6,r3*1.1,'hzA',{ph:i,moving:1})}

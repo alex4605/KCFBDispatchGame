@@ -65,9 +65,10 @@ function tacLadCan(B,q,k,f,c){
   if(q.ty==='boat'||q.ty==='med'||q.sk==='vol'||q.sdb)return'此組無法架設雙節梯（需正職幫浦／救助組或義消+）';
   if(tacIn(q))return'人員在室內，需在屋外架設雙節梯';
   if(f===undefined||f<0)return'請點選 1F～3F 有對外窗的房間';
+  const maxF=2+(q.vcfg&&q.vcfg.lad11F?q.vcfg.lad11F:0);
   if(f<B.bf)return'地下室無法架設雙節梯';
-  if(f>=B.F)return'雙節梯高度不足以架設至屋頂（限 1F～3F 窗口）';
-  if(f-B.bf>2)return'超出雙節梯有效架梯高度（限 1F～3F，高樓層請改用雲梯車架設雲梯通道）';
+  if(f>=B.F)return'車頂掛梯高度不足以架設至屋頂（限 1F～'+(maxF+1)+'F 窗口）';
+  if(f-B.bf>maxF)return'超出'+(maxF>=3?'玻璃纖維三節梯':'雙節梯')+'有效架梯高度（限 1F～'+(maxF+1)+'F，高樓層請改用雲梯車架設雲梯通道）';
   const r=tacPickLadSide(B,q,f,c,false);
   return r.why||''}
  if(k==='aeriallad'){
@@ -76,7 +77,8 @@ function tacLadCan(B,q,k,f,c){
   if(f===undefined||f<0)return'請點選有對外窗的房間';
   if(f<B.bf)return'地下室無法架設雲梯';
   if(f>=B.F)return'屋頂救援請使用「屋頂救援」指令';
-  if(f-B.bf>=(TAC_LADR[q.code]||7))return'超出雲梯車可達樓層（限 '+(TAC_LADR[q.code]||7)+'F 以下）';
+  const lmax=typeof tacLadMax==='function'?tacLadMax(q):(TAC_LADR[q.code]||7);
+  if(f-B.bf>=lmax)return'超出雲梯車可達樓層（限 '+lmax+'F 以下）';
   const r=tacPickLadSide(B,q,f,c,true);
   return r.why||''}
  return null}
@@ -85,7 +87,8 @@ function tacLadOrder(inc,B,q,k,f,c,quiet){
   const r=tacPickLadSide(B,q,f,c,false);if(r.why){if(!quiet)tacNo(inc,q,r.why);return false}
   const hasBar=!!(r.bar&&r.bar.type==='flat'&&!r.bar.cut);
   q.prev=null;q.wk=0;q.ladCut=0;q.cutSide=hasBar?r.side:null;q.task='pitchlad';q.tf=-1;q.tc=0;q.lf=f;q.lc=c;q.ws=r.side;q.ent=null;
-  if(!quiet)radio(inc,q.cs,'收到，攜帶雙節梯前往'+TAC_SDN[r.side]+'側架設至'+tacNm(B,f,c)+'窗口'+(hasBar?'（遇一般鐵窗將自動剪除）':'')+'，建立固定出入口。');
+  const ladNm=q.vcfg&&q.vcfg.lad11F?'玻璃纖維絕緣三節梯':'雙節梯';
+  if(!quiet)radio(inc,q.cs,'收到，攜帶'+ladNm+'前往'+TAC_SDN[r.side]+'側架設至'+tacNm(B,f,c)+'窗口'+(hasBar?'（遇一般鐵窗將自動剪除）':'')+'，建立固定出入口。');
   return true}
  if(k==='aeriallad'){
   const r=tacPickLadSide(B,q,f,c,true);if(r.why){if(!quiet)tacNo(inc,q,r.why);return false}
@@ -119,7 +122,7 @@ function tacLadStep(inc,B,q,dt){
     q.task='idle';q.ws=null;q.ladCut=0;q.cutSide=null}
    return true}
   // 自動剪除一般鐵窗階段
-  const cutNeed=(q.ty==='resc'?4.5:7)/(q.usar?1.4:1);
+  const cutNeed=(q.ty==='resc'?4.5:7)/(q.usar?1.4:1)/(q.vcfg?q.vcfg.cutMult:1);
   q.wk+=dt;
   if(q.wk>=cutNeed){
    q.wk=0;q.ladCut=0;q.cutSide=null;

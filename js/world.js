@@ -290,16 +290,18 @@ function unitCsNext(si,code){
  const mk=k=>st.n+(isNaN(b)?code+(k?String(k+1):''):b+k>99?code+'-'+(k+1):String(b+k));
  while(S.units.some(u=>u.cs===mk(same)))same++;
  return mk(same)}
-function addU(si,code){
+function addU(si,code,useTpl){
  const st=SPOT[si];
  // 機場消防隊的機場消防車呼號為「機消1、機消2…」
- S.units.push({id:uid++,si,code,cs:unitCsNext(si,code),usar:/^特/.test(st.n)?1:0,lim:/^特/.test(st.n)?'usar':st.n==='機場'?'arff':null,x:st.x[0],y:st.x[1],path:[],st:'idle',
+ const u={id:uid++,si,code,cs:unitCsNext(si,code),usar:/^特/.test(st.n)?1:0,lim:/^特/.test(st.n)?'usar':st.n==='機場'?'arff':null,x:st.x[0],y:st.x[1],path:[],st:'idle',
   inc:null,duty:null,off:0,wait:0,turn:0,oosT:0,mode:null,tp:false,crew:0,res:false,
-  slot:null,arm:null,parked:0,ox:0,oy:0,hd:0,tank:CODE[code].cap||0,back:null})}
+  slot:null,arm:null,parked:0,ox:0,oy:0,hd:0,tank:CODE[code].cap||0,back:null};
+ if(typeof vehInitUnit==='function'&&vehSupports(code))vehInitUnit(u,!!useTpl,false);
+ S.units.push(u);return u}
 // 評鑑：累積制，增加有邊際效應（評鑑越高，同樣的表現加得越少）；扣分不打折，歸零即失去指揮權
 function repGain(base){if(base<=0)return 0;const g=base*150/(150+Math.max(0,S.rep));S.rep+=g;S.repLast={g,t:S.t};return g}
 // 救災救護大隊平均分配與動態新編：依一般分隊數每約 5 隊編成一個大隊，以地理分群＋人數平衡分配（各大隊所屬分隊數差不超過 1），隨新設分隊自動重算並在達門檻時成立新大隊與配置行動指揮車
-const BRIG_N=['一','二','三','四','五','六','七','八','九'];
+const BRIG_N=['一','二','三','四','五','六','七','八','九','十','十一','十二'];
 function assignBrigades(K){
  const reg=[];for(let i=0;i<S.nst;i++)if(!/^特|^機場/.test(SPOT[i].n))reg.push(i);
  const map={};
@@ -400,13 +402,14 @@ function reset(){
   [12,'機','機','機','機','機','71','91'],
   [13,'11','11','16','91','71','41','41','指']];
  roster.forEach(r=>{const si=r[0];for(let i=1;i<r.length;i++)addU(si,r[i])});
- for(const u of S.units)if(CAFS_CS.includes(u.cs))u.cafs=1;
+ for(const u of S.units)if(CAFS_CS.includes(u.cs)){u.cafs=1;if(typeof vehInitUnit==='function'&&vehSupports(u.code))vehInitUnit(u,false,true)}
  // 局本部（與成功分隊同一廳舍辦公）：局本部41、42 與局本部行動指揮車；特一、特二各有行動指揮車
  {const hq=SNAME.indexOf('成功');let n41=41;for(const u of S.units)if(u.si===hq&&(u.code==='41'||u.code==='指')){u.hq=1;u.cs=u.code==='指'?'局本部指':'局本部'+(n41++)}}
  for(const n of['特一','特二']){addU(SNAME.indexOf(n),'指');S.units[S.units.length-1].cs=n+'指'}
  mcvBrigades();
  S.ix=null;reindex();sel=selU=null;paused=false;zoom=2;
  if(typeof TRAIN!=='undefined'){TRAIN.inc=null;TRAIN.lv=0}
+ if(typeof TAC!=='undefined'){TAC.open=false;TAC.id=null}
  cam={x:(SPOT[0].p[0]+.5)*cell()-cw/2,y:(SPOT[0].p[1]+.5)*cell()-ch/2};clamp()}
 // 分隊均勻分布：依人口權重（市區建物 > 郊區 > 鄉鎮 > 港區 > 農地）做 Lloyd 迭代，
 // 每個可移動的分隊移到自己責任區的重心，再貼齊最近、臨一般道路或幹道的空地；鄉鎮、特搜與離島分隊固定

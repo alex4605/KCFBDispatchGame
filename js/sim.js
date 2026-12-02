@@ -13,11 +13,11 @@ function step(dt){
    if(S.money>=fee){S.money-=fee;msg='第 '+S.day+' 天指揮中心人事維護費 -$'+fee+'（派遣員×'+cc.disp+'、護理師×'+cc.nurse+'）'}
    else{cc.dispOn=0;cc.nurseOn=0;msg='第 '+S.day+' 天經費不足支付維護費（$'+fee+'），自動派遣與護理師分流已暫停'}}}
  if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=(Math.max(19,42-S.day*3)+Math.random()*12)*(aiActive()?AI_SLOW:1)}
- S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+Math.random()*80}
+ if(!TRAIN.inc)S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+Math.random()*80}
  for(const u of S.units)stepUnit(u,dt);
  if(S.units.some(u=>u.gone)){S.units=S.units.filter(u=>!u.gone);if(selU&&!S.units.some(u=>u.id===selU))selU=null;reindex()}
  stepDuties(dt);
- mrStep(dt);
+ if(!TRAIN.inc)mrStep(dt);
  // 玩家在戰術畫面時，由戰略 AI 代理指揮中心；平時若有增聘派遣員／護理師則由指揮中心人力協助
  if(TAC.open)stratAI(dt);
  else stepCC(dt);
@@ -56,7 +56,7 @@ function stepUnit(u,dt){
   if(u.st==='oos'){u.oosT-=dt;if(u.oosT<=0){u.st='idle';u.oosT=0}return}
   if(u.st==='tx'){
    u.txT=(u.txT||0)+dt;
-   if(!u.path.length||u.txT>150){u.wait=9;u.st='give';u.clean=1;u.txT=0;return}}
+   if(!u.path.length||u.txT>150){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give';u.clean=1;u.txT=0;return}}
   if(u.turn>0){u.turn-=dt;return}
   if(u.wait>0){u.wait-=dt;
    if(u.wait<=0){
@@ -90,7 +90,7 @@ function stepUnit(u,dt){
    return}
   if(u.path.length){
    const t=u.path[0],tk=K(t[0],t[1]),tc=t[2]?4:(kcls(tk,modeOf(u.code))||(HWL[tk]?4:2));
-   const sp=CODE[u.code].s*MULT[tc]*dt;
+   const sp=CODE[u.code].s*MULT[tc]*(u.vstats?u.vstats.speedMult:1)*dt;
    const dx=t[0]-u.x,dy=t[1]-u.y,d=Math.hypot(dx,dy);
    if(d<=sp){u.x=t[0];u.y=t[1];u.path.shift()}
    else{u.x+=dx/d*sp;u.y+=dy/d*sp}
@@ -100,14 +100,14 @@ function stepUnit(u,dt){
      else{u.parked=1;arrive(u)}}
     else if(u.st==='fill')u.st='filling';
     else if(u.st==='dgo'){u.st='duty';const d2=S.duties.find(x=>x.id===u.duty);if(d2)d2.run=d2.dur}
-    else if(u.st==='hosp'){u.wait=9;u.st='give'}
-    else if(u.st==='tx'){u.wait=9;u.st='give';u.clean=1}
+    else if(u.st==='hosp'){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give'}
+    else if(u.st==='tx'){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give';u.clean=1}
     else{u.st='idle';crewDown(u);u.tank=CODE[u.code].cap||0;
      // 戰術現場有隊員受傷或殉職：返隊後報停
      if(u.oosAfter){u.st='oos';u.oosT=u.oosAfter;u.oosAfter=0;return}
      if(Math.random()<.04){u.st='oos';u.oosT=45+Math.random()*45}}}}
   else if(u.st==='back'){u.st='idle';crewDown(u);u.tank=CODE[u.code].cap||0}
-  else if(u.st==='hosp'){u.wait=9;u.st='give'}}
+  else if(u.st==='hosp'){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give'}}
 // 公務勤務：逾時未派遣扣評鑑
 function stepDuties(dt){
  for(let i=S.duties.length-1;i>=0;i--){

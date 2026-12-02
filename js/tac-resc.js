@@ -6,7 +6,7 @@ Object.assign(TAC_TASK,{care:'醫療處置',locate:'生命探測'});
 const tacHeavy=(B,x)=>!!x.rub||/cargo|bus|rcar|loco|cab/.test(tacK(B,x.f,x.c)||'');
 const tacCared=x=>x.careT>S.t;
 // 被夾住、被壓住的受困者每秒惡化（醫療處置時減為四分之一，狀況差的會慢慢回穩）
-function tacTrauma(B,x){if(!(x.pin>0))return 0;const r=.0009*(tacHeavy(B,x)?1.4:1);return tacCared(x)?(x.vh<.55?-.0012*(x.careM?1.6:1):r*.25):r}
+function tacTrauma(B,x){if(!(x.pin>0))return 0;const r=.0009*(tacHeavy(B,x)?1.4:1);return tacCared(x)?(x.vh<.55?-.0012*(x.careM?1.85:1):r*(x.careM?.18:.25)):r}
 // 開場：倒塌、坍陷、吊車現場的瓦礫深處另有被埋的人（搜索找不到，要生命探測）
 function tacRescInit(B){if(!/^(collapse|crane|sink)$/.test(B.sc.k))return 0;let n=0;
  const rb=B.cells.filter(x=>x.rub&&!x.edge).sort(()=>Math.random()-.5);
@@ -26,16 +26,16 @@ function tacRescCan(B,q,k,f,c){
 function tacRescTask(inc,B,q,k,cl,dt){
  if(k==='care'){if(!(cl.vic>0)){q.task='idle';q.cwS=0;radio(inc,q.cs,tacNm(B,q.f,q.c)+'受困者已救出，醫療處置結束。');return}
   if(!q.pc&&cl.pin>0&&(!B.mach||!B.pwOn)&&(!cl.rub||cl.shore)&&q.ty!=='med'&&!B.sq.some(y=>y!==q&&y.tf===q.f&&y.tc===q.c&&/stab|extr|shore/.test(y.task)&&!y.down)){q.task='idle';q.cwS=0;return}
-  cl.careT=S.t+1.5;cl.careM=q.ty==='med'?1:0;
-  if(!q.cwS){q.cwS=1;radio(inc,q.cs,'醫療處置：'+tacNm(B,q.f,q.c)+'受困者頸椎保護、給氧'+(q.ty==='med'?'、建立靜脈管路輸液':'')+'，持續監測生命徵象。')}return}
- if(k==='locate'){q.wk+=dt;if(q.wk<(q.usar?10:22))return;q.wk=0;cl.loc=1;q.task='idle';
+  cl.careT=S.t+1.5;cl.careM=q.ty==='med'?(q.vcfg&&(q.vcfg.bloodOn||q.vcfg.istatOn||q.vcfg.lucasOn)?2:1):0;
+  if(!q.cwS){q.cwS=1;const adv=q.vcfg&&q.vcfg.bloodOn?'、啟動加壓加溫全血輸注':q.vcfg&&q.vcfg.istatOn?'、以 i-STAT 監測血鉀與血氣':q.ty==='med'?'、建立靜脈管路輸液':'';radio(inc,q.cs,'醫療處置：'+tacNm(B,q.f,q.c)+'受困者頸椎保護、給氧'+adv+'，持續監測生命徵象。')}return}
+ if(k==='locate'){q.wk+=dt*(q.vcfg?q.vcfg.srchMult||1:1);if(q.wk<(q.usar?10:22))return;q.wk=0;cl.loc=1;q.task='idle';
   if(cl.hid>0){const n=cl.hid;cl.vic+=n;cl.hid=0;cl.pin=(cl.pin||0)+n;cl.rep=1;if(!(cl.vh>0))cl.vh=.55;
-   radio(inc,q.cs,(q.usar?'搜救犬吠叫示警、':'')+'音響生命探測器聽到回應：'+tacNm(B,q.f,q.c)+'下方有 '+n+' 名受困者被壓住！');tacEvt(inc,B,'victim','生命探測：'+tacNm(B,q.f,q.c)+' '+n+' 名')}
+   radio(inc,q.cs,(q.usar?'搜救犬吠叫示警、':'')+'生命探測器偵得回應：'+tacNm(B,q.f,q.c)+'下方有 '+n+' 名受困者被壓住！');tacEvt(inc,B,'victim','生命探測：'+tacNm(B,q.f,q.c)+' '+n+' 名')}
   else radio(inc,q.cs,tacNm(B,q.f,q.c)+'生命探測沒有發現生命跡象。');return}}
 // ===== 破壞救援（取代原本的單組計時）=====
 // 進度記在受困位置上，多組可以協同（同時作業進度相加）；器材：特搜最快、救助組次之、幫浦組（簡易破壞器材）最慢；倒塌結構要先支撐，較慢
 // 沒先穩固：車體晃動、未爆氣囊突然爆開；長時間受壓的受困者釋放前沒有醫療處置（輸液）會發生擠壓症候群；脫困後以長背板搬運
-const tacExtrRate=q=>q.usar?1/12:q.ty==='resc'?1/18:1/35;
+const tacExtrRate=q=>(q.usar?1/12:q.ty==='resc'?1/18:1/35)*(q.vcfg?q.vcfg.extrMult||1:1);
 function tacExtrStep(inc,B,q,cl,dt){
  if(!cl.stab&&!cl.rub&&!q.ex0){q.ex0=1;const R=Math.random();
   if(R<.25){cl.vh=Math.max(.05,(cl.vh||.6)-.15);q.hp-=.1;radio(inc,'安全官',tacNm(B,q.f,q.c)+'車輛沒先穩固，破壞時車體晃動，受困者與隊員受傷！');tacEvt(inc,B,'warn','未先穩固車輛（'+q.cs+'）');(B.viol||(B.viol={})).noStab=1}
@@ -52,13 +52,17 @@ function tacExtrStep(inc,B,q,cl,dt){
   if(!care&&cl.holdT>25){cl.careT=S.t+1.5;if(!cl.selfC){cl.selfC=1;radio(inc,q.cs,'沒有醫療組可以支援，本組先給受困者輸液、監測生命徵象。')}}
   if(cl.holdT<60&&!(cl.selfC&&cl.holdT>35))return}
  if(cl.exP<1&&!(cl.holdT>0&&cl.exP>=.9))return;cl.exP=0;q.ex0=0;cl.coW=0;cl.holdT=0;cl.holdW=0;cl.selfC=0;cl.crW=0;
- // 擠壓症候群：受壓超過 90 秒、釋放前沒有醫療處置
+ // 擠壓症候群：受壓超過 90 秒、釋放前沒有醫療處置（若 99 特搜醫療組配備 i-STAT／全血加溫輸血器可及時攔截搶救）
  const crush=tacHeavy(B,cl)&&(cl.pT||0)>90;
- if(crush&&!tacCared(cl)){cl.vh=Math.max(.02,(cl.vh||.6)-.35);(B.viol||(B.viol={})).crush=1;
-  radio(inc,'救護組','擠壓症候群！受困者長時間受壓、突然釋放後休克（血鉀上升、心律不整）。釋放前要先醫療處置（輸液）。');tacEvt(inc,B,'danger','擠壓症候群（'+tacNm(B,q.f,q.c)+'）',1)}
+ const advMed=onScene(inc).some(u=>u.st==='work'&&u.vstats&&(u.vstats.istatOn||u.vstats.bloodOn));
+ if(crush&&!tacCared(cl)){
+  if(advMed){cl.vh=Math.max(.18,(cl.vh||.6)-.08);radio(inc,'救護組','特搜醫療組即時以 i-STAT 攔截高血鉀並啟動全血加溫輸血，成功穩住擠壓症候群休克！');tacEvt(inc,B,'milestone','i-STAT／全血攔截擠壓症候群')}
+  else{cl.vh=Math.max(.02,(cl.vh||.6)-.35);(B.viol||(B.viol={})).crush=1;
+   radio(inc,'救護組','擠壓症候群！受困者長時間受壓、突然釋放後休克（血鉀上升、心律不整）。釋放前要先醫療處置（輸液）。');tacEvt(inc,B,'danger','擠壓症候群（'+tacNm(B,q.f,q.c)+'）',1)}}
  else if(crush)radio(inc,'救護組','釋放前已預先輸液，受困者生命徵象穩定。');
  cl.pin--;if(!cl.kidc)cl.lbv=(cl.lbv||0)+1;cl.pT=cl.pin>0?cl.pT:0;cl.srch=1;cl.sl=Math.max(cl.sl||0,1);
- radio(inc,q.cs,tacNm(B,q.f,q.c)+(cl.kidc?'擊破離孩子最遠的車窗、開鎖後':cl.rub?'以氣墊頂升、破壞後':B.mach?'拆解機台（油壓擴張器、切斷滾輪軸）後':'破壞救援（油壓剪、擴張器）')+'救出 1 名受困者'+(cl.pin>0?'，還有 '+cl.pin+' 名被夾住':'')+(cl.kidc?'，抱出交給救護人員降溫。':'，上長背板搬運。'));
+ const exTool=q.vcfg&&q.vcfg.extrMult>1.15?'電動破壞剪、電壓撐開器':'油壓剪、擴張器';
+ radio(inc,q.cs,tacNm(B,q.f,q.c)+(cl.kidc?'擊破離孩子最遠的車窗、開鎖後':cl.rub?'以氣墊頂升、破壞後':B.mach?'拆解機台（'+exTool+'、切斷滾輪軸）後':'破壞救援（'+exTool+'）')+'救出 1 名受困者'+(cl.pin>0?'，還有 '+cl.pin+' 名被夾住':'')+(cl.kidc?'，抱出交給救護人員降溫。':'，上長背板搬運。'));
  tacEvt(inc,B,'victim','破壞救援：'+tacNm(B,q.f,q.c));
  if(cl.kidc&&cl.vic>0){cl.vic--;q.carry=1;q.cvh=cl.vh;q.cvc=cl.vcz||0;q.cbed=0;q.task='carry';q.tf=-1;q.tc=0;return}
  if(cl.pin<=0){q.task='search';q.tf=q.f;q.tc=q.c}}

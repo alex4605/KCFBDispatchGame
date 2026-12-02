@@ -205,7 +205,7 @@ function tacScStep(inc,B,dt){
   if(spark)tacScBlast(inc,B,spark.x,spark.q.cs+' 破壞門鎖的火花');else if(src)tacScBlast(inc,B,src,B.out?'不明火源（車輛引擎、靜電）':'不明火源（電器開關、門鈴）')}
  // 油池：沒有泡沫覆蓋時可能被引燃（引擎熱、靜電、路過車輛）；泡沫車或 CAFS 車防護射水覆蓋
  if(B.chem&&B.chem.fuel){
-  for(const q of B.sq)if(q.task==='guard'&&q.line&&q.pf>0&&tacIn(q)&&q.f===q.tf&&q.c===q.tc&&(q.code==='57'||q.code==='01'||q.code==='機'||q.cafs)){
+  for(const q of B.sq)if(q.task==='guard'&&q.line&&q.pf>0&&tacIn(q)&&q.f===q.tf&&q.c===q.tc&&(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys))){
    for(const c of[q.c].concat(B.L.N[q.c].nb)){const y=tacCel(B,0,c);if((y.pool||y.fuel)&&!(y.foam>S.t)){y.foam=S.t+150;if(!B.foamM){B.foamM=1;radio(inc,q.cs,'泡沫覆蓋油池完成，隔絕油氣。')}}}}
   const fire=B.cells.some(x=>x.h>.05);
   const ig=tacSmall(B)?.004:.03; // 每秒引燃機率：小案件（車禍受困等）低很多
@@ -259,7 +259,7 @@ function tacScAI(inc,B,free,take,M){
   const r=w&&free.find(q=>(q.ty==='vent'||q.ty==='resc'||q.ty==='pump'||q.ty==='hazmat'||q.epa)&&!q.line&&(q.ppe||'F')!=='C'&&TAC_PPE[q.ppe||'F'].p>=(w.hz||0));
   if(r&&tacOrder(inc,r,'vent',w.f,w.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,w.f,w.c)+'開窗通風。')}}
  if(B.chem&&B.chem.fuel&&B.leak&&!B.cells.some(x=>x.h>.05)&&B.cells.some(x=>(x.pool||x.fuel)&&x.fu>0&&!(x.foam>S.t))&&!B.sq.some(q=>q.task==='guard')){
-  const r=free.find(q=>(q.code==='57'||q.code==='01'||q.code==='機'||q.cafs)&&!q.line)||null;
+  const r=free.find(q=>(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys))&&!q.line)||null;
   if(r&&tacOrder(inc,r,'guard',0,B.leak.c,1)){take(r);radio(inc,r.cs,'以泡沫覆蓋油池，防止引燃。')}}
  if(sc==='pool'&&B.chemK&&B.cells.some(x=>x.vic>0&&(x.hz||0)>=2)){
   const r=free.find(q=>(q.ty==='resc'||q.ty==='pump')&&!tacIn(q)&&(q.ppe||'F')==='F'&&!q.line);if(r&&tacPPE(inc,B,r,'B',1))take(r)}}

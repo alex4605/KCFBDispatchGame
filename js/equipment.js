@@ -10,8 +10,6 @@ const EQ={
  '41':['指揮幕僚席','戰術白板與圖資','無線電中繼台','空拍機','人員管制板','現場照明','檢傷標籤','擴音器','人力編組','稽查表單與執法記錄器','檢傷帆布組','醫療指揮背心'],
  '51':['化學防護衣','A 級防護衣','B 級防護衣','C 級防護衣','除污走廊器材','警戒旗與區劃帶','四用氣體偵測器','檢知管與試紙','阻漏工具組','除污帳與洗消器材',
   '泡沫瞄與泡沫桶','SCBA 背架與備用氣瓶'],
- '01':['大流量泡沫砲','乾粉滅火系統','化學防護衣','B 級防護衣','C 級防護衣','警戒旗與區劃帶','四用氣體偵測器','泡沫原液槽',
-  '泡沫瞄與泡沫桶','SCBA 背架與備用氣瓶'],
  '57':['泡沫瞄與泡沫桶','CAFS 壓縮空氣泡沫','大口徑瞄子','泡沫原液槽','水線與分水器','2.5 吋瞄子'],
  '61':['12 噸水庫','4 吋硬管與集水器','移動式水槽','移動式砲塔','移動式抽水幫浦','大口徑供水線','沙包與導水板'],
  '71':['頂舉氣墊','SKED 軟式擔架','氣瓶灌充機','發電機與投光燈','油壓剪','油壓撐開器','軍刀鋸',
@@ -25,20 +23,116 @@ const EQ={
  '艇':['充氣救生艇與舷外機','救生衣與拋繩袋','水域搜索裝備','繩索與三腳架'],
  '履':['遙控消防機器人','遙控射水砲'],
  '警':['現場照明','擴音器','人力編組','彈道頭盔與防彈衣','稽查表單與執法記錄器'],
- '機':['大流量車頂砲塔','泡沫原液（AFFF）','泡沫瞄與泡沫桶','泡沫原液槽','水線與分水器','2.5 吋瞄子','1.5 吋瞄子','水霧瞄子','乾粉系統','穿刺噴嘴','高溫防護衣','空氣呼吸器','破壞器材','照明設備'],
+ '機':['大流量車頂砲塔','大流量泡沫砲','乾粉滅火系統','泡沫原液（AFFF）','泡沫瞄與泡沫桶','泡沫原液槽','水線與分水器','2.5 吋瞄子','1.5 吋瞄子','水霧瞄子','穿刺噴嘴','高溫防護衣','化學防護衣','B 級防護衣','C 級防護衣','警戒旗與區劃帶','四用氣體偵測器','SCBA 背架與備用氣瓶','破壞器材','照明設備'],
  '43':['四輪傳動越野底盤','絞盤','山域搜救裝備','背負式水袋','打火拍','現場照明','擴音器','人力編組','攜帶式擔架'],
- // 特搜醫療組：現場醫療支援，不後送（特搜分隊沒有 91、92 救護車）
- '99':['特搜醫療組','外傷急救包','IV 輸液包','急救藥品','高級呼吸道套組','生命徵象監視器（12 導程）'],
+ // 特搜醫療組：現場醫療支援（含大傷包與醫療帳篷），不負責一般救護後送
+ '99':['特搜醫療組','大傷包','醫療帳篷','外傷急救包','IV 輸液包','急救藥品','高級呼吸道套組','生命徵象監視器（12 導程）'],
  '搜':['生命探測器','搜救犬','無人機','USAR 搜救人員','影像伸縮探測器','重型破拆器材','破壞器材組',
   'Shoring 支撐器材','繩索與三腳架','SKED 軟式擔架','氣瓶灌充機','RIT 快速救援包',
   '彈道頭盔與防彈衣','人力編組','現場照明']};
 const EQALS=['高級呼吸道套組','急救藥品','手動電擊器（TCP）','手持超音波'];
 const EQCOM=['手提照明燈','交通錐與閃燈','車裝台無線電'];
+// 升級品項向上相容對照表：車上裝載清單顯示新裝備名稱，任務／關卡檢核自動相容原基礎裝備需求
+const EQ_COMPAT={
+ '電壓破壞剪':['油壓剪','破壞器材組'],
+ '電壓撐開器':['油壓撐開器','破壞器材組'],
+ '電池圓盤切割器':['圓盤切割器'],
+ '電池無刷軍刀鋸':['軍刀鋸'],
+ '機械空壓機':['氣瓶灌充機'],
+ '電動空壓機':['氣瓶灌充機'],
+ '數位空壓機':['氣瓶灌充機'],
+ 'RIT 包（備用氣瓶與面罩）':['RIT 快速救援包'],
+ 'RIT 包（高壓快充管＋拖行帶）':['RIT 快速救援包'],
+ '碳纖維氣瓶 SCBA':['SCBA 背架與備用氣瓶'],
+ '碳纖維 SCBA（數位氣量＋遙測）':['SCBA 背架與備用氣瓶'],
+ '手提高解析 TIC':['TIC 熱顯像儀'],
+ '手提＋個人用高解析 TIC':['TIC 熱顯像儀'],
+ '電動擔架':['擔架'],
+ '電動擔架＋擔架舉升器':['擔架'],
+ '攜行式生理監視器':['AED','生命徵象監視器（12 導程）'],
+ 'IVIO 輸液包':['IV 輸液包'],
+ 'IVIO 輸液包（含加壓袋）':['IV 輸液包'],
+ '數位類比雙頻車裝台無線電':['車裝台無線電'],
+ '數位車裝台無線電＋中繼台':['車裝台無線電','無線電中繼台'],
+ '數位雙頻＋高功率中繼台':['車裝台無線電','無線電中繼台'],
+ '大傷包':['檢傷標籤','檢傷帆布組'],
+ '醫療帳篷':['檢傷帆布組'],
+ '醫療天幕':['醫療帳篷','檢傷帆布組'],
+ '速充式負壓帳':['醫療帳篷','檢傷帆布組'],
+ '電腦穩壓幫浦':['水線與分水器'],
+ '電動抽水幫浦':['移動式抽水幫浦'],
+ '快展輕量水槽＋高流量 LDH':['移動式水槽','大口徑供水線'],
+ 'HRET 伸縮臂穿刺噴嘴（Snozzle）':['大流量車頂砲塔','穿刺噴嘴'],
+ '輕量化複合近火防護衣':['高溫防護衣'],
+ '快充式救生氣墊':['救生氣墊'],
+ '快充式救生氣墊（阻燃升級）':['救生氣墊'],
+ '雲梯瞄子（水廉防護模組）':['雲梯瞄子'],
+ '複合材質防護衣':['化學防護衣','A 級防護衣','B 級防護衣','C 級防護衣'],
+ '防火纖維＋選擇性薄膜防護衣':['化學防護衣','A 級防護衣','B 級防護衣','C 級防護衣'],
+ '輕量防火薄膜防護衣':['化學防護衣','A 級防護衣','B 級防護衣','C 級防護衣'],
+ '五用氣體偵測器':['四用氣體偵測器'],
+ 'PID 偵測器':['四用氣體偵測器','檢知管與試紙'],
+ '快充加溫除污帳':['除污走廊器材','除污帳與洗消器材'],
+ '戰術電子白板':['戰術白板與圖資'],
+ '遙測管制站':['戰術白板與圖資','人員管制板'],
+ '行動指揮螢幕牆':['戰術白板與圖資','人員管制板','指揮幕僚席'],
+ '目視偵察機':['空拍機','無人機'],
+ '紅外線偵察機':['空拍機','無人機'],
+ 'AI 運算搜救機':['空拍機','無人機'],
+ '救災中繼與偵查機':['空拍機','無人機','無線電中繼台'],
+ '搜救犬（IRO A）':['搜救犬'],
+ '搜救犬（IRO B）':['搜救犬'],
+ '搜救犬（MRT）':['搜救犬'],
+ '光學生命探測器':['生命探測器','影像伸縮探測器'],
+ '聲學生命探測器':['生命探測器'],
+ '紅外線／雷達生命探測器':['生命探測器','影像伸縮探測器'],
+ '標準化支撐材':['Shoring 支撐器材'],
+ '模組化支撐材':['Shoring 支撐器材'],
+ '氣壓支撐材':['Shoring 支撐器材'],
+ '平板超音波':['手持超音波'],
+ '攜帶式超音波':['手持超音波'],
+ '機械式攜帶呼吸機（CMV）':['高級呼吸道套組'],
+ '多模式攜帶型呼吸機':['高級呼吸道套組'],
+ '大傷拍拍尺＋電子紀錄表':['檢傷標籤'],
+ '電子傷票＋檢傷系統':['檢傷標籤','大傷包'],
+ 'RTF 防彈裝備（IIIA 防彈衣＋頭盔）':['彈道頭盔與防彈衣'],
+ '快穿複合板甲 RTF 組':['彈道頭盔與防彈衣'],
+ '電動絞盤':['絞盤'],
+ '細水霧背負滅火組':['背負式水袋','打火拍'],
+ '高風量排煙機':['正壓排煙機','負壓排煙機與排煙管'],
+ '水霧排煙砲':['正壓排煙機','負壓排煙機與排煙管'],
+ '噴流推進救生艇':['充氣救生艇與舷外機'],
+ '機器人 CAFS 泡沫瞄':['遙控射水砲','泡沫瞄與泡沫桶','CAFS 壓縮空氣泡沫'],
+ '機器人 2.5 吋渦輪瞄':['遙控射水砲'],
+ '汽油正壓排煙機':['正壓排煙機'],
+ '電池靜音正壓排煙機':['正壓排煙機'],
+ '汽油鏈鋸':['鏈鋸'],
+ '無刷電池鏈鋸':['鏈鋸'],
+ '工業用鋁合金雙節梯':['雙節梯','單節梯'],
+ '玻璃纖維絕緣三節梯':['雙節梯'],
+ '玻璃纖維絕緣雙節梯':['單節梯','雙節梯'],
+ 'AR-AFFF（C6）抗醇泡沫':['泡沫原液（AFFF）','泡沫原液槽'],
+ 'F3 無氟環保泡沫':['泡沫原液（AFFF）','泡沫原液槽'],
+ '傳統喉頭鏡＋氣動抽吸機':['高級呼吸道套組'],
+ '影像喉頭鏡＋電動抽吸器':['高級呼吸道套組'],
+ '電動履帶爬梯機':['搬運椅'],
+ '自動 CPR 機（LUCAS）':['AED'],
+ '攜帶式血氣分析儀（i-STAT）':['急救藥品'],
+ '全血箱＋加壓加溫輸血器':['IV 輸液包'],
+ '液壓清障推鏟／拖曳掛鉤':['破壞器材組'],
+ '光達自主避障＋跳頻中繼天線':['無線電中繼台'],
+ '車載微型水霧排煙風扇':['正壓排煙機']
+};
+function eqExpand(set){
+ for(const k of Array.from(set)){
+  const al=EQ_COMPAT[k];
+  if(al)for(const a of al)set.add(a)}
+ return set}
 function eqSet(u){
- if(!u._eq||u._eqTp!==!!u.tp){u._eq=new Set(carries(u));u._eqTp=!!u.tp}
+ if(!u._eq||u._eqTp!==!!u.tp){u._eq=eqExpand(new Set(carries(u)));u._eqTp=!!u.tp}
  return u._eq}
 const INVS={};
-function invSet(c){return INVS[c]||(INVS[c]=new Set((EQ[c]||[]).concat(EQCOM).concat(c==='91'||c==='95'?EQALS:[])))}
+function invSet(c){return INVS[c]||(INVS[c]=eqExpand(new Set((EQ[c]||[]).concat(EQCOM).concat(c==='91'||c==='95'?EQALS:[]))))}
 function codesFor(items){
  const out=[];
  for(const c in EQ){
@@ -218,7 +312,7 @@ const KITEM={
  watch:{ems:['外傷急救包','生命徵象監視器（12 導程）']},
  cook:{water:['水線與分水器','1.5 吋瞄子'],manpower:['人力編組','手提照明燈']},
  cookodor:{water:['水線與分水器'],rescue:['破壞器材組'],manpower:['人力編組','手提照明燈']}};
-const CODEQ={'搜':'usar','11':'water','16':'water','57':'foam','01':'hazmat','機':'foam','61':'supply','21':'aerial','31':'aerial',
+const CODEQ={'搜':'usar','11':'water','16':'water','57':'foam','機':'foam','61':'supply','21':'aerial','31':'aerial',
  '71':'rescue','75':'vent','51':'hazmat','91':'ems','95':'ems','41':'cmd','艇':'marine','履':'robot'};
 function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t}return a}
 function mkItems(k,n,als,pool){
@@ -243,7 +337,198 @@ const G=(c,n,l,als)=>{
  return mkGroup(k,n,als)};
 function carries(u){
  const a=(EQ[u.code]||[]).filter(x=>EQCOM.indexOf(x)<0);
+ const com=EQCOM.slice();
+ // 全 19 車系客製化改裝即時同步到車上裝載裝備清單（並透過 EQ_COMPAT 向上相容案件需求）
+ if(u.cfg&&typeof vehSupports==='function'&&vehSupports(u.code)){
+  const drop=k=>{const idx=a.indexOf(k);if(idx>=0)a.splice(idx,1)};
+  const add=k=>{if(a.indexOf(k)<0)a.push(k)};
+  const rep=(oldK,newK)=>{const idx=a.indexOf(oldK);if(idx>=0)a[idx]=newK;else add(newK)};
+  const cls=VEH_CLASSES[u.code],b=u.cfg.body,itOf=s=>u.cfg.items.find(x=>x.slot===s);
+  const inFac=s=>cls.factory.items.some(x=>x.slot===s);
+  if(cls.bodyKeys.includes('pump')&&b.pump==='elec_ctrl')add('電腦穩壓幫浦');
+  if(cls.bodyKeys.includes('subpump')||cls.bodyKeys.includes('subpump61')){
+   const sp=b.subpump||b.subpump61;
+   if(sp==='elec')rep('移動式抽水幫浦','電動抽水幫浦');
+   else if(sp==='mech')add('移動式抽水幫浦')}
+  if(cls.bodyKeys.includes('foam')||cls.bodyKeys.includes('foam57')){
+   const fm=b.foam||b.foam57;
+   if(fm==='foam'||fm==='cafs'||fm==='cafs_hi'){add('泡沫瞄與泡沫桶');add('泡沫原液槽')}
+   if(fm==='cafs'||fm==='cafs_hi')add('CAFS 壓縮空氣泡沫');
+   if(fm==='cafs_hi')add('高倍率 CAFS 系統')}
+  if(cls.bodyKeys.includes('foamliq_chem')||cls.bodyKeys.includes('foamliq_cafs')){
+   const fl=b.foamliq_chem||b.foamliq_cafs;
+   const hasFm=(u.code==='51'||u.code==='57'||u.code==='機')||(b.foam&&b.foam!=='none');
+   if(hasFm){
+    if(fl==='arafff')rep('泡沫原液（AFFF）','AR-AFFF（C6）抗醇泡沫');
+    else if(fl==='f3')rep('泡沫原液（AFFF）','F3 無氟環保泡沫')}}
+  if(cls.bodyKeys.includes('ladder11')){
+   rep('雙節梯',b.ladder11==='fg3'?'玻璃纖維絕緣三節梯':'工業用鋁合金雙節梯')}
+  if(cls.bodyKeys.includes('ladder16')){
+   rep('單節梯',b.ladder16==='fg2'?'玻璃纖維絕緣雙節梯':'工業用鋁合金雙節梯')}
+  if(cls.bodyKeys.includes('arff_turret')&&b.arff_turret==='hret'){
+   rep('大流量車頂砲塔','HRET 伸縮臂穿刺噴嘴（Snozzle）');drop('穿刺噴嘴')}
+  if(cls.bodyKeys.includes('lad21')||cls.bodyKeys.includes('lad31')){
+   const lh=b.lad21||b.lad31;
+   if(lh)rep('雲梯與工作平台',(u.code==='31'?lh+'m 曲折雲梯車體':lh+'m 直線雲梯車體'))}
+  if(cls.bodyKeys.includes('ladnozzle')&&b.ladnozzle==='curtain')rep('雲梯瞄子','雲梯瞄子（水廉防護模組）');
+  if(cls.bodyKeys.includes('decon_sys')&&b.decon_sys==='heated_tent'){
+   rep('除污走廊器材','快充加溫除污帳');drop('除污帳與洗消器材')}
+  if(cls.bodyKeys.includes('cmd41')||cls.bodyKeys.includes('cmdmcv')){
+   const cm=b.cmd41||b.cmdmcv;
+   if(cm==='eboard')rep('戰術白板與圖資','戰術電子白板');
+   else if(cm==='tele'){rep('戰術白板與圖資','遙測管制站');drop('人員管制板')}
+   else if(cm==='wall'){rep('戰術白板與圖資','行動指揮螢幕牆');drop('人員管制板')}}
+  if(cls.bodyKeys.includes('cmdradio')&&b.cmdradio==='dual_hi'){
+   rep('無線電中繼台','數位雙頻＋高功率中繼台')}
+  if(cls.bodyKeys.includes('satcom')&&b.satcom==='sat')add('衛星通訊');
+  if(cls.bodyKeys.includes('medtent')){
+   const mn={canopy:'醫療天幕',tent:'醫療帳篷',neg_tent:'速充式負壓帳'}[b.medtent]||'醫療帳篷';
+   rep('醫療帳篷',mn)}
+  if(cls.bodyKeys.includes('winch')&&b.winch==='elec')rep('絞盤','電動絞盤');
+  if(cls.bodyKeys.includes('fan75')){
+   if(b.fan75==='hiflow')rep('正壓排煙機','高風量排煙機');
+   else if(b.fan75==='mistcannon'){rep('正壓排煙機','水霧排煙砲');drop('負壓排煙機與排煙管')}}
+  if(cls.bodyKeys.includes('det75')){
+   rep('四用氣體偵測器',b.det75==='pid'?'PID 偵測器':'五用氣體偵測器')}
+  if(cls.bodyKeys.includes('boatprop')&&b.boatprop==='jet')rep('充氣救生艇與舷外機','噴流推進救生艇');
+  if(cls.bodyKeys.includes('boatgear')&&b.boatgear==='pro')add('強化探照＋水域數位通訊');
+  if(cls.bodyKeys.includes('robomod')){
+   add(b.robomod==='sensor'?'機器人高解析感測器':'機器人高續航模組')}
+  if(cls.bodyKeys.includes('robonoz')){
+   rep('遙控射水砲',b.robonoz==='cafs'?'機器人 CAFS 泡沫瞄':'機器人 2.5 吋渦輪瞄')}
+  if(cls.bodyKeys.includes('robofront')&&b.robofront==='plow')add('液壓清障推鏟／拖曳掛鉤');
+  if(cls.bodyKeys.includes('robocomm')&&b.robocomm==='lidar_hop')add('光達自主避障＋跳頻中繼天線');
+  if(cls.bodyKeys.includes('robovent')&&b.robovent==='micro_mist')add('車載微型水霧排煙風扇');
+  if(cls.bodyKeys.includes('comp')){
+   const cn={mech:'機械空壓機',elec:'電動空壓機',digital:'數位空壓機'}[b.comp]||'機械空壓機';
+   rep('氣瓶灌充機',cn)}
+  if(cls.bodyKeys.includes('stretcher')){
+   const sn={std:'擔架',elec:'電動擔架',elec_lift:'電動擔架＋擔架舉升器'}[b.stretcher]||'擔架';
+   rep('擔架',sn)}
+  if(cls.bodyKeys.includes('stairchair')&&b.stairchair==='crawler')rep('搬運椅','電動履帶爬梯機');
+  if(b.radio==='dual'){
+   const ri=com.indexOf('車裝台無線電');if(ri>=0)com[ri]='數位類比雙頻車裝台無線電';else add('數位類比雙頻車裝台無線電')}
+  else if(b.radio==='repeater'){
+   const ri=com.indexOf('車裝台無線電');if(ri>=0)com[ri]='數位車裝台無線電＋中繼台';else add('數位車裝台無線電＋中繼台');
+   add('無線電中繼台')}
+  if(b.light==='strobe')add('高亮度爆閃燈');
+  if(cls.itemKeys.includes('cutter')){
+   const cut=itOf('cutter');
+   if(!cut){if(inFac('cutter'))drop('油壓剪')}
+   else if(cut.tier==='elec')rep('油壓剪','電壓破壞剪');
+   else add('油壓剪')}
+  if(cls.itemKeys.includes('spreader')){
+   const spr=itOf('spreader');
+   if(!spr){if(inFac('spreader'))drop('油壓撐開器')}
+   else if(spr.tier==='elec')rep('油壓撐開器','電壓撐開器');
+   else add('油壓撐開器')}
+  if(cls.itemKeys.includes('saw')){
+   const saw=itOf('saw');
+   if(!saw){if(inFac('saw'))drop('圓盤切割器')}
+   else if(saw.tier==='batt')rep('圓盤切割器','電池圓盤切割器');
+   else add('圓盤切割器')}
+  if(cls.itemKeys.includes('saber')){
+   const sab=itOf('saber');
+   if(!sab){if(inFac('saber'))drop('軍刀鋸')}
+   else if(sab.tier==='brushless')rep('軍刀鋸','電池無刷軍刀鋸');
+   else add('軍刀鋸')}
+  if(cls.itemKeys.includes('chainsaw')){
+   const chn=itOf('chainsaw');
+   if(!chn){if(inFac('chainsaw'))drop('鏈鋸')}
+   else rep('鏈鋸',chn.tier==='batt'?'無刷電池鏈鋸':'汽油鏈鋸')}
+  if(cls.itemKeys.includes('portfan')){
+   const pf=itOf('portfan');
+   if(!pf){if(inFac('portfan'))drop('正壓排煙機')}
+   else rep('正壓排煙機',pf.tier==='batt'?'電池靜音正壓排煙機':'汽油正壓排煙機')}
+  if(cls.itemKeys.includes('scba')){
+   const sc=itOf('scba');
+   if(sc&&sc.tier==='carbon')rep('SCBA 背架與備用氣瓶','碳纖維氣瓶 SCBA');
+   else if(sc&&sc.tier==='carbon_tele')rep('SCBA 背架與備用氣瓶','碳纖維 SCBA（數位氣量＋遙測）')}
+  if(cls.itemKeys.includes('ritpack')){
+   const rt=itOf('ritpack');
+   if(rt&&rt.tier==='quick')rep('RIT 快速救援包','RIT 包（高壓快充管＋拖行帶）');
+   else rep('RIT 快速救援包','RIT 包（備用氣瓶與面罩）')}
+  if(cls.itemKeys.includes('tic')){
+   const tic=itOf('tic');
+   if(!tic){if(inFac('tic'))drop('TIC 熱顯像儀')}
+   else if(tic.tier==='hires')rep('TIC 熱顯像儀','手提高解析 TIC');
+   else if(tic.tier==='personal')rep('TIC 熱顯像儀','手提＋個人用高解析 TIC');
+   else add('TIC 熱顯像儀')}
+  if(cls.itemKeys.includes('cushion')){
+   const cs=itOf('cushion');
+   if(cs&&cs.tier==='fast')rep('救生氣墊','快充式救生氣墊');
+   else if(cs&&cs.tier==='flame')rep('救生氣墊','快充式救生氣墊（阻燃升級）')}
+  if(cls.itemKeys.includes('hazsuit')){
+   const hs=itOf('hazsuit');
+   const hn={comp:'複合材質防護衣',aramid:'防火纖維＋選擇性薄膜防護衣',aramid_lt:'輕量防火薄膜防護衣'}[hs?hs.tier:'comp'];
+   rep('化學防護衣',hn)}
+  if(cls.itemKeys.includes('detector')){
+   const dt=itOf('detector');
+   if(dt)rep('四用氣體偵測器',dt.tier==='pid'?'PID 偵測器':'五用氣體偵測器')}
+  if(cls.itemKeys.includes('drone')){
+   const dr=itOf('drone');
+   if(!dr){if(inFac('drone')){drop('空拍機');drop('無人機')}}
+   else{
+    const dn={visual:'目視偵察機',ir:'紅外線偵察機',ai_sar:'AI 運算搜救機',relay_sar:'救災中繼與偵查機'}[dr.tier];
+    if(a.includes('空拍機'))rep('空拍機',dn);else rep('無人機',dn)}}
+  if(cls.itemKeys.includes('k9')){
+   const k9=itOf('k9');
+   const kn={iro_a:'搜救犬（IRO A）',iro_b:'搜救犬（IRO B）',mrt:'搜救犬（MRT）'}[k9?k9.tier:'iro_a'];
+   rep('搜救犬',kn)}
+  if(cls.itemKeys.includes('lifedet')){
+   const ld=itOf('lifedet');
+   if(ld){
+    const ln={opt:'光學生命探測器',acoust:'聲學生命探測器',radar:'紅外線／雷達生命探測器'}[ld.tier];
+    if(ln)rep('生命探測器',ln)}}
+  if(cls.itemKeys.includes('shoring')){
+   const sh=itOf('shoring');
+   if(sh){
+    const sn={std:'標準化支撐材',mod:'模組化支撐材',pneu:'氣壓支撐材'}[sh.tier];
+    if(sn)rep('Shoring 支撐器材',sn)}}
+  if(cls.itemKeys.includes('ultrasound')){
+   const us=itOf('ultrasound');
+   if(us&&us.tier==='tablet')add('平板超音波');
+   else if(us&&us.tier==='handheld')add('攜帶式超音波')}
+  if(cls.itemKeys.includes('vent')){
+   const vt=itOf('vent');
+   if(vt&&vt.tier==='cmv')add('機械式攜帶呼吸機（CMV）');
+   else if(vt&&vt.tier==='multi')add('多模式攜帶型呼吸機')}
+  if(cls.itemKeys.includes('triage')){
+   const tr=itOf('triage');
+   if(tr&&tr.tier==='eform')add('大傷拍拍尺＋電子紀錄表');
+   else if(tr&&tr.tier==='esys')add('電子傷票＋檢傷系統')}
+  if(cls.itemKeys.includes('airway')){
+   const aw=itOf('airway');
+   if(aw)rep('高級呼吸道套組',aw.tier==='video'?'影像喉頭鏡＋電動抽吸器':'傳統喉頭鏡＋氣動抽吸機')}
+  if(cls.itemKeys.includes('lucas')&&itOf('lucas'))add('自動 CPR 機（LUCAS）');
+  if(cls.itemKeys.includes('istat')&&itOf('istat'))add('攜帶式血氣分析儀（i-STAT）');
+  if(cls.itemKeys.includes('bloodwarmer')&&itOf('bloodwarmer'))add('全血箱＋加壓加溫輸血器');
+  if(cls.itemKeys.includes('rtfkit')){
+   const rf=itOf('rtfkit');
+   if(!rf){if(inFac('rtfkit'))drop('彈道頭盔與防彈衣')}
+   else rep('彈道頭盔與防彈衣',rf.tier==='plate'?'快穿複合板甲 RTF 組':'RTF 防彈裝備（IIIA 防彈衣＋頭盔）')}
+  if(cls.itemKeys.includes('mistpack')){
+   const ms=itOf('mistpack');
+   if(ms&&ms.tier==='pack')add('細水霧背負滅火組')}
+  if(cls.itemKeys.includes('watertank_kit')){
+   const wk=itOf('watertank_kit');
+   if(wk&&wk.tier==='fast'){rep('移動式水槽','快展輕量水槽＋高流量 LDH');drop('大口徑供水線')}}
+  if(cls.itemKeys.includes('proxsuit')){
+   const px=itOf('proxsuit');
+   if(px&&px.tier==='lite')rep('高溫防護衣','輕量化複合近火防護衣')}
+  if(cls.itemKeys.includes('monitor')){
+   const mon=itOf('monitor');
+   if(!mon){if(inFac('monitor')){drop('AED');drop('生命徵象監視器（12 導程）')}}
+   else if(mon.tier==='portable'){drop('AED');rep('生命徵象監視器（12 導程）','攜行式生理監視器')}
+   else if(mon.tier==='aed12'){add('AED');add('生命徵象監視器（12 導程）')}}
+  if(cls.itemKeys.includes('ivkit')){
+   const iv=itOf('ivkit');
+   if(iv&&iv.tier==='ivio')rep('IV 輸液包','IVIO 輸液包');
+   else if(iv&&iv.tier==='ivio_bag')rep('IV 輸液包','IVIO 輸液包（含加壓袋）')}
+  if(itOf('auxgen'))add('外掛小型發電機')}
  // 特搜分隊的車（11、16、71、99）都具備 USAR 能量
  if(u.usar)for(const x of EQ['搜'])if(a.indexOf(x)<0&&EQCOM.indexOf(x)<0)a.push(x);
- if((u.code==='91'||u.code==='95')&&u.tp)a.push.apply(a,EQALS);
- return a.concat(EQCOM)}
+ if((u.code==='91'||u.code==='95')&&u.tp){
+  const hasAw=a.includes('影像喉頭鏡＋電動抽吸器')||a.includes('傳統喉頭鏡＋氣動抽吸機');
+  for(const x of EQALS)if(!(x==='高級呼吸道套組'&&hasAw)&&a.indexOf(x)<0)a.push(x)}
+ return a.concat(com)}

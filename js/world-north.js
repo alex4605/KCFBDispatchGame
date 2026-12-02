@@ -90,11 +90,11 @@ function extendNorth(){
  fishPorts();
  // 山區與丘陵的死路：反覆移除只連一端的產業道路與小徑（地圖邊緣除外）
  pruneDeadEnds();
- // 北側分隊：鄉鎮中心右下一格
- for(const s of SPOT){if(s.p||!SABSN[s.n])continue;const o=SABSN[s.n];s.p=[OX+o[0],OY+o[1]];
-  // 不要壓在道路上：往旁邊找臨路的空地
-  if(RD[K(s.p[0],s.p[1])]){let b=null;for(let r=1;r<5&&!b;r++)for(let a=-r;a<=r&&!b;a++)for(let c2=-r;c2<=r;c2++){const x=s.p[0]+a,y=s.p[1]+c2,kk=K(x,y);if(!RD[kk]&&TR[kk]!==1&&!HWL[kk]&&nbRoad(x,y)){b=[x,y];break}}if(b)s.p=b}
-  const k=K(s.p[0],s.p[1]);TR[k]=0;RD[k]=0;const e=nbRoad(s.p[0],s.p[1]);s.x=e||null}}
+ // 北側分隊：鄉鎮中心右下一格（避開道路、水域與既有分隊，確保臨路可達）
+ for(const s of SPOT){if(s.p||!SABSN[s.n])continue;const o=SABSN[s.n];let px=OX+o[0],py=OY+o[1];
+  const bad=(x,y)=>{if(x<1||y<1||x>=N-1||y>=N-1)return true;const kk=K(x,y);return!!(RD[kk]||TR[kk]===1||HWL[kk]||inFacility(x,y)||!nbRoad(x,y))};
+  if(bad(px,py)){let b=null;for(let r=1;r<15&&!b;r++)for(let a=-r;a<=r&&!b;a++)for(let c2=-r;c2<=r;c2++){if(Math.max(Math.abs(a),Math.abs(c2))!==r)continue;const x=px+a,y=py+c2;if(!bad(x,y)){b=[x,y];break}}if(b){px=b[0];py=b[1]}}
+  s.p=[px,py];const k=K(px,py);TR[k]=0;RD[k]=0;const e=nbRoad(px,py);s.x=e||null}}
 // 移除山區（含丘陵）只連一端的道路格，直到沒有死路；地圖邊緣的路視為通往圖外，保留
 function pruneDeadEnds(){
  for(let pass=0;pass<80;pass++){let n=0;

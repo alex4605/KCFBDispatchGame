@@ -169,8 +169,10 @@ function tacSc4Task(inc,B,q,k,cl,dt){
  if(k==='clear'){cl.crowd=Math.max(0,cl.crowd-dt*.025*Math.min(1.3,q.n/3)*(inc.pol===2?1.6:1));
   if(cl.crowd<=.3){q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+'人潮疏導完成，可以進入搜救。');tacEvt(inc,B,'milestone','人潮疏導：'+tacNm(B,q.f,q.c))}return}}
 function tacSc4Cush(inc,B,q,dt){
- q.wk+=dt;if(q.wk<15)return;q.wk=0;B.cush=1;q.task='idle';
- radio(inc,q.cs,'救生氣墊架設完成（窗戶正下方），可承接約 7 層以下的墜落。');tacEvt(inc,B,'milestone','救生氣墊架設')}
+ let cSpd=q.vcfg&&q.vcfg.cushSpd?q.vcfg.cushSpd:1,cFire=q.vcfg&&q.vcfg.cushFire?1:0;
+ for(const u of onScene(inc))if(u.st==='work'&&u.vstats){if(u.vstats.cushSpd>cSpd)cSpd=u.vstats.cushSpd;if(u.vstats.cushFire)cFire=1}
+ q.wk+=dt*cSpd;if(q.wk<15)return;q.wk=0;B.cush=cFire?2:1;q.task='idle';
+ radio(inc,q.cs,(cFire?'阻燃快充救生氣墊':cSpd>1.1?'快充救生氣墊':'救生氣墊')+'架設完成（窗戶正下方），可承接約 7 層以下的墜落。');tacEvt(inc,B,'milestone','救生氣墊架設')}
 // ===== 側欄：電力、救生氣墊、人群 =====
 function tacSc4HTML(inc,B){
  const sc=B.sc&&B.sc.k;if(!sc)return'';let h='';const rw=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';

@@ -5,7 +5,7 @@ function stepIncident(i,dt){
   const w=fill(inc,1),got=w.reduce((a,b)=>a+b,0),tot=inc.need.reduce((a,g)=>a+g.n,0);
   let cmd=1,first=null;
   for(const u of onScene(inc))if(onDuty(u)){
-   if(!first)first=u;if(u.code==='41')cmd=1.2}
+   if(!first)first=u;if(u.code==='41'||u.code==='指')cmd=Math.max(cmd,1.2*(u.vstats?u.vstats.cmdBonus||1:1))}
   const bon=1+Math.min(.2,w.extra*.04),wo=waterOK(inc);
   if(Kd.w&&wo&&!inc.fl.w){inc.fl.w=1;radio(inc,first?first.cs:'現場','水線佈設完成，開始出水。')}
   if(Kd.w&&inc.tender&&first){
@@ -99,7 +99,9 @@ function stepWater(inc,dt,first){
       inc.burst=10+Math.random()*6;
       radio(inc,first.cs,'第 '+effLines(inc)+' 線水帶爆管，該線暫停出水，更換中。')}}}
    const eff=Math.max(0,effLines(inc)-(inc.burst>0?1:0));
-   const use=eff*LPS,inA=tenderOn(inc)?tenderFeed(inc,use,dt):inflow,net=(inA-use)*dt;
+   const wp=onScene(inc).filter(u=>u.st==='work'&&CODE[u.code]&&CODE[u.code].pump);
+   const wsAvg=wp.length?wp.reduce((a,u)=>a+(u.vstats?u.vstats.waterSave:u.cafs?.65:1),0)/wp.length:1;
+   const use=eff*LPS*wsAvg,inA=tenderOn(inc)?tenderFeed(inc,use,dt):inflow,net=(inA-use)*dt;
    if(net<0){const got2=drawWater(inc,-net);
     if(got2<-net*.999){ // 水量不足
      if(!inc.dry){inc.dry=1;radio(inc,first?first.cs:'現場','現場水箱見底，射水中斷，請求供水。')}
@@ -154,7 +156,16 @@ function stepProgress(inc,dt,first,got,tot,cmd,bon,flow,wo,held,atH){
    if(!atHosp&&ratio<.3&&inc.pm.cc!==undefined&&onScene(inc).some(u=>isAmb(u)&&(u.st==='work'||u.st==='tx')))ratio=.3;
    const pioMul=(inc.pio===2&&inc.pm.ohca)?(inc.pioAed?1.25:1.15):1;
    const nMul=(KIND[inc.k].cls==='救護'&&S.cc&&S.cc.nurse>0&&S.cc.nurseOn)?(S.cc.nurse>=2?1.22:1.12):1;
-   inc.work+=dt*ratio*cmd*bon*flow*(inc.slow||1)*(inc.epa===3?1.25:1)*(inc.dai&&inc.dai!=='none'?1.18:1)*pioMul*nMul;
+   let vMul=1;
+   const kCls=KIND[inc.k].cls;
+   for(const u of onScene(inc)){
+    if(!onDuty(u)||!u.vstats)continue;
+    const st=u.vstats;
+    if(kCls==='救護'){const em=(st.emsSpd||1)/(st.stairMult||1);if(em>vMul)vMul=em}
+    else if(kCls==='救助'||kCls==='車禍'){const rm=Math.max(st.extrMult||1,st.srchMult||1,st.chainMult||1,st.roboFront?1.25:1);if(rm>vMul)vMul=rm}
+    else if(/火警/.test(kCls)){const fm=Math.max(st.pumpMult||1,(st.foamPow||1)*(st.foamChemMult||1),st.arffPow||1,st.ventMult||1,st.mistPow||1,st.chainMult||1,st.roboVent?1.18:1);if(fm>vMul)vMul=fm}
+    else if(/化災|毒|洩漏/.test(kCls)){const hm=Math.max(st.detMult||1,st.deconMult||1,st.foamChemMult||1);if(hm>vMul)vMul=hm}}
+   inc.work+=dt*ratio*cmd*bon*flow*(inc.slow||1)*(inc.epa===3?1.25:1)*(inc.dai&&inc.dai!=='none'?1.18:1)*pioMul*nMul*vMul;
    let txing=false;for(const u of onScene(inc))if(u.st==='tx'){txing=true;break}
    if(txing&&!atH){
     const capW=inc.dur*(inc.phs.length-1)/inc.phs.length-0.001;
@@ -206,7 +217,10 @@ function closeIncident(inc,i){
    if(inc.pm.ohca){
     if(inc.dai==='cpr'){bonus+=500;S.money+=500;S.score+=80;repGain(2)}
     else if(inc.pio!==2){S.rep-=3;tail='；OHCA 未實施 DA-CPR，預後不佳（評鑑 -3）'}
-    if(inc.pio===2){const pb=inc.pioAed?450:300;bonus+=pb;S.money+=pb;S.score+=60;repGain(inc.pioAed?2:1.2);tail+='；急救先鋒提前接手 CPR'+(inc.pioAed?'＋AED':'')}}
+    if(inc.pio===2){const pb=inc.pioAed?450:300;bonus+=pb;S.money+=pb;S.score+=60;repGain(inc.pioAed?2:1.2);tail+='；急救先鋒提前接手 CPR'+(inc.pioAed?'＋AED':'')}
+    if(onScene(inc).some(u=>u.vstats&&u.vstats.lucasOn)){bonus+=300;S.money+=300;S.score+=45;repGain(1);tail+='；LUCAS 自動 CPR 持續高品質按壓'}}
+   if((inc.tac&&inc.tac._f3Eco)||(/火警|化災|毒|洩漏/.test(Kd.cls)&&onScene(inc).some(u=>u.vstats&&u.vstats.ecoBonus))){
+    bonus+=250;S.money+=250;S.score+=40;repGain(.8);tail+='；F3 無氟環保泡沫零汙染評鑑加分'}
    if(Kd.hoax&&!inc.tac){const u0=onScene(inc)[0];radio(inc,u0?u0.cs:'現場','查證完畢，查無火煙與傷患，研判為'+(inc.pm.mal?'惡作劇謊報，建議轉報 110 究辦':'善意誤報')+'。')}
    if(Kd.hoax&&inc.pm.mal&&inc.pol===2){bonus+=600;S.money+=600;S.score+=60}
    S.money+=inc.pay;S.score+=Math.round(inc.pay/10);S.solved++;repGain(1+(KIND[inc.k].lv||0)*.5);

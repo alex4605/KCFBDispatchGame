@@ -141,13 +141,13 @@ function tacRtfBFS(B,sf,sc){
    d.set(nk,dist+1);q.push([nf,nc,dist+1])}}
  return d}
 
-function tacRtfZones(B){
+function tacRtfZones(B,instant){
  const R=B.rtf;if(!R)return;
  const act=R.threats.filter(t=>t.state!=='down');
  const z={};
  if(!act.length){
   for(const x of B.cells)z[x.f*B.W+x.c]='cold';
-  R.zones=z;return}
+  R.zones=z;R.knownZones=Object.assign({},z);R.zoneLag={};return}
  const maps=act.map(t=>({t,d:tacRtfBFS(B,t.f,t.c)}));
  for(const x of B.cells){
   const k=x.f*B.W+x.c;let lv='cold';
@@ -157,9 +157,32 @@ function tacRtfZones(B){
    if(dist!==undefined&&(x.f===t.f?dist<=4:Math.abs(x.f-t.f)<=1&&dist<=4))lv='warm';
    else if(x.f===t.f)lv='warm'}
   z[k]=lv}
- R.zones=z}
+ R.zones=z;
+ // 已知情資區劃：初始化時同步；嫌犯移動導致區劃變動時具 2~4 秒情資同步延遲（非上帝視角秒知）
+ if(instant||!R.knownZones){R.knownZones=Object.assign({},z);R.zoneLag={};return}
+ if(!R.zoneLag)R.zoneLag={};
+ for(const k in z){
+  const kz=R.knownZones[k]||'cold',nz=z[k];
+  if(kz===nz){delete R.zoneLag[k];continue}
+  const ex=R.zoneLag[k];
+  if(!ex||ex.target!==nz){
+   R.zoneLag[k]={target:nz,t:2.0+Math.random()*2.0}}}}
 
+// 真實威脅區劃（物理／嫌犯開火與隊員實際涉險判定）
 const tacRtfZone=(B,f,c)=>{if(!B.rtf||f<0)return'cold';return(B.rtf.zones&&B.rtf.zones[f*B.W+c])||'cold'};
+// 指揮端與消防編組「已知」區劃（受 2~4 秒情資傳遞與現場辨識延遲影響）
+const tacRtfKnownZone=(B,f,c)=>{if(!B.rtf||f<0)return'cold';const R=B.rtf;if(R.knownZones&&R.knownZones[f*B.W+c])return R.knownZones[f*B.W+c];return tacRtfZone(B,f,c)};
+// 立即同步特定空間（及同層相鄰）的真實熱區到已知情資（例：遭開火或隊員察覺突變）
+function tacRtfRevealZone(B,f,c){
+ const R=B.rtf;if(!R||!R.zones||f<0)return;
+ if(!R.knownZones)R.knownZones=Object.assign({},R.zones);
+ if(!R.zoneLag)R.zoneLag={};
+ if(!R.justHot)R.justHot=new Map();
+ const pts=[[f,c]].concat(tacAdj(B,f,c).filter(([nf])=>nf===f));
+ for(const [pf,pc] of pts){
+  const k=pf*B.W+pc,nz=R.zones[k]||'cold',old=R.knownZones[k]||'cold';
+  R.knownZones[k]=nz;delete R.zoneLag[k];
+  if(nz==='hot'&&old!=='hot')R.justHot.set(k,5)}}
 
 function tacRtfCellPt(B,c){
  const n=B.L.N[c];if(!n)return[0,0];
@@ -377,7 +400,7 @@ function tacSc6Init(inc,B,T,put,seed){
   B.rtf={mode,threats,pol:[],maxPol:8,polSeq:0,nextPolT:16,wave:2,zones:{},cleared:0,t0:S.t,
    swept:new Set(),locks:new Set(),smokes:[],sprays:[],flashes:[],marks:[],dust:new Map(),srchd:new Map(),phase:'cordon',intel:0,alarmT:0,sweepTot:reachRooms.length||B.cells.filter(x=>x.ty==='room'&&!(N[x.c]&&N[x.c].court)).length,sweepDone:0,shots:[],polRepCnt:0,lastComT:0,
    civs:[],civEscaped:0,civWounded:0,polWounded:0,ffWounded:0,maxPolInj:2};
-  tacRtfZones(B);
+  tacRtfZones(B,true);
   // 傷患配置：暖區（可由 RTF 搶救）＋部分在熱區（待警方排除威脅後救出；部分由警方現場發現再通報指揮中心）
   let vt=0;
   const okRooms=reachRooms.length?reachRooms:B.cells.filter(x=>x.ty==='room'&&!(N[x.c]&&N[x.c].court));
@@ -555,22 +578,29 @@ function tacRtfHurtPol(inc,B,R,p,ambush){
  tacEvt(inc,B,'danger','警員交火負傷（'+tacNm(B,p.f,p.c)+'）');
  return true}
 
-// 消防員遭威脅攻擊檢定（中機率受傷；未擊中亦迫使撤退）
+// 消防員遭威脅攻擊檢定（中機率受傷；遇熱區突變或未擊中亦迫使急撤並同步已知熱區）
 function tacRtfHurtFire(inc,B,R,t,q){
  if(!q||q.down||q.f<0||q.ty==='robot')return false;
  const tp=tacRtfPos(B,t),qp=tacRtfCellPt(B,q.c);
  R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:qp[0]+(Math.random()-.5)*.16,y1:qp[1]+(Math.random()-.5)*.16,fromPol:0,tier:'threat',t:.28,maxT:.28});
- const prob=q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted;
+ tacRtfRevealZone(B,q.f,q.c);
+ tacRtfRevealZone(B,t.f,t.c);
+ const wasShift=!!(q.hotLagT>0||q.rtfPh==='retreat');
+ q.hotLagT=0;q.hotLagMax=0;
+ let armor=q.vcfg&&q.vcfg.rtfArmor?q.vcfg.rtfArmor:0;
+ for(const u of onScene(inc))if(u.st==='work'&&u.vstats&&u.vstats.rtfArmor>armor)armor=u.vstats.rtfArmor;
+ const prob=(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55);
  if(Math.random()<prob){
   R.ffWounded=(R.ffWounded||0)+1;
-  q.hp=Math.max(.22,q.hp-(.34+Math.random()*.22));q.inj=1;
-  R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:'🩸消防員負傷',t:7,maxT:7});
-  radio(inc,q.cs,'遭武裝嫌犯攻擊！'+tacNm(B,q.f,q.c)+'隊員受傷，立即撤退回冷區！');
-  tacEvt(inc,B,'danger','消防人員遭攻擊受傷（'+q.cs+'）');
+  const dmg=(inc.train===6?(.24+Math.random()*.12):(.34+Math.random()*.22))*(1-armor*.5);
+  q.hp=Math.max(inc.train===6?.34:.22,q.hp-dmg);q.inj=1;
+  R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:armor>0?'🦺防彈衣緩衝負傷':'🩸消防員中彈負傷',t:7,maxT:7});
+  radio(inc,q.cs,(wasShift?'熱區突變撤退途中遭武裝嫌犯開火擊中！':'遭武裝嫌犯攻擊！')+tacNm(B,q.f,q.c)+(armor>0?'防彈背心吸收部分衝擊，隊員輕傷急撤回冷區！':'隊員負傷，緊急撤回冷區！'));
+  tacEvt(inc,B,'danger','消防人員遭攻擊負傷（'+q.cs+'）');
   if(q.hp<.3){if(q.rtfLock)tacRtfUnlock(inc,B,q,'',true);tacDown(inc,B,q,'遭武裝嫌犯攻擊倒地')}
   else{if(q.rtfLock)q.rtfPh='retreat';else q.task='exit';q.tf=-1;q.tc=0}
   return true}
- if(!(q._rtfMissW>S.t)){q._rtfMissW=S.t+10;radio(inc,q.cs,'遭嫌犯開火威脅，幸未擊中！立即撤回冷區掩蔽！')}
+ if(!(q._rtfMissW>S.t)){q._rtfMissW=S.t+10;radio(inc,q.cs,(wasShift?'熱區突變急撤途中遭嫌犯開火！幸未擊中，全速撤回冷區！':'遭嫌犯開火威脅，幸未擊中！立即撤回冷區掩蔽！'))}
  if(q.rtfLock&&q.rtfPh!=='out'){q.rtfPh='retreat';q.tf=-1;q.tc=0}
  else if(!q.rtfLock){q.task='exit';q.tf=-1;q.tc=0}
  return false}
@@ -687,6 +717,16 @@ function tacRtfCivStep(inc,B,R,activeT,ex,dt){
 function tacRtfStep(inc,B,dt){
  const R=B.rtf;
  tacRtfFx(B,R,dt);
+ // 更新已知情資區劃的 2~4 秒延遲同步（讓暖區→熱區變化不會被上帝視角秒知）
+ if(R.zoneLag){
+  if(!R.knownZones)R.knownZones=Object.assign({},R.zones||{});
+  if(!R.justHot)R.justHot=new Map();
+  for(const k of Object.keys(R.zoneLag)){
+   const lg=R.zoneLag[k];lg.t-=dt;
+   if(lg.t<=0){
+    const old=R.knownZones[k]||'cold';
+    R.knownZones[k]=lg.target;delete R.zoneLag[k];
+    if(lg.target==='hot'&&old!=='hot')R.justHot.set(+k,5)}}}
  const activeT=R.threats.filter(t=>t.state!=='down');
  const e0=B.ents[0]||{c:0},ex={f:tacEF(B,e0),c:e0.c};
  if(!activeT.length){tacRtfClearPhase(inc,B,R,ex,dt);tacRtfCivStep(inc,B,R,activeT,ex,dt);tacRtfSyncVis(B,R,dt);return}
@@ -695,14 +735,44 @@ function tacRtfStep(inc,B,dt){
  tacRtfPhase(inc,B,R,activeT,hasSpec,dt);
  tacRtfReinforce(inc,B,R,dt);
  tacRtfCivStep(inc,B,R,activeT,ex,dt);
- if(tacRtfThreatAI(inc,B,R,activeT,dt))tacRtfZones(B);
+ if(tacRtfThreatAI(inc,B,R,activeT,dt))tacRtfZones(B,false);
+ tacRtfSquadHotDelay(inc,B,R,dt);
  tacRtfResolve(inc,B,R,activeT,tacRtfPolice(inc,B,R,activeT,ex,hasSpec,dt),dt);
- R.zT=(R.zT||0)-dt;if(R.zT<=0){R.zT=1;tacRtfZones(B)}
+ R.zT=(R.zT||0)-dt;if(R.zT<=0){R.zT=1;tacRtfZones(B,false)}
  tacRtfSyncVis(B,R,dt)}
+
+// 消防編組熱區突變延遲辨識（2~4 秒）：已受命前往／處置暖區時若嫌犯移動使該區突變為熱區，延遲 2~4 秒察覺後啟動急撤
+function tacRtfSquadHotDelay(inc,B,R,dt){
+ if(!R||R.cleared)return;
+ for(const q of B.sq){
+  if(q.down||q.ty==='robot'||q.ty==='boat')continue;
+  if(q.task==='exit'||q.rtfPh==='retreat'||q.rtfPh==='out'){q.hotLagT=0;q.hotLagMax=0;continue}
+  const inHot=tacIn(q)&&tacRtfZone(B,q.f,q.c)==='hot';
+  const tgtHot=q.tf>=0&&tacRtfZone(B,q.tf,q.tc)==='hot'&&(q.task==='rtf'||q.task==='search'||q.task==='search2'||q.task==='move'||q.task==='care');
+  const nextHot=q.mt>0&&q.nf>=0&&tacRtfZone(B,q.nf,q.nc)==='hot';
+  if(!inHot&&!tgtHot&&!nextHot){q.hotLagT=0;q.hotLagMax=0;continue}
+  const hf=inHot?q.f:nextHot?q.nf:q.tf,hc=inHot?q.c:nextHot?q.nc:q.tc;
+  if(!(q.hotLagT>0)){
+   q.hotLagT=2.0+Math.random()*2.0;q.hotLagMax=q.hotLagT;q.hotSpot={f:hf,c:hc};
+   continue}
+  q.hotLagT-=dt;
+  if(q.hotLagT<=0){
+   q.hotLagT=0;q.hotLagMax=0;
+   tacRtfRevealZone(B,hf,hc);
+   const pt=tacRtfCellPt(B,q.f>=0?q.c:hc);
+   R.marks.push({f:q.f>=0?q.f:hf,x:pt[0],y:pt[1],txt:'⚠熱區突變急撤',t:5,maxT:5});
+   if(q.rtfLock){
+    q.rtfPh='retreat';q.tf=-1;q.tc=0;
+    radio(inc,q.cs,'【緊急】察覺嫌犯移動，'+tacNm(B,hf,hc)+'由暖區突變為熱區！放棄推進，隨警緊急撤退！')}
+   else{
+    q.task='exit';q.tf=-1;q.tc=0;
+    radio(inc,q.cs,'【緊急】察覺'+tacNm(B,hf,hc)+'轉為高危熱區！立即緊急撤離！')}
+   tacEvt(inc,B,'warn',q.cs+' 察覺熱區突變緊急撤退（'+tacNm(B,hf,hc)+'）')}}}
 
 // 特效與暫時狀態衰減：彈道、乾粉雲／煙霧、噴灑、震撼彈、警鈴；乾粉散去後在地板留下粉塵
 function tacRtfFx(B,R,dt){
  for(const k of ['shots','sprays','flashes','marks']){const a=R[k];for(let i=a.length-1;i>=0;i--){a[i].t-=dt;if(a[i].t<=0)a.splice(i,1)}}
+ if(R.justHot){for(const [k,v] of R.justHot){const nv=v-dt;if(nv<=0)R.justHot.delete(k);else R.justHot.set(k,nv)}}
  for(let i=R.smokes.length-1;i>=0;i--){const sm=R.smokes[i];sm.t-=dt;
   if(sm.t<=0){if(sm.kind==='ext')R.dust.set(sm.f*B.W+sm.c,.6);R.smokes.splice(i,1)}}
  for(const [k,v] of R.dust){const nv=v-dt*.003;if(nv<=0)R.dust.delete(k);else R.dust.set(k,nv)}
@@ -765,12 +835,12 @@ function tacRtfThreatAI(inc,B,R,activeT,dt){
   // 與無警力戒護的傷患同格：持續傷害
   t.atkT-=dt;
   if(t.atkT<=0){t.atkT=12;const cx=tacCel(B,t.f,t.c);if(cx&&cx.vic>0&&t.state!=='pinned')cx.vh=Math.max(.18,cx.vh-.06)}
-  // 攻擊射程內暴露的消防人員（中機率受傷）
-  t.atkSqT=(t.atkSqT===undefined?2.0:t.atkSqT)-dt;
+  // 攻擊射程內暴露的消防人員（包含暖區突變熱區延遲察覺中或急撤途中的 RTF 組員）
+  t.atkSqT=(t.atkSqT===undefined?1.6:t.atkSqT)-dt;
   if(t.atkSqT<=0){
    const expQ=B.sq.find(q=>tacIn(q)&&!q.down&&q.ty!=='robot'&&tacRtfNear(B,q,t.f,t.c));
-   if(expQ){t.atkSqT=3.6;tacRtfHurtFire(inc,B,R,t,expQ)}
-   else t.atkSqT=1.2}
+   if(expQ){t.atkSqT=3.2;tacRtfHurtFire(inc,B,R,t,expQ)}
+   else t.atkSqT=.9}
   // 攻擊同格或相鄰暴露中的可行走民眾（高機率受傷；躲藏中僅同格且一定機率才被發現）
   t.atkCivT=(t.atkCivT===undefined?2.2:t.atkCivT)-dt;
   if(t.atkCivT<=0&&t.state!=='pinned'&&R.civs&&R.civs.length){
@@ -821,6 +891,8 @@ function tacRtfThreatMove(inc,B,R,t,dt){
  else if(t.mobile||Math.random()<.38)pick=adj[Math.floor(Math.random()*adj.length)];
  if(!pick)return false;
  const oldC=t.c;t.f=pick[0];t.c=pick[1];
+ // 若嫌犯移入後正好貼近已入室的消防人員，加快其發現開火反應（形成熱區突變風險）
+ if(B.sq.some(q=>tacIn(q)&&!q.down&&q.ty!=='robot'&&tacRtfNear(B,q,t.f,t.c)))t.atkSqT=Math.min(t.atkSqT||1.2,1.1);
  // 退入房間時可能反鎖房門，逼迫警方破門攻堅
  if(N[t.c].ty==='room'&&(mode==='retreat'||Math.random()<.35)){
   const ek=tacRtfEdge(t.f,oldC,t.c);
@@ -882,16 +954,21 @@ function tacRtfPolice(inc,B,R,activeT,ex,hasSpec,dt){
   tacRtfHunt(inc,B,R,p,cfg,activeT,hasSpec,dmg,dt)}
  return dmg}
 
-// 護衛中的警組：緊跟所屬 RTF 消防組；威脅迫近時火力掩護其撤回冷區
+// 護衛中的警組：緊跟所屬 RTF 消防組；威脅突入時待察覺反應（非瞬間全知）後火力掩護其急撤回冷區
 function tacRtfEscort(inc,B,R,p,activeT){
  const q=B.sq.find(x=>x.u===p.rtfQ);
  if(!q||q.down||!q.rtfLock||q.f<0&&q.rtfPh==='out'){p.rtfQ=null;p.state='cordon';return}
  p.state='escort';p.tgtF=-1;p.tgtC=-1;
  if(q.f>=0){p.f=q.f;p.c=q.c}
  const nearT=activeT.find(t=>!t.hide&&tacRtfNear(B,{f:q.f,c:q.c},t.f,t.c));
- if(nearT&&q.rtfPh!=='out'&&q.rtfPh!=='retreat'){
+ // 若 RTF 尚在熱區突變察覺延遲初期（> 0.6s），警組亦須短暫反應，避免瞬間無敵消弭突變風險
+ if(nearT&&q.rtfPh!=='out'&&q.rtfPh!=='retreat'&&(!(q.hotLagT>0)||q.hotLagT<=0.6)){
+  q.hotLagT=0;q.hotLagMax=0;
+  tacRtfRevealZone(B,q.f,q.c);tacRtfRevealZone(B,nearT.f,nearT.c);
   q.rtfPh='retreat';q.tf=-1;q.tc=0;nearT.state='pinned';
-  radio(inc,p.cs,'威脅迫近暖區！火力掩護 '+q.cs+' 撤回冷區！')}}
+  const pp=tacRtfPos(B,p),tp=tacRtfPos(B,nearT);
+  R.shots.push({f:p.f,pid:p.id,mi:0,x0:pp[0],y0:pp[1],x1:tp[0],y1:tp[1],fromPol:1,tier:p.tier,t:.24,maxT:.24});
+  radio(inc,p.cs,'威脅突入迫近暖區！火力掩護 '+q.cs+' 緊急撤回冷區！')}}
 
 // 追緝最近的威脅：已目視直追；未目視先到最後目擊位置（LKP）進房搜索，沒有再往相鄰空間推進
 function tacRtfHunt(inc,B,R,p,cfg,activeT,hasSpec,dmg,dt){
@@ -980,12 +1057,12 @@ function tacRtfResolve(inc,B,R,activeT,dmg,dt){
     radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）已遭警方開火壓制制伏！');
     tacEvt(inc,B,'milestone',t.nm+'已遭制伏')}}
   else if(t.state==='pinned'&&!(t.stunT>0))t.state='active'}
- if(down)tacRtfZones(B)}
+ if(down)tacRtfZones(B,true)}
 
 // 威脅全數排除後：員警急救搬運，霹靂／NPASOG 逐室清場
 function tacRtfClearPhase(inc,B,R,ex,dt){
  if(!R.cleared){
-  R.cleared=1;tacRtfZones(B);
+  R.cleared=1;tacRtfZones(B,true);
   radio(inc,'警方指揮','所有武裝威脅已排除！霹靂／NPASOG 持續逐室清場排除殘餘威脅，員警協助現場傷患急救與搬運，消防救護全面進場！');
   tacEvt(inc,B,'milestone','警方排除威脅，進入逐室清場與救援階段');
   for(const q of B.sq)if(q.rtfLock)tacRtfUnlock(inc,B,q,'威脅已排除，解除 RTF 隨警鎖控，恢復由消防指揮。',false);
@@ -1065,8 +1142,8 @@ function tacSc6Can(B,q,k,f,c){
   if(B.rtf.cleared)return'現場威脅已排除，可直接進行一般搜救';
   if(q.ty==='robot'||q.ty==='ladder'||q.ty==='boat')return'該組無法編成 RTF';
   if(f!==undefined&&f>=0){
-   const z=tacRtfZone(B,f,c);
-   if(z==='hot')return'該區域為熱區（威脅活動中），RTF 僅能進入暖區';
+   const z=tacRtfKnownZone(B,f,c);
+   if(z==='hot')return'該區域為已知熱區（威脅活動中），RTF 僅能進入暖區';
    if(z==='cold')return'該區域為冷區，可直接搜救不須編成 RTF'}
   const avail=B.rtf.pol.find(p=>!p.rtfQ);
   if(!avail)return'目前現場警力皆在護衛中，請等候增援警力到場或現有 RTF 返回冷區';
@@ -1080,9 +1157,10 @@ function tacSc6Refuse(B,q,k,f,c,rt){
   if(s0!==c&&!tacSc6Path(B,0,s0,0,c,(ff,cc)=>tacWCanLand(B,cc)).length)
    return'拒絕：前往'+tacNm(B,0,c)+'須經過深水／急流不可徒步涉水，請派遣救生艇或先架設橫渡繩索'}
  if(B.rtf&&!B.rtf.cleared&&k!=='exit'&&k!=='rtf'&&k!=='rit'&&k!=='stage'){
-  const hot=rt.find(p=>tacRtfZone(B,p[0],p[1])==='hot');
-  if(hot)return'拒絕：'+tacNm(B,hot[0],hot[1])+'為高危熱區（威脅活動中），消防人員不得進入，須由警方先行壓制排除';
-  const warm=rt.find(p=>tacRtfZone(B,p[0],p[1])==='warm');
+  // 消防編組會拒絕進入「已知的」熱區與暖區；若剛因嫌犯移動變熱區而尚未同步情資，將於推進後 2~4 秒察覺並急撤
+  const hot=rt.find(p=>tacRtfKnownZone(B,p[0],p[1])==='hot');
+  if(hot)return'拒絕：'+tacNm(B,hot[0],hot[1])+'為已知高危熱區（威脅活動中），消防人員不得進入，須由警方先行壓制排除';
+  const warm=rt.find(p=>tacRtfKnownZone(B,p[0],p[1])==='warm');
   if(warm)return'拒絕：'+tacNm(B,warm[0],warm[1])+'為暖區仍有潛在威脅，請下達「編成 RTF」由警方護衛進入，或待警方排除威脅後再搜救'}
  return''}
 
@@ -1092,10 +1170,10 @@ function tacSc6Order(inc,B,q,k,f,c,quiet){
   // 挑選優先待命（cordon）且未護衛的警組，其次任何未護衛警組
   const pol=R.pol.find(p=>!p.rtfQ&&p.state==='cordon')||R.pol.find(p=>!p.rtfQ);
   if(!pol){if(!quiet)tacNo(inc,q,'目前無可用警力可護衛 RTF，請待警方增援或現有 RTF 返隊');return false}
-  // 若使用者未指明格子或目標為冷區，自動鎖定最近的暖區傷患格
+  // 若使用者未指明格子或目標為冷區，自動鎖定最近的已知暖區傷患格
   let tf=f,tc=c;
-  if(tf===undefined||tf<0||tacRtfZone(B,tf,tc)!=='warm'){
-   const wv=B.cells.find(x=>x.vic>0&&tacRtfZone(B,x.f,x.c)==='warm');
+  if(tf===undefined||tf<0||tacRtfKnownZone(B,tf,tc)!=='warm'){
+   const wv=B.cells.find(x=>x.vic>0&&tacRtfKnownZone(B,x.f,x.c)==='warm');
    if(!wv){if(!quiet)tacNo(inc,q,'暖區目前沒有待救傷患');return false}
    tf=wv.f;tc=wv.c}
   q.prev=null;q.wk=0;q.task='rtf';q.tf=tf;q.tc=tc;q.rtfLock=1;q.rtfPol=pol.id;q.rtfPh='in';q.rtfT=0;
@@ -1127,18 +1205,19 @@ function tacSc6Task(inc,B,q,k,cl,dt){
   // 若已載滿 2 名或目標格沒人且車上有人：直接開回北岸交接
   if((q.bCarry&&q.bCarry.length>=2)||(q.bCarry&&q.bCarry.length>0&&!cl.vic)){
    q.tf=-1;q.tc=0;q.task='exit';return}
-  // 偵測周圍水下失聯者
+  // 偵測周圍水下失聯者（噴流推進艇可快速貼近並安全打撈）
+  const bSpd=q.vcfg&&q.vcfg.boatSpd?q.vcfg.boatSpd:1;
   for(const mc of [cl.c].concat(B.L.N[cl.c].nb)){
    const y=tacCel(B,0,mc);
    if(y&&y.sub){
-    q.wP=(q.wP||0)+dt*(mc===cl.c?.22:.12);
+    q.wP=(q.wP||0)+dt*(mc===cl.c?.22:.12)*bSpd;
     if(q.wP>=1){
      q.wP=0;y.sub=0;y.hid=0;y.rep=1;
      radio(inc,q.cs,'水面／水下搜救發現失聯者於'+tacNm(B,0,mc)+'，立刻拉上救生艇！');
      tacEvt(inc,B,'milestone','救生艇尋獲水下失聯者');
      if(mc!==cl.c){q.tf=0;q.tc=mc;return}}}}
   if(cl.vic>0&&!cl.sub){
-   q.wP=(q.wP||0)+dt*.34;
+   q.wP=(q.wP||0)+dt*.34*bSpd*(q.vcfg&&q.vcfg.boatSafe?q.vcfg.boatSafe:1);
    if(q.wP>=1){
     q.wP=0;cl.vic--;
     q.bCarry=q.bCarry||[];q.bCarry.push({vh:cl.vh});
@@ -1183,9 +1262,10 @@ function tacSc6Task(inc,B,q,k,cl,dt){
   if(!B.rtf||B.rtf.cleared){tacRtfUnlock(inc,B,q,'現場已安全，解除 RTF 鎖控。',false);return}
   if(q.rtfPh==='retreat'||q.rtfPh==='out'){q.tf=-1;q.tc=0;return}
   if(!cl)return;
-  if(tacRtfZone(B,cl.f,cl.c)==='hot'){
+  // 若此格已知為熱區且不在突變延遲中才直接撤退；剛由暖區突變為熱區時交由 tacRtfSquadHotDelay 經 2~4 秒辨識延遲再急撤
+  if(tacRtfZone(B,cl.f,cl.c)==='hot'&&tacRtfKnownZone(B,cl.f,cl.c)==='hot'&&!(q.hotLagT>0)){
    q.rtfPh='retreat';q.tf=-1;q.tc=0;
-   radio(inc,q.cs,'目標區域轉為熱區，隨警撤回冷區！');return}
+   radio(inc,q.cs,'目標區域已轉為熱區，隨警急撤回冷區！');return}
   if(cl.vic>0){
    q.rtfPh='treat';
    q.rtfT=(q.rtfT||0)+dt*(q.ty==='med'||q.usar?.38:.28);
@@ -1197,7 +1277,7 @@ function tacSc6Task(inc,B,q,k,cl,dt){
     radio(inc,q.cs,'暖區完成緊急止血處置，隨警將傷患搬運撤回冷區！')}}
   else{
    cl.sl=2;cl.srch=1;
-   const nearW=B.cells.find(x=>x.vic>0&&tacRtfZone(B,x.f,x.c)==='warm'&&x.f===cl.f);
+   const nearW=B.cells.find(x=>x.vic>0&&tacRtfKnownZone(B,x.f,x.c)==='warm'&&x.f===cl.f);
    if(nearW){q.tf=nearW.f;q.tc=nearW.c;q.rtfPh='in'}
    else{q.rtfPh='out';q.tf=-1;q.tc=0}}
   return}}
@@ -1244,15 +1324,15 @@ function tacSc6AI(inc,B,free,take,M){
 
  if(B.rtf){
   if(!B.rtf.cleared){
-   // 暖區傷患：若有可用警力，自動編成 RTF 進場搶救
-   const wVics=B.cells.filter(x=>x.vic>0&&tacRtfZone(B,x.f,x.c)==='warm');
+   // 暖區傷患：若有可用警力，自動編成 RTF 進場搶救（依已知情資區劃決策）
+   const wVics=B.cells.filter(x=>x.vic>0&&tacRtfKnownZone(B,x.f,x.c)==='warm');
    for(const x of wVics){
     if(B.sq.some(q=>q.task==='rtf'&&q.tf===x.f&&q.tc===x.c))continue;
     if(!B.rtf.pol.some(p=>!p.rtfQ))break;
     const r=free.find(q=>q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&!q.rtfLock);
     if(r&&tacOrder(inc,r,'rtf',x.f,x.c,1))take(r)}
    // 冷區傷患可直接搜救
-   const cVics=B.cells.filter(x=>x.vic>0&&tacRtfZone(B,x.f,x.c)==='cold');
+   const cVics=B.cells.filter(x=>x.vic>0&&tacRtfKnownZone(B,x.f,x.c)==='cold');
    for(const x of cVics){
     if(B.sq.some(q=>q.task==='search'&&q.tf===x.f&&q.tc===x.c))continue;
     const r=free.find(q=>q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&!q.rtfLock);

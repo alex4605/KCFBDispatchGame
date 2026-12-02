@@ -8,12 +8,12 @@ function tacAI(inc,B,dt,M){
  const take=q=>{const i=free.indexOf(q);if(i>=0)free.splice(i,1)};
  // 已知遇水反應的化學品所在：AI 不射水（改由化災 AI 乾砂覆蓋）
  const wrX=B.chemK&&B.chem&&tacCP(B.chem).wr;
- const burning=B.cells.filter(x=>x.h>.05&&!(wrX&&(x.cz||0)>.03)).sort((a,b)=>(a.ty==='stair'?1:0)-(b.ty==='stair'?1:0)||a.f-b.f||b.h-a.h);
+ const burning=B.cells.filter(x=>x.h>.05&&!(wrX&&(x.cz||0)>.12&&!x.cover&&!x.neu)).sort((a,b)=>(a.ty==='stair'?1:0)-(b.ty==='stair'?1:0)||a.f-b.f||b.h-a.h);
  // 站點（AI 指揮）：指揮站、氣瓶充填區、後勤照護區、聯訪處、集結區
  if(M.stn){
   if(!B.st.icp)tacStnOpen(inc,B,'icp',1);
   // 沒有救助器材車就無法開設氣瓶充填區：有人開始用備用瓶時請求一輛救助車（只請求一次）
-  if(!B.st.air&&!B.req71&&!onScene(inc).some(u=>u.code==='71')&&B.sq.some(q=>q.cyl<2||q.refill==='none')){B.req71=1;tacReinf(inc,B,'resc')}
+  if(!inc.train&&!B.st.air&&!B.req71&&!onScene(inc).some(u=>u.code==='71')&&B.sq.some(q=>q.cyl<2||q.refill==='none')){B.req71=1;tacReinf(inc,B,'resc')}
   if(!B.st.media&&B.vtot&&B.st.icp)tacStnOpen(inc,B,'media',1);
   if(!B.st.stage&&B.st.icp)tacStnOpen(inc,B,'stage',1);
   if(!B.st.rehab&&B.sq.length>=6&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'rehab',1);
@@ -29,9 +29,9 @@ function tacAI(inc,B,dt,M){
  // 指揮站開設後指派安全官（入口設人員管制板）
  if(M.stn&&B.st.icp&&!B.role.safety&&Object.values(B.role).filter(Boolean).length<tacRoleSlots(inc,B))tacRoleSet(inc,B,'safety',1);
  // A 級化學品但 A 級防護衣不足 2 套：請求增派化災車
- if(M.stn&&B.chem&&B.chem.lv>=3&&!B.chem.fuel&&tacPPECap(inc).A<2&&!B.hzReq){B.hzReq=1;tacReinf(inc,B,'hazmat')}
- // 油料火或油料外洩（油池可能被引燃）：清水只能打散油火，現場（含途中）沒有泡沫車、特殊化學車或 CAFS 車時請求泡沫車
- if(M.stn&&B.chem&&B.chem.fuel&&!B.foamReq&&(B.cells.some(x=>x.fuel&&x.h>.1)||(B.leak&&B.leak.on&&B.sc))&&!onScene(inc).concat(S.units.filter(u=>u.inc===inc.id)).some(u=>u.code==='57'||u.code==='01'||u.code==='機'||u.cafs)){B.foamReq=1;tacReinf(inc,B,'foam')}
+ if(!inc.train&&M.stn&&B.chem&&B.chem.lv>=3&&!B.chem.fuel&&tacPPECap(inc).A<2&&!B.hzReq){B.hzReq=1;tacReinf(inc,B,'hazmat')}
+ // 油料火或油料外洩（油池可能被引燃）：清水只能打散油火，現場（含途中）沒有泡沫車、機場化學車或 CAFS 車時請求泡沫車
+ if(!inc.train&&M.stn&&B.chem&&B.chem.fuel&&!B.foamReq&&(B.cells.some(x=>x.fuel&&x.h>.1)||(B.leak&&B.leak.on&&B.sc))&&!onScene(inc).concat(S.units.filter(u=>u.inc===inc.id)).some(u=>u.code==='57'||u.code==='機'||u.cafs||(u.vstats&&u.vstats.foamSys))){B.foamReq=1;tacReinf(inc,B,'foam')}
  // 高樓：起火層在 3F 以上，或火在低樓層但上方樓層還要搜索時，開設前進指揮所
  const upS=B.F-B.bf>=5&&B.cells.some(x=>x.f-B.bf>=3&&x.ty==='room'&&(x.sl<2||x.vic>0));
  if(M.stn&&B.F-B.bf>=5&&(B.of-B.bf>=3||B.of<B.bf||upS)){
@@ -197,7 +197,7 @@ function tacAI(inc,B,dt,M){
     if(s2.slice(0,6).some(t=>tacOrder(inc,q,'search2',t.f,t.c,1)))continue}}
   // 雲梯：窗口救援、屋頂救援（搜救組長或 AI）；屋頂排煙與外部射水（AI）
   if(q.ty==='ladder'&&(M.search||M.attack)){
-   const reach=TAC_LADR[q.code]||7;
+   const reach=typeof tacLadMax==='function'?tacLadMax(q):(TAC_LADR[q.code]||7);
    if(B.roofV>0&&!B.sq.some(y=>y.task==='roofres'&&y.ty==='ladder')&&tacOrder(inc,q,'roofres',B.F-1,0,1))continue;
    const v=B.cells.find(x=>x.ty==='room'&&x.f>=B.bf&&x.f-B.bf<reach&&x.vic>0&&x.srch>=1);
    if(v&&tacOrder(inc,q,'ladder',v.f,v.c,1))continue;

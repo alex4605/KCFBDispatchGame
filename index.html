@@ -19,8 +19,9 @@
  <button id="btnPause">暫停</button>
  <button id="btnAI">AI 通話</button>
  <button id="btnShop">採購</button>
+ <button id="btnGarage" title="開啟局本部車輛改裝中心（全 19 車系範本與單車改裝）">局本部改裝</button>
  <button id="btnRoster" title="開啟名冊與各分隊即時車輛燈號">名冊</button>
- <button id="btnRoe" title="開啟作戰規則（ROE）設定中心：41 自動開站、幕僚順序、開門與破門策略">ROE 規則</button>
+ <button id="btnRoe" title="開啟作戰規則（ROE）設定中心：快捷戰術方案、泡沫策略、41 自動開站與門控設定">ROE 規則</button>
  <button id="btnFs">全螢幕</button>
 </header>
 <main>
@@ -52,9 +53,11 @@
  <div id="tacBot"></div>
 </div>
 <div id="roe"></div>
+<div id="garage"></div>
 <!-- 一般 script（非 module），雙擊 index.html 即可執行；各檔共用全域範圍，載入順序不可更動 -->
 <script src="js/config.js"></script>
 <script src="js/equipment.js"></script>
+<script src="js/veh-upgrade.js"></script>
 <script src="js/kinds.js"></script>
 <script src="js/protocols.js"></script>
 <script src="js/world.js"></script>
@@ -101,6 +104,7 @@
 <script src="js/tac-dec.js"></script>
 <script src="js/tac-layer.js"></script>
 <script src="js/roe.js"></script>
+<script src="js/garage.js"></script>
 <script src="js/tac-roof.js"></script>
 <script src="js/tac-lad-civ.js"></script>
 <script src="js/strat-ai.js"></script>

@@ -162,35 +162,29 @@ function draw(){
   if(h[0]<x0-1||h[0]>x1+1||h[1]<y0-1||h[1]>y1+1)continue;
   ctx.beginPath();ctx.arc((h[0]+.5)*c,(h[1]+.5)*c,Math.max(1.2,m*.11),0,TAU);ctx.fill()}
  ctx.textAlign='center';ctx.textBaseline='middle';
- const mk=(p,col,t,sub)=>{
-  const x=(p[0]+.5)*c,y=(p[1]+.5)*c,s=Math.max(9,m*1.05);
-  ctx.fillStyle=col;rr(x-s/2,y-s/2,s,s,Math.max(2,m*.16));ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1;ctx.stroke();
-  if(c>=13){ctx.fillStyle='#fff';ctx.font='500 '+(s*.4)+'px '+FONT;ctx.fillText(t,x,y)}
-  if(sub&&c>=26){ctx.fillStyle='#b9b5ac';ctx.font='400 '+(m*.28)+'px '+FONT;ctx.fillText(sub,x,y+s*.8)}};
- // 消防學校（楠梓）與緊鄰之高雄市政府警察局訓練中心
- if(SCHOOL){schoolLive(c);if(c<34)mk(SCHOOL.p,'#6a4fb0','校','訓練中心');
-  if(sel===SCHOOL_ID){const x=(SCHOOL.p[0]+.5)*c,y=(SCHOOL.p[1]+.5)*c;ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(x,y,Math.max(9,m*.9),0,TAU);ctx.stroke();ctx.setLineDash([])}}
- if(typeof POL_TC!=='undefined'&&POL_TC){if(c<34)mk(POL_TC.p,'#1d4ed8','警','警訓中心');
-  if(sel===POL_TC_ID){const x=(POL_TC.p[0]+.5)*c,y=(POL_TC.p[1]+.5)*c;ctx.strokeStyle='#93c5fd';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(x,y,Math.max(9,m*.9),0,TAU);ctx.stroke();ctx.setLineDash([])}}
- // 放大後：分隊、醫院、機場改畫俯視圖（map-sites.js），否則畫標記
+ const box=(x0,y0,w,h,col,t,sub,subOut)=>{
+  const pad=Math.min(2,c*.12),px=x0*c+pad,py=y0*c+pad,pw=Math.max(2,w*c-pad*2),ph=Math.max(2,h*c-pad*2);
+  const s2=Math.min(pw,ph),cx=px+pw/2,cy=py+ph/2;
+  ctx.fillStyle=col;rr(px,py,pw,ph,Math.max(1.5,Math.min(s2*.2,m*.2)));ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=1;ctx.stroke();
+  const inSub=!!(sub&&!subOut&&c>=22&&pw>=32&&s2>=18);
+  if(s2>=10){ctx.fillStyle='#fff';ctx.font='500 '+Math.min(s2*(t.length>1?.36:.44),m*.76)+'px '+FONT;ctx.fillText(t,cx,cy-(inSub?s2*.11:0))}
+  if(inSub){ctx.fillStyle='rgba(235,240,248,.92)';ctx.font='400 '+Math.max(9.5,Math.min(m*.3,pw/Math.max(2.6,sub.length*1.05)))+'px '+FONT;ctx.fillText(sub,cx,cy+s2*.3)}
+  else if(sub&&c>=26){ctx.fillStyle='#b9b5ac';ctx.font='400 '+Math.max(9.5,m*.28)+'px '+FONT;ctx.fillText(sub,cx,py+ph+Math.max(7,m*.28))}};
+ // 消防學校（楠梓）與緊鄰之警訓中心（依實際佔地格數繪製，隨縮放等比例縮放）
+ if(SCHOOL){schoolLive(c);if(c<34)box(SCHOOL.x0,SCHOOL.y0,SCHOOL.w||2,SCHOOL.h||2,'#6a4fb0','校','訓練中心');
+  if(sel===SCHOOL_ID){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);rr(SCHOOL.x0*c-2,SCHOOL.y0*c-2,(SCHOOL.w||2)*c+4,(SCHOOL.h||2)*c+4,Math.max(3,m*.2));ctx.stroke();ctx.setLineDash([])}}
+ if(typeof POL_TC!=='undefined'&&POL_TC){if(c<34)box(POL_TC.x0,POL_TC.y0,POL_TC.w||1,POL_TC.h||2,'#1d4ed8','警','');
+  if(sel===POL_TC_ID){ctx.strokeStyle='#93c5fd';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);rr(POL_TC.x0*c-2,POL_TC.y0*c-2,(POL_TC.w||1)*c+4,(POL_TC.h||2)*c+4,Math.max(3,m*.2));ctx.stroke();ctx.setLineDash([])}}
+ // 放大後：分隊、醫院、機場與地標改畫俯視圖（map-sites.js），否則依實際格數等比例縮放繪製
  drawTHSR(c,x0,x1,y0,y1);
  if(c>=34)lmkLabels(c,x0,x1,y0,y1);
- if(c<34)for(const m of LMK)mk(m.p,m.col,m.ic,m.n);
+ if(c<34)for(const lm of LMK)box(lm.x0,lm.y0,lm.w||1,lm.h||1,lm.col,lm.ic,lm.n);
  if(c>=34)siteOverlay(c,x0,x1,y0,y1);
- HOSP.forEach(h=>{
-  if(c>=34)return;
-  const w=h.w||1,h2=h.h||1,x=h.p[0]*c,y=h.p[1]*c;
-  ctx.fillStyle='#1a6bb8';rr(x+2,y+2,c*w-4,c*h2-4,Math.max(3,m*.2));ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=1;ctx.stroke();
-  const s2=Math.min(c*w,c*h2);
-  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='500 '+Math.min(s2*.42,m*.8)+'px '+FONT;ctx.fillText('醫',x+c*w/2,y+c*h2/2-(c>=22?s2*.1:0));
-  if(c>=22){ctx.fillStyle='#d6e6f6';ctx.font='400 '+Math.max(10,m*.3)+'px '+FONT;
-   ctx.fillText(h.n,x+c*w/2,y+c*h2/2+s2*.3)}});
+ if(c<34)HOSP.forEach(h=>box(h.p[0],h.p[1],h.w||1,h.h||1,'#1a6bb8','醫',h.n));
  if(c<34)for(let i=0;i<S.nst;i++)
-  {const s=SPOT[i];if(s.cells&&s.cells[1])mk(s.cells[1],'#4d5d72','局','局本部');
-   mk(s.p,s.n==='機場'?'#b8902a':'#a8431f',s.n,(s.cells?'局本部 · ':'')+'待 '+(S.ix?S.ix.idle[i]:0))}
+  {const s=SPOT[i];if(s.cells&&s.cells[1])box(s.cells[1][0],s.cells[1][1],1,1,'#4d5d72','局','局本部',1);
+   box(s.p[0],s.p[1],1,1,s.n==='機場'?'#b8902a':'#a8431f',s.n,(s.cells?'局本部 · ':'')+'待 '+(S.ix?S.ix.idle[i]:0),1)}
  for(const d of S.duties){
   const x=(d.x+.5)*c,y=(d.y+.5)*c;
   ctx.fillStyle=d.unit?'#7f77dd':'#46443f';
@@ -272,7 +266,7 @@ function draw(){
    ctx.fillRect(-m*.46,-m*.03,m*.14,Math.max(1,m*.06));
    ctx.fillRect(-m*.62,m*.07,m*.1,Math.max(1,m*.05))}
   else if(useTac){
-   const [vl,vw]=typeof tacVehDim==='function'?tacVehDim(u.code,m*.088,m*.18):[m*.72,m*.26];
+   const [vl,vw]=typeof tacVehDim==='function'?tacVehDim(u.code,m*.088,m*.18,u):[m*.72,m*.26];
    tacVeh(ctx,u,S.t,vl,vw,(u.st==='go'||u.st==='dgo')?.75:0)}
   else{
    ctx.fillStyle=CODE[u.code].col;
@@ -469,6 +463,13 @@ function mapLabels(c){
  const lb=(s,x,y,sz,col,rot)=>{ctx.save();ctx.translate(x*c,y*c);if(rot)ctx.rotate(rot);ctx.font='600 '+sz+'px '+FONT;
   ctx.lineWidth=3;ctx.strokeStyle='rgba(8,8,7,'+(.7*al).toFixed(2)+')';ctx.strokeText(s,0,0);ctx.fillStyle=col.replace('A',(al*.85).toFixed(2));ctx.fillText(s,0,0);ctx.restore()};
  for(const t of RTOWN)lb(t.n+'區',t.c[0]+.5,t.c[1]-t.r-1.2,13,'rgba(236,230,210,A)');
+ const usz=c<7?11:12;
+ const UDIST=[
+  ['岡山',52,3],['燕巢',71,12],['左營',14,10],['楠梓',37,6],['仁武',54,28],
+  ['鼓山',17,39],['三民',45,42],['鳥松',83,42],
+  ['鹽埕',17,58],['前金',28,58],['新興',44,59],['苓雅',62,56],['鳳山',93,62],
+  ['旗津',9,84],['前鎮',31,75],['小港',52,89],['大寮',90,91]];
+ for(const [nm,dx,dy] of UDIST)lb(nm+'區',OX+dx,OY+dy,usz,'rgba(232,226,208,A)');
  lb('高 屏 溪',riverX(84)+.5,84,13,'rgba(125,179,232,A)',Math.PI/2);
  lb('台 灣 海 峽',5,OY+62,13,'rgba(125,179,232,A)',Math.PI/2);
  lb('台 灣 海 峽',OX+12,OY+128,13,'rgba(125,179,232,A)');
@@ -478,7 +479,6 @@ function mapLabels(c){
  lb('林園工業區',OX+93,OY+131,12,'rgba(200,205,215,A)');
  for(const v of FVIL)lb(v.n,v.p[0]+.5,v.p[1]+(v.p[1]<8?2.2:-1.2),11,'rgba(160,200,230,A)');
  if(SCHOOL)lb('消防訓練中心',SCHOOL.p[0]+.5,SCHOOL.y0-.6,12,'rgba(190,170,240,A)');
- if(typeof POL_TC!=='undefined'&&POL_TC){const py=SCHOOL&&POL_TC.y0<SCHOOL.y0?POL_TC.y0-.6:POL_TC.y0+POL_TC.h+.65;lb('高雄市政府警察局訓練中心',POL_TC.p[0]+.5,py,11,'rgba(147,197,253,A)')}
  ctx.restore()}
 // ===== 道路分級繪製 =====
 // 地面道路樣式（依 RG）：w 路寬（格寬比例）、col 路面、cl 中線（yy 雙黃、y 單黃、w 白虛線）、ed 路緣

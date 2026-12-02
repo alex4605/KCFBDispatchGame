@@ -12,7 +12,12 @@ function tenderDist(inc){
  for(const h of S.hyd||[]){const d=Math.abs(h[0]-inc.x)+Math.abs(h[1]-inc.y);if(d<bd)bd=d}
  return inc.tdist=bd<1e9?bd:30}
 // 一輛水庫車循環一趟的時間（秒）：往返行車＋補水＋卸水＋接管
-function tenderCycle(inc){const cap=CODE['61'].cap,leg=tenderDist(inc)/(CODE['61'].s*.95);return 2*leg+cap/FILLRATE+cap/DK_DUMP+10}
+function tenderCycle(inc){
+ const cap=CODE['61'].cap,us=tenderUnits(inc);
+ const spdA=us.length?us.reduce((a,u)=>a+(u.vstats?u.vstats.speedMult||1:1),0)/us.length:1;
+ const supA=us.length?us.reduce((a,u)=>a+(u.vstats?u.vstats.supplyMult||1:1),0)/us.length:1;
+ const leg=tenderDist(inc)/(CODE['61'].s*.95*spdA);
+ return 2*leg+cap/(FILLRATE*supA)+cap/(DK_DUMP*supA)+10}
 // 循環送水可持續的供水量（L/s）
 function tenderRate(inc){return tenderUnits(inc).length*CODE['61'].cap/tenderCycle(inc)}
 // 每幀：架設水槽、在場的水庫車卸水
@@ -28,7 +33,8 @@ function tenderStep(inc,dt,first){
  const cur=full.find(u=>u.dump)||full.sort((a,b)=>a.tank-b.tank)[0];
  for(const u of tks)if(u!==cur)u.dump=0;
  if(!cur||room<=0){if(cur)cur.dump=0;return}
- const d=Math.min(cur.tank,DK_DUMP*dt,room);cur.tank-=d;T.v+=d;cur.dump=1;
+ const supM=cur.vstats?cur.vstats.supplyMult||1:1;
+ const d=Math.min(cur.tank,DK_DUMP*supM*dt,room);cur.tank-=d;T.v+=d;cur.dump=1;
  if(!cur.dmpM){cur.dmpM=1;radio(inc,cur.cs,'卸水至移動式水槽（'+Math.round(cur.tank/1000)+' 噸）。')}}
 // 幫浦車由水槽吸水：回傳本秒實際供水量（L/s）；水槽有餘時也補滿幫浦車水箱
 function tenderFeed(inc,use,dt){

@@ -6,8 +6,8 @@ const TAC_PPE={F:{n:'消防衣',p:1,fire:1},C:{n:'C級',p:1},B:{n:'B級',p:2},A:
 const TAC_CHEM=[{n:'氨氣',lv:3},{n:'氯氣',lv:3},{n:'鹽酸',lv:2},{n:'甲苯',lv:2,fl:1},{n:'硫化氫',lv:3,h2s:1},{n:'丙酮',lv:2,fl:1}];
 const TAC_WASTE=[{n:'廢溶劑（甲苯、丙酮混合）',lv:2,fl:1},{n:'強酸廢液',lv:2}];
 const TAC_FUEL={n:'汽油',lv:1,fl:1,fuel:1};
-// 化災車（化學災害車、特殊化學車）每輛攜帶的 A、B 級防護衣套數
-const TAC_PPEK={'51':{A:2,B:2},'01':{A:2,B:2}};
+// 化災車（化學災害車、機場／特殊化學消防車）每輛攜帶的 A、B 級防護衣套數
+const TAC_PPEK={'51':{A:2,B:2},'機':{A:2,B:2}};
 function tacPPECap(inc){const c={A:0,B:0};for(const u of onScene(inc)){const k=TAC_PPEK[u.code];if(k&&u.st==='work'){c.A+=k.A;c.B+=k.B}}return c}
 function tacPPEUsed(B,lv,ex){return B.sq.filter(q=>q!==ex&&!q.epa&&q.ppe===lv).reduce((a,q)=>a+q.n,0)}
 // 換裝：人員須在屋外；A、B 級受化災車套數限制（化災應變隊自備，不受限）；套數不足 3 人時以 2 人編組進入
@@ -29,9 +29,9 @@ function tacPPE(inc,B,q,lv,quiet){
  if(!quiet)radio(inc,q.cs,'收到，換穿'+TAC_PPE[lv].n+(lv==='F'?'帽鞋':'防護')+'，約 '+tacRS(tacDressT(q,lv))+'。');
  return true}
 // 換裝時間（模擬秒，×10＝現場時間）：A 級含著裝協助與著裝前檢查，B 級含空氣呼吸器，C 級為防護衣加濾毒罐面罩，F 為換回消防衣
-// 化災組（化災車 51、特殊化學車 01）約 A 7.5／B 4／C 2.5 分鐘；其他組約 A 10／B 6／C 3.3 分鐘；環保署化災應變隊約 A 6／B、C 2 分鐘
-const tacHzQ=q=>q.ty==='hazmat'||q.code==='51'||q.code==='01';
-const tacDressT=(q,lv)=>lv==='F'?10:q.epa?(lv==='A'?35:12):tacHzQ(q)?(lv==='A'?45:lv==='B'?25:15):(lv==='A'?60:lv==='B'?35:20);
+// 化災組（化災車 51、機場／特殊化學消防車 機）約 A 7.5／B 4／C 2.5 分鐘；其他組約 A 10／B 6／C 3.3 分鐘；環保署化災應變隊約 A 6／B、C 2 分鐘
+const tacHzQ=q=>q.ty==='hazmat'||q.code==='51'||q.code==='機';
+const tacDressT=(q,lv)=>(lv==='F'?10:q.epa?(lv==='A'?35:12):tacHzQ(q)?(lv==='A'?45:lv==='B'?25:15):(lv==='A'?60:lv==='B'?35:20))/(lv==='F'?1:(q.vcfg&&q.vcfg.hazSpd?q.vcfg.hazSpd:1));
 // 化學品洩漏：濃度 cz（0～1）由洩漏源向相鄰空間擴散，室外順風擴散較快；止漏後慢慢消散
 // 危害等級 hz：依濃度與化學品需要的防護等級換算（0 無、1 低、2 中、3 高）
 function tacChemStep(inc,B,dt){
@@ -40,14 +40,16 @@ function tacChemStep(inc,B,dt){
  if(lk&&lk.on){const x=tacCel(B,lk.f,lk.c);x.cz=1;
   if(B.chem.fuel&&x.fu<.8)x.fu=.8; // 油品持續外洩，起火點撲不熄
   if(B.chem.fuel&&x.h>.05)x.h=Math.max(x.h,x.wet?.18:.35)}
+ const isSol=typeof tacCP==='function'&&tacCP(B.chem).ph==='s';
  const N=B.cells.length,add=(B._cadd&&B._cadd.length===N?B._cadd:(B._cadd=new Float32Array(N))).fill(0);
  for(const x of B.cells){if(!(x.cz>0))continue;
   for(const cc of tacNb(B,x.f,x.c)){const y=B.cells[x.f*W+cc];
-   const wf=B.wind?tacWF(B,x.c,cc):1,m=dt*(B.out?.05:.022)*(x.cz-(y.cz||0))*wf*(tacShut(B,x.f,x.c,cc)?.2:1)*tacCbBar(B,x);if(m>0)add[x.f*W+cc]+=m}
+   if(isSol&&((x.cz<.35)||(y.cz||0)>=.14))continue;
+   const wf=B.wind?tacWF(B,x.c,cc):1,rate=isSol?.002:(B.out?.05:.022),m=dt*rate*(x.cz-(y.cz||0))*wf*(tacShut(B,x.f,x.c,cc)?.2:1)*tacCbBar(B,x);if(m>0)add[x.f*W+cc]+=m}
   // 蒸氣比空氣重：往下一層的樓梯間沉降、比空氣輕往上散（見 cbrne.js）
   // 消散：室外較快；止漏後、開窗通風、射水稀釋都會加快
-  x.cz=Math.max(0,x.cz-dt*((B.out?.004:.0015)+(lk&&lk.on?0:.004)+(x.wet?.01:0)+(x.v?.014:0)))}
- for(let i=0;i<add.length;i++)if(add[i]>0){const y=B.cells[i];y.cz=Math.min(1,(y.cz||0)+add[i])}
+  x.cz=Math.max(0,x.cz-dt*((B.out?.004:.0015)+(lk&&lk.on?0:.004)+(x.wet&&!isSol?.01:0)+(x.v?.014:0)))}
+ for(let i=0;i<add.length;i++)if(add[i]>0){const y=B.cells[i];y.cz=Math.min(isSol&&!(lk&&lk.f===y.f&&lk.c===y.c)?.14:1,(y.cz||0)+add[i])}
  const L=B.chem.fuel?0:B.chem.lv;
  for(const x of B.cells){x.hz=!L||!(x.cz>.06)?0:Math.max(1,Math.min(L,x.cz>.55?L:x.cz>.25?L-1:1));
   // 受困者暴露在化學品中也會惡化
@@ -76,9 +78,10 @@ function tacHazStep(inc,B,q,dt){
   if(!q.hzW){q.hzW=1;radio(inc,q.cs,'人員遭受化學暴露（'+(B.chemK?B.chem.n:'不明化學品')+'），防護等級不足！');tacEvt(inc,B,'danger',q.cs+' 化學暴露（'+tacNm(B,q.f,q.c)+'）',1)}
   if(q.hp<.3)tacDown(inc,B,q,'化學暴露')}
  else q.hzW=0;
- // 化學防護衣不耐火（禁水固體以乾砂／D 類滅火劑覆蓋時可短時承受較高輻射熱）
+ // 化學防護衣不耐火（禁水固體以乾砂／D 類滅火劑覆蓋時可短時承受較高輻射熱；51 升級防火纖維防護衣可提高耐熱門檻）
  const wrNeut=q.task==='neut'&&B.chem&&tacCP(B.chem).wr;
- if(!P.fire&&!wrNeut&&x.h>.25){q.hp-=dt*.05*x.h;if(!q.htW){q.htW=1;radio(inc,q.cs,TAC_PPE[lv].n+'防護衣不耐火，遇火受熱，立即撤離！')}
+ const hzFire=q.vcfg&&q.vcfg.hazFire?q.vcfg.hazFire:1;
+ if(!P.fire&&!wrNeut&&x.h>.25*hzFire){q.hp-=dt*.05*x.h/hzFire;if(!q.htW){q.htW=1;radio(inc,q.cs,TAC_PPE[lv].n+'防護衣不耐火，遇火受熱，立即撤離！')}
   if(q.task!=='exit'){q.prev=null;q.task='exit';q.tf=-1;q.tc=0}
   if(q.hp<.3)tacDown(inc,B,q,'防護衣受熱損壞')}
  else if(!P.fire&&wrNeut&&x.h>.85)q.hp-=dt*.008;
@@ -86,14 +89,15 @@ function tacHazStep(inc,B,q,dt){
  if(lv==='C'){q.air=1;
   if(x.s>.3||x.o2<19.5||hz>1||(B.chem&&B.chem.noC&&hz>0)){q.hp-=dt*.02;if(!q.cW){q.cW=1;radio(inc,q.cs,(q.sdb?'沒有空氣呼吸器，遇到':'C 級濾毒罐無法應付')+(hz>1?'高濃度化學品':x.o2<19.5?'缺氧環境':'濃煙')+'，撤出！')}
    if(q.task!=='exit'){q.prev=null;q.task='exit';q.tf=-1;q.tc=0}}}
- // A、B 級：較耗氣、較易疲勞
- if(lv==='A'||lv==='B'){q.air-=dt/TAC_AIR*(lv==='A'?.25:.15);q.fat=Math.min(1.2,q.fat+dt/220*(lv==='A'?.8:.4))}
+ // A、B 級：較耗氣、較易疲勞（輕量化材質可減緩疲勞）
+ if(lv==='A'||lv==='B'){q.air-=dt/TAC_AIR*(lv==='A'?.25:.15);q.fat=Math.min(1.2,q.fat+dt/220*(lv==='A'?.8:.4)*(q.vcfg&&q.vcfg.hazFat?q.vcfg.hazFat:1))}
  return false}
 // 化物辨識：化災組（偵檢器材）或化災應變隊到洩漏處辨識，揭露化學品名稱與危害區
 function tacIdent(inc,B,q,dt){
  if(!B.chem){q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+'偵檢結果：未檢出化學品。');return}
  if(B.chemK){q.task='idle';return}
- q.wk+=dt;if(q.wk<(q.epa?8:25)*(tacCP(B.chem).det==='bio'?1.8:1))return;q.wk=0;
+ const detM=q.vcfg&&q.vcfg.detMult?q.vcfg.detMult:1;
+ q.wk+=dt;if(q.wk<(q.epa?8:25)*(tacCP(B.chem).det==='bio'?1.8:1)/detM)return;q.wk=0;
  const x=tacCel(B,q.f,q.c);
  if(!(x.cz>.03)){q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+'偵檢未檢出，請往洩漏源方向偵檢。');return}
  B.chemK=1;q.task='idle';

@@ -167,7 +167,7 @@ function drawCrew(g,inc,c,X,Y,cx,cy,mode){
   if(code==='91'&&(mm==='attack'||mm==='hose'||mm==='search'))mm='medic';
   if(code==='91'&&!safe)mm='stage';
   const ritN=(KIND[inc.k].fire&&(code==='71'||code==='搜'))?Math.min(2,n-1):0;
-  if((code==='11'||code==='16'||code==='57'||code==='61'||code==='01')&&mm==='medic')mm='pump';
+  if((code==='11'||code==='16'||code==='57'||code==='61'||code==='機')&&mm==='medic')mm='pump';
   const isDuty=KIND[inc.k].cls==='公務';
   if(code==='41'&&!isDuty)mm='cmd';
   const kit=KIND[inc.k].cls==='公務'?'duty':code==='91'?'medic':(code==='71'||code==='搜'||code==='履')?'rescue':code==='41'?'cmd':'fire';

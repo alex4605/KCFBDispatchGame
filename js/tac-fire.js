@@ -181,16 +181,24 @@ function tacFire(inc,B,dt){
    if(ca.h>.45&&!ca.wet&&cb.h<.2&&(cb.gh||0)>.32){B.fpWarn=1;
     radio(inc,'安全官','通風路徑成形！'+tacNm(B,ca.f,ca.c)+'的高溫火煙正被拉往'+tacNm(B,cb.f,cb.c)+'方向，請關門控煙或盡快壓制火點！');
     tacEvt(inc,B,'warn','通風路徑拉火：'+tacNm(B,ca.f,ca.c)+'→'+tacNm(B,cb.f,cb.c));break}}}
+ let ppvM=1,ppvCool=0,npvM=1,npvCool=0;
+ const rvSet=new Set();
+ for(const q of B.sq){if(q.down||!q.vcfg)continue;
+  if(q.task==='ppv'){const pm=(q.vcfg.ventMult||1)+(q.vcfg.portFanQuiet?.12:0);if(pm>ppvM)ppvM=pm;if(q.vcfg.ventCool)ppvCool=1}
+  if(q.task==='npv'&&tacIn(q)){if((q.vcfg.ventMult||1)>npvM)npvM=q.vcfg.ventMult;if(q.vcfg.ventCool)npvCool=1}
+  if(q.ty==='robot'&&q.vcfg.roboVent&&tacIn(q))rvSet.add(q.f*W+q.c)}
  for(let idx=0;idx<N;idx++){
   const x=B.cells[idx];
   let out=tacOpenAir(B,x)?tacOutSmokeOut(B):.004; // 露天的煙順風飄散
   const onP=pset.has(idx);
-  if(x.v)out+=.1+(onP?.18:0);
-  if(onP)out+=.08;
+  if(x.v)out+=.1+(onP?.18*ppvM:0);
+  if(onP)out+=.08*ppvM;
+  if(onP&&ppvCool){if(x.h>.04)x.h=Math.max(.02,x.h-dt*.018);x.gh=Math.max(0,(x.gh||0)-dt*.045)}
+  if(rvSet.has(idx)){out+=.28;if(x.h>.04)x.h=Math.max(.02,x.h-dt*.015);x.gh=Math.max(0,(x.gh||0)-dt*.045)}
   if(x.ty==='stair'&&x.f===F-1&&B.roof)out+=.25;
   if(x.vv)out+=.3;
-  if(npv.has(idx))out+=.35;
-  else if(tacNb(B,x.f,x.c).some(o=>npv.has(x.f*W+o)&&!tacShut(B,x.f,x.c,o)))out+=.1;
+  if(npv.has(idx)){out+=.35*npvM;if(npvCool){if(x.h>.04)x.h=Math.max(.02,x.h-dt*.022);x.gh=Math.max(0,(x.gh||0)-dt*.055)}}
+  else if(tacNb(B,x.f,x.c).some(o=>npv.has(x.f*W+o)&&!tacShut(B,x.f,x.c,o)))out+=.1*npvM;
   // 餘燼：燒過、撲滅後還有可燃物，沒做殘火處理就留著；沒人在場時偶爾復燃
   if(x.ty==='room'){
    if(x.bd&&x.h<.02&&x.fu>.1&&!x.ovh&&!x.emb){x.emb=1;x.embT=x.li?420:x.deep?300:x.gr?30:150}

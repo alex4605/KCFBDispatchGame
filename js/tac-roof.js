@@ -100,7 +100,7 @@ function tacSolarAttackMod(inc,B,q,cl){
  if(!q._solW||S.t-q._solW>25){q._solW=S.t;
   radio(inc,q.cs,'⚠ 屋頂太陽能板仍帶電（台電未斷電）！禁止直流近距離射水以免感電，暫採遠距水霧控溫（效率大幅受限），建議通報台電斷電或使用滅火器！');
   tacEvt(inc,B,'warn','太陽能光電板帶電：射水受限（'+q.cs+'）')}
- return{mult:.28,block:false,elecWarn:true}}
+ return{mult:q&&q.vcfg&&q.vcfg.ladInsul?.42:.28,block:false,elecWarn:true}}
 // 檢查屋頂是否仍有火或餘燼（用於結案與滅火判定）
 function tacRoofSumH(B){
  if(!B||!B.rfCells)return{sumH:0,out:true,emb:false};

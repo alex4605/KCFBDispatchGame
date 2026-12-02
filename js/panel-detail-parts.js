@@ -53,7 +53,7 @@ function dWater(inc,d){
    for(let li=0;li<Math.max(1,eff);li++){
     const a=atk.length?atk[li%atk.length]:null;
     const t=sup.length?sup[li%sup.length]:null;
-    const noz=!a?'—':a.code==='57'?'泡沫':a.code==='01'||a.code==='機'?'泡沫砲':a.code==='61'?'移動砲塔':
+    const noz=!a?'—':a.code==='57'?'泡沫':a.code==='機'?'泡沫砲':a.code==='61'?'移動砲塔':
      a.code==='16'?'1.5 吋':(li%2?'1.5 吋':'2.5 吋');
     const src0=inc.draft?'[吸水]':inc.tender?'[槽]':'[栓]',li2=lineInfo(inc,noz);
     rows.push((inc.shuttle?'[栓]⇢往返⇢':src0+(inc.tender?'⇢':'─')+(inc.relay&&!inc.tender&&!inc.draft?'[中繼×'+inc.relay+']─':'')+'['+(t?t.cs:(inc.tender?'水庫車?':'佔水車?'))+']─')+'['+
@@ -174,7 +174,7 @@ function dPackages(inc,d){
    let n2=0;
    for(const u of S.units){
     if(used.has(u.id)||u.st!=='idle')continue;
-    const arffSub=apInc&&u.code==='機'&&codes.some(c=>c==='11'||c==='16'||c==='57'||c==='01');
+    const arffSub=apInc&&u.code==='機'&&codes.some(c=>c==='11'||c==='16'||c==='57'||c==='51');
     if(codes.indexOf(u.code)<0&&!arffSub&&!(u.usar&&codes.indexOf('搜')>=0))continue;
     if(!limOK(u,codes,opt,inc))continue;
     if(it[2]&&isAmb(u)&&tpFree(u.si)<=0)continue;

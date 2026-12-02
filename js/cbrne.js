@@ -49,7 +49,7 @@ function tacCbStep(inc,B,dt){
   if(B.out)x.cz=Math.max(0,x.cz-dt*.003*(P.vd<.9?1:P.vd>1.5?-.4:0));
   // 射水：溶於水的才有稀釋效果（原本的消散已含一部分，不溶的扣回去）
   if(x.wet){x.cz=Math.max(0,x.cz-dt*.012*P.sol+dt*.008*(1-P.sol));
-   if(P.wr&&x.cz>.05&&!x.cover&&!x.neu){
+   if(P.wr&&x.cz>.12&&!x.cover&&!x.neu){
     // 禁水性物質（金屬鈉、電石等）：未以乾砂覆蓋前，每次射水都會持續劇烈反應並復燃，不會因第二次射水就失效
     x.h=Math.min(1,Math.max(x.h,.45)+dt*.16);x.fu=Math.max(x.fu,.6);x.cz=Math.min(1,x.cz+dt*.035);
     (B.viol||(B.viol={})).wr=1;
@@ -97,7 +97,8 @@ function tacDeconStep(inc,B,q,dt){
  if(B.dq&&B.dq!==q.u&&B.sq.some(y=>y.u===B.dq&&y.task==='decon')){q.dqw=1;q.dcNeed=0;return}
  B.dq=q.u;q.dqw=0;
  const down=tacDownSide(B,D.side),dry=D.mode==='dry';
- const need=((dry?6:10)+(q.cont||1)*(dry?3:5))*(down?1.5:1); // 乾除污約 9～15 秒、濕除污約 15～25 秒
+ let dcM=1;for(const u of onScene(inc))if(u.st==='work'&&u.vstats&&u.vstats.deconMult>dcM)dcM=u.vstats.deconMult;
+ const need=((dry?6:10)+(q.cont||1)*(dry?3:5))*(down?1.5:1)/dcM; // 乾除污約 9～15 秒、濕除污約 15～25 秒（加溫除污帳加速）
  q.dcNeed=need;
  q.wk+=dt;if(q.wk<need)return;q.wk=0;q.dcNeed=0;B.dq=null;
  if(down&&!(B.viol||{}).dcDown){(B.viol||(B.viol={})).dcDown=1;tacEvt(inc,B,'warn','除污站設在下風處');radio(inc,'安全官','除污站在下風處，除污人員一直吸到飄過來的化學品，請把除污站移到上風處！')}
@@ -108,9 +109,10 @@ function tacDeconStep(inc,B,q,dt){
 // 沒有除污就送醫，救護車與急診被污染
 function tacDkPat(inc,B,dt){
  if(!B.st.decon)return;const D=tacDcn(B),m=B.st.mdecon;
+ let dcM=1;for(const u of onScene(inc))if(u.st==='work'&&u.vstats&&u.vstats.deconMult>dcM)dcM=u.vstats.deconMult;
  // 紅色優先除污；每人約 6 秒（大量除污 3 秒、同時 3 人），污染越重越久
  const ps=B.pts.filter(p=>p.cont>0).sort((a,b)=>TAC_SEVP[a.sev]-TAC_SEVP[b.sev]).slice(0,m?3:1);
- for(const p of ps){p.dcT=(p.dcT||0)+dt;if(p.dcT>=(m?3:D.mode==='dry'?5:6)*(.6+.4*p.cont)){p.cont=0;p.dcT=0;if(!B.dkpW||S.t-B.dkpW>20){B.dkpW=S.t;radio(inc,'除污站','受污染傷患除污完成，交救護組後送。')}}}}
+ for(const p of ps){p.dcT=(p.dcT||0)+dt*dcM;if(p.dcT>=(m?3:D.mode==='dry'?5:6)*(.6+.4*p.cont)){p.cont=0;p.dcT=0;if(!B.dkpW||S.t-B.dkpW>20){B.dkpW=S.t;radio(inc,'除污站','受污染傷患除污完成，交救護組後送。')}}}}
 // ===== 下風處民眾 =====
 // 洩漏中、化學品飄出（室外場區或開著的窗）時，下風處民眾持續暴露；疏散（要警方協助，約 60 秒完成）或就地避難（關窗、關空調）可降低暴露
 function tacDwStep(inc,B,dt){
@@ -142,7 +144,7 @@ function tacCbCan(B,q,k,f,c){
  if(!(x.cz>.03)&&!(B.leak&&B.leak.f===f&&B.leak.c===c))return'這裡沒有外洩的化學品';
  if(k==='dike'){if(P.ph==='g')return'氣體無法圍堵（改用止漏、通風或水霧稀釋）';if(x.dike)return'已圍堵';return''}
  if(P.ph==='g')return'氣體無法中和覆蓋（可溶於水的用水霧稀釋，其餘止漏、通風）';
- if((P.fl||B.chem.fl)&&P.ph==='l'&&!P.cor&&!(q.code==='57'||q.code==='01'||q.code==='機'||q.cafs||q.ty==='hazmat'||q.epa))return'可燃液體要泡沫覆蓋：需要泡沫車、特殊化學車、機場消防車、CAFS 車或化災組';
+ if((P.fl||B.chem.fl)&&P.ph==='l'&&!P.cor&&!(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys)||q.ty==='hazmat'||q.epa))return'可燃液體要泡沫覆蓋：需要泡沫車、機場化學消防車、CAFS 車或化災組';
  if(x.neu||x.foam||x.cover)return'已處理';
  return''}
 function tacCbTask(inc,B,q,k,cl,dt){
@@ -152,12 +154,12 @@ function tacCbTask(inc,B,q,k,cl,dt){
  const P=tacCP(B.chem);q.wk+=dt;
  if(k==='dike'){if(q.wk<(q.ty==='hazmat'||q.epa?12:20))return true;q.wk=0;cl.dike=1;q.task='idle';
   radio(inc,q.cs,tacNm(B,q.f,q.c)+'圍堵完成（沙包、吸附棉、導水板），外洩液體與廢水不再往外流。');tacEvt(inc,B,'milestone','圍堵：'+tacNm(B,q.f,q.c));return true}
- if(k==='neut'){if(q.wk<(q.ty==='hazmat'||q.epa?12:22))return true;q.wk=0;q.task='idle';
+ if(k==='neut'){const fcm=(!P.wr&&!P.cor&&q.vcfg)?q.vcfg.foamChemMult||1:1;if(q.wk<(q.ty==='hazmat'||q.epa?12:22)/fcm)return true;q.wk=0;q.task='idle';
   // 固體（粉末、金屬鈉、電石）外洩：覆蓋收集後就不再外洩
   if(P.ph==='s'&&B.leak&&B.leak.on&&B.leak.f===q.f&&B.leak.c===q.c){B.leak.on=0;tacEvt(inc,B,'milestone','覆蓋收集完成（'+q.cs+'）')}
   if(P.wr){cl.cover=1;if(cl.h>.05){cl.h=0;cl.fu*=.5}radio(inc,q.cs,tacNm(B,q.f,q.c)+'以乾砂、D 類滅火劑覆蓋'+B.chem.n+'，隔絕水氣'+(cl.h===0?'，火勢悶熄':'')+'。')}
   else if(P.cor){cl.neu=1;radio(inc,q.cs,tacNm(B,q.f,q.c)+'中和處理：'+P.neu+'。')}
-  else{cl.foam=1;radio(inc,q.cs,tacNm(B,q.f,q.c)+'泡沫覆蓋完成，抑制蒸氣與起火。')}
+  else{cl.foam=1;if(q.vcfg&&q.vcfg.ecoBonus)B._f3Eco=1;const fnm=q.vcfg&&q.vcfg.foamLiq==='f3'?'F3 無氟環保泡沫':q.vcfg&&q.vcfg.foamLiq==='arafff'?'AR-AFFF 抗醇泡沫':'泡沫';radio(inc,q.cs,tacNm(B,q.f,q.c)+fnm+'覆蓋完成，抑制蒸氣與起火。')}
   tacEvt(inc,B,'milestone','中和／覆蓋：'+tacNm(B,q.f,q.c));return true}
  return false}
 // ===== 偵測：要用對儀器 =====
@@ -323,7 +325,11 @@ function tacCbAI(inc,B,free,take){
   const r=ok.find(q=>rk[q.ppe||'F']>=rk[need]);if(r)return r;
   const d=ok.find(q=>q.ty==='hazmat'||q.ty==='resc');if(d&&tacPPE(inc,B,d,need,1))take(d);return null};
  if(P.ph==='l'&&lc.h<=.25&&!lc.dike&&!B.sq.some(y=>y.task==='dike')){const r=pick('dike',lk.f,lk.c);if(r&&tacOrder(inc,r,'dike',lk.f,lk.c,1))take(r)}
- if(P.ph!=='g'&&(!lk.on||P.wr)&&!B.sq.some(y=>y.task==='neut')){
-  const nt=(!(lc.neu||lc.foam||lc.cover)&&(P.wr||lc.h<=.25))?lc:B.cells.filter(x=>(x.cz||0)>.1&&!(x.neu||x.foam||x.cover)&&(P.wr||x.h<=.25)).sort((a,b)=>b.cz-a.cz)[0];
-  if(nt){const r=pick('neut',nt.f,nt.c);if(r&&tacOrder(inc,r,'neut',nt.f,nt.c,1))take(r)}}
+ if(P.ph!=='g'&&(!lk.on||P.wr)){
+  const nBusy=B.sq.filter(y=>y.task==='neut').length;
+  if(nBusy<(P.wr?2:1)){
+   const cands=B.cells.filter(x=>(x.cz||0)>(P.wr?.12:.1)&&!(x.neu||x.foam||x.cover)&&(P.wr||x.h<=.25)&&!B.sq.some(y=>y.task==='neut'&&y.tf===x.f&&y.tc===x.c))
+    .sort((a,b)=>(P.wr?((b.h>.05?1:0)-(a.h>.05?1:0)):0)||((b.f===lk.f&&b.c===lk.c?1:0)-(a.f===lk.f&&a.c===lk.c?1:0))||(b.cz-a.cz));
+   const nt=cands[0];
+   if(nt){const r=pick('neut',nt.f,nt.c);if(r&&tacOrder(inc,r,'neut',nt.f,nt.c,1))take(r)}}}
  const R=B.dwn;if(R&&R.r>.05&&!R.mode)tacDwSet(inc,B,inc.pol===2?'evac':'shelter')}

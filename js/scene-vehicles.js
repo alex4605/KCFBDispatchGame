@@ -7,7 +7,7 @@ function scVehicles(inc,g,d,crew,nf,c,X,Y,cx,cy){
   if(u.st==='idle'||u.st==='oos'||u.st==='back')continue;
   const ux=X(u.x+(u.ox||0))+c/2,uy=Y(u.y+(u.oy||0))+c/2;
   const working=u.st==='work',since=S.t-(u.at||0),mvg=u.st==='go'||u.st==='dgo';
-  const [L,W2]=typeof tacVehDim==='function'?tacVehDim(u.code,c*.09,c*.18):[c*(u.code==='95'?.82:.66),c*(u.code==='95'?.38:.34)];
+  const [L,W2]=typeof tacVehDim==='function'?tacVehDim(u.code,c*.09,c*.18,u):[c*(u.code==='95'?.82:.66),c*(u.code==='95'?.38:.34)];
   g.save();g.translate(ux,uy);g.rotate(u.hd||0);
   if(typeof tacVeh==='function')tacVeh(g,u,S.t,L,W2,mvg?.85:0);
   // 夜間行進頭燈長光束與現場作業細節（雲梯支撐腳、救助器材布、救護車後門、幫浦出水指示）
