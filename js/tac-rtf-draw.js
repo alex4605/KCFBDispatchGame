@@ -383,19 +383,25 @@ function tacRtfDrawPerimeter(g,G,B,R,T){
 // door：0 關門，±1 開啟該側駕駛門（作為掩體）
 function tacRtfCar(g,tier,len,wid,flash,door,id,T){
  const hl=len/2,hw=wid/2;
- g.fillStyle='rgba(0,0,0,.38)';g.fillRect(-hl+2,-hw+2,len,wid);
+ g.fillStyle='rgba(0,0,0,.36)';scRR(g,-hl+1.8,-hw+2,len,wid,wid*(tier==='patrol'?.28:.18));g.fill();
  g.fillStyle='#0b0f17';for(const [x,y] of [[hl*.55,-hw],[hl*.55,hw],[-hl*.6,-hw],[-hl*.6,hw]])g.fillRect(x-len*.08,y-wid*.07,len*.16,wid*.14);   // 輪胎
  if(tier==='patrol'){
   g.fillStyle='#f8fafc';scRR(g,-hl,-hw,len,wid,wid*.28);g.fill();
-  g.strokeStyle='#94a3b8';g.lineWidth=.8;g.stroke();
   g.save();scRR(g,-hl,-hw,len,wid,wid*.28);g.clip();
-  g.fillStyle='#1e2a5a';g.fillRect(hl*.48,-hw,hl*.52,wid);g.fillRect(-hl,-hw,hl*.38,wid);g.restore();   // 車頭（引擎蓋）與車尾深藍
-  g.fillStyle='#1e293b';g.beginPath();g.moveTo(hl*.22,-hw*.78);g.lineTo(hl*.48,-hw*.66);g.lineTo(hl*.48,hw*.66);g.lineTo(hl*.22,hw*.78);g.closePath();g.fill();   // 擋風玻璃
-  g.fillRect(-hl*.62,-hw*.7,len*.09,wid*.7);                                         // 後擋
-  g.fillStyle='#e2e8f0';g.fillRect(-hl*.38,-hw*.74,len*.3,wid*.74);                  // 車頂
-  g.fillStyle='#1e3a8a';g.font='700 '+Math.max(6,wid*.32).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';
-  g.save();g.translate(-hl*.24,0);g.rotate(Math.PI/2);g.fillText('警察',0,0);g.restore();
+  g.fillStyle='#172554';g.fillRect(hl*.48,-hw,hl*.54,wid);g.fillRect(-hl,-hw,hl*.38,wid);   // 車頭（引擎蓋）與車尾深藍
+  g.fillStyle='rgba(255,255,255,.18)';g.fillRect(hl*.52,-hw*.58,hl*.34,wid*.06);g.fillRect(hl*.52,hw*.52,hl*.34,wid*.06); // 引擎蓋摺線
+  g.fillStyle='#1d4ed8';g.fillRect(-hl*.62,-hw,len*.62,wid*.08);g.fillRect(-hl*.62,hw-wid*.08,len*.62,wid*.08); // 車側警用藍飾條
+  g.restore();
+  g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.8;scRR(g,-hl,-hw,len,wid,wid*.28);g.stroke();
+  g.fillStyle='#1e293b';g.beginPath();g.moveTo(hl*.2,-hw*.78);g.lineTo(hl*.48,-hw*.64);g.lineTo(hl*.48,hw*.64);g.lineTo(hl*.2,hw*.78);g.closePath();g.fill();   // 前擋風玻璃
+  g.fillStyle='rgba(186,230,253,.28)';g.fillRect(hl*.26,-hw*.58,len*.05,wid*.32);          // 玻璃反光
+  g.fillStyle='#1e293b';g.beginPath();g.moveTo(-hl*.42,-hw*.74);g.lineTo(-hl*.62,-hw*.62);g.lineTo(-hl*.62,hw*.62);g.lineTo(-hl*.42,hw*.74);g.closePath();g.fill(); // 後擋風玻璃
+  g.fillStyle='#f1f5f9';scRR(g,-hl*.4,-hw*.72,len*.3,wid*.72,wid*.1);g.fill();             // 白色車頂
+  g.fillStyle='#172554';g.font='700 '+Math.max(5.5,wid*.3).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';
+  g.save();g.translate(-hl*.22,0);g.rotate(Math.PI/2);g.fillText('警察',0,0);g.restore();
   g.fillStyle='#64748b';g.fillRect(hl*.18,-hw-wid*.08,len*.05,wid*.1);g.fillRect(hl*.18,hw-wid*.02,len*.05,wid*.1);   // 後照鏡
+  g.fillStyle='#fef3c7';g.fillRect(hl-1.3,-hw*.76,1.3,wid*.2);g.fillRect(hl-1.3,hw*.56,1.3,wid*.2);                   // 頭燈
+  g.fillStyle='#dc2626';g.fillRect(-hl,-hw*.76,1.3,wid*.2);g.fillRect(-hl,hw*.56,1.3,wid*.2);                         // 尾燈
  }else if(tier==='swat'){
   g.fillStyle='#1e3a5f';scRR(g,-hl,-hw,len,wid,wid*.18);g.fill();
   g.strokeStyle='#60a5fa';g.lineWidth=1;g.stroke();

@@ -123,10 +123,10 @@ function dEqNeeds(inc,fw){
    const bk=g.k||'other';
    if(!seenK[bk]){seenK[bk]=1;
     h+='<div class="sub" style="margin:6px 0 2px;color:var(--fg3)">'+((EQK[bk]&&EQK[bk].l)||'其他')+'</div>'}
-   const ok=fw[i]>=g.n;
-   h+='<div class="row" style="padding:2px 0"><span class="mono" style="color:'+(ok?'var(--grn)':'var(--fg)')+'">'+
-    g.l+'</span><span class="mono" style="color:'+(ok?'var(--grn)':'var(--amb)')+'">'+fw[i]+'/'+g.n+
-    '<span class="sub"> ('+g.c.join('/')+')</span></span></div>'});
+   const ok=fw[i]>=g.n,codes=g.c.join('/'),cTxt=g.c.length>=12?'各類車輛':codes;
+   h+='<div class="row" style="padding:2px 0;align-items:baseline"><span class="mono" style="flex:none;white-space:nowrap;color:'+(ok?'var(--grn)':'var(--fg)')+'">'+
+    g.l+'</span><span class="mono" style="min-width:0;text-align:right;overflow-wrap:anywhere;color:'+(ok?'var(--grn)':'var(--amb)')+'" title="'+esc(codes)+'">'+fw[i]+'/'+g.n+
+    '<span class="sub"> ('+cTxt+')</span></span></div>'});
   h+='</div>';
  return h}
 function dExternal(inc){

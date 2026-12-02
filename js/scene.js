@@ -2,7 +2,7 @@
 'use strict';
 function applySwap(){
  const sw=document.getElementById('scenewrap'),mw=$('mapwrap'),m=document.querySelector('main'),r=$('right');
- const want=wantSwap&&sw.style.display!=='none'&&!shopOn;
+ const want=wantSwap&&sw.style.display!=='none'&&!shopOn&&!rosterOn&&!(typeof AI!=='undefined'&&AI.open);
  if(want===isSwapped)return;
  isSwapped=want;
  if(want){m.insertBefore(sw,r);r.insertBefore(mw,$('detail'))}

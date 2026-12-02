@@ -88,21 +88,26 @@ const tacDoorPanelMult=(B,key)=>{const d=B.dm&&B.dm.get(key);return d&&d.m==='st
 // 煙層極低且有爆燃／閃燃前兆時，即便門原本是開的，只要門還在也會先關門執行門控脈衝，直到降溫至無爆燃／閃燃風險。
 // 短促射水冷卻上方的熱煙、煙層升高；門後已經不熱還繼續打，會產生蒸汽、破壞熱平衡讓煙層掉下來
 const TAC_DP={cyc:1.5,open:.3,max:28}; // 一輪、開門時間（模擬秒）、最多輪數；開門射水的冷卻量與原本一輪 1 秒開門相同
+function tacDPClear(q){q.dpK=null;q.dpO=0;q.dpRisk=0;q.dpOpen=0}
 function tacDPulse(inc,B,q,y,key,dt,info){
- if(q.ty==='robot'||q.task==='exit'||q.sdb)return false;
- if(y.dpc&&S.t-y.dpc<8&&q.dpK!==key)return false;
- if(!(y.h>.2||y.s>.5||(y.gh||0)>.35)){q.dpK=null;q.dpO=0;q.dpRisk=0;q.dpOpen=0;return false}
+ if(q.ty==='robot'||q.task==='exit'||q.sdb){tacDPClear(q);return false}
+ if(q.dpDone===key){tacDPClear(q);return false}
+ if(info&&!info.e&&!tacHasDoor(B,info.f,info.a,info.b)){tacDPClear(q);return false}
+ if(y.dpc&&S.t-y.dpc<8&&q.dpK!==key){tacDPClear(q);return false}
+ if(!(y.h>.2||y.s>.5||(y.gh||0)>.35)){tacDPClear(q);return false}
+ const wet=q.line&&q.pf>0,goal=tacHotLim(q)*.75;
  if(q.dpK!==key){
   const rsk=tacDoorRisk(B,y);
   const wasOpen=info&&info.e?(q.ent&&q.ent.open):!B.cd.has(key);
   q.dpK=key;q.dpT=0;q.dpN=0;q.dpI=info;q.dpS=0;q.dpRisk=rsk?1:0;q.dpOpen=wasOpen?1:0;
-  // 門原本開著但煙層極低且有爆燃／閃燃前兆：立即先關門再脈衝降溫
-  if(wasOpen){
+  // 門原本開著但煙層極低且有爆燃／閃燃前兆（且有水線可降溫）：立即先關門再脈衝降溫
+  if(wasOpen&&wet){
    if(info&&info.e){if(q.ent)q.ent.open=0}
    else{B.cd.add(key);if(B.hoseDoor)B.hoseDoor.delete(key)}}}
  q.dpT+=dt;q.mt=0;
- const wet=q.line&&q.pf>0,goal=tacHotLim(q)*.75;
- if(!wet){q.dpO=q.dpT<TAC_DP.cyc*2;if(q.dpT<TAC_DP.cyc*2)return true;q.dpK=null;q.dpO=0;q.dpRisk=0;q.dpOpen=0;return false}
+ if(!wet){
+  if(q.dpT<TAC_DP.cyc*2){q.dpO=1;return true}
+  q.dpDone=key;tacDPClear(q);return false}
  const ph=q.dpT%TAC_DP.cyc,cyc=Math.floor(q.dpT/TAC_DP.cyc);q.dpO=ph<TAC_DP.open;
  if(!q.dpS){q.dpS=1;
   const rsk=tacDoorRisk(B,y);
@@ -111,9 +116,9 @@ function tacDPulse(inc,B,q,y,key,dt,info){
   tacSay(q,'dpulse')}
  if(cyc>q.dpN){q.dpN=cyc;
   const safe=y.h<=goal&&(y.gh||0)<=goal+.08&&!y.fl&&!tacVL(y);
-  if(safe&&q.dpN>=1){const hadR=q.dpRisk;q.dpK=null;q.dpO=0;q.dpRisk=0;q.dpOpen=0;y.dpc=S.t;
+  if(safe&&q.dpN>=1){const hadR=q.dpRisk;q.dpDone=key;y.dpc=S.t;tacDPClear(q);
    radio(inc,q.cs,tacNm(B,y.f,y.c)+'溫度降到約 '+tacParam(B,y).temp+' °C'+(hadR?'，已無爆燃／閃燃風險，入室。':'，可以進入，入室。'));return false}
-  if(q.dpN>=TAC_DP.max){q.dpK=null;q.dpO=0;q.dpRisk=0;q.dpOpen=0;y.dpc=S.t;radio(inc,q.cs,tacNm(B,y.f,y.c)+'脈衝射水溫度降不下來，火點還在燒，直接入室攻擊。');return false}
+  if(q.dpN>=TAC_DP.max){q.dpDone=key;y.dpc=S.t;tacDPClear(q);radio(inc,q.cs,tacNm(B,y.f,y.c)+'脈衝射水溫度降不下來，火點還在燒，直接入室攻擊。');return false}
   if(Math.random()<.4)tacSay(q,'dpulse')}
  if(ph<TAC_DP.open){const pw=dt/TAC_DP.open*q.pf*Math.min(1.2,q.n/3);
   y.h=Math.max(0,y.h-pw*.11);
@@ -122,14 +127,13 @@ function tacDPulse(inc,B,q,y,key,dt,info){
   if(y.h>.3)y.lay=Math.min(1,tacLayV(y)+pw*.12);        // 冷卻熱煙：煙層升高
   else{y.lay=Math.max(0,tacLayV(y)-pw*.1);y.s=Math.min(1,y.s+pw*.05)} // 不熱了還打：蒸汽擾亂煙層
   y.o2=Math.min(20.9,y.o2+pw*.6)}
- else if(info&&!info.e&&!B.lk.has(key)&&!tacDGone(B,key))B.cd.add(key);
+ else if(info&&!info.e&&!B.lk.has(key)&&tacHasDoor(B,info.f,info.a,info.b))B.cd.add(key);
  return true}
 // ===== 無門開口：入室前掃射天花板 =====
 // 沒有門（無牆開口、門已燒毀／熔毀／拆除／門板破開）時，帶水線人員入室前先以水柱掃射天花板，將上方燒損掉落物掃下來並冷卻頂層熱煙
 const TAC_CSWP_T=1.8;
 function tacCeilSweep(inc,B,q,y,key,dt,info){
- if(q.ty==='robot'||q.task==='exit'||q.sdb||q.sk==='vol'||!(q.line&&q.pf>0))return false;
- if(!y||B.out||tacOpenAir(B,y))return false;
+ if(q.ty==='robot'||q.task==='exit'||q.sdb||q.sk==='vol'||!(q.line&&q.pf>0)||!y||B.out||tacOpenAir(B,y)){q.cSwpK=null;q.cSwpI=null;return false}
  if(y.cSwp&&!(y.h>=.45&&y.cSwpT&&S.t-y.cSwpT>60)){q.cSwpK=null;q.cSwpI=null;return false}
  const hazard=y.h>=.12||(y.gh||0)>=.22||y.s>=.4||(y.char||0)>=.15||!!y.rub||(B.dmg||0)>=.35;
  if(!hazard){q.cSwpK=null;q.cSwpI=null;return false}
@@ -149,13 +153,14 @@ function tacCeilSweep(inc,B,q,y,key,dt,info){
 // 繪製：脈衝射水中的門（開門的瞬間畫成開著，水霧往門內噴）與無門入室前掃射天花板
 function tacDPulseDraw(g,G,B,vf,T){
  for(const q of B.sq){
-  if(q.dpK&&q.dpO&&q.dpI){const I=q.dpI;let m,d;
+  if(q.down)continue;
+  if(q.dpK&&q.dpO&&q.dpI){const I=q.dpI,wet=q.line&&q.pf>0;let m,d;
    if(I.e){if(vf!==B.bf)continue;m=tacDoor(G,I.e);d=TAC_SDV[I.e].map(v=>-v)}
    else{if(I.f!==vf)continue;m=tacDoorMid(G,I.a,I.b);const c=G.ctr(I.b);const l=Math.hypot(c[0]-m[0],c[1]-m[1])||1;d=[(c[0]-m[0])/l,(c[1]-m[1])/l]}
-   for(let k=0;k<7;k++){const ph=(T*2.2+k/7)%1,sp=(k%3-1)*.35;
+   if(wet){for(let k=0;k<7;k++){const ph=(T*2.2+k/7)%1,sp=(k%3-1)*.35;
     g.fillStyle='rgba(125,179,232,'+(.85*(1-ph)).toFixed(2)+')';g.beginPath();
-    g.arc(m[0]+(d[0]-d[1]*sp)*ph*30,m[1]+(d[1]+d[0]*sp)*ph*30,2,0,TAU);g.fill()}
-   g.fillStyle='#7db3e8';g.font='600 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('脈衝',m[0],m[1]-6)}
+    g.arc(m[0]+(d[0]-d[1]*sp)*ph*30,m[1]+(d[1]+d[0]*sp)*ph*30,2,0,TAU);g.fill()}}
+   g.fillStyle=wet?'#7db3e8':'#e9a13b';g.font='600 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText(wet?'脈衝':'觀察',m[0],m[1]-6)}
   if(q.cSwpK&&q.cSwpI&&q.cSwpI.f===vf){const I=q.cSwpI,m=tacDoorMid(G,I.a,I.b),c=G.ctr(I.b);
    const l=Math.hypot(c[0]-m[0],c[1]-m[1])||1,dx=(c[0]-m[0])/l,dy=(c[1]-m[1])/l;
    const sw=Math.sin(T*10)*.5,rx=dx-dy*sw,ry=dy+dx*sw;
