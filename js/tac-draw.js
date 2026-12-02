@@ -301,7 +301,7 @@ function tacFloorPat(g,r,n,kd){
 // mv：0~1 行駛中程度（駛入時頭燈亮、煞車燈隨停車變亮）
 const TAC_VSTYLE={
  '11':'pump','16':'pump','57':'pump','21':'aerial','31':'platform','61':'tank','71':'rescue','搜':'rescue',
- '75':'fan','41':'cmd','指':'cmd','51':'hazmat','01':'hazmat','91':'amb','99':'amb','95':'bus','機':'arff','履':'robot','艇':'boat','警':'pol','43':'pol'};
+ '75':'fan','41':'cmd','指':'cmd','51':'hazmat','01':'hazmat','91':'amb','99':'amb','95':'bus','機':'arff','履':'robot','艇':'boat','警':'util','43':'util4'};
 // 依真實車長寬比例換算俯視繪製尺寸，供戰略現場與地圖同步使用
 function tacVehDim(code,scale,minW){
  const vl=(typeof TAC_VLEN!=='undefined'&&TAC_VLEN[code])||8;
@@ -309,7 +309,7 @@ function tacVehDim(code,scale,minW){
  return[vl*scale,Math.max(vw*scale*1.12,minW||0)]}
 function tacVeh(g,u,T,L,W,mv){
  const c=u.code,st=TAC_VSTYLE[c]||'pump',hl=L/2,hw=W/2,old=!!u.trainee;
- const white=st==='amb'||st==='bus'||st==='pol',red=old?'#9a4a40':'#c8332c',redD=old?'#7a3a32':'#9c2420';
+ const white=st==='amb'||st==='bus',red=old?'#9a4a40':'#c8332c',redD=old?'#7a3a32':'#9c2420';
  const body=white?(old?'#d8d6cc':'#f4f4f0'):st==='arff'?(old?'#b8a24a':'#d9c23a'):red;
  const cabL=Math.min(L*.24,W*1.15),cabX=hl-cabL;           // 駕駛艙（車頭）長度
  const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
@@ -425,7 +425,23 @@ function tacVeh(g,u,T,L,W,mv){
  else if(st==='arff'){
   R(x0,-W*.05,bl,W*.1,red);g.fillStyle='#3a3d44';g.beginPath();g.arc(x0+bl*.75,0,W*.18,0,TAU);g.fill();
   R(x0+bl*.75,-W*.05,W*.7,W*.1,'#e5e7eb')}
- else if(st==='pol'){g.save();scRR(g,-hl,-hw,L,W,W*.12);g.clip();R(hl-cabL*.3,-hw,cabL*.3,W,'#1e2a5a');R(-hl,-hw,L*.16,W,'#1e2a5a');g.restore()}   // 警車：車頭車尾深藍
+ else if(st==='util'){
+  // 消防警備車：紅色休旅／廂型車身、白色反光腰帶、車頂行李架與後擋玻璃（與警方藍白巡邏車明確區隔）
+  R(x0,-hw+W*.05,bl+cabL*.3,W*.07,'rgba(248,250,252,.82)');R(x0,hw-W*.12,bl+cabL*.3,W*.07,'rgba(248,250,252,.82)');
+  R(x0+bl*.08,-hw*.68,bl*.74,W*.68,'rgba(0,0,0,.16)');
+  g.strokeStyle='rgba(203,213,225,.55)';g.lineWidth=.8;
+  g.strokeRect(x0+bl*.16,-hw*.54,bl*.54,W*.54);
+  R(x0,-hw*.66,bl*.09,W*.66,'#1b2733');
+  g.fillStyle='#f8fafc';g.font='700 '+Math.max(5.5,W*.26).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('警備',x0+bl*.43,0)}
+ else if(st==='util4'){
+  // 越野警備車（43）：紅色四驅雙廂皮卡＋黑色後貨斗、防滾架、裝備箱、前絞盤
+  reflect(-hw+W*.04);reflect(hw-W*.1);
+  const bedL=bl*.64;
+  R(x0,-hw*.76,bedL,W*.76,'#22262c');g.strokeStyle='rgba(255,255,255,.15)';g.lineWidth=.7;g.strokeRect(x0,-hw*.76,bedL,W*.76);
+  R(x0+bedL-W*.12,-hw*.76,W*.1,W*.76,'#525864');                                            // 防滾架
+  box(x0+bedL*.12,-hw*.62,bedL*.36,W*.56);                                                   // 後斗裝備箱
+  R(x0+bedL*.55,-hw*.55,bedL*.28,W*.22,'#e9a13b');R(x0+bedL*.55,hw*.18,bedL*.28,W*.22,'#5dcaa5'); // 搜救／水袋裝備
+  R(hl-.5,-W*.18,W*.14,W*.36,'#1f2328');R(hl+W*.1,-W*.03,W*.07,W*.06,'#c9a227')}             // 前保險桿絞盤
  // 車側警示燈（車頂燈條之外，車身兩側前、中、後各一，交替閃爍）
  tacSideLights(g,[hl-cabL*.18,x0+bl*.5,-hl+W*.14],hw,W,T*4+u.id*.37,white?'#3b82f6':'#f8fafc');
  // 頭燈（駛入中）與煞車燈（減速時）
