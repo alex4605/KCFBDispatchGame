@@ -92,7 +92,7 @@ function tacDPClear(q){q.dpK=null;q.dpO=0;q.dpRisk=0;q.dpOpen=0}
 function tacDPulse(inc,B,q,y,key,dt,info){
  if(q.ty==='robot'||q.task==='exit'||q.sdb){tacDPClear(q);return false}
  if(q.dpDone===key){tacDPClear(q);return false}
- if(info&&!info.e&&tacDGone(B,key)){tacDPClear(q);return false}
+ if(info&&!info.e&&!tacHasDoor(B,info.f,info.a,info.b)){tacDPClear(q);return false}
  if(y.dpc&&S.t-y.dpc<8&&q.dpK!==key){tacDPClear(q);return false}
  if(!(y.h>.2||y.s>.5||(y.gh||0)>.35)){tacDPClear(q);return false}
  const wet=q.line&&q.pf>0,goal=tacHotLim(q)*.75;
@@ -127,7 +127,7 @@ function tacDPulse(inc,B,q,y,key,dt,info){
   if(y.h>.3)y.lay=Math.min(1,tacLayV(y)+pw*.12);        // 冷卻熱煙：煙層升高
   else{y.lay=Math.max(0,tacLayV(y)-pw*.1);y.s=Math.min(1,y.s+pw*.05)} // 不熱了還打：蒸汽擾亂煙層
   y.o2=Math.min(20.9,y.o2+pw*.6)}
- else if(info&&!info.e&&!B.lk.has(key)&&!tacDGone(B,key))B.cd.add(key);
+ else if(info&&!info.e&&!B.lk.has(key)&&tacHasDoor(B,info.f,info.a,info.b))B.cd.add(key);
  return true}
 // ===== 無門開口：入室前掃射天花板 =====
 // 沒有門（無牆開口、門已燒毀／熔毀／拆除／門板破開）時，帶水線人員入室前先以水柱掃射天花板，將上方燒損掉落物掃下來並冷卻頂層熱煙
@@ -154,13 +154,13 @@ function tacCeilSweep(inc,B,q,y,key,dt,info){
 function tacDPulseDraw(g,G,B,vf,T){
  for(const q of B.sq){
   if(q.down)continue;
-  if(q.dpK&&q.dpO&&q.dpI){const I=q.dpI;let m,d;
+  if(q.dpK&&q.dpO&&q.dpI){const I=q.dpI,wet=q.line&&q.pf>0;let m,d;
    if(I.e){if(vf!==B.bf)continue;m=tacDoor(G,I.e);d=TAC_SDV[I.e].map(v=>-v)}
    else{if(I.f!==vf)continue;m=tacDoorMid(G,I.a,I.b);const c=G.ctr(I.b);const l=Math.hypot(c[0]-m[0],c[1]-m[1])||1;d=[(c[0]-m[0])/l,(c[1]-m[1])/l]}
-   for(let k=0;k<7;k++){const ph=(T*2.2+k/7)%1,sp=(k%3-1)*.35;
+   if(wet){for(let k=0;k<7;k++){const ph=(T*2.2+k/7)%1,sp=(k%3-1)*.35;
     g.fillStyle='rgba(125,179,232,'+(.85*(1-ph)).toFixed(2)+')';g.beginPath();
-    g.arc(m[0]+(d[0]-d[1]*sp)*ph*30,m[1]+(d[1]+d[0]*sp)*ph*30,2,0,TAU);g.fill()}
-   g.fillStyle='#7db3e8';g.font='600 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('脈衝',m[0],m[1]-6)}
+    g.arc(m[0]+(d[0]-d[1]*sp)*ph*30,m[1]+(d[1]+d[0]*sp)*ph*30,2,0,TAU);g.fill()}}
+   g.fillStyle=wet?'#7db3e8':'#e9a13b';g.font='600 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText(wet?'脈衝':'觀察',m[0],m[1]-6)}
   if(q.cSwpK&&q.cSwpI&&q.cSwpI.f===vf){const I=q.cSwpI,m=tacDoorMid(G,I.a,I.b),c=G.ctr(I.b);
    const l=Math.hypot(c[0]-m[0],c[1]-m[1])||1,dx=(c[0]-m[0])/l,dy=(c[1]-m[1])/l;
    const sw=Math.sin(T*10)*.5,rx=dx-dy*sw,ry=dy+dx*sw;

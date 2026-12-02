@@ -505,9 +505,10 @@ function tacVicDraw(g,x,y,sc,ang,opt){
  const L=sc;
  if(pose==='bed'){
   // 病床／床墊、枕頭、棉被
+  const crit=vh<.5,pu=.5+.5*Math.sin(T*(crit?7:3.5)+sd);
   g.fillStyle='rgba(0,0,0,.34)';scRR(g,-L*1.08+1.5,-L*.58+1.5,L*2.18,L*1.16,L*.16);g.fill();
   g.fillStyle='#dce4ec';scRR(g,-L*1.08,-L*.58,L*2.18,L*1.16,L*.16);g.fill();
-  g.strokeStyle='rgba(70,85,105,.65)';g.lineWidth=.9;g.stroke();
+  g.strokeStyle=crit?'rgba(239,68,68,'+(.45+.45*pu).toFixed(2)+')':'rgba(70,85,105,.65)';g.lineWidth=crit?1.4:.9;g.stroke();
   g.fillStyle='#f8fafc';scRR(g,L*.46,-L*.42,L*.5,L*.84,L*.12);g.fill(); // 枕頭
   // 人體上身與手臂
   g.fillStyle=shirt;scRR(g,-L*.1,-L*.34,L*.64,L*.68,L*.18);g.fill();
@@ -519,7 +520,12 @@ function tacVicDraw(g,x,y,sc,ang,opt){
   // 頭與髮型
   g.fillStyle=skin;g.beginPath();g.arc(L*.68,0,L*.24,0,TAU);g.fill();
   g.fillStyle=hair;g.beginPath();g.arc(L*.72,0,L*.23,-Math.PI*.48,Math.PI*.48);g.closePath();g.fill();
-  g.lineCap='butt';g.restore();return}
+  g.lineCap='butt';g.restore();
+  if(vh<.95){
+   const bw=Math.max(14,L*1.7),bh=2.8,bx=x-bw/2,by=y+L*.72;
+   g.fillStyle='rgba(0,0,0,.7)';g.fillRect(bx,by,bw,bh);
+   g.fillStyle=vh>.6?'#5dcaa5':vh>.35?'#f59e0b':'#ef4444';g.fillRect(bx,by,bw*Math.max(0,Math.min(1,vh)),bh)}
+  return}
  if(pose==='carry'){
   // 橘色／鋁合金救護擔架＋固定帶＋受困民眾
   g.fillStyle='rgba(0,0,0,.38)';scRR(g,-L*1.05+1,-L*.52+1,L*2.1,L*1.04,L*.2);g.fill();
