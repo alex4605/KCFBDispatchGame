@@ -26,7 +26,7 @@ function tacDcoolOrder(inc,B,q,f,c,quiet){
  if(B.sp&&B.sp.u===q.u){B.sp.on=0;B.sp.u=null;radio(inc,q.cs,'離開送水口，連結送水管停止加壓！')}
  q.prev=null;q.wk=0;q.dkT=0;q.dcS=0;q.dcW=0;q.dpK=null;q.dpO=0;q.ws=null;
  q.task='dcool';q.tf=f;q.tc=o;q.dcT={f,c};q.lt=S.t;q.lu=ln.u;
- q.ent=ln.ent&&ln.src==='pump'&&(ln.u===q.u||q.vol)?ln.ent:tacBestEnt(B,q.side,f,o,false);
+ q.ent=ln.ent&&ln.src==='pump'&&(ln.u===q.u||q.vol)?ln.ent:tacBestEnt(B,q.side,f,o,false,q);
  if(!quiet)radio(inc,q.cs,'收到，門控冷卻：由'+tacNm(B,f,o)+'經門對'+tacNm(B,f,c)+'短促射水冷卻，不入室。');
  return true}
 function tacDcoolStep(inc,B,q,dt){
@@ -96,7 +96,7 @@ function tacVeisStep(inc,B,q,dt){
   tacPrim(B,x,.1);x.sl=2;
   radio(inc,q.cs,'室內搜索（S）完成：'+(x.vic?'發現受困者 '+x.vic+' 名，由窗口救出。':'未發現受困者，由窗口撤出。'));return}
  if(q.vp===3){
-  if(x.vic>0){const bed=(x.bedv||0)>0;if(q.wk<(lad?8:6)*(bed?2:1))return;q.wk=0;x.vic--;if(bed)x.bedv--;tacPatient(inc,B,x.vh,q.cs+' 以 VEIS 由窗口',x.vcz);return}
+  if(x.vic>0){const bed=(x.bedv||0)>0,amb=!bed&&typeof tacVicAmbulatory==='function'&&tacVicAmbulatory(x);if(q.wk<(lad?8:6)*(bed?2:1))return;q.wk=0;x.vic--;if(bed)x.bedv--;tacPatient(inc,B,x.vh,q.cs+' 以 VEIS 由窗口',x.vcz,amb?{walk:1}:null);return}
   q.task='idle';q.ext=0;radio(inc,q.cs,'VEIS 完成，'+nm+'已隔離、搜索完畢。');tacEvt(inc,B,'milestone','VEIS：'+nm)}}
 function tacVeisDraw(g,G,B,vf){
  for(const q of B.sq){if(q.task!=='veis'||q.lf!==vf||q.ty==='ladder'||!q.lside||q.ext<=0)continue;
@@ -106,7 +106,7 @@ function tacVeisDraw(g,G,B,vf){
   g.fillStyle='#f3c43b';g.font='600 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('VEIS',x+dv[0]*14,y+dv[1]*14-6)}}
 const tacVeisDoing=q=>q.ext<1?(q.ty==='ladder'?'架設雲梯到窗口中':'架梯到窗口中'):['破窗中（V）','入室、關門隔離中（E・I）','室內搜索中（S）','由窗口救出受困者中'][q.vp]||'';
 // ===== 下令時反亮可執行的目標 =====
-// 依指令的目標規則篩出本層可以點的房間或區塊（以第一個選取的小組判斷），每 0.5 秒重算
+// 依指令的目標規則篩出本層可以點的房間或區塊（以第一個可執行此指令的選取小組判斷），每 0.5 秒重算
 function tacTgtOK(B,q,k,f,c){
  const x=tacCel(B,f,c),n=B.L.N[c],room=n.ty==='room',fl=f-B.bf,wins=n.wins&&n.wins.length&&f>=B.bf,road=wins&&n.wins.some(w=>B.sd[w]&&B.sd[w].road);
  const fireNb=()=>tacNb(B,f,c).some(o=>tacCel(B,f,o).h>.2);
@@ -124,6 +124,8 @@ function tacTgtOK(B,q,k,f,c){
   case'npv':return room&&wins&&(x.s>.2||(B.chem&&B.chem.vap&&(x.cz||0)>.08));
   case'vvent':return f===B.F-1&&!x.vv;
   case'ladder':case'master':return room&&road&&(q.ty!=='ladder'||fl<(TAC_LADR[q.code]||7));
+  case'pitchlad':return typeof tacLadCan==='function'?!tacLadCan(B,q,'pitchlad',f,c):wins&&road&&fl>=0&&fl<=2;
+  case'aeriallad':return typeof tacLadCan==='function'?!tacLadCan(B,q,'aeriallad',f,c):wins&&road&&fl>=0&&(q.ty!=='ladder'||fl<(TAC_LADR[q.code]||7));
   case'shore':return!!x.rub;
   case'care':return x.vic>0;
   case'locate':return!!x.rub&&!x.loc;
@@ -148,24 +150,56 @@ function tacTgtOK(B,q,k,f,c){
   case'gas':return true;
   default:return false}}
 function tacTgtSet(B,qs,k,vf){
- const C=TAC.tgC;if(C&&C.k===k&&C.vf===vf&&C.q===qs[0].u&&S.t-C.t<.5&&C.B===B)return C;
- const q=qs[0],cells=new Set(),sides=[],ck=k==='cover'&&B.out?'guard':k;
- if(vf<B.F)for(const n of B.L.N){let ok=false;try{ok=tacTgtOK(B,q,k,vf,n.c)&&(k==='dcool'||k==='veis'||!tacCan(B,q,ck,vf,n.c))}catch(e){ok=false}if(ok)cells.add(n.c)}
+ const q=(typeof tacOrdWhy==='function'&&qs.find(x=>!tacOrdWhy(B,x,k)))||qs[0];
+ const ln=(B.ladders||[]).length;
+ const C=TAC.tgC;if(C&&C.k===k&&C.vf===vf&&C.q===q.u&&C.ln===ln&&S.t-C.t<.5&&C.B===B)return C;
+ const cells=new Set(),sides=[],wins=[],ck=k==='cover'&&B.out?'guard':k;
+ const isLadCmd=k==='pitchlad'||k==='aeriallad'||k==='ladder'||k==='veis';
+ if(vf<B.F)for(const n of B.L.N){
+  let ok=false;try{ok=tacTgtOK(B,q,k,vf,n.c)&&(k==='dcool'||k==='veis'||k==='pitchlad'||k==='aeriallad'||!tacCan(B,q,ck,vf,n.c))}catch(e){ok=false}
+  if(ok){cells.add(n.c);
+   if(isLadCmd&&n.wins&&n.wins.length&&vf>=B.bf){
+    const isAer=k==='aeriallad'||(k==='ladder')||(k==='veis'&&q.ty==='ladder');
+    for(const w of n.wins){
+     if(!(B.sd[w]&&B.sd[w].road))continue;
+     if(isAer&&tacCanSide(B,q,w))continue;
+     const bar=typeof tacWinBar==='function'?tacWinBar(B,vf,n.c,w):null;
+     if((k==='pitchlad'||k==='aeriallad')&&bar&&bar.type==='protruding')continue;
+     if((k==='pitchlad'||k==='aeriallad')&&(B.ladders||[]).some(l=>l.ready&&l.f===vf&&l.c===n.c&&l.side===w&&(!bar||bar.type==='none'||bar.cut)&&(!isAer||l.u!==q.u)))continue;
+     wins.push({c:n.c,side:w,hasBar:!!(bar&&bar.type==='flat'&&!bar.cut)})}}}}
  if(k==='cover'||k==='guard')for(const s of ['n','s','w','e'])if(B.exp&&B.exp[s]!==undefined)sides.push(s);
  if(k==='force'||k==='dctrl')for(const e of B.ents||[])if(e.lock||!e.open)sides.push(e.side);
- return TAC.tgC={k,vf,q:q.u,t:S.t,B,cells,sides}}
+ return TAC.tgC={k,vf,q:q.u,ln,t:S.t,B,cells,sides,wins}}
 function tacTgtDraw(g,G,B,vf,T,qs){
  const k=TAC.ord;if(!k||!qs.length||k==='move'||k==='truck')return;
- const C=tacTgtSet(B,qs,k,vf),a=.55+.35*Math.sin(T*4);
+ const C=tacTgtSet(B,qs,k,vf),a=.55+.35*Math.sin(T*4),pu=.5+.5*Math.sin(T*5);
  g.save();
  for(const c of C.cells){const r=G.r(c);g.fillStyle='rgba(93,202,165,'+(.2+.08*Math.sin(T*4)).toFixed(3)+')';g.fillRect(r[0],r[1],r[2],r[3]);
   g.strokeStyle='rgba(120,235,190,'+a.toFixed(2)+')';g.lineWidth=3;g.setLineDash([6,4]);g.strokeRect(r[0]+2,r[1]+2,r[2]-4,r[3]-4)}
  g.setLineDash([]);
+ // 可架梯窗口（雙節梯／雲梯通道／雲梯救援／VEIS）：在外牆窗位畫出高亮度梯位反亮條與導引箭頭
+ if(C.wins&&C.wins.length){
+  for(const w of C.wins){
+   const pt=tacWinPt(G,w.c,w.side),dv=TAC_SDV[w.side],hz=w.side==='n'||w.side==='s';
+   const col=w.hasBar?'rgba(250,204,21,'+(.72+.28*pu).toFixed(2)+')':'rgba(74,222,128,'+(.75+.25*pu).toFixed(2)+')';
+   g.strokeStyle=col;g.lineWidth=5;g.beginPath();
+   if(hz){g.moveTo(pt[0]-10,pt[1]);g.lineTo(pt[0]+10,pt[1])}else{g.moveTo(pt[0],pt[1]-10);g.lineTo(pt[0],pt[1]+10)}
+   g.stroke();
+   // 道路側指向窗口的脈動指標
+   const ax=pt[0]+dv[0]*(12+pu*4),ay=pt[1]+dv[1]*(12+pu*4),tx=pt[0]+dv[0]*4,ty=pt[1]+dv[1]*4;
+   g.lineWidth=2.2;g.beginPath();g.moveTo(ax,ay);g.lineTo(tx,ty);g.stroke();
+   g.fillStyle=col;g.beginPath();g.arc(tx,ty,3,0,TAU);g.fill();
+   g.font='700 10px '+FONT;g.textAlign='center';g.textBaseline='middle';
+   g.fillText(w.hasBar?'🪜✂️':'🪜',pt[0]+dv[0]*22,pt[1]+dv[1]*22)}}
  if(vf===B.bf||k==='cover'||k==='guard'){const P={n:[G.bx,G.by,G.bx+G.bw,G.by],s:[G.bx,G.by+G.bh,G.bx+G.bw,G.by+G.bh],w:[G.bx,G.by,G.bx,G.by+G.bh],e:[G.bx+G.bw,G.by,G.bx+G.bw,G.by+G.bh]};
   for(const s of C.sides){if(k==='force'||k==='dctrl'){const d=tacDoor(G,s);g.strokeStyle='rgba(93,202,165,'+a.toFixed(2)+')';g.lineWidth=3;g.beginPath();g.arc(d[0],d[1],11,0,TAU);g.stroke();continue}
    const p=P[s],dv=TAC_SDV[s];g.strokeStyle='rgba(93,202,165,'+a.toFixed(2)+')';g.lineWidth=5;g.beginPath();g.moveTo(p[0]+dv[0]*10,p[1]+dv[1]*10);g.lineTo(p[2]+dv[0]*10,p[3]+dv[1]*10);g.stroke()}}
  g.restore();
- if(!C.cells.size&&!C.sides.length){g.fillStyle='rgba(233,161,59,.9)';g.font='600 12px '+FONT;g.textAlign='center';g.textBaseline='top';g.fillText('本層沒有可執行「'+(tacTN(B,k)||k)+'」的目標',G.bx+G.bw/2,G.by+6)}}
+ if(!C.cells.size&&!C.sides.length){
+  let tip='本層沒有可執行「'+(tacTN(B,k)||k)+'」的目標';
+  if(k==='pitchlad'&&(vf<B.bf||vf-B.bf>2))tip='雙節梯僅能架設於 1F～3F 面向道路的窗口，請切換樓層';
+  else if(k==='aeriallad'&&vf<B.bf)tip='地下室無法架設雲梯通道，請切換至地面以上樓層';
+  g.fillStyle='rgba(233,161,59,.95)';g.font='600 12px '+FONT;g.textAlign='center';g.textBaseline='top';g.fillText(tip,G.bx+G.bw/2,G.by+6)}}
 // ===== 排煙時的煙流箭頭 =====
 // 有排煙行動（破窗、負壓、正壓、垂直排煙、屋頂出入口）時：開口往外的灰色箭頭、門與開口間由濃往淡的煙流方向
 function tacSmokeArrows(g,G,B,vf,T){

@@ -33,7 +33,10 @@ function tacStnPick(inc,B,k,auto){
   const hzActive=B.sq.filter(q=>(q.ty==='hazmat'||q.epa)&&!q.down&&q.task!=='station');
   const needHz=!!(B.chem&&!B.chem.fuel&&(!B.chemK||tacLeakOn(B)));
   const cleanFree=q=>!tacIn(q)&&!q.down&&!q.cont&&!q.tmv&&(q.task==='idle'||q.task==='rit')&&!tacStnBusy(B,q.u);
-  // 若還有偵檢／止漏需求且化災專責只剩 1 組，保留該組做熱區作業，改由屋外乾淨的幫浦／排煙／救助組操作除污站
+  // 若還有偵檢／止漏需求，優先由屋外乾淨的幫浦／排煙／救助組操作除污站，保留化災／毒化災專責人員執行熱區作業
+  if(needHz){
+   const sup=B.sq.find(q=>(q.ty==='pump'||q.ty==='vent'||q.ty==='resc')&&!q.vol&&!q.sdb&&!q.line&&cleanFree(q));
+   if(sup)return{u:sup.u}}
   if(!needHz||hzActive.length>=2){
    const e=B.sq.find(q=>q.epa&&cleanFree(q));if(e)return{u:e.u};
    for(const code of d.codes){const u=onScene(inc).find(x=>x.code===code&&x.st==='work'&&!tacStnBusy(B,x.id)&&!x.load);
@@ -143,12 +146,22 @@ function tacStnStep(inc,B,dt){
    if(burning&&!spare&&!inc.req){inc.req={t:'need',s:'集結區已無待命幫浦組，請求增派幫浦車一輛。',c:'11',als:0,cs:'集結區'};inc.reqT=22;
     radio(inc,'集結區','集結區已無待命幫浦組，請求增派幫浦車一輛。')}}}}
 // 救出的受困者：依受困時的狀況檢傷（紅、黃、綠），在傷患集結處等待救護車後送
-function tacPatient(inc,B,vh,who,cont){
- const sev=vh<.45?'red':vh<.8?'yellow':'green';
- B.pts.push({id:B.pid=(B.pid||0)+1,sev,hp:Math.min(1,vh+.15),t:S.t,cont:cont||0});B.resc++;
+// 若為可自行行走且無化災污染、生命徵象穩定之民眾（opt.walk），僅低機率需要救護車；不需送醫者直接安全疏散、不佔用現場救護車需求
+function tacPatient(inc,B,vh,who,cont,opt){
+ const v=vh===undefined?.75:vh;
+ if(opt&&opt.walk&&!cont&&!inc.train&&v>=.55){
+  const pAmb=v>=.85?.15:v>=.7?.25:.38;
+  if(Math.random()>=pAmb){
+   B.resc++;B.noTx=(B.noTx||0)+1;
+   tacEvt(inc,B,'victim','安全疏散可行動民眾 1 名（無明顯傷勢，免送醫）');
+   radio(inc,who||'現場','已引導可行動民眾 1 名安全撤出，經現場評估無明顯傷勢、免送醫（不佔用救護車）。');
+   return false}}
+ const sev=v<.45?'red':v<.8?'yellow':'green';
+ B.pts.push({id:B.pid=(B.pid||0)+1,sev,hp:Math.min(1,v+.15),t:S.t,cont:cont||0});B.resc++;
  if(cont)radio(inc,'救護組','救出的受困者受化學品污染，要先除污才能後送。');
- tacEvt(inc,B,'victim','救出受困者 1 名（'+TAC_SEVN[sev]+'）');
- radio(inc,who||'現場','救出受困者 1 名（'+{red:'紅色・危急',yellow:'黃色・嚴重',green:'綠色・輕傷'}[sev]+'），送至傷患集結處。')}
+ tacEvt(inc,B,'victim',(opt&&opt.walk?'疏散民眾 1 名需送醫（':'救出受困者 1 名（')+TAC_SEVN[sev]+'）');
+ radio(inc,who||'現場',(opt&&opt.walk?'引導可行動民眾 1 名撤出，有輕微不適／嗆傷需救護車評估（':'救出受困者 1 名（')+{red:'紅色・危急',yellow:'黃色・嚴重',green:'綠色・輕傷'}[sev]+'），送至傷患集結處。');
+ return true}
 const TAC_SEVN={red:'紅',yellow:'黃',green:'綠'},TAC_SEVP={red:0,yellow:1,green:2};
 function tacEMS(inc,B,dt){
  // 等待中惡化：醫療站處置可大幅減緩，檢傷站也能減緩紅色
@@ -166,7 +179,7 @@ function tacEMS(inc,B,dt){
   if(u.load>0){u.load-=dt;
    if(u.load<=0){u.load=0;const th=toHosp(u);
     if(th.p){const n=u.carryP.length,red=u.carryP.some(p=>p.sev==='red');
-     u.path=th.p;u.st='tx';u.txT=0;unpark(u);u.inc=null;B.tx=(B.tx||0)+n;
+     u.path=th.p;u.st='tx';u.txT=0;unpark(u);if(inc.train&&u.trainee)u.trInc=inc.id;u.inc=null;B.tx=(B.tx||0)+n;
      tacEvt(inc,B,'victim',u.cs+' 載運傷患 '+n+' 名送醫');
      radio(inc,u.cs,'載運傷患 '+n+' 名'+(red?'（含紅色）':'')+'離開現場，前往'+(th.h?th.h.n:'醫院')+'。')}
     else{B.pts.push(...u.carryP)}

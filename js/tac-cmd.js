@@ -98,8 +98,9 @@ function tacReport(inc,B){
  // 時效：首次出水與控火時間
  // 時效：首次出水 30 秒內、火勢控制 3 分鐘內滿分，之後逐秒扣分；誤報看查證完成時間；外部火源（屋頂、外牆）也計入
  sc.time=B.hoax?Math.max(0,Math.min(100,100-Math.max(0,dur-120)*.25)):!B.peak?100:Math.max(0,Math.min(100,100-Math.max(0,(tw===undefined?dur:tw)-30)*.8-Math.max(0,(tc===undefined?dur:tc)-180)*.15));
- // 救援：送醫比例，罹難大扣
- sc.resc=B.vtot?Math.max(0,Math.min(100,B.tx/B.vtot*100-B.lost*15)):100;
+ // 救援：送醫與安全疏散比例，罹難大扣
+ const handled=(B.tx||0)+(B.noTx||0);
+ sc.resc=B.vtot?Math.max(0,Math.min(100,handled/B.vtot*100-B.lost*15)):100;
  // 安全
  const v=B.viol||{};
  sc.safe=Math.max(0,100-(B.mdN||0)*20-B.lodd*60-(v.noRit?15:0)-(v.noAcc?10:0)-(v.earlyV?5:0)-(B.bdN||0)*15-(B.foN||0)*8);
@@ -119,8 +120,9 @@ function tacReport(inc,B){
  if(B.cz)notes.push('發生樓板坍塌');
  if(!notes.length)notes.push('無明顯缺失');
  const nf=tacNoFire(B);
- const baseSum=nf?[['處置時間',tacRF(dur)],['救出／送醫',B.resc+' / '+B.tx],['罹難',B.lost],['MAYDAY',B.mdN||0],['殉職',B.lodd]]:
-  [['首次出水',tm(tw)],['火勢控制',tm(tc)],['救出／送醫',B.resc+' / '+B.tx],['罹難',B.lost],['燒毀',burnt+' / '+rooms+' 室'],['MAYDAY',B.mdN||0],['殉職',B.lodd]];
+ const rescTxt=B.resc+' / '+B.tx+(B.noTx?'（免送醫 '+B.noTx+'）':'');
+ const baseSum=nf?[['處置時間',tacRF(dur)],['救出／送醫',rescTxt],['罹難',B.lost],['MAYDAY',B.mdN||0],['殉職',B.lodd]]:
+  [['首次出水',tm(tw)],['火勢控制',tm(tc)],['救出／送醫',rescTxt],['罹難',B.lost],['燒毀',burnt+' / '+rooms+' 室'],['MAYDAY',B.mdN||0],['殉職',B.lodd]];
  return{nm:(inc.nm||KIND[inc.k].n)+' · '+inc.addr,dur,grade,avg:Math.round(avg),sc,notes,
   sum:baseSum.concat(B.played?[['親自指揮',Object.keys(B.pcU||{}).length+' / '+B.sq.length+' 組（獎勵 '+Math.round(tacPlayF(B)*100)+'%）']]:[]).concat(B.bonus?[['指揮獎金','$'+B.bonus]]:[]),
   ev:(B.ev||[]).slice()}}

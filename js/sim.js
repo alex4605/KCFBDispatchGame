@@ -64,6 +64,10 @@ function stepUnit(u,dt){
     else{
      if(u.st==='clean'&&u.inc!=null){const ic=S.inc.find(i=>i.id===u.inc);
       if(ic&&ic.ph>=ic.phs.length-2)ic.work=ic.dur;u.inc=null}
+     if(u.trainee&&u.trInc&&typeof TRAIN!=='undefined'&&TRAIN.inc===u.trInc){
+      const tic=S.inc.find(i=>i.id===u.trInc);
+      if(tic){const p=pathTo(u,tic);u.inc=tic.id;u.st='go';u.parked=0;u.turn=0;u.path=p&&p.length?p:[[tic.ax,tic.ay]];reindex();
+       radio(tic,u.cs,'醫院交接清消完成，返回演訓現場支援後送。');return}}
      home(u)}}
    return}
   if(u.st==='filling'){

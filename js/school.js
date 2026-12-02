@@ -19,11 +19,11 @@ const TRAIN_LV=[
   goals:[['撲滅所有火點',(inc,B)=>tacFireOut(B)]]},
  {n:'第二關：初期搜索與救人',units:['11','11','16','71','91'],trap:1,
   brief:'模擬起火建築內有 1 名受困者。操作重點：先以幫浦組「入室攻擊 A」壓制火勢並掩護動線，同時派救助組（訓中71）執行「初期搜索 S」清查各室；尋獲受困者後會自動帶出交由救護車（訓中91）後送。完成救人、送醫與滅火即過關。',
-  goals:[['找到並救出受困者',(inc,B)=>B.vtot>0&&B.resc>=B.vtot],['傷患送醫',(inc,B)=>B.vtot>0&&B.tx>=B.vtot],['撲滅所有火點',(inc,B)=>tacFireOut(B)]]},
+  goals:[['找到並救出受困者',(inc,B)=>B.vtot>0&&B.resc>=B.vtot],['傷患送醫',(inc,B)=>B.vtot>0&&(B.tx+(B.noTx||0))>=B.vtot],['撲滅所有火點',(inc,B)=>tacFireOut(B)]]},
  {n:'第三關：安全管理與現場指揮',units:['11','11','16','71','41','91'],trap:1,
   brief:'演練火場指揮體系與人員安全管制。操作重點：① 右側 ICS 分頁開設「指揮站」並指派「安全官」（設管制板掌握各組氣量）；② 派一組屋外待命小組編成「RIT R」於入口待命；③ 現場實習自衛消防編組無氣瓶、僅能短暫協助詢問情資或關門侷限。完成搜救與滅火且全程不可有人員倒地。',sdb:1,
   goals:[['開設指揮站',(inc,B)=>!!B.st.icp],['指派安全官',(inc,B)=>!!B.role.safety],['編成 RIT',(inc,B)=>B.sq.some(q=>q.task==='rit'||q.task==='ritgo')||!!B.trRit],
-   ['救出受困者並送醫',(inc,B)=>B.vtot>0&&B.tx>=B.vtot],['撲滅所有火點',(inc,B)=>tacFireOut(B)]]},
+   ['救出受困者並送醫',(inc,B)=>B.vtot>0&&(B.tx+(B.noTx||0))>=B.vtot],['撲滅所有火點',(inc,B)=>tacFireOut(B)]]},
  {n:'第四關：化災火災與消防機器人協同',k:'chemfire',units:['11','11','57','51','71','41','91','履'],trap:0,epa:1,
   brief:'模擬化工廠起火併化學品外洩，配屬消防機器人（訓中履）與實習毒化災應變隊。建議流程：① 開設「指揮站」與上風處「除污站」（側欄可切換乾／濕除污及位置）；② 派「訓中履」免換裝進入熱區壓制火勢；③ 派化災組或應變隊「化物辨識 I」（辨識前入熱區須著 A 級）並「劃設管制區」；④ 換穿足夠防護衣「止漏 Z」與液體「圍堵」，遇禁水物改以「中和／覆蓋」乾砂悶熄；⑤ 受污染人員撤出建物後會自動前往除污站排隊除污。全員完成除污且火勢撲滅、無人倒地即過關。',
   goals:[['開設指揮站',(inc,B)=>!!B.st.icp],['化物辨識',(inc,B)=>!!B.chemK],['劃設管制區',(inc,B)=>!!B.zone],['止漏完成',(inc,B)=>!(B.leak&&B.leak.on)],['開設除污站',(inc,B)=>!!B.st.decon],
@@ -31,11 +31,11 @@ const TRAIN_LV=[
  {n:'第五關：水域與急流救助（SWR）',k:'swift',units:['11','71','艇','41','91','91'],trap:0,
   brief:'急流訓練水道模擬溪水暴漲，受困者分處溪中沙洲與急流區，水位持續上升且落水者將隨水流漂移。操作重點：① 嚴禁徒步涉入深水急流；② 派救助組（訓中71）對沙洲架設「橫渡繩索」登洲救援，或於岸際對近岸目標「拋繩救援」；③ 派救生艇（訓中艇）由下水坡道出海執行「水面搜救」攔截漂流者返岸，交由救護車（訓中91、92）全數後送。',
   goals:[['運用水域裝備救援（救生艇／橫渡繩索／拋繩）',(inc,B)=>!!B.trSwr],
-   ['救出所有受困／落水人員',(inc,B)=>B.vtot>0&&B.resc>=B.vtot],['所有傷患送醫',(inc,B)=>B.vtot>0&&B.tx>=B.vtot]]},
+   ['救出所有受困／落水人員',(inc,B)=>B.vtot>0&&B.resc>=B.vtot],['所有傷患送醫',(inc,B)=>B.vtot>0&&(B.tx+(B.noTx||0))>=B.vtot]]},
  {n:'第六關：高危情境與 RTF 聯合救護',k:'lonewolf',units:['11','71','41','91','91','91'],trap:0,polSite:1,
   brief:'於高雄市政府警察局訓練中心辦理警消聯合演訓，場內有移動中的持械威脅與多名傷患。操作重點：① 開設「指揮站」；② 紅色熱區嚴禁消防進入，警方（員警 2～4 人／霹靂小組 4～6 人／NPASOG 4～6 人，最多 8 組）將自主增援壓制威脅；③ 對黃色暖區傷患可對消防組下達「編成 RTF」，由警方武裝護衛進入急救（隨警期間暫時鎖控，返抵冷區或威脅排除後自動恢復指揮權）；④ 待警方排除全部威脅後全面搜救並全數後送即過關。',
   goals:[['開設指揮站',(inc,B)=>!!B.st.icp],['警方排除所有武裝威脅',(inc,B)=>!!(B.rtf&&B.rtf.cleared)],
-   ['救出所有傷患',(inc,B)=>B.vtot>0&&B.resc>=B.vtot],['所有傷患送醫',(inc,B)=>B.vtot>0&&B.tx>=B.vtot]]}];
+   ['救出所有傷患',(inc,B)=>B.vtot>0&&B.resc>=B.vtot],['所有傷患送醫',(inc,B)=>B.vtot>0&&(B.tx+(B.noTx||0))>=B.vtot]]}];
 const tacFireOut=B=>B.peak>0&&!B.cells.some(x=>x.h>.05);
 // 地圖生成後：在楠梓分隊附近找一塊沒有道路、一側臨一般道路或幹道的 2×2 陸地設消防訓練中心，並緊鄰配置 2 格高雄市政府警察局訓練中心
 // 前排（臨路）：除役消防車停車場、火災模擬屋；後排：操場、訓練塔；緊鄰 2 格：警訓主大樓／靶場＋戰術模擬場
@@ -137,8 +137,9 @@ function trainStart(lv){
  inc.addr=usePol?'高雄市政府警察局訓練中心（警消聯合演訓場）':'楠梓消防學校訓練場';
  inc.pay=0;inc.pen=0;inc.left=inc.max=99999;
  inc.pm.trap=L.trap;inc.pm.special=false;inc.calls=1;
- // 教學用的火勢較小：燃燒面積與火警分級壓低
- inc.pm.area=Math.min(inc.pm.area||40,40+lv*15);inc.pm.lvl=1;
+ // 教學用的火勢較小：燃燒面積、火載量與火警分級壓低，基礎三關固定於 2 層火災模擬屋
+ inc.pm.area=Math.min(inc.pm.area||40,40+lv*15);inc.pm.lvl=1;inc.pm.load='中';
+ if(lv<=3)inc.tfl=[2,2];
  const extraTag=L.units.includes('履')?'與消防機器人訓中履':L.units.includes('艇')?'與救生艇訓中艇':'';
  inc.log=[{w:'台',s:(usePol?'警消聯合演訓 ':'消防學校')+L.n+'：'+L.brief,t:0},
   {w:'台',s:'本關由訓練假想單位「訓中」（'+(lv<=4?'訓中11、訓中12…另有訓中義人力組':'訓中分隊救災編組')+extraTag+'）出動'+(usePol?'，並由高雄市政府警察局訓練中心警力（員警／霹靂小組／NPASOG）自主投入聯合演訓。':'，車輛為訓練中心的除役／演訓消防車。'),t:0}];
@@ -164,6 +165,7 @@ function trainStep(){
  if(!inc){TRAIN.inc=null;return}
  if(!inc.tac||!inc.tac.played){if(inc.rev&&!TAC.open)tacOpen(inc);return}
  const B=inc.tac,L=TRAIN_LV[TRAIN.lv-1];
+ if(TRAIN.lv<=4&&!B.st.air&&tacNeedSCBA(B)){B.st.air={u:null,side:B.arr,t:S.t,staff:0,auto:1};for(const q of B.sq)if(q.refill==='none')q.refill=null}
  if(B.sq.some(q=>q.task==='rit'||q.task==='ritgo'))B.trRit=1;
  if(B.water&&(B.water.ropes.length>0||B.sq.some(q=>q.task==='bsrch'||q.task==='trv'||q.task==='throw')))B.trSwr=1;
  if(B.rtf&&B.sq.some(q=>q.rtfLock||q.task==='rtf'))B.trRtf=1;

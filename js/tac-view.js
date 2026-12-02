@@ -17,9 +17,8 @@ const TAC_GRP=[
   ['dcool','門控冷卻','','幫浦組、義消+（帶水線）｜點火點隔壁、以門相連的房間｜站在隔壁（不入室），反覆開門→短促射水→關門，冷卻那個房間的熱煙；冷卻後把門關上守住｜不會撲滅火點，只是臨時壓制、保護所在空間與避難路線；開門瞬間會被熱氣撲到'],
   ['veis','VEIS','','各組（機器人、一般義消除外；2F～9F 限雲梯組）｜點沒起火、有對外窗的房間（1F；有雲梯 2～9F）｜由窗口：破窗（V）→進入（E）→立刻關上房門隔離（I）→快速徹底搜索（S）→由窗口救出受困者｜房門是百葉、玻璃窗或已損壞時隔離效果差；房間溫度升高會中止撤出'],
   ['dctrl','門控進入','K','各組（機器人除外，一般義消不做室內門控）｜點道路（入口）、點門或點房間｜門後有熱或濃煙時，在門口反覆「開門約 0.3 秒→短促射水冷卻煙層→關門」（每輪約 1.5 秒），門後煙層溫度降到耐熱上限的 75%（正職約 340 °C、義消約 275 °C）才進去攻擊，最多約 42 秒仍降不下來就直接進攻（上鎖會先破壞）；點房間則把通往火點的門關上並守住，阻斷進氣｜較慢，但悶燒空間不易爆燃、受傷較輕；要帶水線才能脈衝射水；百葉門、玻璃窗門、破壞過的門關上也擋不住煙熱'],
-  ['pitchlad','架雙節梯','','正職幫浦／救助組、義消+（機器人、一般義消除外）｜點 1F～3F 有對外窗的房間｜架設雙節梯至窗口建立立體出入口（供人員進入或安全撤退）；機器人無法走梯｜突出式鐵窗無安全靠點禁止架梯；一般鐵窗架梯後須先「剪除鐵窗」才能入室'],
-  ['cutbars','剪除鐵窗','','正職救助／幫浦組、義消+（機器人、一般義消除外）｜點裝有一般鐵窗的房間｜剪除平面鐵窗開通窗口立體通道（2F 以上從外部剪除前須先架設雙節梯或雲梯通道）｜突出式外推鐵籠無法從外部安全靠近剪除']]],
- ['搜救',[['search','初期搜索','S','各組（救助組最快，機器人除外；一般義消限乾淨無煙空間）｜點房間｜快速掃過可能有人的地方，發現受困者就搬運撤出；本室完成後自動往同層下一間｜濃煙中可能漏人；一般義消遇煙熱會自動撤出'],
+  ['pitchlad','架雙節梯','','正職幫浦／救助組、義消+（機器人、一般義消除外）｜點 1F～3F 有對外窗的房間｜架設雙節梯至窗口，遇一般平面鐵窗自動剪除開通，建立後成為固定出入口，所有小組皆可由此進出（機器人除外）｜突出式外推鐵籠無安全靠點仍禁止架梯']]],
+ ['搜救',[['search','初期搜索','S','各組（救助組最快，機器人除外；一般義消限乾淨無煙空間）｜點房間｜快速掃過可能有人的地方，發現受困者就搬運撤出（可行動民眾則徒步跟隨引導，優先走無煙路線、遇濃煙配戴共生面罩通過）；本室完成後自動往同層下一間｜濃煙中可能漏人；一般義消遇煙熱會自動撤出'],
   ['search2','次級搜索','D','各組（救助組最快，機器人、一般義消除外）｜點房間（通常是已初搜的房間）｜徹底翻找，找出初搜遺漏的人；本室完成後自動往同層下一間｜比初搜慢'],
   ['carrygas','搬離瓦斯桶','','正職各組、義消+（雲梯、機器人、救生艇、醫療、一般義消除外）｜點已知桶裝瓦斯所在空間｜關閉鋼瓶閥門並抱出屋外安全區放置，永久解除爆炸風險｜若該空間過熱，班組會拒絕搬運，須先以水線射水降溫後再執行'],
   ['gas','氣體偵測','Y','各組｜點空間｜到點以五用氣體偵測器量測約 5 秒（O₂、LEL、CO、H₂S、HCN）｜結果顯示在空間參數，超標以紅、橘色標示'],
@@ -55,7 +54,7 @@ const TAC_GRP=[
   ['ppeB','B級','','各組（雲梯組、機器人除外）｜立即執行（人員須在屋外）｜空氣呼吸器＋防濺衣｜每輛化災車 2 套'],
   ['ppeA','A級','','各組（雲梯組、機器人除外）｜立即執行（人員須在屋外）｜氣密全身防護｜每輛化災車 1 套']]],
  ['雲梯',[['ladder','雲梯救援','L','雲梯組｜點有窗的房間｜移車到窗戶那一側、架梯到窗口搜索，逐一救下受困者｜要在可達樓層內，窗戶那一側要能停大型車'],
-  ['aeriallad','架雲梯通道','','雲梯組｜點可達樓層內、窗戶面向道路的房間｜展開直線雲梯穩固靠抵窗口，建立常駐高空立體出入口供人員進出與撤退（機器人禁走梯）｜突出式鐵窗無法安全靠梯；一般鐵窗架梯後須先剪除鐵窗'],
+  ['aeriallad','架雲梯通道','','雲梯組｜點可達樓層內、窗戶面向道路的房間｜展開直線雲梯穩固靠抵窗口，遇一般平面鐵窗自動剪除開通，成為常駐高空固定出入口供所有小組進出（機器人除外）｜突出式外推鐵籠無法安全靠梯'],
   ['master','雲梯射水','M','雲梯組｜點有窗的房間或屋頂火點｜從窗外以雲梯瞄子射水，該室熄滅後自動停止；也能撲滅屋頂光電板、空調與外牆室外機火｜室內有小組時會把熱煙壓回去']]],
  ['調度',[['move','移動','G','各組｜點空間｜移到指定位置待命｜一般義消不進入高溫或濃煙的空間'],['rit','RIT','R','各組（雲梯組、機器人除外）｜立即執行｜在入口待命，MAYDAY 時入室救援；已有隊員倒地時立即入室｜人員入室前應先編成（2 進 2 出）'],
   ['exit','撤出','X','室內各組｜立即執行｜撤出建物｜'],['truck','移車','T','幫浦組、雲梯組｜點道路｜把車移到另一側道路（約 12 秒）｜人員在室內時不能移車'],
@@ -63,7 +62,7 @@ const TAC_GRP=[
   ['hyd','佔據水源','','幫浦組（人員須在車邊）｜立即執行｜移車到消防栓那一側接栓佔水，水線改由消防栓持續供水｜沒有佔水只能用車上水箱'],
   ['stand','送水口加壓','C','幫浦組（人員須在車邊）｜立即執行｜移車到送水口那一側，接連結送水管，約 8 秒後各樓層出水口可接線｜七層以上，或五層以上的大型場所（百貨、醫院、機構）才有']]]];
 // 指令的 Emoji
-const TAC_EMO={foam:'🫧',bsrch:'⛵',throw:'🛟',trv:'🪢',rtf:'🛡️',care:'🩹',locate:'🐕',cush:'🛟',rope:'🪢',clear:'🚶',extg:'🧯',snatch:'🏃',stab:'🪵',extr:'✂️',zone:'🚧',dike:'🧱',neut:'⚗️',dcool:'🚪',veis:'🪟',relay:'🔗',shore:'🧱',hyd:'🚰',cover:'🛡️',attack:'🔥',sky:'⛲',trans:'💦',guard:'🛡️',confine:'💧',overhaul:'🧯',force:'🪓',dctrl:'🚪',pitchlad:'🪜',aeriallad:'🚒',cutbars:'✂️',search:'🔦',search2:'🔍',carrygas:'🛢️',gas:'📟',
+const TAC_EMO={foam:'🫧',bsrch:'⛵',throw:'🛟',trv:'🪢',rtf:'🛡️',care:'🩹',locate:'🐕',cush:'🛟',rope:'🪢',clear:'🚶',extg:'🧯',snatch:'🏃',stab:'🪵',extr:'✂️',zone:'🚧',dike:'🧱',neut:'⚗️',dcool:'🚪',veis:'🪟',relay:'🔗',shore:'🧱',hyd:'🚰',cover:'🛡️',attack:'🔥',sky:'⛲',trans:'💦',guard:'🛡️',confine:'💧',overhaul:'🧯',force:'🪓',dctrl:'🚪',pitchlad:'🪜',aeriallad:'🚒',search:'🔦',search2:'🔍',carrygas:'🛢️',gas:'📟',
  vent:'🪟',hydro:'🌫️',ppv:'🌀',npv:'💨',vvent:'⬆️',roof:'🏠',beat:'🧹',brk:'⛏️',ident:'🧪',plug:'🔩',ppeF:'🧥',ppeC:'😷',ppeB:'🥽',ppeA:'🦺',
  ladder:'🪜',master:'🚿',move:'➡️',rit:'🆘',exit:'↩️',truck:'🚒',stand:'🔌',roofres:'🚁',decon:'🚿'};
 const TAC_ORD=TAC_GRP.flatMap(g=>g[1]);
@@ -79,7 +78,7 @@ function tacFlameGlow(g,fx,fy,rad,alpha){
  if(alpha!==undefined&&alpha<1){g.save();g.globalAlpha=alpha;g.drawImage(_tacGlow,fx-rad,fy-rad,rad*2,rad*2);g.restore()}
  else g.drawImage(_tacGlow,fx-rad,fy-rad,rad*2,rad*2)}
 // 需要再點選目標的指令
-const TAC_NEEDT={bsrch:1,throw:1,trv:1,rtf:1,care:1,locate:1,rope:1,clear:1,extg:1,snatch:1,stab:1,extr:1,dike:1,neut:1,dcool:1,veis:1,shore:1,cover:1,sky:1,beat:1,brk:1,ident:1,plug:1,gas:1,attack:1,trans:1,guard:1,confine:1,overhaul:1,force:1,dctrl:1,pitchlad:1,aeriallad:1,cutbars:1,search:1,search2:1,carrygas:1,vent:1,hydro:1,npv:1,vvent:1,ladder:1,master:1,move:1,truck:1};
+const TAC_NEEDT={bsrch:1,throw:1,trv:1,rtf:1,care:1,locate:1,rope:1,clear:1,extg:1,snatch:1,stab:1,extr:1,dike:1,neut:1,dcool:1,veis:1,shore:1,cover:1,sky:1,beat:1,brk:1,ident:1,plug:1,gas:1,attack:1,trans:1,guard:1,confine:1,overhaul:1,force:1,dctrl:1,pitchlad:1,aeriallad:1,search:1,search2:1,carrygas:1,vent:1,hydro:1,npv:1,vvent:1,ladder:1,master:1,move:1,truck:1};
 let TAC_UIS=1; // 戰術畫面的縮放倍率（寬螢幕放大）
 function sizeTac(){
  const mid=tcv.parentElement,r=mid.getBoundingClientRect(),sd=document.getElementById('tacSide');

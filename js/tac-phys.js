@@ -30,6 +30,7 @@ function tacVicMove(inc,B,dt){
   if(B.sq.some(q=>q.f===x.f&&q.c===x.c&&tacIn(q)))continue;
   let best=null;
   for(const o of tacNb(B,x.f,x.c)){if(tacShut(B,x.f,x.c,o)||B.lk.has(tacDK(B,x.f,x.c,o)))continue;const y=B.cells[x.f*W+o];
+   if(inc.train&&y.ty==='stair')continue;
    if(bad(y)<bad(x)-.2&&(!best||bad(y)<bad(best)))best=y}
   if(!best)continue;
   x.vic--;

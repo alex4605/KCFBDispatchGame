@@ -55,6 +55,8 @@ function tacRtfOverlay(g,G,B,vf,t){
   const p=R.pol.find(x=>x.id===q.rtfPol);if(!p||p.f!==vf)continue;
   const pq=G.ctr(q.c),pp=p.vgx!==undefined?toPx(p.vgx,p.vgy):G.ctr(p.c);
   g.save();g.strokeStyle='#60a5fa';g.lineWidth=2;g.setLineDash([4,3]);g.beginPath();g.moveTo(pq[0],pq[1]);g.lineTo(pp[0],pp[1]);g.stroke();g.restore()}
+ // 2.5) RTF 現場可行走民眾（Run 逃離／Hide 躲藏／Fight 反擊）
+ if(R.civs&&R.civs.length)tacRtfDrawCivs(g,G,B,R,vf,ur,t);
  // 3) 俯視警員編組
  const memPx=new Map();
  for(const p of R.pol){
@@ -432,3 +434,28 @@ function tacRtfCar(g,tier,len,wid,flash,door,id,T){
   g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=.6;g.strokeRect(-len*.24,door>0?0:-wid*.1,len*.24,wid*.1);
   g.restore();
   if(tier!=='patrol'){g.fillStyle='#0b0f17';g.fillRect(-hl*.5,door>0?hw-wid*.05:-hw-wid*.0,len*.35,wid*.05)}}}  // 特勤車側滑門開啟
+// RTF 現場可行走民眾（Run 跑離／Hide 躲藏／Fight 反擊）俯視繪製
+function tacRtfDrawCivs(g,G,B,R,vf,ur,T){
+ const toPx=(gx,gy)=>[G.bx+gx*G.t,G.by+gy*G.t];
+ for(const cv of R.civs){
+  if(cv.f!==vf||cv.state==='escaped'||cv.state==='down')continue;
+  const [cx,cy]=cv.vgx!==undefined?toPx(cv.vgx,cv.vgy):G.ctr(cv.c);
+  const hiding=cv.state==='hiding',fighting=cv.state==='fighting';
+  const gait=hiding?0:Math.sin(cv.walk||0)*(cv.mv||0);
+  g.save();
+  if(fighting){
+   // 反擊民眾：橘紅光環提示
+   g.strokeStyle='rgba(251,146,60,'+(.55+.35*Math.sin(T*9)).toFixed(2)+')';g.lineWidth=1.8;
+   g.beginPath();g.arc(cx,cy,ur*1.75,0,TAU);g.stroke()}
+  if(typeof tacVicDraw==='function'){
+   tacVicDraw(g,cx,cy,ur*(hiding?.85:.95),cv.ang||0,{pose:hiding?'sit':'stand',walk:gait,seed:cv.seed||cv.id,T})}
+  else{
+   g.fillStyle=fighting?'#fb923c':hiding?'#94a3b8':'#86efac';
+   g.beginPath();g.arc(cx,cy,ur*.9,0,TAU);g.fill()}
+  const tag=fighting?'✊反擊':hiding?'🫣躲藏':'🏃逃離';
+  const col=fighting?'#fdba74':hiding?'#cbd5e1':'#86efac';
+  g.font='600 8px '+FONT;g.textAlign='center';g.textBaseline='bottom';
+  g.fillStyle='rgba(15,23,42,.72)';const tw=g.measureText(tag).width+6;
+  g.fillRect(cx-tw/2,cy-ur*1.5-10,tw,10);
+  g.fillStyle=col;g.fillText(tag,cx,cy-ur*1.5-1);
+  g.restore()}}

@@ -309,14 +309,17 @@ function tacCbAI(inc,B,free,take){
   const r=free.find(q=>!tacCbCan(B,q,'snatch',x.f,x.c)&&!tacIn(q)&&!q.cont&&q.air>.7&&TAC_PPE[q.ppe||'F'].p<x.hz);
   if(r&&tacOrder(inc,r,'snatch',x.f,x.c,1)){take(r);radio(inc,r.cs,'快速救援：衝進'+tacNm(B,x.f,x.c)+'把人帶出來！')}}
  if(!tacCbOn(B))return;const P=tacCP(B.chem),rk={F:0,C:1,B:2,A:3},need=B.chemK?['','C','B','A'][B.chem.lv]:'A';
- const out=q=>!tacIn(q)&&q.ty!=='robot'&&q.ty!=='ladder'&&!q.sdb&&!q.vol&&!q.cont;
+ const out=q=>!tacIn(q)&&q.ty!=='robot'&&q.ty!=='ladder'&&!q.sdb&&!q.vol&&!q.cont&&q.fat<.85;
  if(!B.zone&&(B.chemK||B.cells.some(x=>x.hz>0))){const r=free.find(q=>out(q)&&(q.ty==='hazmat'||q.epa))||free.find(out);if(r&&tacOrder(inc,r,'zone',-1,0,1))take(r)}
  if(B.st.decon){const D=tacDcn(B);
   if(B.dcnAI!==(B.chemK?B.chem.n:'?')){B.dcnAI=B.chemK?B.chem.n:'?';D.mode=B.chemK?P.dec:'wet';const up=tacUpSide(B);if(up){D.side=up;B.st.decon.side=up}}
   if(!B.st.mdecon&&B.pts.filter(p=>p.cont>0).length>=3)tacStnOpen(inc,B,'mdecon',1)}
  const lk=B.leak;if(!B.chemK||!lk)return;
  const lc=tacCel(B,lk.f,lk.c);
- const pick=(k,tf,tc)=>{const ok=free.filter(q=>out(q)&&!tacCbCan(B,q,k,tf,tc));
+ const pick=(k,tf,tc)=>{
+  const inOk=free.find(q=>tacIn(q)&&(q.ty==='hazmat'||q.epa)&&q.fat<.85&&rk[q.ppe||'F']>=rk[need]&&!tacCbCan(B,q,k,tf,tc));
+  if(inOk)return inOk;
+  const ok=free.filter(q=>out(q)&&!tacCbCan(B,q,k,tf,tc));
   const r=ok.find(q=>rk[q.ppe||'F']>=rk[need]);if(r)return r;
   const d=ok.find(q=>q.ty==='hazmat'||q.ty==='resc');if(d&&tacPPE(inc,B,d,need,1))take(d);return null};
  if(P.ph==='l'&&lc.h<=.25&&!lc.dike&&!B.sq.some(y=>y.task==='dike')){const r=pick('dike',lk.f,lk.c);if(r&&tacOrder(inc,r,'dike',lk.f,lk.c,1))take(r)}
