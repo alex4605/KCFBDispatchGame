@@ -779,7 +779,7 @@ function drawTac(){
      const cols=Math.min(x.vic,x.vic>2?2:x.vic),rows=Math.ceil(x.vic/cols),sc=Math.max(5.5,Math.min(11,t*.125));
      for(let k=0;k<x.vic;k++){
       const ci=k%cols,ri=Math.floor(k/cols),isBed=k<(x.bedv||0);
-      const vx=r[0]+r[2]*((ci+.5)/cols*.68+.16),vy=r[1]+r[3]*(rows===1?.66:.48+ri*.28);
+      const vx=r[0]+r[2]*((ci+.5)/cols*.68+.16),vy=r[1]+r[3]*(rows===1?.62:.34+(ri+.5)/rows*.46);
       const ang=isBed?0:((n.c*11+k*17)%5-2)*.28;
       tacVicDraw(g,vx,vy,sc,ang,{pose:isBed?'bed':'lie',vh:x.vh,seed:n.c*7+k,T})}
      if((T*2)%1<.75){

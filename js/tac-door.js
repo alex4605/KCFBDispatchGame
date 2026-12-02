@@ -107,7 +107,7 @@ function tacDPulse(inc,B,q,y,key,dt,info){
  q.dpT+=dt;q.mt=0;
  if(!wet){
   if(q.dpT<TAC_DP.cyc*2){q.dpO=1;return true}
-  q.dpDone=key;y.dpc=S.t;tacDPClear(q);return false}
+  q.dpDone=key;tacDPClear(q);return false}
  const ph=q.dpT%TAC_DP.cyc,cyc=Math.floor(q.dpT/TAC_DP.cyc);q.dpO=ph<TAC_DP.open;
  if(!q.dpS){q.dpS=1;
   const rsk=tacDoorRisk(B,y);
