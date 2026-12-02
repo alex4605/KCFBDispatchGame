@@ -667,7 +667,7 @@ function tacDown(inc,B,q,why){
  if(q.down)return;
  if(q.carry&&q.f>=0){const x=tacCel(B,q.f,q.c);x.vic+=q.carry;if(q.cbed)x.bedv=(x.bedv||0)+1;q.cbed=0}
  if(q.carryGas&&q.f>=0){B.gasF=q.f;B.gas=q.c;B.gasOut=0;q.carryGas=0}
- q.down=1;q.carry=0;B.mayday++;B.mdN=(B.mdN||0)+1;q.inj=1;
+ q.down=1;q.carry=0;if(typeof tacDPClear==='function')tacDPClear(q);q.dpDone=null;q.cSwpK=null;q.cSwpI=null;B.mayday++;B.mdN=(B.mdN||0)+1;q.inj=1;
  tacEvt(inc,B,'mayday','MAYDAY：'+q.cs+' '+why+'（'+tacNm(B,q.f,q.c)+'）',1);
  radio(inc,q.cs,'MAYDAY！MAYDAY！MAYDAY！'+why+'，位置 '+tacNm(B,q.f,q.c)+'，'+q.n+' 名隊員。');
  const r=B.sq.find(x=>x.task==='rit'&&!x.down);

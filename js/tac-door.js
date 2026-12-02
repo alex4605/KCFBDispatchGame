@@ -133,8 +133,7 @@ function tacDPulse(inc,B,q,y,key,dt,info){
 // 沒有門（無牆開口、門已燒毀／熔毀／拆除／門板破開）時，帶水線人員入室前先以水柱掃射天花板，將上方燒損掉落物掃下來並冷卻頂層熱煙
 const TAC_CSWP_T=1.8;
 function tacCeilSweep(inc,B,q,y,key,dt,info){
- if(q.ty==='robot'||q.task==='exit'||q.sdb||q.sk==='vol'||!(q.line&&q.pf>0))return false;
- if(!y||B.out||tacOpenAir(B,y))return false;
+ if(q.ty==='robot'||q.task==='exit'||q.sdb||q.sk==='vol'||!(q.line&&q.pf>0)||!y||B.out||tacOpenAir(B,y)){q.cSwpK=null;q.cSwpI=null;return false}
  if(y.cSwp&&!(y.h>=.45&&y.cSwpT&&S.t-y.cSwpT>60)){q.cSwpK=null;q.cSwpI=null;return false}
  const hazard=y.h>=.12||(y.gh||0)>=.22||y.s>=.4||(y.char||0)>=.15||!!y.rub||(B.dmg||0)>=.35;
  if(!hazard){q.cSwpK=null;q.cSwpI=null;return false}
@@ -154,6 +153,7 @@ function tacCeilSweep(inc,B,q,y,key,dt,info){
 // 繪製：脈衝射水中的門（開門的瞬間畫成開著，水霧往門內噴）與無門入室前掃射天花板
 function tacDPulseDraw(g,G,B,vf,T){
  for(const q of B.sq){
+  if(q.down)continue;
   if(q.dpK&&q.dpO&&q.dpI){const I=q.dpI;let m,d;
    if(I.e){if(vf!==B.bf)continue;m=tacDoor(G,I.e);d=TAC_SDV[I.e].map(v=>-v)}
    else{if(I.f!==vf)continue;m=tacDoorMid(G,I.a,I.b);const c=G.ctr(I.b);const l=Math.hypot(c[0]-m[0],c[1]-m[1])||1;d=[(c[0]-m[0])/l,(c[1]-m[1])/l]}

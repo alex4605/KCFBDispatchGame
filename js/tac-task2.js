@@ -4,8 +4,8 @@
 // 幫浦組帶水線站在以門相連的隔壁空間，反覆開門短促射水、關門，冷卻隔壁房間的熱煙，不入室
 function tacDcoolPos(B,q,f,c){
  const lim=tacHotLim(q)*.8;let best=null,bs=1e9;
- for(const o of tacNb(B,f,c)){if(tacOpn(B,c,o,f))continue;const y=tacCel(B,f,o);
-  if(y.h>lim||tacDGone(B,tacDK(B,f,c,o))||(y.hz||0)>TAC_PPE[q.ppe||'F'].p)continue;
+ for(const o of tacNb(B,f,c)){if(!tacHasDoor(B,f,c,o))continue;const y=tacCel(B,f,o);
+  if(y.h>lim||(y.hz||0)>TAC_PPE[q.ppe||'F'].p)continue;
   const sc=y.h*3+y.s+(B.L.N[o].ty==='room'?.3:0)+(q.f===f&&q.c===o?-.5:0);if(sc<bs){bs=sc;best=o}}
  return best}
 function tacDcoolCan(B,q,f,c){
