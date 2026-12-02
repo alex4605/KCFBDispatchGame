@@ -274,7 +274,18 @@ function tacRtfSyncVis(B,R,dt){
    const m=p.mem[i],s=F[i];
    m.x+=(s[0]-m.x)*km;m.y+=(s[1]-m.y)*km;
    m.a=tacAngLerp(m.a,s[2]+scan*.45*(i%2?1:-1),km);
-   m.k+=((s[3]||0)-m.k)*km}}}
+   m.k+=((s[3]||0)-m.k)*km}}
+ for(const cv of R.civs||[]){
+  if(cv.state==='escaped'||cv.state==='down')continue;
+  const pt=tacRtfCellPt(B,cv.c);
+  const tx=pt[0]+(cv.slotX||0),ty=pt[1]+(cv.slotY||0);
+  if(cv.vf!==cv.f||cv.vgx===undefined){cv.vgx=tx;cv.vgy=ty;cv.vf=cv.f;continue}
+  const dx=tx-cv.vgx,dy=ty-cv.vgy;
+  cv.vgx+=dx*lerp;cv.vgy+=dy*lerp;
+  const v=Math.hypot(dx,dy)*lerp/Math.max(dt,1e-4);
+  cv.mv=(cv.mv||0)+(Math.min(1,v*3.2)-(cv.mv||0))*Math.min(1,dt*6);
+  cv.walk=(cv.walk||0)+dt*(5+v*22)*cv.mv;
+  if(Math.hypot(dx,dy)>.005)cv.ang=Math.atan2(dy,dx)}}
 
 function tacRtfUnlock(inc,B,q,reason,quiet){
  if(!q||!q.rtfLock)return;
@@ -364,7 +375,8 @@ function tacSc6Init(inc,B,T,put,seed){
    const t1=scored[Math.min(scored.length-1,3)],pt1=tacRtfCellPt(B,t1.c);
    threats.push({id:2,nm:'持械共犯',f:t1.f,c:t1.c,vf:t1.f,vgx:pt1[0],vgy:pt1[1],ang:Math.PI,hp:.85,state:'active',mvT:18,atkT:12,fireT:1.8,mobile:1})}
   B.rtf={mode,threats,pol:[],maxPol:8,polSeq:0,nextPolT:16,wave:2,zones:{},cleared:0,t0:S.t,
-   swept:new Set(),locks:new Set(),smokes:[],sprays:[],flashes:[],marks:[],dust:new Map(),srchd:new Map(),phase:'cordon',intel:0,alarmT:0,sweepTot:reachRooms.length||B.cells.filter(x=>x.ty==='room'&&!(N[x.c]&&N[x.c].court)).length,sweepDone:0,shots:[],polRepCnt:0,lastComT:0};
+   swept:new Set(),locks:new Set(),smokes:[],sprays:[],flashes:[],marks:[],dust:new Map(),srchd:new Map(),phase:'cordon',intel:0,alarmT:0,sweepTot:reachRooms.length||B.cells.filter(x=>x.ty==='room'&&!(N[x.c]&&N[x.c].court)).length,sweepDone:0,shots:[],polRepCnt:0,lastComT:0,
+   civs:[],civEscaped:0,civWounded:0,polWounded:0,ffWounded:0,maxPolInj:2};
   tacRtfZones(B);
   // 傷患配置：暖區（可由 RTF 搶救）＋部分在熱區（待警方排除威脅後救出；部分由警方現場發現再通報指揮中心）
   let vt=0;
@@ -379,13 +391,16 @@ function tacSc6Init(inc,B,T,put,seed){
   for(let i=0;i<nWarm;i++){const x=pk(poolW);put(x.f,x.c,1,baseH+R()*(inc.train===6?.08:.22),inc.train===6||i<2?1:0);vt++}
   for(let i=0;i<nHot&&hotCells.length;i++){const x=pk(hotCells);put(x.f,x.c,1,(inc.train===6?.82:.68)+R()*(inc.train===6?.08:.2),0);vt++}
   if(!vt){const x=poolW[0]||B.cells[0];put(x.f,x.c,1,.75,1);vt++}
+  // 依情境配置可行走民眾（Run 為主、Hide 為主、Fight 極少）
+  tacRtfCivInit(inc,B,B.rtf,mode,okRooms,t0);
   // 初期警力：2 組員警（2~4人/組）先行到場建立警戒與接觸組
   tacRtfSpawnPol(inc,B,'patrol',true);
   tacRtfSpawnPol(inc,B,'patrol',true);
   B.of=t0.f;B.oc=t0.c;B.vtot=vt;
+  const cR=B.rtf.civs.filter(c=>c.role==='run').length,cH=B.rtf.civs.filter(c=>c.role==='hide').length,cF=B.rtf.civs.filter(c=>c.role==='fight').length;
   B.sc.brief=(mode==='active'
-   ?'孤狼攻擊（RTF 聯合救護）：現場有 '+threats.length+' 名移動中的持械威脅，約 '+vt+' 名傷患散落各區。紅色熱區嚴禁消防進入；警力（員警／霹靂小組／NPASOG，最多 8 組）將自主增援壓制並即時通報倒地傷患位置。對黃色暖區傷患可下達「編成 RTF」隨警進入急救；威脅排除後特勤將逐室清場，員警同步協助急救搬運傷患。'
-   :'高危情境戒護（RTF 聯合救護）：武裝嫌犯據守 '+tacNm(B,t0.f,t0.c)+'，現場共 '+vt+' 名傷患／人質。初期員警先行持槍對峙封控，待霹靂小組與 NPASOG 到場攻堅壓制，過程中警方會持續通報指揮中心傷患位置；暖區可下達「編成 RTF」隨警急救，威脅排除後特勤將逐室清場、員警協助急救搬運。')+'嫌犯多半沒有制式煙霧彈，常就地取用建物滅火器噴灑乾粉遮蔽視線、按下火警發信機干擾，並躲藏在桌下、櫃內等死角；警方須到最後目擊位置（LKP）逐室搜索。';
+   ?'孤狼攻擊（RTF 聯合救護）：現場有 '+threats.length+' 名移動中的持械威脅，約 '+vt+' 名倒地傷患散落各區，另有 '+B.rtf.civs.length+' 名可行動民眾正逃生／躲藏（跑離 '+cR+'、躲藏 '+cH+(cF?'、反擊 '+cF:'')+'）。紅色熱區嚴禁消防進入；警力（員警／霹靂小組／NPASOG，最多 8 組）將自主增援壓制並即時通報倒地傷患位置。對黃色暖區傷患可下達「編成 RTF」隨警進入急救；威脅排除後特勤將逐室清場，員警同步協助急救搬運傷患。'
+   :'高危情境戒護（RTF 聯合救護）：武裝嫌犯據守 '+tacNm(B,t0.f,t0.c)+'，現場共 '+vt+' 名傷患／人質，建物內另有 '+B.rtf.civs.length+' 名民眾避難中（躲藏 '+cH+'、跑離 '+cR+(cF?'、反擊 '+cF:'')+'）。初期員警先行持槍對峙封控，待霹靂小組與 NPASOG 到場攻堅壓制，過程中警方會持續通報指揮中心傷患位置；暖區可下達「編成 RTF」隨警急救，威脅排除後特勤將逐室清場、員警協助急救搬運。')+'嫌犯多半沒有制式煙霧彈，常就地取用建物滅火器噴灑乾粉遮蔽視線、按下火警發信機干擾，並躲藏在桌下、櫃內等死角；警方須到最後目擊位置（LKP）逐室搜索。';
   return true}
  return false}
 
@@ -459,16 +474,227 @@ function tacRtfAid(inc,B,p,x,dt,msg){
  p.carry=1;p.cvh=Math.min(1,x.vh+.12);p.state='carry';p.tgtK=null;p.aidNotified=null;
  radio(inc,p.cs,msg)}
 
+// RTF 交火／受攻擊受傷機率分級：警員極低（防彈背心／盾牌與戰術掩蔽）、消防員中（無武器交火防護有限）、民眾高（無防護）
+const TAC_RTF_HIT={
+ pol:{patrol:.015,swat:.008,npasog:.005,ambushPatrol:.035,ambushSpec:.015},
+ fire:{rtf:.28,unescorted:.42},
+ civ:{exposed:.78,fight:.80,hiding:.65}};
+
+// 依情境配置現場可行動民眾：Run（跑離，為主）、Hide（躲藏，為主）、Fight（反擊，極少）
+function tacRtfCivInit(inc,B,R,mode,okRooms,t0){
+ const rnd=Math.random,pk=a=>a[Math.floor(rnd()*a.length)];
+ const tot=inc.train===6?4:(mode==='active'?tacRint(6,10):tacRint(4,7));
+ const hasFight=!inc.train&&rnd()<(mode==='active'?.25:.18)?1:0;
+ const rem=Math.max(0,tot-hasFight);
+ // 孤狼隨機攻擊：跑離略多於躲藏；對峙戒護：躲藏略多於跑離；兩者皆以 Run／Hide 為主、Fight 極少
+ let nRun=Math.max(1,Math.round(rem*(mode==='active'?.58:.40)));
+ let nHide=Math.max(0,rem-nRun);
+ if(rem>=2&&nHide===0){nHide=1;nRun=rem-1}
+ const roles=[];
+ for(let i=0;i<nRun;i++)roles.push('run');
+ for(let i=0;i<nHide;i++)roles.push('hide');
+ for(let i=0;i<hasFight;i++)roles.push('fight');
+ const safeRooms=okRooms.filter(x=>!(x.f===t0.f&&x.c===t0.c));
+ const roomPool=safeRooms.length?safeRooms:okRooms;
+ const nearT=roomPool.filter(x=>x.f===t0.f&&tacRtfZone(B,x.f,x.c)!=='cold');
+ const warmCold=roomPool.filter(x=>tacRtfZone(B,x.f,x.c)!=='hot');
+ const hCells=B.cells.filter(x=>x.ty==='hall'&&!(x.f===t0.f&&x.c===t0.c)&&tacRtfZone(B,x.f,x.c)!=='hot');
+ const runPool=warmCold.concat(hCells.slice(0,3));
+ for(let i=0;i<roles.length;i++){
+  const role=roles[i];
+  const cell=role==='fight'?(nearT.length?pk(nearT):pk(roomPool)):
+   role==='run'?(runPool.length?pk(runPool):pk(roomPool)):
+   (warmCold.length?pk(warmCold):pk(roomPool));
+  if(!cell)continue;
+  const pt=tacRtfCellPt(B,cell.c);
+  const sx=(rnd()-.5)*.28,sy=(rnd()-.5)*.24;
+  R.civs.push({id:i+1,role,state:role==='hide'?'hiding':'active',f:cell.f,c:cell.c,vf:cell.f,
+   vgx:pt[0]+sx,vgy:pt[1]+sy,slotX:sx,slotY:sy,ang:rnd()*TAU,walk:rnd()*6,mv:0,
+   mt:.6+rnd()*1.2,calmT:0,fought:0,spot:role==='hide'?pk(TAC_RTF_HIDE):'',seed:100+i*17})}}
+
+// 民眾逃生尋路（避開活動中的嫌犯與上鎖房門，傾向走遠離威脅的安全路線前往出口）
+function tacRtfCivPath(B,R,activeT,f0,c0,ef,ec){
+ if(f0===ef&&c0===ec)return[];
+ const W=B.W,key=(f,c)=>f*W+c,st=key(f0,c0),gl=key(ef,ec);
+ const dist=new Map([[st,0]]),prev=new Map([[st,null]]),pq=[[0,f0,c0]];
+ while(pq.length){
+  pq.sort((a,b)=>a[0]-b[0]);
+  const [d,f,c]=pq.shift(),k=key(f,c);
+  if(d>(dist.get(k)??1e9))continue;
+  if(k===gl)break;
+  for(const [nf,nc] of tacAdj(B,f,c)){
+   if(nf<0)continue;
+   if(nf===f&&R.locks.has(tacRtfEdge(f,c,nc)))continue;
+   let w=nf!==f?2.2:1.5;
+   for(const t of activeT){
+    if(t.hide)continue;
+    if(t.f===nf&&t.c===nc)w+=50;
+    else if(t.f===nf&&B.L.N[t.c].nb.includes(nc))w+=16}
+   const nk=key(nf,nc),nd=d+w;
+   if(nd<(dist.get(nk)??1e9)){dist.set(nk,nd);prev.set(nk,[f,c]);pq.push([nd,nf,nc])}}}
+ if(!prev.has(gl))return[];
+ const out=[];let cur=[ef,ec];
+ while(key(cur[0],cur[1])!==st){out.push(cur);cur=prev.get(key(cur[0],cur[1]));if(!cur)return[]}
+ out.reverse();return out}
+
+// 警員交火負傷檢定（非常低機率；負傷員警改以倒地傷患等待 RTF／警消急救送醫）
+function tacRtfHurtPol(inc,B,R,p,ambush){
+ if(!p||p.n<=1||(R.polWounded||0)>=(R.maxPolInj||2))return false;
+ const prob=ambush?(p.tier==='patrol'?TAC_RTF_HIT.pol.ambushPatrol:TAC_RTF_HIT.pol.ambushSpec):(TAC_RTF_HIT.pol[p.tier]||TAC_RTF_HIT.pol.patrol);
+ if(Math.random()>=prob)return false;
+ p.n=Math.max(1,p.n-1);if(p.mem&&p.mem.length>p.n)p.mem.length=p.n;
+ R.polWounded=(R.polWounded||0)+1;
+ const x=tacCel(B,p.f,p.c);
+ if(x){
+  const vh=.52+Math.random()*.22;
+  x.vh=x.vic>0?Math.min(x.vh||1,vh):vh;x.vic=(x.vic||0)+1;B.vtot=(B.vtot||0)+1;
+  x.polInj=(x.polInj||0)+1;x.polRep=1;x.rep=1;x.srch=Math.max(x.srch,1)}
+ const pp=tacRtfPos(B,p);
+ R.marks.push({f:p.f,x:pp[0],y:pp[1],txt:'🩸警員負傷',t:7,maxT:7});
+ radio(inc,p.cs,'緊急通報！交火中 '+tacNm(B,p.f,p.c)+' 一名警員中彈負傷倒地，隊友掩護止血，請求 RTF／救護接應！');
+ tacEvt(inc,B,'danger','警員交火負傷（'+tacNm(B,p.f,p.c)+'）');
+ return true}
+
+// 消防員遭威脅攻擊檢定（中機率受傷；未擊中亦迫使撤退）
+function tacRtfHurtFire(inc,B,R,t,q){
+ if(!q||q.down||q.f<0||q.ty==='robot')return false;
+ const tp=tacRtfPos(B,t),qp=tacRtfCellPt(B,q.c);
+ R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:qp[0]+(Math.random()-.5)*.16,y1:qp[1]+(Math.random()-.5)*.16,fromPol:0,tier:'threat',t:.28,maxT:.28});
+ const prob=q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted;
+ if(Math.random()<prob){
+  R.ffWounded=(R.ffWounded||0)+1;
+  q.hp=Math.max(.22,q.hp-(.34+Math.random()*.22));q.inj=1;
+  R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:'🩸消防員負傷',t:7,maxT:7});
+  radio(inc,q.cs,'遭武裝嫌犯攻擊！'+tacNm(B,q.f,q.c)+'隊員受傷，立即撤退回冷區！');
+  tacEvt(inc,B,'danger','消防人員遭攻擊受傷（'+q.cs+'）');
+  if(q.hp<.3){if(q.rtfLock)tacRtfUnlock(inc,B,q,'',true);tacDown(inc,B,q,'遭武裝嫌犯攻擊倒地')}
+  else{if(q.rtfLock)q.rtfPh='retreat';else q.task='exit';q.tf=-1;q.tc=0}
+  return true}
+ if(!(q._rtfMissW>S.t)){q._rtfMissW=S.t+10;radio(inc,q.cs,'遭嫌犯開火威脅，幸未擊中！立即撤回冷區掩蔽！')}
+ if(q.rtfLock&&q.rtfPh!=='out'){q.rtfPh='retreat';q.tf=-1;q.tc=0}
+ else if(!q.rtfLock){q.task='exit';q.tf=-1;q.tc=0}
+ return false}
+
+// 民眾遭威脅攻擊檢定（高機率受傷；受傷倒地轉為現場傷患待救護車後送）
+function tacRtfHurtCiv(inc,B,R,t,cv,ctx){
+ if(!cv||cv.state==='down'||cv.state==='escaped')return false;
+ const tp=tacRtfPos(B,t),cp=tacRtfPos(B,cv);
+ R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:cp[0]+(Math.random()-.5)*.14,y1:cp[1]+(Math.random()-.5)*.14,fromPol:0,tier:'threat',t:.28,maxT:.28});
+ const prob=ctx==='fight'?TAC_RTF_HIT.civ.fight:ctx==='hiding'?TAC_RTF_HIT.civ.hiding:TAC_RTF_HIT.civ.exposed;
+ if(Math.random()<prob){
+  cv.state='down';R.civWounded=(R.civWounded||0)+1;
+  const x=tacCel(B,cv.f,cv.c);
+  if(x){
+   const vh=.40+Math.random()*.28;
+   x.vh=x.vic>0?Math.min(x.vh||1,vh):vh;x.vic=(x.vic||0)+1;B.vtot=(B.vtot||0)+1;
+   if(t.seen||R.pol.some(p=>tacRtfNear(B,p,cv.f,cv.c))){x.rep=1;x.srch=Math.max(x.srch,1)}}
+  R.marks.push({f:cv.f,x:cp[0],y:cp[1],txt:ctx==='fight'?'🩸反擊民眾倒地':'🩸民眾遭攻擊',t:7,maxT:7});
+  if(ctx==='fight'||!(R.civAtkRad>S.t)){
+   R.civAtkRad=S.t+10;
+   radio(inc,'現場通報',ctx==='fight'?'勇敢民眾於'+tacNm(B,cv.f,cv.c)+'試圖反擊牽制嫌犯，遭攻擊受傷倒地！':tacNm(B,cv.f,cv.c)+'傳出尖叫與攻擊聲，逃生民眾遭襲受傷倒地！')}
+  tacEvt(inc,B,'danger',(ctx==='fight'?'反擊民眾受傷（':'民眾遭攻擊受傷（')+tacNm(B,cv.f,cv.c)+'）');
+  return true}
+ // 僥倖未中：立刻轉為跑離
+ cv.role='run';cv.state='active';cv.mt=0;
+ return false}
+
+// RTF 現場可行走民眾行為更新（Run 跑離／Hide 躲藏／Fight 反擊）
+function tacRtfCivStep(inc,B,R,activeT,ex,dt){
+ if(!R.civs||!R.civs.length)return;
+ for(const cv of R.civs){
+  if(cv.state==='escaped'||cv.state==='down')continue;
+  // 威脅已全數排除：躲藏民眾陸續現身，所有人安全撤出建物（無外傷者不佔用救護車）
+  if(R.cleared){
+   if(cv.state==='hiding'){
+    cv.calmT=(cv.calmT||0)+dt;
+    const swept=R.swept&&R.swept.has(cv.f*B.W+cv.c);
+    const hasHelp=R.pol.some(p=>p.f===cv.f&&p.c===cv.c)||B.sq.some(q=>tacIn(q)&&q.f===cv.f&&q.c===cv.c);
+    if(swept||hasHelp||cv.calmT>=6){cv.state='active';cv.role='run';cv.mt=.4}
+    else continue}
+   if(cv.f===ex.f&&cv.c===ex.c){
+    cv.mt-=dt;if(cv.mt<=0){cv.state='escaped';R.civEscaped=(R.civEscaped||0)+1}
+    continue}
+   cv.mt-=dt;
+   if(cv.mt<=0){
+    const pt=tacPath(B,cv.f,cv.c,ex.f,ex.c);
+    if(pt.length){cv.f=pt[0][0];cv.c=pt[0][1];cv.mt=1.3}
+    else{cv.state='escaped';R.civEscaped=(R.civEscaped||0)+1}}
+   continue}
+  // 威脅活動中：同格遇上未躲藏之活動嫌犯
+  const sameT=activeT.find(t=>!t.hide&&t.f===cv.f&&t.c===cv.c);
+  if(sameT&&cv.role==='fight'&&!cv.fought){
+   cv.fought=1;cv.state='fighting';
+   sameT.stunT=Math.max(sameT.stunT||0,2.0);sameT.fireT=(sameT.fireT||1)+1.4;
+   sameT.hp=Math.max(.12,sameT.hp-.08);
+   const cp=tacRtfPos(B,cv);
+   R.marks.push({f:cv.f,x:cp[0],y:cp[1],txt:'✊民眾反擊',t:6,maxT:6});
+   radio(inc,'現場通報',tacNm(B,cv.f,cv.c)+'有勇敢民眾試圖反擊牽制嫌犯，為周遭爭取逃生時間！');
+   tacEvt(inc,B,'warn','民眾反擊嫌犯（'+tacNm(B,cv.f,cv.c)+'）');
+   tacRtfHurtCiv(inc,B,R,sameT,cv,'fight');
+   continue}
+  if(cv.role==='fight'){
+   // 極少數反擊民眾：若同層 2 格內有可見／活動威脅且尚未反擊，上前牽制；否則改為逃生
+   const nearT=!cv.fought?activeT.find(t=>!t.hide&&t.f===cv.f&&tacPath(B,cv.f,cv.c,t.f,t.c).length<=2):null;
+   if(nearT){
+    cv.state='fighting';cv.mt-=dt;
+    if(cv.mt<=0){
+     const pt=tacPath(B,cv.f,cv.c,nearT.f,nearT.c);
+     if(pt.length){cv.f=pt[0][0];cv.c=pt[0][1];cv.mt=1.25}
+     else cv.mt=.6}
+    continue}
+   else{cv.role='run';cv.state='active'}}
+  if(cv.role==='hide'){
+   const n=B.L.N[cv.c],inRoom=n&&n.ty==='room'&&!n.court;
+   const dangerHere=!!sameT;
+   // 冷區遇警消接觸：安心現身撤離
+   if(cv.state==='hiding'&&!dangerHere&&tacRtfZone(B,cv.f,cv.c)==='cold'&&(R.pol.some(p=>p.f===cv.f&&p.c===cv.c)||B.sq.some(q=>tacIn(q)&&q.f===cv.f&&q.c===cv.c))){
+    cv.role='run';cv.state='active';cv.mt=.4;continue}
+   if(!inRoom||dangerHere){
+    cv.mt-=dt;
+    if(cv.mt<=0){
+     const adj=tacAdj(B,cv.f,cv.c).filter(([nf,nc])=>nf===cv.f&&!R.locks.has(tacRtfEdge(cv.f,cv.c,nc))&&!activeT.some(t=>!t.hide&&t.f===nf&&t.c===nc));
+     const rm=adj.find(([,nc])=>B.L.N[nc]&&B.L.N[nc].ty==='room'&&!B.L.N[nc].court)||adj[0];
+     if(rm){cv.f=rm[0];cv.c=rm[1];cv.state=B.L.N[rm[1]].ty==='room'?'hiding':'active';cv.spot=TAC_RTF_HIDE[cv.id%TAC_RTF_HIDE.length];cv.mt=1.4}
+     else{cv.role='run';cv.state='active';cv.mt=.5}}}
+   else cv.state='hiding';
+   continue}
+  // Run（跑離）：快速避開威脅往出口撤出
+  if(cv.f===ex.f&&cv.c===ex.c){
+   cv.mt-=dt;
+   if(cv.mt<=0){
+    cv.state='escaped';R.civEscaped=(R.civEscaped||0)+1;
+    if(!(R.civEscRad>S.t)){
+     R.civEscRad=S.t+18;
+     radio(inc,'外圍警力','多名可行動民眾自入口跑出逃生，已引導至外圍安全區（無外傷，免送醫）。')}}
+   continue}
+  cv.mt-=dt;
+  if(cv.mt<=0){
+   const pt=tacRtfCivPath(B,R,activeT,cv.f,cv.c,ex.f,ex.c);
+   if(pt.length&&!activeT.some(t=>!t.hide&&t.f===pt[0][0]&&t.c===pt[0][1])){
+    cv.f=pt[0][0];cv.c=pt[0][1];cv.mt=1.35}
+   else{
+    // 去出口的路被嫌犯擋住：往離嫌犯最遠的相鄰空間暫避
+    const adj=tacAdj(B,cv.f,cv.c).filter(([nf,nc])=>nf>=0&&!(nf===cv.f&&R.locks.has(tacRtfEdge(cv.f,cv.c,nc)))&&!activeT.some(t=>!t.hide&&t.f===nf&&t.c===nc));
+    if(adj.length){
+     adj.sort((a,b)=>{
+      const pa=tacRtfCellPt(B,a[1]),pb=tacRtfCellPt(B,b[1]);
+      const da=Math.min(...activeT.map(t=>Math.hypot(pa[0]-(t.vgx||0),pa[1]-(t.vgy||0))+(a[0]!==t.f?5:0)));
+      const db=Math.min(...activeT.map(t=>Math.hypot(pb[0]-(t.vgx||0),pb[1]-(t.vgy||0))+(b[0]!==t.f?5:0)));
+      return db-da});
+     cv.f=adj[0][0];cv.c=adj[0][1];cv.mt=1.5}
+    else cv.mt=1.2}}}}
+
 function tacRtfStep(inc,B,dt){
  const R=B.rtf;
  tacRtfFx(B,R,dt);
  const activeT=R.threats.filter(t=>t.state!=='down');
  const e0=B.ents[0]||{c:0},ex={f:tacEF(B,e0),c:e0.c};
- if(!activeT.length){tacRtfClearPhase(inc,B,R,ex,dt);tacRtfSyncVis(B,R,dt);return}
+ if(!activeT.length){tacRtfClearPhase(inc,B,R,ex,dt);tacRtfCivStep(inc,B,R,activeT,ex,dt);tacRtfSyncVis(B,R,dt);return}
  const hasSpec=R.pol.some(x=>x.tier!=='patrol');
  tacRtfSight(inc,B,R,activeT,hasSpec);
  tacRtfPhase(inc,B,R,activeT,hasSpec,dt);
  tacRtfReinforce(inc,B,R,dt);
+ tacRtfCivStep(inc,B,R,activeT,ex,dt);
  if(tacRtfThreatAI(inc,B,R,activeT,dt))tacRtfZones(B);
  tacRtfResolve(inc,B,R,activeT,tacRtfPolice(inc,B,R,activeT,ex,hasSpec,dt),dt);
  R.zT=(R.zT||0)-dt;if(R.zT<=0){R.zT=1;tacRtfZones(B)}
@@ -523,7 +749,7 @@ function tacRtfReinforce(inc,B,R,dt){
  tacRtfSpawnPol(inc,B,w<=3?'patrol':w===4?'swat':w===5?(R.mode==='active'?'swat':'patrol'):w===6?'swat':'npasog',false);
  R.nextPolT=w<=4?16:w<=6?18:20}
 
-// 嫌犯 AI：躲藏、位移／撤退／繞背、反鎖房門、干擾（觸發警鈴、取用滅火器噴乾粉、極少數煙霧彈）、傷害民眾與還擊
+// 嫌犯 AI：躲藏、位移／撤退／繞背、反鎖房門、干擾（觸發警鈴、取用滅火器噴乾粉、極少數煙霧彈）、攻擊民眾／消防員與還擊警力
 function tacRtfThreatAI(inc,B,R,activeT,dt){
  let dirty=false;
  for(const t of activeT){
@@ -539,14 +765,32 @@ function tacRtfThreatAI(inc,B,R,activeT,dt){
   // 與無警力戒護的傷患同格：持續傷害
   t.atkT-=dt;
   if(t.atkT<=0){t.atkT=12;const cx=tacCel(B,t.f,t.c);if(cx&&cx.vic>0&&t.state!=='pinned')cx.vh=Math.max(.18,cx.vh-.06)}
-  // 對正在對峙／交火的警組開槍還擊
+  // 攻擊射程內暴露的消防人員（中機率受傷）
+  t.atkSqT=(t.atkSqT===undefined?2.0:t.atkSqT)-dt;
+  if(t.atkSqT<=0){
+   const expQ=B.sq.find(q=>tacIn(q)&&!q.down&&q.ty!=='robot'&&tacRtfNear(B,q,t.f,t.c));
+   if(expQ){t.atkSqT=3.6;tacRtfHurtFire(inc,B,R,t,expQ)}
+   else t.atkSqT=1.2}
+  // 攻擊同格或相鄰暴露中的可行走民眾（高機率受傷；躲藏中僅同格且一定機率才被發現）
+  t.atkCivT=(t.atkCivT===undefined?2.2:t.atkCivT)-dt;
+  if(t.atkCivT<=0&&t.state!=='pinned'&&R.civs&&R.civs.length){
+   const tgtCiv=R.civs.find(cv=>cv.state!=='down'&&cv.state!=='escaped'&&(
+    (cv.f===t.f&&cv.c===t.c)||
+    (cv.state!=='hiding'&&cv.f===t.f&&B.L.N[t.c].nb.includes(cv.c)&&!R.locks.has(tacRtfEdge(t.f,t.c,cv.c)))));
+   if(tgtCiv){
+    t.atkCivT=3.2;
+    if(tgtCiv.state!=='hiding'||Math.random()<.55){
+     tacRtfHurtCiv(inc,B,R,t,tgtCiv,tgtCiv.state==='hiding'?'hiding':tgtCiv.role==='fight'?'fight':'exposed')}}
+   else t.atkCivT=1.4}
+  // 對正在對峙／交火的警組開槍還擊（非常低機率造成警員負傷）
   const opp=R.pol.find(p=>p.f===t.f&&(p.state==='engage'||p.state==='standoff')&&p.tgtC===t.c);
   if(opp){
    t.fireT=(t.fireT||1.2)-dt;
    if(t.fireT<=0){
     t.fireT=t.state==='pinned'?(1.05+Math.random()*1.15):(.65+Math.random()*.75);
     const tp=tacRtfPos(B,t),pp=tacRtfPos(B,opp);
-    R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(Math.random()-.5)*.16,y1:pp[1]+(Math.random()-.5)*.16,fromPol:0,tier:'threat',t:.28,maxT:.28})}}}
+    R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(Math.random()-.5)*.16,y1:pp[1]+(Math.random()-.5)*.16,fromPol:0,tier:'threat',t:.28,maxT:.28});
+    tacRtfHurtPol(inc,B,R,opp,false)}}}
  return dirty}
 
 function tacRtfThreatMove(inc,B,R,t,dt){
@@ -719,7 +963,8 @@ function tacRtfFound(inc,B,R,p,t){
   p.supT=2.5;
   const pp=tacRtfPos(B,p);
   for(let i=0;i<3;i++)R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(Math.random()-.5)*.2,y1:pp[1]+(Math.random()-.5)*.2,fromPol:0,tier:'threat',t:.22+i*.1,maxT:.22+i*.1});
-  radio(inc,p.cs,'遭突襲！'+t.nm+'躲在'+tacNm(B,t.f,t.c)+(t.hideSpot||'')+'突然開火，組員就掩蔽回擊！')}
+  radio(inc,p.cs,'遭突襲！'+t.nm+'躲在'+tacNm(B,t.f,t.c)+(t.hideSpot||'')+'突然開火，組員就掩蔽回擊！');
+  tacRtfHurtPol(inc,B,R,p,true)}
  else radio(inc,p.cs,'搜索發現'+t.nm+'躲藏於'+tacNm(B,t.f,t.c)+(t.hideSpot||'')+'！持槍喝令壓制中！');
  tacEvt(inc,B,'milestone','警方搜出躲藏的嫌犯')}
 
@@ -1031,7 +1276,7 @@ function tacSc6Prog(B){
  if(!B.rtf)return null;
  const totT=B.rtf.threats.length||1;
  const thP=B.rtf.threats.reduce((a,t)=>a+(t.state==='down'?1:1-t.hp),0)/totT;
- const vicP=B.vtot?Math.min(1,(B.resc+B.tx)/(B.vtot*2)):1;
+ const vicP=B.vtot?Math.min(1,(B.resc+(B.tx||0)+(B.noTx||0))/(B.vtot*2)):1;
  return Math.min(.98,.55*thP+.45*vicP)}
 
 function tacSc6Done(B){
@@ -1108,6 +1353,19 @@ function tacSc6HTML(inc,B){
   const actBits=[];
   if(nEng)actBits.push('交火 '+nEng);if(nSt)actBits.push('對峙 '+nSt);if(nSw)actBits.push('清場 '+nSw);if(nAid)actBits.push('急救搬運 '+nAid);
   if(actBits.length)h+='<div class="sub" style="color:#cbd5e1;margin-top:2px">現場動作：'+actBits.join('｜')+'</div>';
+  if(R.civs&&R.civs.length){
+   const nRun=R.civs.filter(c=>c.state==='active'&&c.role==='run').length;
+   const nHide=R.civs.filter(c=>c.state==='hiding').length;
+   const nFgt=R.civs.filter(c=>c.state==='fighting').length;
+   const cBits=[];
+   if(nRun)cBits.push('🏃逃離 '+nRun);if(nHide)cBits.push('🫣躲藏 '+nHide);if(nFgt)cBits.push('✊反擊 '+nFgt);
+   if(R.civEscaped)cBits.push('✓疏散 '+R.civEscaped);
+   if(cBits.length)h+='<div class="sub" style="color:#a7f3d0;margin-top:2px">民眾動態：'+cBits.join('｜')+'</div>'}
+  if(R.polWounded||R.ffWounded){
+   const wBits=[];
+   if(R.polWounded)wBits.push('警員負傷 '+R.polWounded);
+   if(R.ffWounded)wBits.push('消防負傷 '+R.ffWounded);
+   h+='<div class="sub" style="color:#fca5a5;margin-top:2px">⚠ 執勤負傷：'+wBits.join('｜')+'</div>'}
   if(locked.length)h+='<div class="sub" style="color:#fde047;margin-top:3px">🔒 RTF 隨警任務中：'+locked.map(q=>q.cs).join('、')+'</div>';
   h+='</div>';return h}
  return''}
@@ -1127,7 +1385,12 @@ function tacSc6Rows(B,x){
   const z=tacRtfZone(B,x.f,x.c);
   out.push(['安全區域　'+(z==='hot'?'🔴 熱區（威脅活動・禁入）':z==='warm'?'🟡 暖區（須編成 RTF 隨警進入）':'🟢 冷區（可一般搜救）'),z==='hot'?'#fb7185':z==='warm'?'#fbbf24':'#86efac']);
   if(B.rtf.swept&&B.rtf.swept.has(x.f*B.W+x.c))out.push(['警方清場　✓ 已逐角搜索確認淨空','#86efac']);
-  if(x.polRep&&x.vic>0)out.push(['警方通報　已通報指揮中心倒地 '+x.vic+' 名','#93c5fd']);
+  if(x.polRep&&x.vic>0)out.push(['警方通報　已通報指揮中心倒地 '+x.vic+' 名'+(x.polInj?'（含負傷警員 '+x.polInj+' 名）':''),x.polInj?'#fca5a5':'#93c5fd']);
+  const cs=(B.rtf.civs||[]).filter(cv=>cv.f===x.f&&cv.c===x.c&&cv.state!=='escaped'&&cv.state!=='down');
+  if(cs.length){
+   const rN=cs.filter(c=>c.state==='active').length,hN=cs.filter(c=>c.state==='hiding').length,fN=cs.filter(c=>c.state==='fighting').length;
+   const parts=[];if(rN)parts.push('逃離中 '+rN);if(hN)parts.push('躲藏中 '+hN);if(fN)parts.push('反擊中 '+fN);
+   out.push(['可行動民眾　'+parts.join('、'),fN?'#fbbf24':'#a7f3d0'])}
   const ts=B.rtf.threats.filter(t=>t.f===x.f&&t.c===x.c&&(t.seen||t.state==='down'));   // 未目視（含躲藏）不洩漏真實位置
   if(ts.length)out.push(['威脅　'+ts.map(t=>t.nm+(t.state==='down'?'（已制伏）':t.state==='pinned'?'（警方壓制中）':'（活動中）')).join('、'),ts.some(t=>t.state!=='down')?'#fb7185':'#94a3b8']);
   const ps=B.rtf.pol.filter(p=>p.f===x.f&&p.c===x.c);

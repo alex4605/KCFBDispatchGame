@@ -94,7 +94,10 @@ function tacDPulse(inc,B,q,y,key,dt,info){
  if(q.dpDone===key){tacDPClear(q);return false}
  if(info&&!info.e&&!tacHasDoor(B,info.f,info.a,info.b)){tacDPClear(q);return false}
  if(y.dpc&&S.t-y.dpc<8&&q.dpK!==key){tacDPClear(q);return false}
- if(!(y.h>.2||y.s>.5||(y.gh||0)>.35)){tacDPClear(q);return false}
+ if(!(y.h>.2||y.s>.5||(y.gh||0)>.35)){
+  if(q.dpK===key){const hadR=q.dpRisk;q.dpDone=key;y.dpc=S.t;tacDPClear(q);
+   radio(inc,q.cs,tacNm(B,y.f,y.c)+'溫度已降至約 '+tacParam(B,y).temp+' °C'+(hadR?'，已無爆燃／閃燃風險，入室。':'，可以進入，入室。'));return false}
+  tacDPClear(q);return false}
  const wet=q.line&&q.pf>0,goal=tacHotLim(q)*.75;
  if(q.dpK!==key){
   const rsk=tacDoorRisk(B,y);
@@ -134,9 +137,11 @@ function tacDPulse(inc,B,q,y,key,dt,info){
 const TAC_CSWP_T=1.8;
 function tacCeilSweep(inc,B,q,y,key,dt,info){
  if(q.ty==='robot'||q.task==='exit'||q.sdb||q.sk==='vol'||!(q.line&&q.pf>0)||!y||B.out||tacOpenAir(B,y)){q.cSwpK=null;q.cSwpI=null;return false}
- if(y.cSwp&&!(y.h>=.45&&y.cSwpT&&S.t-y.cSwpT>60)){q.cSwpK=null;q.cSwpI=null;return false}
+ if(q.cSwpDone===key){q.cSwpK=null;q.cSwpI=null;return false}
+ if(q.cSwpK!==key&&y.cSwp&&!(y.h>=.45&&y.cSwpT&&S.t-y.cSwpT>60)){q.cSwpK=null;q.cSwpI=null;return false}
  const hazard=y.h>=.12||(y.gh||0)>=.22||y.s>=.4||(y.char||0)>=.15||!!y.rub||(B.dmg||0)>=.35;
- if(!hazard){q.cSwpK=null;q.cSwpI=null;return false}
+ // 僅在尚未開始掃射前檢查門檻；一旦開始掃射必須跑完並標記完成，避免降溫到門檻邊緣後中斷又反覆重啟卡死在門口
+ if(q.cSwpK!==key&&!hazard){q.cSwpK=null;q.cSwpI=null;return false}
  if(q.cSwpK!==key){
   q.cSwpK=key;q.cSwpT=0;q.cSwpI=info;
   radio(inc,q.cs,tacNm(B,y.f,y.c)+'沒有門，入室前先掃射天花板，將上方掉落物掃落並冷卻煙層。');
@@ -147,7 +152,7 @@ function tacCeilSweep(inc,B,q,y,key,dt,info){
  y.h=Math.max(0,y.h-pw*.04);
  if(y.h>.3)y.lay=Math.min(1,tacLayV(y)+pw*.08);
  if(q.cSwpT<TAC_CSWP_T)return true;
- y.cSwp=1;y.cSwpT=S.t;q.cSwpK=null;q.cSwpI=null;q.cSwpT=0;
+ y.cSwp=1;y.cSwpT=S.t;q.cSwpDone=key;q.cSwpK=null;q.cSwpI=null;q.cSwpT=0;
  radio(inc,q.cs,tacNm(B,y.f,y.c)+'天花板掉落物已掃落，安全入室。');
  return false}
 // 繪製：脈衝射水中的門（開門的瞬間畫成開著，水霧往門內噴）與無門入室前掃射天花板

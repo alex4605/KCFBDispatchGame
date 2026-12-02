@@ -8,7 +8,7 @@ function tacAI(inc,B,dt,M){
  const take=q=>{const i=free.indexOf(q);if(i>=0)free.splice(i,1)};
  // 已知遇水反應的化學品所在：AI 不射水（改由化災 AI 乾砂覆蓋）
  const wrX=B.chemK&&B.chem&&tacCP(B.chem).wr;
- const burning=B.cells.filter(x=>x.ty!=='stair'&&x.h>.05&&!(wrX&&(x.cz||0)>.03)).sort((a,b)=>a.f-b.f||b.h-a.h);
+ const burning=B.cells.filter(x=>x.h>.05&&!(wrX&&(x.cz||0)>.03)).sort((a,b)=>(a.ty==='stair'?1:0)-(b.ty==='stair'?1:0)||a.f-b.f||b.h-a.h);
  // 站點（AI 指揮）：指揮站、氣瓶充填區、後勤照護區、聯訪處、集結區
  if(M.stn){
   if(!B.st.icp)tacStnOpen(inc,B,'icp',1);
@@ -43,7 +43,8 @@ function tacAI(inc,B,dt,M){
   radio(inc,'安全官','結構有坍塌危險，入室小組全部撤出，改採外部防禦！')}
  // SOP（沒有安全官時）：四組以上到場就以一組編成 RIT（2 進 2 出），救人優先時不等
  if(M.rit&&!M.safety&&!B.water&&!B.rtf&&B.sq.length>=4&&!B.sq.some(q=>q.task==='rit'||q.task==='ritgo')){
-  const r=free.find(q=>q.ty!=='ladder'&&q.ty!=='robot'&&q.ty!=='boat'&&!q.vol&&!q.sdb&&!tacIn(q)&&q.ty!=='pump')||free.filter(q=>q.ty==='pump'&&!tacIn(q)&&!q.line).pop();
+  const hzBusy=!!(B.chem&&!B.chem.fuel&&(!B.chemK||tacLeakOn(B)));
+  const r=free.find(q=>q.ty!=='ladder'&&q.ty!=='robot'&&q.ty!=='boat'&&!q.vol&&!q.sdb&&!tacIn(q)&&q.ty!=='pump'&&!(hzBusy&&(q.ty==='hazmat'||q.epa)))||free.filter(q=>q.ty==='pump'&&!tacIn(q)&&!q.line).pop();
   if(r&&tacOrder(inc,r,'rit',-1,0,1)){take(r);radio(inc,r.cs,'依標準作業編成 RIT，於入口待命。')}}
  // 安全：RIT、MAYDAY、閃燃前兆撤出
  if(M.safety){
@@ -91,9 +92,12 @@ function tacAI(inc,B,dt,M){
   if(B.chem.fuel||B.chem.util){if(lk&&lk.on&&!lk.np&&!B.sq.some(y=>y.task==='plug')&&tacCel(B,lk.f,lk.c).h<=.4){
     const r=free.find(q=>(q.ty==='pump'||q.ty==='resc'||q.ty==='hazmat'||q.ty==='vent')&&!tacIn(q)&&!q.line)||(B.out&&B.sq.find(q=>q.task==='rit'&&!tacIn(q)&&!q.down&&(q.ty==='resc'||q.ty==='pump')));
     if(r&&tacOrder(inc,r,'plug',lk.f,lk.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,lk.f,lk.c)+(B.chem.fuel?'關閉緊急遮斷閥止漏。':'關斷氣源。'))}}}
-  else{const who=free.find(q=>q.epa)||free.find(q=>q.ty==='hazmat'&&!tacIn(q));
-   if(who&&lk&&(!B.chemK||lk.on)){const need=B.chemK?['','C','B','A'][B.chem.lv]:'A',lc=tacCel(B,lk.f,lk.c),P=tacCP(B.chem);
-    if(rk[who.ppe||'F']<rk[need]){if(tacPPE(inc,B,who,need,1))take(who)}
+  else if(lk&&(!B.chemK||lk.on)){
+   const need=B.chemK?['','C','B','A'][B.chem.lv]:'A',lc=tacCel(B,lk.f,lk.c),P=tacCP(B.chem);
+   const hzOK=q=>(q.epa||q.ty==='hazmat')&&q.fat<.85&&(tacIn(q)?rk[q.ppe||'F']>=rk[need]:!q.cont);
+   const who=free.find(q=>q.epa&&hzOK(q))||free.find(q=>q.ty==='hazmat'&&hzOK(q));
+   if(who){
+    if(rk[who.ppe||'F']<rk[need]){if(!tacIn(who)&&tacPPE(inc,B,who,need,1))take(who)}
     else if(!B.chemK){
      // 化物辨識：若洩漏點正在起火，改於暖區／相鄰無明火且檢出濃度（cz>.03）處偵檢，避免 A 級衣衝進明火
      const edge=lc.h>.2?B.cells.filter(x=>x.cz>.03&&x.h<=.2).sort((a,b)=>b.cz-a.cz)[0]:lc;
@@ -174,8 +178,9 @@ function tacAI(inc,B,dt,M){
    // 沒有火的空間濃煙或化學蒸氣仍重：在有窗的房間負壓排煙
    const sm=B.cells.filter(x=>x.ty==='room'&&x.f>=B.bf&&(x.s>.6||(B.chem&&B.chem.vap&&(x.cz||0)>.08&&TAC_PPE[q.ppe||'F'].p>=(x.hz||0)))&&x.h<.1&&B.L.N[x.c].wins&&!B.npvS.has(x.f*B.W+x.c)).sort((a,b)=>(b.s+(b.cz||0))-(a.s+(a.cz||0)))[0];
    if(!atk&&sm&&tacOrder(inc,q,'npv',sm.f,sm.c,1))continue}
-  // 搜索：救助組（AI 指揮時幫浦組、排煙組與義消+也會搜；化災時化災組／化災應變隊亦可搜救）
-  if(M.search&&!B.water&&!(B.rtf&&!B.rtf.cleared)&&(entryOK||tacIn(q))&&(q.ty==='resc'||(M.attack&&(q.ty==='pump'||q.ty==='vent'||q.sk==='volp'||(B.chem&&(q.ty==='hazmat'||q.epa)))))){
+  // 搜索：救助組（AI 指揮時幫浦組、排煙組與義消+也會搜；化災時化災組／化災應變隊於辨識止漏完成後或有受困者時亦可搜救）
+  const hzHold=!!(B.chem&&!B.chem.fuel&&(!B.chemK||tacLeakOn(B))&&!B.vtot&&(q.ty==='hazmat'||q.epa));
+  if(M.search&&!hzHold&&!B.water&&!(B.rtf&&!B.rtf.cleared)&&(entryOK||tacIn(q))&&(q.ty==='resc'||(M.attack&&(q.ty==='pump'||q.ty==='vent'||q.sk==='volp'||(B.chem&&(q.ty==='hazmat'||q.epa)))))){
    // 屋頂避難民眾：救助組優先，現場沒有救助組時由其他小組上屋頂
    if(B.roofV&&!B.roofS&&!B.sq.some(y=>y.task==='roofres')&&(q.ty==='resc'||!B.sq.some(y=>y.ty==='resc'&&!y.down&&free.includes(y)))&&tacOrder(inc,q,'roofres',B.F-1,0,1))continue;
    if(B.roofS&&B.roofV>0&&!B.sq.some(y=>y.task==='roofres')&&tacOrder(inc,q,'roofres',B.F-1,0,1))continue;

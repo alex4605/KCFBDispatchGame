@@ -39,31 +39,51 @@ function tacSite(inc,B){
  B.sp=(B.F-B.bf>=7||(B.F-B.bf>=5&&/dept|hosp|sky|nursing/.test(B.k||'')))?{side:roads.slice().sort((a,b)=>sd[b].road-sd[a].road)[0],on:0,u:null}:null}
 // 水源點：消防栓，或河道、湖泊、魚塭的吸水點（吸水量受幫浦吸水能力限制，約 2.9 線）
 function tacHydMk(inc,s){return{side:s,d:Math.max(10,Math.round((inc.hd||1)*35/5)*5),draft:inc.draft?1:0,nm:inc.draft?inc.drN:'消防栓',cap:inc.draft?2.9:TAC_HYDCAP}}
-const tacHydN=B=>B.hyd&&B.hyd.draft?B.hyd.nm+'吸水點':'消防栓';
+const tacHydN=B=>B.hyd&&B.hyd.draft?B.hyd.nm+'吸水點':(B.hyd&&B.hyd.nm?B.hyd.nm:'消防栓');
 // 大型車（雲梯、幫浦等）能否停在某側
 function tacCanSide(B,q,s){
  const d=B.sd[s];
  if(!d.road)return'該側為'+d.nm+'，無法停車';
  if(BIG[q.code]&&!d.big)return'該側為'+d.nm+'，大型車禁入';
  return''}
-// 從某側進入建物到 (f,c) 最近的入口；hose=true 時以水帶條數計（含從車輛拉到入口）；非機器人且不拉水線時可評估已開通架梯立體入口
+// 經固定架梯拉水線的垂直水帶長度估算（直線雲梯具立管折減，雙節梯按樓層計）
+const tacLadHoseLen=(B,e)=>e&&e.isLad?(e.kind==='aerial'?Math.ceil(Math.max(0,e.f-B.bf)*.5):Math.max(0,e.f-B.bf)):0;
+// 從某側進入建物到 (f,c) 最近的入口；hose=true 時以水帶條數計（含從車輛拉到入口）；所有非機器人小組（含拉水線與搜救組）皆可經已建立的雙節梯／雲梯固定出入口進出
 function tacBestEnt(B,side,f,c,hose,q){
  let best=null,bd=INF;
- const pOpt=q&&q.ty==='robot'?{ty:'robot'}:hose?{noLad:true}:null;
+ const isBot=!!(q&&q.ty==='robot');
+ const pOpt=isBot?{ty:'robot'}:hose?{noLad:true}:null;
+ const lim=q&&!isBot&&typeof tacHotLim==='function'?tacHotLim(q):.55;
+ const pathScore=(f0,c0,p)=>{
+  if(hose){
+   let sc=p.length;
+   for(const [pf,pc] of p){if(pf===f&&pc===c)continue;const y=tacCel(B,pf,pc);if(y&&y.h>.35)sc+=.6}
+   return sc}
+  let sc=0,pf=f0;
+  const full=[[f0,c0]].concat(p);
+  for(let i=0;i<full.length;i++){
+   const [cf,cc]=full[i];
+   if(i>0){sc+=cf!==pf?2.4:1.8;pf=cf}
+   const y=tacCel(B,cf,cc);
+   if(!y)continue;
+   if(q&&!isBot&&typeof tacHx==='function'&&tacHx(B,y)>lim)sc+=80;
+   sc+=y.s*3.5+y.h*12+(y.gh||0)*6}
+  return sc};
  for(const e of B.ents){
-  const p=tacPath(B,tacEF(B,e),e.c,f,c,pOpt);
-  if(p.length===0&&(tacEF(B,e)!==f||e.c!==c))continue;
-  const d=(hose?tacOutLen(side,e.side):tacWalk(side,e.side)/2)+p.length+(e.lock?3:0)+(e.ramp?2:0);
+  const ef=tacEF(B,e),p=tacPath(B,ef,e.c,f,c,pOpt);
+  if(p.length===0&&(ef!==f||e.c!==c))continue;
+  const d=(hose?tacOutLen(side,e.side)+(e.lock?3:0)+(e.ramp?2:0):tacWalk(side,e.side)+1.5+(e.lock?8:0)+(e.ramp?3:0))+pathScore(ef,e.c,p);
   if(d<bd){bd=d;best=e}}
- if(!hose&&!(q&&q.ty==='robot')&&B.ladders&&B.ladders.length){
+ if(!isBot&&B.ladders&&B.ladders.length){
   for(const l of B.ladders){
    if(!l.ready)continue;
    const bar=typeof tacWinBar==='function'?tacWinBar(B,l.f,l.c,l.side):null;
    if(bar&&bar.type!=='none'&&!bar.cut)continue;
-   const p=tacPath(B,l.f,l.c,f,c,null);
+   const p=tacPath(B,l.f,l.c,f,c,pOpt);
    if(p.length===0&&(l.f!==f||l.c!==c))continue;
-   const d=tacWalk(side,l.side)/2+p.length+1.5;
-   if(d<bd){bd=d;best={side:l.side,f:l.f,c:l.c,isLad:1,kind:l.kind,open:1}}}}
+   const ladEnt={side:l.side,f:l.f,c:l.c,isLad:1,kind:l.kind,id:l.id,u:l.u,open:1};
+   const d=(hose?tacOutLen(side,l.side)+tacLadHoseLen(B,ladEnt):tacWalk(side,l.side)+2.5)+pathScore(l.f,l.c,p);
+   if(d<bd){bd=d;best=ladEnt}}}
  return best}
 // 人員離開建物時落在哪一側：若由架梯窗口脫困則落於該梯所在側；否則優先自己車輛那側
 function tacExitSide(B,q,c,f){
@@ -97,7 +117,7 @@ function tacLineTo(B,q,f,c){
  const pumps=q.ty==='pump'?[q]:B.sq.filter(x=>x.ty==='pump'&&!x.tmv&&!x.down);
  for(const p of pumps){
   const e=tacBestEnt(B,p.tside,f,c,true,q);if(!e)continue;
-  const len=tacOutLen(p.tside,e.side)+tacPath(B,tacEF(B,e),e.c,f,c,{noLad:true}).length+1+(p.xh||0);   // 車停在畫面外：多接幾條水帶
+  const len=tacOutLen(p.tside,e.side)+tacLadHoseLen(B,e)+tacPath(B,tacEF(B,e),e.c,f,c,{noLad:true}).length+1+(p.xh||0);   // 車停在畫面外：多接幾條水帶
   const rl=tacRelayOK(B,p.u);if(len>TAC_HOSE+(rl?TAC_RELAY_HOSE:0))continue;
   const pf=tacPf(len,Math.max(0,f-B.bf),0,rl);
   if(!best||pf>best.pf)best={src:'pump',u:p.u,len,pf,ent:e}}
@@ -163,8 +183,8 @@ function tacCoverSide(B,q,s){
 function tacBestSide(B,q,f,c){
  let best=null;
  for(const s of TAC_SIDES){if(tacCanSide(B,q,s))continue;
-  const e=tacBestEnt(B,s,f,c,true);if(!e)continue;
-  const len=tacOutLen(s,e.side)+tacPath(B,tacEF(B,e),e.c,f,c).length+1;
+  const e=tacBestEnt(B,s,f,c,true,q);if(!e)continue;
+  const len=tacOutLen(s,e.side)+tacLadHoseLen(B,e)+tacPath(B,tacEF(B,e),e.c,f,c,{noLad:true}).length+1;
   if(!best||len<best.len)best={side:s,len}}
  return best}
 // 同層最近的樓梯間（連結送水管的出水口在各樓梯間）

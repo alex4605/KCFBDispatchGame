@@ -32,3 +32,18 @@ function airportCrops(){
  set(AL.term[0],AL.term[1],AL.term[2],AL.term[3],10);set(AL.apron[0],AL.apron[1],AL.apron[2],AL.apron[3],11);
  set(AL.tower[0],AL.tower[0],AL.tower[1],AL.tower[1],12);
  set(...AL.cargo,19);set(...AL.hangar,20);set(...AL.fuel,21)}
+// 機場消防栓分布：機場消防隊／北聯絡道、停機坪中央滑行道、南北平行滑行道（跑道兩側）、貨運站／修護棚廠／油庫勤務道
+function airportHydrants(){
+ const A=AP;if(!A||!S||!S.hyd)return;
+ const W=A.x1-A.x0+1,H=A.y1-A.y0+1,s=H-2;
+ const pts=[
+  [3,2],[3,AL.twys[0]],
+  [AL.ctwy,6],[AL.ctwy,8],[AL.ctwy,10],
+  [10,AL.twys[0]],[14,AL.twys[0]],[18,AL.twys[0]],[22,AL.twys[0]],
+  [10,AL.twys[1]],[14,AL.twys[1]],[18,AL.twys[1]],[22,AL.twys[1]],
+  [3,AL.twys[1]],[3,s],[10,s],[16,s],[21,s]];
+ for(const [i,j] of pts){
+  if(i<0||j<0||i>=W||j>=H)continue;
+  const x=A.x0+i,y=A.y0+j;
+  if(!RD[K(x,y)])continue;
+  if(!S.hyd.some(h=>h[0]===x&&h[1]===y))S.hyd.push([x,y])}}

@@ -91,7 +91,12 @@ function tacSc4Init(inc,B,T,put,seed){
    '高空受困：'+tacNm(B,f,o.c)+'窗外的外牆吊籠故障，工人懸在 '+tacFlr(B,f)+' 外牆，體力漸失、可能墜落。先架設救生氣墊，再以雲梯（可達高度內）或救助組由上一層窗口繩索垂降救援。';
   return true}
  if(sc==='air'){B.lk.clear();B.cd.clear();const big=B.L.var==='jet';
-  sides({e:{road:4,big:true,nm:'滑行道'},w:{road:4,big:true,nm:'滑行道'},n:{road:4,big:true,nm:'跑道'},s:{road:0,big:false,nm:'草坪'}});B.hyd=null;
+  sides({e:{road:4,big:true,nm:'滑行道'},w:{road:4,big:true,nm:'滑行道'},n:{road:4,big:true,nm:'跑道'},s:{road:0,big:false,nm:'草坪'}});
+  const hy=inc.hy?{h:inc.hy,d:inc.hd||2}:(typeof nearHyd==='function'?nearHyd(inc):null);
+  if(hy&&hy.h&&hy.d<=8&&!inc.tender&&!inc.shuttle){
+   let hs=tacDirOf(hy.h[0]-inc.x,hy.h[1]-inc.y);if(!B.sd[hs]||!B.sd[hs].road)hs=B.arr;
+   B.hyd={side:hs,d:Math.max(15,Math.round(hy.d*35/5)*5),draft:0,nm:'機場消防栓',cap:TAC_HYDCAP+1}}
+  else B.hyd=null;
   const wg=rooms.filter(n=>n.kind==='wing'),fs=rooms.filter(n=>/fuse|nose/.test(n.kind)),gr=rooms.filter(n=>n.kind==='grass'||n.kind==='reed');let tot=0,pin=0;
   for(const n of wg)cel(0,n.c).fuel=1;
   const fire=R()<(big?.35:.6);if(fire){const w=pk(wg),x=cel(0,w.c);x.h=.55;x.s=.7}

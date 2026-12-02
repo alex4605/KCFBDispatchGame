@@ -17,8 +17,8 @@ function tacGeo(B){
   fy:f=>top+(B.F-f)*sh}}
 // 入口門的位置（依格局）
 function tacDoor(G,s){const d=G.L.door[s]||[0,0];return[G.bx+d[0]*G.t,G.by+d[1]*G.t]}
-// 某個入口的位置（店面鐵捲門、車道入口有自己的位置）
-function tacEDoor(G,e){if(!e.pt)return tacDoor(G,e.side);return[G.bx+e.pt[0]*G.t,G.by+e.pt[1]*G.t]}
+// 某個入口的位置（固定架梯出入口為窗口位置；店面鐵捲門、車道入口有自己的位置）
+function tacEDoor(G,e){if(e&&e.isLad)return tacWinPt(G,e.c,e.side);if(!e.pt)return tacDoor(G,e.side);return[G.bx+e.pt[0]*G.t,G.by+e.pt[1]*G.t]}
 // 屋外人員在某側的站位（沿外牆排開）
 function tacStage(G,s,i,B){
  if(B&&B.rtf){
@@ -269,8 +269,11 @@ function tacSqPos(B,G,q,i){
     const qi=Math.max(0,ws.indexOf(q));
     return[dg.entX+dg.qDirX*(12+qi*18),dg.entY+dg.qDirY*(12+qi*18)]}
    if(B.st.decon&&q.task==='station'&&q.stn==='decon'){const dg=tacDeconGeom(G,B);return[dg.opX,dg.opY]}
-   if((q.task==='trans'||q.task==='pitchlad'||(q.task==='cutbars'&&q.cutOut))&&q.side===q.ws&&(q.lf===vf||vf===B.bf)&&q.lc!==undefined){const w=tacWinPt(G,q.lc,q.ws),dv=TAC_SDV[q.ws],dist=q.task==='trans'?26:18;
+   if((q.task==='trans'||q.task==='pitchlad')&&q.side===q.ws&&(q.lf===vf||vf===B.bf)&&q.lc!==undefined){const w=tacWinPt(G,q.lc,q.ws),dv=TAC_SDV[q.ws],dist=q.task==='trans'?26:18;
     return[w[0]+dv[0]*dist+(dv[1]?(i-1)*14:0),w[1]+dv[1]*dist+(dv[0]?(i-1)*14:0)]}
+   // 經由固定雙節梯／雲梯出入口登梯入室：站位於該梯窗口外側
+   if(q.tf>=0&&q.ent&&q.ent.isLad&&q.side===q.ent.side){const w=tacWinPt(G,q.ent.c,q.ent.side),dv=TAC_SDV[q.ent.side];
+    return[w[0]+dv[0]*22+(dv[1]?(i-1)*10:0),w[1]+dv[1]*22+(dv[0]?(i-1)*10:0)]}
    // 屋外待命：站在自己的車旁（面向建物）；車在畫面外就站在該側道路末端
    const tp=TAC.tp&&TAC.tp[q.u];
    if(tp&&(q.task==='idle'||q.task==='hold'||q.task==='sky')&&!q.prev&&!q.refill){const s=q.tside||q.side,hz=s==='n'||s==='s';
@@ -282,7 +285,12 @@ function tacSqPos(B,G,q,i){
   return[p[0]+((i%3)-1)*o,p[1]+(Math.floor(i/3)%2?o:-o*.3)+(n.ty==='stair'?-G.t*.2:0)]};
  const p=at(q.f,q.c);
  if(!q.mt||(q.nf===q.f&&q.nc===q.c))return p;
- const n=at(q.nf,q.nc),k0=Math.min(1,q.mt/tacStepTime(B,q,[q.nf,q.nc])),k=k0*k0*(3-2*k0);   // 緩起緩停
+ let n=at(q.nf,q.nc);
+ // 經由固定梯窗口撤出時，終點對齊該窗口外側梯端
+ if(q.f>=0&&q.nf<0&&q.f===vf&&typeof tacLadderOpenAt==='function'&&!(q.f<=B.bf&&B.ents.some(e=>e.c===q.c&&tacEF(B,e)===q.f))){
+  const ls=tacLadderOpenAt(B,q.f,q.c);
+  if(ls.length){const w=tacWinPt(G,q.c,ls[0].side),dv=TAC_SDV[ls[0].side];n=[w[0]+dv[0]*24,w[1]+dv[1]*24]}}
+ const k0=Math.min(1,q.mt/tacStepTime(B,q,[q.nf,q.nc])),k=k0*k0*(3-2*k0);   // 緩起緩停
  if(p&&n)return[p[0]+(n[0]-p[0])*k,p[1]+(n[1]-p[1])*k];
  return p||n}
 // 地板材質：木地板（臥室、客廳、辦公、病房）、磁磚（廚房、浴室）、水泥（倉庫、廠區、走廊、賣場）
@@ -481,18 +489,22 @@ function tacVicDraw(g,x,y,sc,ang,opt){
  const shirt=opt.coat||TAC_VSHIRT[sd%TAC_VSHIRT.length],pant=TAC_VPANT[sd%TAC_VPANT.length],hair=TAC_VHAIR[sd%TAC_VHAIR.length],skin='#e8c6ad';
  g.save();g.translate(x,y);g.rotate(ang||0);
  if(pose==='stand'||pose==='crouch'){
-  const r=sc,crouch=pose==='crouch';
+  const r=sc,crouch=pose==='crouch',wk=opt.walk||0;
   g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(1,1.5,r*(crouch?1.15:1.2),r*(crouch?1.0:1.15),0,0,TAU);g.fill();
-  // 兩臂（呼救時揮動手臂）
+  // 行走時露出微幅前後交替腳步
+  if(wk){
+   g.fillStyle=pant;
+   g.beginPath();g.ellipse(wk*r*.45,-r*.4,r*.34,r*.2,0,0,TAU);g.ellipse(-wk*r*.45,r*.4,r*.34,r*.2,0,0,TAU);g.fill()}
+  // 兩臂（呼救時揮動手臂；行走時前後擺動）
   const wv=opt.wave?Math.sin(T*10+sd)*.55:0;
   g.strokeStyle=shirt;g.lineWidth=Math.max(1.5,r*.38);g.lineCap='round';
   g.beginPath();
-  g.moveTo(0,-r*.85);g.lineTo(r*(opt.wave?1.25:.65),-r*(opt.wave?.75-wv:.95));
-  g.moveTo(0,r*.85);g.lineTo(r*(crouch?.55:.85),r*(crouch?.65:.75));
+  g.moveTo(0,-r*.85);g.lineTo(r*(opt.wave?1.25:.65-wk*.35),-r*(opt.wave?.75-wv:.95));
+  g.moveTo(0,r*.85);g.lineTo(r*(crouch?.55:.85+wk*.35),r*(crouch?.65:.75));
   g.stroke();
   g.fillStyle=skin;
-  g.beginPath();g.arc(r*(opt.wave?1.3:.7),-r*(opt.wave?.75-wv:.95),r*.22,0,TAU);
-  g.arc(r*(crouch?.6:.9),r*(crouch?.65:.75),r*.22,0,TAU);g.fill();
+  g.beginPath();g.arc(r*(opt.wave?1.3:.7-wk*.35),-r*(opt.wave?.75-wv:.95),r*.22,0,TAU);
+  g.arc(r*(crouch?.6:.9+wk*.35),r*(crouch?.65:.75),r*.22,0,TAU);g.fill();
   // 肩膀與上衣
   g.fillStyle=shirt;g.beginPath();g.ellipse(0,0,r*(crouch?.78:.72),r*1.12,0,0,TAU);g.fill();
   g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=.7;g.stroke();
@@ -500,6 +512,11 @@ function tacVicDraw(g,x,y,sc,ang,opt){
   g.fillStyle=skin;g.beginPath();g.arc(r*.14,0,r*.54,0,TAU);g.fill();
   g.fillStyle=hair;g.beginPath();g.arc(r*.04,0,r*.52,Math.PI*.55,Math.PI*1.45);g.closePath();g.fill();
   g.beginPath();g.ellipse(-r*.04,0,r*.34,r*.46,0,0,TAU);g.fill();
+  // 共生面罩（通過濃煙時配戴青色面罩與呼吸光圈）
+  if(opt.buddyMask){
+   g.fillStyle='#38bdf8';g.beginPath();g.arc(r*.58,0,r*.28,0,TAU);g.fill();
+   g.strokeStyle='#e0f2fe';g.lineWidth=Math.max(.9,r*.14);g.stroke();
+   g.strokeStyle='rgba(56,189,248,.85)';g.lineWidth=1.1;g.beginPath();g.arc(r*.14,0,r*.85,0,TAU);g.stroke()}
   g.lineCap='butt';g.restore();return}
  // 倒地（lie）／臥床（bed）／擔架搬運（carry）：人朝 +x（頭在右、腳在左）
  const L=sc;
@@ -956,11 +973,11 @@ function drawTac(){
    tacVicDraw(g,ct[0]+t*.12,ct[1]+t*.1,5.2,0,{pose:'crouch',coat:'#38bdf8',seed:cv.c+2,T});
    g.fillStyle='#7dd3fc';g.font='600 9.5px '+FONT;g.textAlign='center';g.textBaseline='bottom';
    g.fillText('關門待救',ct[0]+t*.12,ct[1]+t*.1-8)}}
- // 已架設之雙節梯與雲梯立體出入口
+ // 已架設之雙節梯與雲梯固定出入口（各非機器人小組皆可進出）
  for(const l of B.ladders||[]){
-  if(!l.ready||vf>l.f||vf<B.bf)continue;
+  if(vf>l.f||vf<B.bf)continue;
   const wp=tacWinPt(G,l.c,l.side),dv=TAC_SDV[l.side],isTgt=vf===l.f,len=l.kind==='aerial'?40:26;
-  const ex=wp[0]+dv[0]*len,ey=wp[1]+dv[1]*len,nx=-dv[1]*4.2,ny=dv[0]*4.2;
+  const ex=wp[0]+dv[0]*len,ey=wp[1]+dv[1]*len,nx=-dv[1]*4.2,ny=dv[0]*4.2,hz=l.side==='n'||l.side==='s';
   g.save();g.globalAlpha=isTgt?1:.42;
   g.strokeStyle=l.kind==='aerial'?'#facc15':'#e2e8f0';g.lineWidth=2;g.beginPath();
   g.moveTo(wp[0]+nx,wp[1]+ny);g.lineTo(ex+nx,ey+ny);
@@ -968,8 +985,12 @@ function drawTac(){
   for(let k=5;k<len;k+=6){const u=k/len;g.moveTo(wp[0]+dv[0]*len*u+nx,wp[1]+dv[1]*len*u+ny);g.lineTo(wp[0]+dv[0]*len*u-nx,wp[1]+dv[1]*len*u-ny)}
   g.stroke();
   if(isTgt){
-   const bar=typeof tacWinBar==='function'?tacWinBar(B,l.f,l.c,l.side):null,blocked=bar&&bar.type==='flat'&&!bar.cut;
-   const tag=blocked?'🔒須剪鐵窗':(l.kind==='aerial'?'🪜雲梯通道':'🪜雙節梯');
+   const bar=typeof tacWinBar==='function'?tacWinBar(B,l.f,l.c,l.side):null,blocked=!l.ready||(bar&&bar.type==='flat'&&!bar.cut);
+   if(!blocked){
+    // 固定出入口標示條（翠綠色門檻，一眼識別為全隊可進出的固定出入口）
+    g.fillStyle='#5dcaa5';
+    if(hz)g.fillRect(wp[0]-t*.16,wp[1]-3,t*.32,6);else g.fillRect(wp[0]-3,wp[1]-t*.16,6,t*.32)}
+   const tag=blocked?'✂️自動剪鐵窗':(l.kind==='aerial'?'🪜雲梯出入口':'🪜雙節梯出入口');
    g.font='600 9px '+FONT;const tw3=g.measureText(tag).width+8,mx=ex+dv[0]*12,my=ey+dv[1]*10;
    g.fillStyle='rgba(15,18,22,.88)';scRR(g,mx-tw3/2,my-6.5,tw3,13,3);g.fill();
    g.fillStyle=blocked?'#f59e0b':'#5dcaa5';g.textAlign='center';g.textBaseline='middle';g.fillText(tag,mx,my)}
@@ -999,12 +1020,12 @@ function drawTac(){
   g.strokeStyle='#c9d0d8';g.lineWidth=2;g.beginPath();for(let k=0;k<3;k++){const a=T*14+k*TAU/3;g.moveTo(fx,fy);g.lineTo(fx+Math.cos(a)*9,fy+Math.sin(a)*9)}g.stroke()}
  // 預計路線與指定空間：小組往目標走的路線（虛點線），目標空間外框閃動；選取中的小組最明顯
  const TCOL={attack:'125,179,232',trans:'125,179,232',guard:'125,179,232',hydro:'125,179,232',hold:'125,179,232',
-  search:'93,202,165',search2:'93,202,165',pitchlad:'93,202,165',aeriallad:'250,204,21',cutbars:'233,161,59',bsrch:'56,189,248',throw:'56,189,248',trv:'250,204,21',rtf:'96,165,250',roofres:'226,86,79',ritgo:'226,86,79',carry:'226,86,79',
+  search:'93,202,165',search2:'93,202,165',pitchlad:'93,202,165',aeriallad:'250,204,21',bsrch:'56,189,248',throw:'56,189,248',trv:'250,204,21',rtf:'96,165,250',roofres:'226,86,79',ritgo:'226,86,79',carry:'226,86,79',
   confine:'233,161,59',force:'233,161,59',dctrl:'233,161,59',carrygas:'233,161,59',overhaul:'240,120,60',vent:'175,169,236',npv:'175,169,236',vvent:'175,169,236',move:'236,234,227'};
  if(vf<=B.F)for(const q of B.sq){
-  const cc=TCOL[q.task];if(!cc||q.down)continue;
+  const cc=q.escort&&q.carry?'56,189,248':TCOL[q.task];if(!cc||q.down)continue;
   const sel=TAC.sq===q.u,al=sel?.85:.35;
-  // 路線
+  // 路線（包含徒步引導可行動民眾的避煙安全撤出路線）
   if(q.tf>=0&&(q.f!==q.tf||q.c!==q.tc)){
    let pts=[];
    if(q.f>=0)pts=[[q.f,q.c]].concat(tacPath(B,q.f,q.c,q.tf,q.tc,q));
@@ -1015,17 +1036,32 @@ function drawTac(){
     else if(q.f<0&&vf===tacEF(B,q.ent||{})&&q.ent){const d=tacEDoor(G,q.ent);g.moveTo(d[0],d[1])}
     on.forEach((p,k)=>{const c=G.ctr(p[1]);if(k===0&&q.f!==vf&&!(q.f<0&&q.ent&&vf===tacEF(B,q.ent)))g.moveTo(c[0],c[1]);else g.lineTo(c[0],c[1])});
     g.stroke();g.setLineDash([])}}
+  else if(q.escort&&q.carry>0&&q.f>=0&&q.tf<0&&!q.escWait&&typeof tacEscortExitPath==='function'){
+   const ep=tacEscortExitPath(B,q),on=ep.filter(p=>p[0]===vf);
+   const lastIdx=ep.findIndex(p=>p[0]<0),prevExit=lastIdx>=0?(lastIdx>0?ep[lastIdx-1]:[q.f,q.c]):null;
+   const exitHere=!!(prevExit&&prevExit[0]===vf);
+   if(on.length||exitHere){
+    g.strokeStyle='rgba('+(q.buddyMask?'56,189,248':'93,202,165')+','+(sel?.9:.48)+')';g.lineWidth=sel?2.2:1.5;g.setLineDash([3,5]);g.lineDashOffset=-T*12;g.beginPath();
+    let started=false;
+    if(q.f===vf){const pp=tacSqPos(B,G,q,0);if(pp){g.moveTo(pp[0],pp[1]);started=true}}
+    for(const p of on){const c=G.ctr(p[1]);if(!started){g.moveTo(c[0],c[1]);started=true}else g.lineTo(c[0],c[1])}
+    if(exitHere&&started){
+     const lads=typeof tacLadderOpenAt==='function'?tacLadderOpenAt(B,vf,prevExit[1]):[];
+     const ent=vf<=B.bf?B.ents.find(e=>e.c===prevExit[1]&&tacEF(B,e)===vf&&!(e.shop&&e.lock)):null;
+     const exPt=ent?tacEDoor(G,ent):lads.length?tacWinPt(G,prevExit[1],lads[0].side):null;
+     if(exPt)g.lineTo(exPt[0],exPt[1])}
+    g.stroke();g.setLineDash([])}}
   // 指定空間
-  const ex=q.task==='trans'||q.task==='sky'||q.task==='pitchlad'||(q.task==='cutbars'&&q.cutOut)||q.ty==='ladder';
+  const ex=q.task==='trans'||q.task==='sky'||q.task==='pitchlad'||q.ty==='ladder';
   const tf=ex?q.lf:q.task==='vvent'?B.F-1:q.tf,tc=ex?q.lc:q.task==='vvent'?q.vc:q.tc;
   if(tf===vf&&tc!==undefined&&tf>=0&&q.task!=='idle'&&q.task!=='rit'&&q.task!=='exit'){const r=G.r(tc),pu=.5+.5*Math.sin(T*5+tacUidN(q.u));
    g.strokeStyle='rgba('+cc+','+(al*(.5+.5*pu)).toFixed(2)+')';g.lineWidth=sel?3:2;g.setLineDash([6,4]);g.lineDashOffset=T*20;
    g.strokeRect(r[0]+4+pu*2,r[1]+4+pu*2,r[2]-8-pu*4,r[3]-8-pu*4);g.setLineDash([])}
   if((q.task==='force'||q.task==='dctrl')&&q.dside&&vf===B.bf){const d=tacDoor(G,q.dside),pu=.5+.5*Math.sin(T*5);
    g.strokeStyle='rgba('+cc+','+(al*(.6+.4*pu)).toFixed(2)+')';g.lineWidth=2;g.beginPath();g.arc(d[0],d[1],10+pu*4,0,TAU);g.stroke()}
-  // 剪除鐵窗火花效果
-  if(q.task==='cutbars'&&q.wk>0&&q.cutSide&&((q.cutOut&&q.lf===vf&&q.lc!==undefined)||(!q.cutOut&&q.f===vf&&q.c===q.tc))){
-   const wp=tacWinPt(G,q.cutOut?q.lc:q.c,q.cutSide);
+  // 架梯遇一般鐵窗自動剪除火花效果
+  if((q.task==='pitchlad'||q.task==='aeriallad')&&q.ladCut&&q.cutSide&&q.lf===vf&&q.lc!==undefined){
+   const wp=tacWinPt(G,q.lc,q.cutSide);
    for(let k=0;k<5;k++){const a2=T*18+k*1.3,d2=3+((T*40+k*7)%9);g.fillStyle=k%2?'#fef08a':'#f97316';g.beginPath();g.arc(wp[0]+Math.cos(a2)*d2,wp[1]+Math.sin(a2)*d2,1.6,0,TAU);g.fill()}}}
  // 水線：從供水車沿道路拉到入口，再沿入室路線拉到人員身上。
  // 充水時飽滿鮮明（線越粗水壓越高）；未出水（沒水、燒破、壓力不足、尚未分到水）就扁掉變淡
@@ -1137,17 +1173,30 @@ function drawTac(){
    g.fillStyle='rgba(170,210,245,.5)';const rch=t*.4*Math.max(.25,q.pf);
    for(let k=0;k<7;k++){const ph=(T*2.2+k/7)%1,sp=(k%3-1)*.25;
     g.beginPath();g.arc(p[0]+Math.cos(a+sp)*(fr*2+ph*rch),p[1]+Math.sin(a+sp)*(fr*2+ph*rch),fr*(.3+ph*.7),0,TAU);g.fill()}}
-  if(q.carry){tacVicDraw(g,p[0]-Math.cos(a)*fr*1.9,p[1]-Math.sin(a)*fr*1.9,fr*1.35,a,{pose:'carry',seed:q.u||1,T})}
+  if(q.carry&&q.escort){
+   const cnt=Math.min(2,q.carry);
+   for(let ci=0;ci<cnt;ci++){
+    const gait=moving?Math.sin(T*11+ci*2.3+1.4):0;
+    const back=(1.55+ci*1.45)*fr,lat=(ci===0?1.25:-1.25)*fr;
+    const cx=p[0]-Math.cos(a)*back+Math.cos(a+Math.PI/2)*lat,cy=p[1]-Math.sin(a)*back+Math.sin(a+Math.PI/2)*lat;
+    if(q.buddyMask){
+     // 共生面罩高壓呼吸管：從消防員氣瓶連接至民眾面罩
+     const sx=p[0]-Math.cos(a)*fr*.45,sy=p[1]-Math.sin(a)*fr*.45,tx=cx+Math.cos(a)*fr*.52,ty=cy+Math.sin(a)*fr*.52;
+     const mx=(sx+tx)/2+Math.cos(a+Math.PI/2)*fr*.45,my=(sy+ty)/2+Math.sin(a+Math.PI/2)*fr*.45;
+     g.strokeStyle='rgba(56,189,248,.92)';g.lineWidth=1.5;g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(mx,my,tx,ty);g.stroke()}
+    tacVicDraw(g,cx,cy,fr*.95,a+gait*.15,{pose:'stand',walk:gait,buddyMask:!!q.buddyMask,seed:tacUidN(q.u)+ci+5,T})}}
+  else if(q.carry){tacVicDraw(g,p[0]-Math.cos(a)*fr*1.9,p[1]-Math.sin(a)*fr*1.9,fr*1.35,a,{pose:'carry',seed:tacUidN(q.u)||1,T})}
   if(q.carryGas){tacGasCylDraw(g,p[0]+Math.cos(a+Math.PI/2)*fr*1.8,p[1]+Math.sin(a+Math.PI/2)*fr*1.8,.7,'carry',T)}
   if(q.task==='decon'&&!q.dqw&&q.dcNeed>0){g.fillStyle='rgba(0,0,0,.65)';g.fillRect(p[0]-15,p[1]+fr*2.2,30,4);g.fillStyle=tacDcn(B).mode==='dry'?'#fbbf24':'#38bdf8';g.fillRect(p[0]-15,p[1]+fr*2.2,30*Math.min(1,q.wk/q.dcNeed),4)}
   g.font='10px '+FONT;g.textAlign='left';g.textBaseline='bottom';
   const dcTag=q.task==='decon'?(q.dqw?'⏳排隊除污 ':'🚿除污中 '):'';
-  const lt=(q.down?'MAYDAY ':'')+(q.rtfLock?'RTF🔒 ':'')+(q.carryGas?'🛢️搬瓦斯 ':'')+dcTag+(q.task==='rit'||q.task==='ritgo'?'RIT ':'')+q.cs+(q.line&&q.f>=0?' '+Math.round(q.pf*100)+'%':''),lw=g.measureText(lt).width;
+  const escTag=q.escort&&q.carry?(q.escWait?'🔥避熱待援 ':q.buddyMask?'🫧共生面罩 ':'🚶引導民眾 '):'';
+  const lt=(q.down?'MAYDAY ':'')+(q.rtfLock?'RTF🔒 ':'')+escTag+(q.carryGas?'🛢️搬瓦斯 ':'')+dcTag+(q.task==='rit'||q.task==='ritgo'?'RIT ':'')+q.cs+(q.line&&q.f>=0?' '+Math.round(q.pf*100)+'%':''),lw=g.measureText(lt).width;
   let lx=p[0]-fr*2,ly=p[1]-fr*3,shown=true;
   const hitL=y=>LBL.some(r=>lx<r[0]+r[2]&&lx+lw>r[0]&&y-11<r[1]+r[3]&&y>r[1]);
-  if(hitL(ly)&&!sel&&!q.down&&q.task!=='decon'){if(!hitL(ly-11))ly-=11;else if(!hitL(ly+fr*6+11))ly+=fr*6+11;else shown=q.f>=0}   // 屋外擠在一起時往上下讓位，仍重疊就不寫名字（選取、倒地或除污中一定顯示）
+  if(hitL(ly)&&!sel&&!q.down&&q.task!=='decon'&&!q.escort){if(!hitL(ly-11))ly-=11;else if(!hitL(ly+fr*6+11))ly+=fr*6+11;else shown=q.f>=0}   // 屋外擠在一起時往上下讓位，仍重疊就不寫名字（選取、倒地、除污或引導民眾時一定顯示）
   if(shown){LBL.push([lx,ly-11,lw,11]);
-  g.fillStyle=q.down?'#ff5a4a':q.rtfLock?'#93c5fd':q.task==='decon'?'#7dd3fc':sel?'#e9a13b':'rgba(236,234,227,.9)';
+  g.fillStyle=q.down?'#ff5a4a':q.escort&&q.escWait?'#fca5a5':q.escort&&q.buddyMask?'#7dd3fc':q.escort?'#86efac':q.rtfLock?'#93c5fd':q.task==='decon'?'#7dd3fc':sel?'#e9a13b':'rgba(236,234,227,.9)';
   g.fillText(lt,lx,ly);
   if(q.ty!=='robot'&&q.ty!=='boat'&&tacAcc(B)){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(lx,ly+1,26,3);
    g.fillStyle=tacIn(q)&&!q.mk&&!B.wild?'#7a7870':q.air<.25?'#e2564f':q.air<.5?'#e9a13b':'#5dcaa5';g.fillRect(lx,ly+1,26*q.air,3)}}
@@ -1199,6 +1248,7 @@ function drawTac(){
   if(mh>.05)parts.push(['火 '+tmax+'°C','#ff8a5a']);else if(ms>.15)parts.push([smk(ms),'#b5b2aa']);
   if(vic)parts.push(['受困 '+vic,'#ff6a5a']);else if(f===B.hint&&B.cells.some(x=>x.f===f&&(x.vic||x.hid)&&x.srch<1))parts.push(['通報有人','#e9a13b']);
   if(B.cells.some(x=>x.f===f&&x.rep&&x.srch<1))parts.push(['民眾指稱','#e9a13b']);
+  if(B.ladders&&B.ladders.some(l=>l.ready&&l.f===f))parts.push(['🪜梯口','#5dcaa5']);
   if(un&&(mh>.05||f===B.hint||ns))parts.push(['未搜 '+un,'#7db3e8']);
   if(emb)parts.push(['餘燼 '+emb,'#f08a3c']);
   if(B.cz&&B.cz.has(f))parts.unshift(['坍塌','#ff5a4a']);
@@ -1260,11 +1310,11 @@ function drawTac(){
     const bs=typeof tacRoomBarSummary==='function'?tacRoomBarSummary(B,h0.f,h0.c):null;
     if(bs){
      if(bs.hasProt)rows.push(['鐵窗　突出式外推鐵籠（禁止架梯，極度危險）','#ff6a5a']);
-     if(bs.hasFlat)rows.push(['鐵窗　一般鐵窗（架梯後須先「剪除鐵窗」始能入室）','#f59e0b']);
+     if(bs.hasFlat)rows.push(['鐵窗　一般平面鐵窗（架設雙節梯／雲梯時自動剪除）','#f59e0b']);
      if(bs.hasCut&&!bs.hasFlat)rows.push(['鐵窗　已剪除（窗口可出入）','#5dcaa5'])}
     const lads=typeof tacLadderAt==='function'?tacLadderAt(B,h0.f,h0.c):[];
     if(lads.length){const openL=typeof tacLadderOpenAt==='function'?tacLadderOpenAt(B,h0.f,h0.c).length>0:true;
-     rows.push(['立體通道　'+lads.map(l=>l.kind==='aerial'?'直線雲梯':'雙節梯').join('／')+(openL?'（暢通・機器人禁行）':'（待剪除鐵窗）'),openL?'#5dcaa5':'#f59e0b'])}
+     rows.push(['固定出入口　'+lads.map(l=>l.kind==='aerial'?'直線雲梯':'雙節梯').join('／')+(openL?'（各組皆可進出・機器人禁行）':'（剪除鐵窗中）'),openL?'#5dcaa5':'#f59e0b'])}
     const visCivs=(B.civs||[]).filter(v=>v.f===h0.f&&v.c===h0.c&&v.state!=='rescued'&&v.state!=='dead'&&(v.atWin||v.revealed));
     if(visCivs.length)rows.push(['待救民眾　'+visCivs.length+' 名（'+(visCivs.some(v=>v.atWin)?'臨窗呼救・關門待救':'關門待救')+'）','#fbbf24']);
     {let dn=0;for(const o of tacNb(B,h0.f,h0.c)){if(tacOpn(B,h0.c,o,h0.f))continue;const dt2=tacDoorTxt(B,h0.f,h0.c,o);if(!dt2)continue;if(++dn>5)break;rows.push(['往'+tacNm(B,h0.f,o)+'：'+dt2[0],dt2[1]])}}
