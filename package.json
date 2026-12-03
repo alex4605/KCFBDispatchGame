@@ -9,7 +9,11 @@
     "build": "node --check server.js && npm run lint && npm run typecheck",
     "lint": "node tests/regress.js lint && npm run lint:eslint",
     "lint:eslint": "eslint .",
-    "typecheck": "tsc -p jsconfig.json --noEmit"
+    "typecheck": "tsc -p jsconfig.json --noEmit",
+    "test:lint": "node tests/regress.js lint",
+    "test:fast": "node tests/regress.js load && node tests/regress.js map && node tests/regress.js dispatch && node tests/regress.js school && node tests/regress.js normal && node tests/regress.js handoff",
+    "test:tac": "node tests/regress.js tac",
+    "test": "npm run build && npm run test:fast && npm run test:tac"
   },
   "dependencies": {
     "express": "^5.3.0"
