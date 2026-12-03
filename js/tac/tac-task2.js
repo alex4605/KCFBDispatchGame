@@ -128,8 +128,8 @@ function tacTgtOK(B,q,k,f,c){
   case'aeriallad':return typeof tacLadCan==='function'?!tacLadCan(B,q,'aeriallad',f,c):wins&&road&&fl>=0&&(q.ty!=='ladder'||fl<(typeof tacLadMax==='function'?tacLadMax(q):(TAC_LADR[q.code]||7)));
   case'shore':return!!x.rub;
   case'care':return x.vic>0;
-  case'locate':return!!x.rub&&!x.loc;
-  case'plug':case'ident':return!!(B.leak&&B.leak.f===f&&B.leak.c===c)||(x.cz||0)>.05||(x.hz||0)>0;
+  case'locate':return(!!x.rub||!!B.sar)&&!x.loc;
+  case'plug':case'ident':return(k==='ident'&&!!B.eod&&!B.eod.found&&c===B.eod.c)||!!(B.leak&&B.leak.f===f&&B.leak.c===c)||(x.cz||0)>.05||(x.hz||0)>0;
   case'beat':return x.h>.05&&/grass|reed|shrub|forest/.test(tacK(B,f,c)||'');
   case'brk':return x.h<.02&&/grass|reed|shrub|forest/.test(tacK(B,f,c)||'');
   case'force':return tacNb(B,f,c).some(o=>B.lk.has(tacDK(B,f,c,o)));
@@ -168,7 +168,7 @@ function tacTgtSet(B,qs,k,vf){
      if((k==='pitchlad'||k==='aeriallad')&&(B.ladders||[]).some(l=>l.ready&&l.f===vf&&l.c===n.c&&l.side===w&&(!bar||bar.type==='none'||bar.cut)&&(!isAer||l.u!==q.u)))continue;
      wins.push({c:n.c,side:w,hasBar:!!(bar&&bar.type==='flat'&&!bar.cut)})}}}}
  if(k==='cover'||k==='guard')for(const s of ['n','s','w','e'])if(B.exp&&B.exp[s]!==undefined)sides.push(s);
- if(k==='force'||k==='dctrl')for(const e of B.ents||[])if(e.lock||!e.open)sides.push(e.side);
+ if(k==='force'||k==='dctrl')for(const e of B.ents||[])if((k==='force'?e.lock:(e.lock||!e.open))&&!e.free&&!(k==='dctrl'&&e.gate))sides.push(e.side);
  return TAC.tgC={k,vf,q:q.u,ln,t:S.t,B,cells,sides,wins}}
 function tacTgtDraw(g,G,B,vf,T,qs){
  const k=TAC.ord;if(!k||!qs.length||k==='move'||k==='truck')return;

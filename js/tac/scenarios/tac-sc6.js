@@ -248,12 +248,14 @@ function tacSc6AI(inc,B,free,take,M){
 
 // ===== 結案條件、進度、提示、民眾問答 =====
 function tacSc6ReadyDone(B){
+ if(typeof tacSc7ReadyDone==='function'&&!tacSc7ReadyDone(B))return false;
  if(B.rtf&&B.rtf.threats.some(t=>t.state!=='down'))return false;
  if(B.rtf&&B.rtf.pol.some(p=>p.carry>0))return false;
  if(B.sq.some(q=>q.bCarry&&q.bCarry.length))return false;
  return true}
 
 function tacSc6Prog(B){
+ if(typeof tacSc7Prog==='function'){const p7=tacSc7Prog(B);if(p7!==null)return p7}
  if(!B.rtf)return null;
  const totT=B.rtf.threats.length||1;
  const thP=B.rtf.threats.reduce((a,t)=>a+(t.state==='down'?1:1-t.hp),0)/totT;
@@ -266,7 +268,8 @@ function tacSc6Done(B){
  return''}
 
 function tacSc6Hints(inc,B,add){
- if(B.water){
+ if(typeof tacSc7Hints==='function')tacSc7Hints(inc,B,add);
+ if(B.water&&B.water.mode!=='flood'){
   const v=B.cells.filter(x=>x.vic>0);
   if(v.some(x=>x.sub)&&!B.sq.some(q=>q.ty==='boat'))add(0,'水下失聯者須由救生艇「水面搜救」搜尋，請點擊增援「救生艇」！');
   else if(v.some(x=>B.L.N[x.c].water&&tacWAdjShore(B,x.c)===null&&!B.L.N[x.c].bar&&!B.L.N[x.c].tetra)&&!B.sq.some(q=>q.ty==='boat'))add(1,'落水者位於深水／外海無法岸際拋繩，請加派救生艇。');
@@ -306,6 +309,7 @@ function tacSc6Civ(inc,B,k){
 
 // ===== 側欄狀態區塊 & 懸停資訊 =====
 function tacSc6HTML(inc,B){
+ if(typeof tacSc7HTML==='function'){const h7=tacSc7HTML(inc,B);if(h7)return h7}
  if(B.water){
   const W=B.water,dirN=W.dir>0?'向東 →':'← 向西',flowN=W.flow>=.75?'急流':W.flow>=.5?'中強流':'緩流';
   const subN=B.cells.filter(x=>x.sub).length,ropeN=W.ropes.length;
@@ -375,6 +379,7 @@ function tacSc6Rows(B,x){
   if(ts.length)out.push(['威脅　'+ts.map(t=>t.nm+(t.state==='down'?'（已制伏）':t.state==='pinned'?'（警方壓制中）':'（活動中）')).join('、'),ts.some(t=>t.state!=='down')?'#fb7185':'#94a3b8']);
   const ps=B.rtf.pol.filter(p=>p.f===x.f&&p.c===x.c);
   if(ps.length)out.push(['現場警力　'+ps.map(p=>p.cs+'（'+p.n+'人・'+(TAC_POL_ST[p.state]||'警戒')+'）').join('、'),'#93c5fd'])}
+ if(typeof tacSc7Rows==='function')for(const rr of tacSc7Rows(B,x))out.push(rr);
  return out}
 
 // ===== 2D 畫面繪製（水域地形＋流向＋LKP＋橫渡繩；RTF 熱暖冷區＋威脅＋自主警力＋護衛連線） =====
@@ -449,6 +454,7 @@ function tacSc6Overlay(g,G,B,vf,T){
    g.save();g.strokeStyle='rgba(251,191,36,'+(1-pulse)*.9+')';g.lineWidth=2;
    g.beginPath();g.arc(p[0],p[1],8+pulse*16,0,TAU);g.stroke();
    g.fillStyle='#fde047';g.font='700 10px '+FONT;g.textAlign='center';g.fillText('LKP',p[0],p[1]-10);g.restore()}
+  if(typeof tacSc7Overlay==='function')tacSc7Overlay(g,G,B,vf,t);
   return}
-
+ if(typeof tacSc7Overlay==='function')tacSc7Overlay(g,G,B,vf,t);
  if(B.rtf)tacRtfOverlay(g,G,B,vf,t)}

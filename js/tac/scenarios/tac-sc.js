@@ -33,7 +33,7 @@ function tacScAdj(a,b,door,wall,L){
  if(a.water||b.water||a.shore||b.shore||a.farbank||b.farbank){door(a,b);L.op.add(Math.min(a.c,b.c)*1000+Math.max(a.c,b.c));return true}
  return false}
 function tacScLay(T,K,L,add,room,cuts,R){
- if(tacSc6Lay(T,K,L,add,room,cuts,R)||tacSc4Lay(T,K,L,add,room,cuts,R)||tacSc3Lay(T,K,L,add,room,cuts,R)||tacSc2Lay(T,K,L,add,room,cuts,R))return;
+ if((typeof tacSc7Lay==='function'&&tacSc7Lay(T,K,L,add,room,cuts,R))||tacSc6Lay(T,K,L,add,room,cuts,R)||tacSc4Lay(T,K,L,add,room,cuts,R)||tacSc3Lay(T,K,L,add,room,cuts,R)||tacSc2Lay(T,K,L,add,room,cuts,R))return;
  const lane=(gx,gy,gw,gh,o)=>add(Object.assign({ty:'hall',gx,gy,gw,gh,lane:1},o||{}));
  const lanes=(x0,x1,y0,y1,o)=>{if(x1-x0<.05)return;const hs=cuts(x0,x1,1,1.6);for(let i=0;i<hs.length-1;i++)lane(hs[i],y0,hs[i+1]-hs[i],y1-y0,o)};
  const pk=a=>a[Math.floor(R()*a.length)];
@@ -160,7 +160,7 @@ function tacScInit(inc,B,T){
   const two=/兩個|第二個/.test(t)||R()<.3;put(0,pipes[0].c,1,.75,1);if(two)put(0,(pipes[1]||pipes[0]).c,1,.8,1);
   seed(200,1);for(const x of B.cells){const n=N[x.c];if(!n.pipe&&!n.hole)x.cz=0}
   B.sc.brief=(inc.k==='sewer'?'下水道硫化氫':'侷限空間救援')+'：人孔下方管道有 '+vt+' 名作業人員倒地，管道內缺氧並有硫化氫。依侷限空間程序：先對人孔氣體偵測、往人孔送風（正壓排煙），再由救助組著空氣呼吸器進入救援；不可貿然下去救人。'}
- else if(sc!=='pool'&&(tacSc6Init(inc,B,T,put,seed)||tacSc2Init(inc,B,T,put,seed))){}
+ else if(sc!=='pool'&&((typeof tacSc7Init==='function'&&tacSc7Init(inc,B,T,put,seed))||tacSc6Init(inc,B,T,put,seed)||tacSc2Init(inc,B,T,put,seed))){}
  else if(sc==='pool'){
   const sm=rooms.filter(n=>n.small),o=sm.length?pk(sm):rooms[rooms.length-1];B.oc=o.c;B.of=0;
   for(let f=0;f<B.F;f++){const x=cel(f,o.c);x.k='mech';x.fk=TAC_RK.mech.fk}
@@ -170,7 +170,7 @@ function tacScInit(inc,B,T){
   for(let i=0,n=tacRint(4,7);i<n;i++)put(0,pk(pr.length?pr:rooms).c,1,.75+R()*.2,0);
   seed(120);
   B.sc.brief='游泳池氯氣外洩：'+tacNm(B,0,o.c)+'加氯設備洩漏，泳池區多人咳嗽、倒地。先化物辨識、劃設熱區（氯氣需 A 級），開窗通風降低濃度；救人的小組要著足夠的防護，受污染人員須除污。'}
- tacSc3Post(inc,B);vt+=tacSc5Post(inc,B,T);
+ tacSc3Post(inc,B);vt+=tacSc5Post(inc,B,T);if(typeof tacSc7Post==='function')vt+=tacSc7Post(inc,B,T,seed);
  if(B.L.varN&&B.sc.brief)B.sc.brief=B.sc.brief.replace('：','（'+B.L.varN+'）：');
  vt+=tacRescInit(B);B.vtot=vt;if(vt){let h=-1;for(const x of B.cells)if(x.vic){h=x.f;break}B.hint=h}}
 // 侷限空間的空氣：管道內缺氧（濃度越高含氧越低）；送風機運轉時快速稀釋
@@ -182,7 +182,7 @@ function tacScAir(B){
 const tacSmall=B=>!!(B.T&&B.T.small)||(KIND[B.k]&&(KIND[B.k].lv||0)===0);
 function tacScStep(inc,B,dt){
  if(!B.sc)return;const sc=B.sc.k;
- tacSc4Step(inc,B,dt);tacRescStep(inc,B,dt);tacSc5Step(inc,B,dt);tacSc6Step(inc,B,dt);
+ tacSc4Step(inc,B,dt);tacRescStep(inc,B,dt);tacSc5Step(inc,B,dt);tacSc6Step(inc,B,dt);if(typeof tacSc7Step==='function')tacSc7Step(inc,B,dt);
  tacSc2Step(inc,B,dt);
  if(sc==='pit'){
   if(B.ppv)for(const x of B.cells){const n=B.L.N[x.c];if(n.pipe||n.hole)x.cz=Math.max(0,(x.cz||0)-dt*.03)}
@@ -232,7 +232,7 @@ function tacScCan(B,q,k,f,c){
 function tacScRefuse(B,q,k,f,c){
  if(!B.sc||f===undefined||f<0)return'';
  const rt=tacRoute(B,q,f,c).concat([[f,c]]);
- {const w=tacSc6Refuse(B,q,k,f,c,rt)||tacSc2Refuse(B,q,k,f,c,rt)||tacSc4Refuse(B,q,k,f,c,rt);if(w)return w}
+ {const w=(typeof tacSc7Refuse==='function'&&tacSc7Refuse(B,q,k,f,c,rt))||tacSc6Refuse(B,q,k,f,c,rt)||tacSc2Refuse(B,q,k,f,c,rt)||tacSc4Refuse(B,q,k,f,c,rt);if(w)return w}
  if(B.sc.k==='pit'&&k!=='exit'&&k!=='gas'&&rt.some(p=>B.L.N[p[1]].pipe)){
   if(q.ty!=='resc'&&!q.usar)return'拒絕：侷限空間要由救助組（三腳架、救援繩索與供氣設備）進入';
   if(!B.pitGm)return'拒絕：侷限空間還沒做氣體偵測，依規定不得進入（先對人孔做氣體偵測）';
@@ -249,6 +249,7 @@ function tacScAI(inc,B,free,take,M){
  if(M.safety&&B.chem&&B.chem.lelk&&!B.blasted&&sc!=='pit'&&(B.roe||'force')==='force'&&!B.roeSet){B.roeSet=1;B.roe='dctrl';
   radio(inc,'安全官','可燃氣體外洩，禁用會產生火花的破壞器材與電器，各組改採門控進入（手動器材）！')}
  if(!M.attack)return;
+ if(typeof tacSc7AI==='function')tacSc7AI(inc,B,free,take,M);
  tacSc6AI(inc,B,free,take,M);tacSc2AI(inc,B,free,take);tacSc3AI(inc,B,free,take);tacSc4AI(inc,B,free,take);tacRescAI(inc,B,free,take);
  // 侷限空間只能由救助組進入：現場沒有救助組（或特搜）時請求增援，在途的不重複請求
  if(sc==='pit'&&!B.reqR&&!B.sq.some(q=>q.ty==='resc'||q.usar)&&!onScene(inc).concat(S.units.filter(u=>u.inc===inc.id)).some(u=>u.code==='71')){B.reqR=1;tacReinf(inc,B,'resc')}
@@ -265,6 +266,7 @@ function tacScAI(inc,B,free,take,M){
   const r=free.find(q=>(q.ty==='resc'||q.ty==='pump')&&!tacIn(q)&&(q.ppe||'F')==='F'&&!q.line);if(r&&tacPPE(inc,B,r,'B',1))take(r)}}
 // 現場民眾的說法（非火災情境）
 function tacScCiv(inc,B,k){
+ {if(typeof tacSc7Civ==='function'){const a7=tacSc7Civ(inc,B,k);if(a7!==undefined)return a7}}
  {const a6=tacSc6Civ(inc,B,k);if(a6!==undefined)return a6}
  {const a4=tacSc4Civ(inc,B,k);if(a4!==undefined)return a4}
  {const a3=tacSc3Civ(inc,B,k);if(a3!==undefined)return a3}
@@ -288,7 +290,7 @@ function tacScCiv(inc,B,k){
  if(k==='layout')return sc==='pit'?'人孔下面是污水管，往兩邊大概各二三十公尺。':B.out?'這段路兩邊都可以進來。':'這棟'+(B.F-B.bf)+'層，樓梯在旁邊。';
  return''}
 // 結案時的現場回報
-const tacScDone=B=>B.sc.done||tacSc6Done(B)||tacSc4Done(B)||tacSc3Done(B)||tacSc2Done(B)||(B.sc.k==='pit'?'受困人員都已救出，侷限空間作業結束':B.sc.k==='car'||B.sc.k==='truck'?'車輛火勢撲滅、殘火處理完成':B.chem&&B.chem.fuel?'止漏完成、油池已處理':'氣源已關斷、現場通風後氣體偵測正常');
+const tacScDone=B=>B.sc.done||(typeof tacSc7Done==='function'&&tacSc7Done(B))||tacSc6Done(B)||tacSc4Done(B)||tacSc3Done(B)||tacSc2Done(B)||(B.sc.k==='pit'?'受困人員都已救出，侷限空間作業結束':B.sc.k==='car'||B.sc.k==='truck'?'車輛火勢撲滅、殘火處理完成':B.chem&&B.chem.fuel?'止漏完成、油池已處理':'氣源已關斷、現場通風後氣體偵測正常');
 // 俯視車輛（長方形）：中心 x,y、車長 len、車寬 wid；vert 車頭朝下（停車格）；moto 機車
 function tacCarDraw(g,x,y,len,wid,col,vert,dark,moto){
  g.save();g.translate(x,y);if(vert)g.rotate(Math.PI/2);
@@ -311,7 +313,7 @@ function tacLongVeh(g,B,n,r,realL,col,dark,draw){
  if(!dark&&draw)draw(x0,y0,len,wid,pt&&pt.gx>n.gx)}
 // 繪製：場區的車輛、騎樓店面、人孔、地下管道、邊坡
 function tacScDraw(g,G,B,n,x,r,k,dark,rnd){
- if(tacSc6Draw(g,G,B,n,x,r,k,dark,rnd)||tacSc5Draw(g,G,B,n,x,r,k,dark)||tacSc4Draw(g,G,B,n,x,r,k,dark)||tacSc3Draw(g,G,B,n,x,r,k,dark))return;
+ if((typeof tacSc7Draw==='function'&&tacSc7Draw(g,G,B,n,x,r,k,dark,rnd))||tacSc6Draw(g,G,B,n,x,r,k,dark,rnd)||tacSc5Draw(g,G,B,n,x,r,k,dark)||tacSc4Draw(g,G,B,n,x,r,k,dark)||tacSc3Draw(g,G,B,n,x,r,k,dark))return;
  const t=G.t,col=c=>dark?'#1e1c19':c;
  tacSc2Draw(g,G,B,n,x,r,k,dark,rnd);
  if(k==='car')tacCarRow(g,r,dark,rnd);

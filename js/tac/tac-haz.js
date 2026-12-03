@@ -92,16 +92,21 @@ function tacHazStep(inc,B,q,dt){
  // A、B 級：較耗氣、較易疲勞（輕量化材質可減緩疲勞）
  if(lv==='A'||lv==='B'){q.air-=dt/TAC_AIR*(lv==='A'?.25:.15);q.fat=Math.min(1.2,q.fat+dt/220*(lv==='A'?.8:.4)*(q.vcfg&&q.vcfg.hazFat?q.vcfg.hazFat:1))}
  return false}
-// 化物辨識：化災組（偵檢器材）或化災應變隊到洩漏處辨識，揭露化學品名稱與危害區
+// 化物辨識：化災組（比色檢知管／FTIR 拉曼／遙測光譜儀）或化災應變隊（預設攜帶式 FTIR／拉曼光譜儀）辨識化學品名稱與危害區
 function tacIdent(inc,B,q,dt){
  if(!B.chem){q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+'偵檢結果：未檢出化學品。');return}
  if(B.chemK){q.task='idle';return}
  const detM=q.vcfg&&q.vcfg.detMult?q.vcfg.detMult:1;
- q.wk+=dt;if(q.wk<(q.epa?8:25)*(tacCP(B.chem).det==='bio'?1.8:1)/detM)return;q.wk=0;
+ const idM=q.vcfg&&q.vcfg.identMult?q.vcfg.identMult:1;
+ const standoff=!!(q.vcfg&&q.vcfg.standoffSpec);
+ const effM=q.epa?detM:detM*idM;
+ q.wk+=dt;if(q.wk<(q.epa?8:25)*(tacCP(B.chem).det==='bio'?1.8:1)/effM)return;q.wk=0;
  const x=tacCel(B,q.f,q.c);
- if(!(x.cz>.03)){q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+'偵檢未檢出，請往洩漏源方向偵檢。');return}
+ const hit=x.cz>(standoff?.01:.03)||(standoff&&tacNb(B,q.f,q.c).some(o=>(tacCel(B,q.f,o).cz||0)>.03));
+ if(!hit){q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+(standoff?'與相鄰隔間遙測光譜掃描':'偵檢')+'未檢出，請往洩漏源方向偵檢。');return}
  B.chemK=1;q.task='idle';
- radio(inc,q.cs,'化物辨識完成：'+B.chem.n+'，須著'+(['','C','B','A'][B.chem.lv])+'級以上防護進入熱區'+(B.chem.fl?'，具可燃性':'')+'。危害區已劃設。');
+ const tool=q.epa?'（攜帶式 FTIR／拉曼光譜儀）':standoff?'（遙測型光譜儀遠距掃描）':idM>1.5?'（攜帶式 FTIR／拉曼光譜儀）':'';
+ radio(inc,q.cs,'化物辨識完成'+tool+'：'+B.chem.n+'，須著'+(['','C','B','A'][B.chem.lv])+'級以上防護進入熱區'+(B.chem.fl?'，具可燃性':'')+'。危害區已劃設。');
  tacEvt(inc,B,'milestone','化物辨識：'+B.chem.n+'（'+q.cs+'）')}
 // 止漏：在洩漏源作業（化災應變隊最快、化災組次之，其他小組很慢）
 function tacPlug(inc,B,q,dt){
@@ -124,7 +129,7 @@ function tacHazCan(B,q,k){
  if(q.cont&&!tacIn(q)&&k!=='exit'&&k!=='move'&&!/^ppe/.test(k))return'人員受化學污染，需先到除污站除污';
  if(q.task==='dress'&&!/^ppe/.test(k))return'換裝中';
  if(q.epa&&!['ident','plug','gas','move','exit','search','search2','zone','dike','neut','snatch','vent'].includes(k)&&!/^ppe/.test(k))return'毒化災應變隊只執行化物辨識、止漏、氣體偵測、通風與搜索';
- if(k==='ident'&&q.ty!=='hazmat'&&!q.epa)return'需要化災車的偵檢器材（化災組）或毒化災應變隊';
+ if(k==='ident'&&q.ty!=='hazmat'&&!q.epa&&!(B.eod&&q.ty==='robot'))return'需要化災車的偵檢器材（化災組）或毒化災應變隊';
  if(k==='plug'&&!(B.leak&&B.leak.on))return'目前沒有洩漏需要止漏';
  if(k==='plug'&&B.leak.np)return'管道內持續產生的硫化氫無法止漏，請往人孔送風（正壓排煙）';
  return''}

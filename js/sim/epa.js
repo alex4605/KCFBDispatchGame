@@ -1,6 +1,6 @@
 // 外部支援：毒化災應變隊（環境部毒化災應變隊；所有案件皆可主動呼叫，到場後精通化物辨識、氣體偵檢、止漏與除污）
 'use strict';
-const EPA_KS=['wastefire','gasstn','schoollab','sewer','chemfire','tanker','chem','poolgas'];
+const EPA_KS=['wastefire','gasstn','schoollab','sewer','chemfire','tanker','chem','poolgas','subchem'];
 const EPA_K=k=>!!(KIND[k]&&(KIND[k].hz||EPA_KS.includes(k)));
 // 應變隊駐地：林園（工業區附近），找不到就用大寮或第一個分隊
 function epaBase(){const s=SPOT.find(x=>x.n==='林園')||SPOT.find(x=>x.n==='大寮')||SPOT[0];return s?s.p.slice():[N-2,N-2]}
@@ -14,7 +14,7 @@ function epaStep(inc,dt){
  inc.epaT-=dt;if(inc.epaT>0)return;
  if(inc.epa===1){inc.epa=2;const d=Math.hypot(inc.x-inc.epaB[0],inc.y-inc.epaB[1]);inc.epaT0=inc.epaT=40+d*2.2;
   radio(inc,'毒化隊','毒化災應變隊集結完成，偵檢車與除污車出發，預估 '+Math.ceil(inc.epaT)+' 秒到場。')}
- else{inc.epa=3;radio(inc,'毒化隊','毒化災應變隊到場，可協助化物辨識、氣體偵檢、止漏與除污。')}}
+ else{inc.epa=3;radio(inc,'毒化隊','毒化災應變隊到場（配備攜帶式 FTIR／拉曼光譜儀），可協助快速化物辨識、氣體偵檢、止漏與除污。')}}
 // 地圖上的位置：集結中在駐地，前往中沿直線移動
 function epaPos(inc){const k=inc.epa===2?Math.max(0,1-inc.epaT/inc.epaT0):inc.epa===3?1:0;
  return[inc.epaB[0]+(inc.x-inc.epaB[0])*k,inc.epaB[1]+(inc.y-inc.epaB[1])*k]}

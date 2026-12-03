@@ -65,7 +65,7 @@ function dutyDetailHTML(dy,mm){
   let h=mm+'<div class="hd">公務勤務</div><div style="font-size:15px">'+dy.n+
    ' <span class="sub">'+esc(dy.addr)+'</span></div>';
   h+='<div class="sub" style="margin:6px 0">需求 '+CODE[dy.code].n+'（'+dy.code+'） · 勤務 '+dy.dur+
-   ' 秒 · 補助 $'+dy.pay+(dy.unit?'':' · 應派時限 '+fmt(dy.left))+'</div>';
+   ' 秒 · 報酬 評鑑 +'+(dy.rep||2)+(dy.unit?'':' · 應派時限 '+fmt(dy.left))+'</div>';
   if(dy.unit){const u=S.units.find(x=>x.id===dy.unit);
    h+='<div class="sub">執行中：'+(u?u.cs:'')+(dy.run>0?'（剩 '+Math.ceil(dy.run)+' 秒）':'')+'</div>'}
   else{

@@ -48,6 +48,14 @@
 .mtag .mf{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:1px}
 .mtag .mg{font-size:10px;color:#3a3833;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mtag .tbar{width:46px;background:#c8c4ba}
+.mtag .mprog{display:flex;align-items:center;gap:5px;margin:2px 0 1px;line-height:1.15}
+.mtag .mpbar{position:relative;display:inline-block;width:54px;height:5px;background:#c8c4ba;border-radius:3px;overflow:hidden;flex:none}
+.mtag .mpbar i{display:block;height:100%;transition:width .25s linear}
+.mtag .mpbar.pulse i{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.32) 0 4px,transparent 4px 8px);background-size:16px 16px;animation:mpstripe .8s linear infinite}
+@keyframes mpstripe{from{background-position:0 0}to{background-position:16px 0}}
+.mtag .mwait{display:inline-block;padding:0 5px;border-radius:3px;font-size:10px;font-weight:600;background:#fef3c7;color:#92400e;border:1px solid #f59e0b}
+.mtag .mwait.err{background:#fee2e2;color:#991b1b;border-color:#ef4444}
+.mtag .mwait.hold{background:#dbeafe;color:#1e40af;border-color:#3b82f6}
 .mtag.sel{border-color:var(--amb);box-shadow:0 0 0 2px rgba(233,161,59,.4)}
 .mtag.dn{background:#ffd9d4;animation:mdn 1s infinite}
 @keyframes mdn{50%{background:#ff9d92}}

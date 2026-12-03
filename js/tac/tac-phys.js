@@ -15,7 +15,7 @@ function tacSteam(inc,B,q,cl,pw,dt){
  for(const x of B.sq){if(!tacIn(x)||x.f!==q.f||x.down||x.ty==='robot')continue;if(x.c!==q.c&&!nbs.includes(x.c))continue;
   x.hp-=dt*st*(x===q?.06:.12);if(x.hp<.3)tacDown(inc,B,x,'蒸汽燙傷')}
  const W2=B.stmW||(B.stmW={});
- if(!(W2[key]>S.t)){W2[key]=S.t+60;radio(inc,q.cs,tacNm(B,q.f,q.c)+'密閉高溫射水，蒸汽回推！能見度掉到零、熱氣很重，請求同步破窗或負壓排煙。');tacEvt(inc,B,'warn','蒸汽回推（'+tacNm(B,q.f,q.c)+'）')}}
+ if(!(W2[key]>S.t)){W2[key]=S.t+60;radio(inc,q.cs,tacNm(B,q.f,q.c)+'密閉高溫射水，蒸汽回推！能見度掉到零、熱氣很重，請求同步經窗排煙或負壓排煙。');tacEvt(inc,B,'warn','蒸汽回推（'+tacNm(B,q.f,q.c)+'）')}}
 // ===== 受困者躲藏 =====
 // 初期搜索時，浴室、儲藏室、臥室（床下、衣櫃）、寢室的受困者較容易被漏掉，要次級搜索才找得到；臥床者不會躲
 const TAC_HIDE={bath:.12,store:.12,bed:.1,bunk:.1,shop:.05,living:.03};

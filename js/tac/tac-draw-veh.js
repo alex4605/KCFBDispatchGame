@@ -39,9 +39,9 @@ function tacVeh(g,u,T,L,W,mv){
   if(cfg&&cfg.robofront==='plow'){ // 前掛液壓清障推鏟
    R(hl*.82,-hw*.92,L*.16,W*.92,'#d97706');R(hl*.92,-hw*.95,L*.08,W*.95,'#f59e0b')}
   R(-hl*.8,-hw*.5,L*.8,W*.5,'#c8332c');
-  if(cfg&&cfg.robovent==='micro_mist'){ // 後置微型水霧排煙風扇
-   g.fillStyle='#0284c7';g.beginPath();g.arc(-hl*.55,0,W*.22,0,TAU);g.fill();
-   g.strokeStyle='#bae6fd';g.lineWidth=1;g.beginPath();g.arc(-hl*.55,0,W*.15,0,TAU);g.stroke()}
+  if(cfg&&cfg.robofront==='micro_mist'){ // 前掛微型水霧排煙風扇
+   g.fillStyle='#0284c7';g.beginPath();g.arc(hl*.58,0,W*.24,0,TAU);g.fill();
+   g.strokeStyle='#bae6fd';g.lineWidth=1;g.beginPath();g.arc(hl*.58,0,W*.16,0,TAU);g.stroke()}
   g.fillStyle='#3a3d44';g.beginPath();g.arc(0,0,W*.22,0,TAU);g.fill();
   R(0,-W*.05,hl*.95,W*.1,cfg&&cfg.robonoz==='cafs'?'#38bdf8':'#c9d0d8');
   if(cfg&&cfg.robocomm==='lidar_hop'){ // 光達圓頂＋跳頻天線
@@ -225,8 +225,33 @@ function tacVeh(g,u,T,L,W,mv){
   const ambStripe=c==='99'?(lv===0?'#4b7a67':lv>=3?'#10b981':'#2f8f6a'):(lv===0?'#a64b42':lv>=3?'#dc2626':'#d8362f');
   R(x0,-hw+W*.06,bl+cabL*.6,W*.09,ambStripe);R(x0,hw-W*.15,bl+cabL*.6,W*.09,ambStripe);
   if(lv>=2){R(x0,-hw+W*.16,bl+cabL*.3,W*.035,lv>=3?'#bef264':'#facc15');R(x0,hw-W*.195,bl+cabL*.3,W*.035,lv>=3?'#bef264':'#facc15')}
-  if(st==='bus'){g.fillStyle='rgba(30,41,59,.55)';for(let x=x0+3;x<cabX-4;x+=W*.45){g.fillRect(x,-hw+W*.18,W*.3,W*.08);g.fillRect(x,hw-W*.26,W*.3,W*.08)}}
-  if(c==='99'){
+  if(st==='bus'){
+   // 95 大傷巴士：側窗列＋Lv.0~Lv.3 車頂空調／高頂整流外觀差異＋負壓隔離空調＋集中供氧匯流排
+   g.fillStyle=lv===0?'rgba(51,65,85,.45)':lv>=3?'rgba(15,23,42,.72)':'rgba(30,41,59,.55)';
+   for(let x=x0+3;x<cabX-4;x+=W*.45){g.fillRect(x,-hw+W*.18,W*.3,W*.08);g.fillRect(x,hw-W*.26,W*.3,W*.08)}
+   const negAc=!!(cfg&&cfg.bus_ac==='neg_iso');
+   const o2Man=!!(cfg&&cfg.bus_o2==='manifold');
+   if(negAc){
+    g.fillStyle='#0f766e';scRR(g,x0+bl*.08,-hw*.46,bl*.34,W*.46,W*.1);g.fill();
+    g.strokeStyle='#38bdf8';g.lineWidth=.85;g.stroke();
+    R(x0+bl*.12,-hw*.14,bl*.22,W*.14,'#38bdf8');
+    R(x0+bl*.36,-hw*.32,bl*.03,W*.32,'#e2e8f0');
+   }else if(lv===0){
+    R(x0+bl*.08,-hw*.44,bl*.16,W*.44,'#a8a89f');R(x0+bl*.28,-hw*.44,bl*.16,W*.44,'#a8a89f');
+    g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.65;g.strokeRect(x0+bl*.08,-hw*.44,bl*.16,W*.44);g.strokeRect(x0+bl*.28,-hw*.44,bl*.16,W*.44);
+   }else if(lv>=3){
+    g.fillStyle='#e2e8f0';scRR(g,x0+bl*.06,-hw*.48,bl*.36,W*.48,W*.14);g.fill();
+    g.strokeStyle='#475569';g.lineWidth=.75;g.stroke();
+    R(x0+bl*.12,-hw*.28,bl*.24,W*.07,'#94a3b8');R(x0+bl*.12,hw*.21,bl*.24,W*.07,'#94a3b8');
+   }else{
+    g.fillStyle=lv>=2?'#cbd5e1':'#d4d8dc';scRR(g,x0+bl*.08,-hw*.44,bl*.3,W*.44,W*.08);g.fill();
+    g.strokeStyle='rgba(51,65,85,.4)';g.lineWidth=.6;g.stroke()}
+   if(o2Man){
+    // 車載集中供氧匯流排（醫療綠管線與高壓槽組）
+    R(x0+bl*.46,-hw*.5,bl*.12,W*.5,'#065f46');
+    g.strokeStyle='#34d399';g.lineWidth=.75;g.strokeRect(x0+bl*.46,-hw*.5,bl*.12,W*.5);
+    R(x0+bl*.48,-hw*.38,bl*.08,W*.08,'#a7f3d0');R(x0+bl*.48,hw*.3,bl*.08,W*.08,'#a7f3d0')}
+  }else if(c==='99'){
    // 99 特搜醫療車頂醫療帳篷模組（天幕 / 帳篷 / 速充式負壓帳）
    const mt=(cfg&&cfg.medtent)||'tent';
    if(mt==='neg_tent'){
@@ -239,12 +264,14 @@ function tacVeh(g,u,T,L,W,mv){
   }else if(lv===0){R(x0+bl*.12,-hw*.48,bl*.28,W*.48,'#b8b8b0');g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.7;g.strokeRect(x0+bl*.12,-hw*.48,bl*.28,W*.48)}
   else if(lv>=3){g.fillStyle='#cbd5e1';scRR(g,x0+bl*.08,-hw*.42,bl*.3,W*.42,W*.12);g.fill();g.strokeStyle='#64748b';g.lineWidth=.65;g.stroke()}
   else R(x0+bl*.1,-hw*.45,bl*.25,W*.45,'#d4d8dc');
-  const sx=x0+bl*.64,s=W*.2;g.fillStyle=c==='99'?'#0f766e':lv===0?'#4b6b99':'#2563eb';
+  const sx=x0+bl*(st==='bus'?.72:.64),s=W*.2;g.fillStyle=c==='99'?'#0f766e':lv===0?'#4b6b99':'#2563eb';
   for(let k=0;k<3;k++){g.save();g.translate(sx,0);g.rotate(k*Math.PI/3);g.fillRect(-s,-s*.28,s*2,s*.56);g.restore()}
   g.fillStyle='#fff';g.fillRect(sx-s*.07,-s*.6,s*.14,s*1.2);
   R(-hl,-hw*.6,1.4,W*.6,'rgba(0,0,0,.35)');
-  if(cfg&&cfg.stretcher==='elec_lift'){
-   R(-hl-W*.1,-hw*.54,W*.12,W*.54,'#94a3b8');g.strokeStyle='#334155';g.lineWidth=.6;g.strokeRect(-hl-W*.1,-hw*.54,W*.12,W*.54)}}
+  if(cfg&&(cfg.stretcher==='elec_lift'||cfg.bus_lift==='hyd_lift')){
+   const lw2=st==='bus'?W*.15:W*.12,lh2=st==='bus'?W*.68:W*.54;
+   R(-hl-lw2*.85,-lh2/2,lw2,lh2,'#94a3b8');g.strokeStyle='#334155';g.lineWidth=.65;g.strokeRect(-hl-lw2*.85,-lh2/2,lw2,lh2);
+   if(st==='bus')R(-hl-lw2*.7,-lh2*.35,lw2*.5,lh2*.7,'#facc15')}}
  else if(st==='arff'){
   reflect(-hw+W*.04);reflect(hw-W*.1);
   R(x0,-W*.06,bl,W*.12,red);

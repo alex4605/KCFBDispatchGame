@@ -273,6 +273,9 @@ function tacSqPos(B,G,q,i){
    // 經由固定雙節梯／雲梯出入口登梯入室：站位於該梯窗口外側
    if(q.tf>=0&&q.ent&&q.ent.isLad&&q.side===q.ent.side){const w=tacWinPt(G,q.ent.c,q.ent.side),dv=TAC_SDV[q.ent.side];
     return[w[0]+dv[0]*22+(dv[1]?(i-1)*10:0),w[1]+dv[1]*22+(dv[0]?(i-1)*10:0)]}
+   // 開放式露天場區：沿馬路直接步入最近邊界格，站位對齊該邊界外側
+   if(q.tf>=0&&q.ent&&q.ent.free&&q.side===q.ent.side){const ed=tacEDoor(G,q.ent),dv=TAC_SDV[q.ent.side];
+    return[ed[0]+dv[0]*18+(dv[1]?(i-1)*8:0),ed[1]+dv[1]*18+(dv[0]?(i-1)*8:0)]}
    // 屋外待命：站在自己的車旁（面向建物）；車在畫面外就站在該側道路末端
    const tp=TAC.tp&&TAC.tp[q.u];
    if(tp&&(q.task==='idle'||q.task==='hold'||q.task==='sky')&&!q.prev&&!q.refill){const s=q.tside||q.side,hz=s==='n'||s==='s';

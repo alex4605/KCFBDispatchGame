@@ -50,7 +50,7 @@ function tacHints(inc,B){
  if(B.dmg>=.5)add(1,'結構受損 '+Math.round(B.dmg*100)+'%：'+(B.dmg>=.8?'立即撤出起火樓層以上小組，改外部防禦。':'注意撤退路線，避免深入起火樓層。'));
  if((needAir||hasRub)&&inside.length&&!B.sq.some(q=>q.task==='rit'||q.task==='ritgo'))add(1,'已有小組入室，但尚未編成 RIT。');
  if((needAir||hasRub)&&!tacAcc(B))add(2,'尚未設置人員管制板，建議指派安全官。');
- for(const x of B.cells)if(x.ty==='room'&&x.o2<13&&x.h>.35&&!x.v&&!x.wet){add(1,tacNm(B,x.f,x.c)+'缺氧悶燒：勿直接破窗，先射水降溫再開口。');break}
+ for(const x of B.cells)if(x.ty==='room'&&x.o2<13&&x.h>.35&&!x.v&&!x.wet){add(1,tacNm(B,x.f,x.c)+'缺氧悶燒：勿直接開窗或破窗，先射水降溫再開口。');break}
  if((!nf||(B.chem&&!B.chem.nochem))&&B.hyd&&!tacHydOK(inc,B))add(2,tacHydN(B)+'在'+TAC_SDN[B.hyd.side]+'側尚未'+(B.hyd.draft?'架設吸水':'佔水')+'，建議移一輛幫浦車過去。');
  if(!nf&&B.sp&&!B.sp.on&&B.of-B.bf>=2)add(2,'高樓起火，建議送水口加壓，改由各樓層出水口接線。');
  if(!nf&&needAir&&B.F-B.bf>=5&&B.of-B.bf>=3&&!B.st.fwd)add(3,'建議於'+tacFlr(B,Math.max(B.bf+1,B.of-2))+'設置前進指揮所，就近換瓶休息。');
@@ -125,7 +125,7 @@ function tacReport(inc,B){
  const baseSum=nf?[['處置時間',tacRF(dur)],['救出／送醫',rescTxt],['罹難',B.lost],['MAYDAY',B.mdN||0],['殉職',B.lodd]]:
   [['首次出水',tm(tw)],['火勢控制',tm(tc)],['救出／送醫',rescTxt],['罹難',B.lost],['燒毀',burnt+' / '+rooms+' 室'],['MAYDAY',B.mdN||0],['殉職',B.lodd]];
  return{nm:(inc.nm||KIND[inc.k].n)+' · '+inc.addr,dur,grade,avg:Math.round(avg),sc,notes,
-  sum:baseSum.concat(B.played?[['親自指揮',Object.keys(B.pcU||{}).length+' / '+B.sq.length+' 組（獎勵 '+Math.round(tacPlayF(B)*100)+'%）']]:[]).concat(B.bonus?[['指揮獎金','$'+B.bonus]]:[]),
+  sum:baseSum.concat(B.played?[['親自指揮',Object.keys(B.pcU||{}).length+' / '+B.sq.length+' 組（獎勵 '+Math.round(tacPlayF(B)*100)+'%）']]:[]).concat(B.bonus?[['指揮專案獎金',fmtMoney(B.bonus)]]:[]),
   ev:(B.ev||[]).slice()}}
 function tacShowRep(r){
  const el=document.getElementById('tacRep');if(!el)return;

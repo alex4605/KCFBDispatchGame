@@ -136,3 +136,9 @@
 .gfoot button{white-space:nowrap}
 .gpri{background:#224237;border-color:var(--grn);color:#d9f3e8;font-weight:600}
 .gpri:hover:not(:disabled){background:#2b5446}
+.gdonbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:7px 11px;background:rgba(233,161,59,.11);border:1px solid rgba(233,161,59,.45);border-radius:7px;font-size:12px}
+.gdon-side{background:rgba(233,161,59,.08);border:1px solid rgba(233,161,59,.32);border-radius:7px;padding:8px 9px;display:flex;flex-direction:column;gap:4px}
+.gdon-tag{font-size:10.5px;color:var(--amb);font-weight:600}
+.gdon-nm{font-size:13px;font-weight:700;color:var(--fg)}
+.gdon-lock{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:6px 8px;background:var(--pnl);border:1px solid rgba(93,202,165,.4);border-radius:6px;font-size:12px}
+

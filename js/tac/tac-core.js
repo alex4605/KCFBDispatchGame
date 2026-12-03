@@ -82,7 +82,7 @@ const TAC_SAY={search:['有人嗎？我們是消防隊的！','消防隊！有�
  attack:['開水！','水線往前推！','溫度很高，壓低身體！','注意頭上！','火點在前面，射水！'],found:['找到人了！','這裡有人！準備搬運！'],
  stair:['上樓，注意腳步。','樓梯間有煙，跟緊！'],
  // 各任務的對話泡泡：看畫面就知道這組在做什麼
- vent:['破窗！注意玻璃！','窗戶打掉了，煙出去了！','往後退，熱煙要出來了！'],npv:['排風機架好了，開！','煙往窗外抽，注意線路！'],ppv:['送風機就位，開機！','出風口開了沒？確認一下！'],
+ vent:['固定窗打不開，破窗！注意玻璃！','窗框受熱卡死了，改破窗排煙！','窗戶打掉了，熱煙往外排！'],ventOpen:['推開窗戶，熱煙往外排！','開窗建立排煙口，注意風向！','窗戶打開了，視線清楚多了！'],npv:['排風機架好了，開！','煙往窗外抽，注意線路！'],ppv:['送風機就位，開機！','出風口開了沒？確認一下！'],
  hydro:['水霧打出去，把煙帶走！','開花瞄子，對著窗口！'],vvent:['屋頂開孔！注意腳下！','電鋸切下去，熱氣出來了！'],roof:['屋頂門開了！','樓梯間的煙往上走了！'],
  overhaul:['天花板拉下來看看！','這裡還有餘燼，澆一下！','翻開沙發，底下還在冒煙！','牆裡面摸起來還很燙！'],confine:['守住這裡，別讓火過來！','牆面打濕，擋住延燒！'],
  hold:['水線守著，有狀況回報！','火熄了，持續觀察！'],force:['破門器！一、二、三！','鎖頭很硬，換油壓剪！','門開了，注意回燃！'],dctrl:['門慢慢開，先看煙！','門控住，不要讓空氣灌進去！'],
@@ -90,7 +90,7 @@ const TAC_SAY={search:['有人嗎？我們是消防隊的！','消防隊！有�
  ladder:['梯子架好了，往窗口！','窗邊有人嗎？我們在外面！'],master:['雲梯瞄子對準窗口！','水柱打進去了！'],sky:['砲塔對準窗口，開水！','大流量壓下去！'],trans:['從窗口先打一波！','打天花板，降溫！','先別進去，外面先壓！'],
  cover:['鄰棟外牆打濕！','別讓火過去隔壁！'],relay:['中繼送水，加壓中！','水壓上來了沒？'],stand:['送水口接好了，加壓！','各樓層出水口可以用了！'],rit:['RIT 待命，裝備檢查！','隨時準備進去救人！'],
  ritgo:['RIT 出發！救人！','跟著 PASS 警報聲找！'],shore:['支撐架起來，慢慢頂！','這裡會塌，先撐住！'],plug:['止漏中，不要用工具敲！','閥門關緊了沒？'],ident:['看一下標示，聯合國編號！','偵檢中，保持上風處！'],
- roofres:['屋頂的民眾，跟我們走！','一個一個來，扶好欄杆！'],beat:['打火拍，壓下去！','火線往這邊來了！'],brk:['防火線再寬一點！','雜草清掉！'],decon:['除污，手舉起來轉一圈！','防護衣脫下來放這裡！'],dcool:['開門、短射、關門！','隔壁還在燒，守住這扇門！','門把很燙，再冷卻一輪！','不要進去，從門口打！'],veis:['關門！先隔離！','床下、衣櫃都要翻！','窗口是我們的出口！','房門關好了，快搜！'],dpulse:['開門！短點射！','關門！再一次！','門後還很熱，再冷卻一輪！','打煙層，短促一點！','開——射——關！'],csweep:['沒有門，先掃射天花板！','先把上方掉落物打下來！','掃天花板確認頭頂安全再進！'],smoke:['什麼都看不到，沿牆走！','能見度零，保持接觸！'],pitchlad:['雙節梯架穩，確認仰角！','梯腳固定，鐵窗剪除開通！'],aeriallad:['雲梯靠抵窗沿，注意穩定！','剪除鐵窗，高空固定出入口就位！'],escort:['民眾跟緊我們，往無煙方向下樓！','別慌，扶好扶手跟著我們走！','跟著我走安全路線出去！'],buddy:['共生面罩戴穩，跟著我通過濃煙！','深呼吸別慌，共用氣瓶快出去！','氣瓶耗很快，加快腳步離開濃煙區！']};
+ roofres:['屋頂的民眾，跟我們走！','一個一個來，扶好欄杆！'],beat:['吹葉機把火勢壓回去！','背負水袋壓制火線！','火線往這邊來了，快撲滅！'],brk:['防火線再寬一點！','雜草清掉！'],drain:['抽水幫浦啟動！水位開始降了！','排水管架穩，加速抽除積水！'],decon:['除污，手舉起來轉一圈！','防護衣脫下來放這裡！'],dcool:['開門、短射、關門！','隔壁還在燒，守住這扇門！','門把很燙，再冷卻一輪！','不要進去，從門口打！'],veis:['關門！先隔離！','床下、衣櫃都要翻！','窗口是我們的出口！','房門關好了，快搜！'],dpulse:['開門！短點射！','關門！再一次！','門後還很熱，再冷卻一輪！','打煙層，短促一點！','開——射——關！'],csweep:['沒有門，先掃射天花板！','先把上方掉落物打下來！','掃天花板確認頭頂安全再進！'],smoke:['什麼都看不到，沿牆走！','能見度零，保持接觸！'],pitchlad:['雙節梯架穩，確認仰角！','梯腳固定，鐵窗剪除開通！'],aeriallad:['雲梯靠抵窗沿，注意穩定！','剪除鐵窗，高空固定出入口就位！'],escort:['民眾跟緊我們，往無煙方向下樓！','別慌，扶好扶手跟著我們走！','跟著我走安全路線出去！'],buddy:['共生面罩戴穩，跟著我通過濃煙！','深呼吸別慌，共用氣瓶快出去！','氣瓶耗很快，加快腳步離開濃煙區！']};
 function tacSay(q,k){if(q.sayT&&S.t-q.sayT<12)return;q.sayT=S.t;const a=TAC_SAY[k];q.say={s:a[Math.floor(Math.random()*a.length)],t:performance.now()}}
 const tacTIC=q=>q&&q.vcfg?q.vcfg.ticLv>0:!q.vol&&!q.rookie&&q.ty!=='robot';
 // 能見度（濃煙）對作業效率的影響：煙濃到能見度近 0 時，沒有 TIC 的小組效率大減；高解析／個人用 TIC 可進一步提升能見度
@@ -101,9 +101,9 @@ const tacSk=q=>TAC_SKL[q.sk||(q.rookie?'rookie':q.usar?'usar':'reg')];
 const TAC_VOLNO={attack:1,search2:1,carrygas:1,pitchlad:1,rit:1,ritgo:1,vvent:1,hydro:1,confine:1,sky:1,fwdgo:1,roofres:1,dctrl:1,dcool:1,veis:1,npv:1,vent:1};
 const TAC_SQ={'機':'pump','43':'resc','99':'med','51':'hazmat','11':'pump','16':'pump','57':'pump','21':'ladder','31':'ladder','71':'resc','搜':'resc','75':'vent','履':'robot','艇':'boat'};
 const TAC_TYN={crew:'人力組',med:'特搜醫療組',hazmat:'化災組',epa:'毒化災應變隊',pump:'幫浦組',ladder:'雲梯組',resc:'救助組',vent:'排煙組',robot:'機器人',boat:'救生艇'};
-const TAC_TASK={relay:'中繼送水',sky:'車頂砲塔射水',hyd:'佔據水源',beat:'撲打',brk:'開設防火線',gas:'氣體偵測',ident:'化物辨識',snatch:'快速救援',zone:'劃設管制區',dike:'圍堵',neut:'中和／覆蓋',plug:'止漏',dress:'換裝',decon:'除污',fwdref:'前進指揮所換瓶',fwdgo:'前往設置前進指揮所',idle:'待命',move:'移動',truck:'移車',stand:'送水口加壓',hold:'守線',attack:'入室攻擊',trans:'過渡射水',
+const TAC_TASK={relay:'中繼送水',drain:'抽水排水',sky:'車頂砲塔射水',hyd:'佔據水源',beat:'撲打',brk:'開設防火線',gas:'氣體偵測',ident:'化物辨識',snatch:'快速救援',zone:'劃設管制區',dike:'圍堵',neut:'中和／覆蓋',plug:'止漏',dress:'換裝',decon:'除污',fwdref:'前進指揮所換瓶',fwdgo:'前往設置前進指揮所',idle:'待命',move:'移動',truck:'移車',stand:'送水口加壓',hold:'守線',attack:'入室攻擊',trans:'過渡射水',
  guard:'周界防護',cover:'周界防護（鄰棟）',confine:'侷限火勢',search:'初期搜索',search2:'次級搜索',carry:'搬運傷者',carrygas:'搬離瓦斯桶',pitchlad:'架雙節梯',aeriallad:'架雲梯通道',
- vent:'破窗排煙',hydro:'水霧排煙',roof:'屋頂排煙',ppv:'正壓排煙',npv:'負壓排煙',vvent:'垂直排煙',force:'破壞進入',dctrl:'門控進入',dcool:'門控冷卻',veis:'VEIS',overhaul:'殘火處理',ladder:'雲梯救援',master:'雲梯射水',roofres:'屋頂救援',
+ vent:'經窗排煙',hydro:'水霧排煙',roof:'屋頂排煙',ppv:'正壓排煙',npv:'負壓排煙',vvent:'垂直排煙',force:'破壞進入',dctrl:'門控進入',dcool:'門控冷卻',veis:'VEIS',overhaul:'殘火處理',ladder:'雲梯救援',master:'雲梯射水',roofres:'屋頂救援',
  rit:'RIT 待命',ritgo:'RIT 救援',exit:'撤出',station:'駐守站點'};
 // 需要水線的任務
 // 室外（工廠廠區、資源回收場、鐵皮屋、山林等）不叫「入室」：任務名稱改用戶外說法
@@ -154,9 +154,11 @@ function tacPrim(B,x,extra){x.sl=Math.max(x.sl,1);x.srch=1;x.ps=Math.max(x.ps||0
  const clear=!x.rub&&x.s<.15&&(B.out||(B.T&&B.T.nofire));
  const hd=x.ty==='room'?TAC_HIDE[tacK(B,x.f,x.c)]||0:0;let m=0;if(!clear)for(let i=0;i<x.vic-(x.bedv||0);i++)if(Math.random()<.08+.25*x.s+hd+extra)m++;
  x.vic-=m;x.hid+=m}
-// 打開窗戶：缺氧的悶燒火場突然開口，可能發生爆燃（Backdraft）
-function tacOpenWin(inc,B,x,cs){
- if(x.v)return;x.v=1;
+// 經窗排煙是否需要破壞（開窗為主、破壞為輔）：自外側雲梯／VEIS、固定幕牆窗、卡死或受高溫變形龜裂才改採破窗
+const tacWinBreakNeed=(B,x,ext)=>!!(ext||!x||x.wFix||x.wcr||x.h>=.55);
+// 打開窗戶（開窗或破窗）：缺氧的悶燒火場突然開口，可能發生爆燃（Backdraft）
+function tacOpenWin(inc,B,x,cs,how){
+ if(x.v)return;x.v=1;x.vHow=how||'break';
  if(tacVL(x))tacBackdraft(inc,B,x,1,'開口瞬間');
  else tacEarlyVent(inc,B,x)}
 // 通風控制燃燒（悶燒缺氧）：突然進氣會爆燃
@@ -180,12 +182,13 @@ function tacEarlyVent(inc,B,x){
  radio(inc,'安全官','注意：'+tacNm(B,x.f,x.c)+'還沒有水線壓制就開口排煙，火勢會因進氣變大！')}
 // 入口或房門的開門方式：指定任務優先，其餘依 ROE（預設破壞進入）
 const tacEntryMode=(B,q)=>q.task==='dctrl'?'dctrl':q.task==='force'?'force':(B.roe||(typeof tacRoe==='function'?tacRoe(B).entryMode:'force'));
-// 對外窗戶狀態：無（沒有對外窗或地下室）／已破裂（破窗或受熱爆裂，已成開口）／部分破損（受高溫龜裂）／完整
+// 對外窗戶狀態：無（沒有對外窗或地下室）／已開窗／已破窗或受熱爆裂／部分破損（受高溫龜裂）／完整（可開啟或固定窗）
 function tacWinSt(B,x,n){
  if(!n.win||x.f<B.bf)return['無','#9d9a92'];
- if(x.v)return['已破裂（開口）','#ff8a5a'];
+ if(x.v)return x.vHow==='open'?['已開窗（排煙開口）','#7cc9a0']:['已破窗／破裂（開口）','#ff8a5a'];
  if(x.wcr)return['部分破損（受熱龜裂）','#e9a13b'];
- return['完整','#7db3e8']}
+ if(x.wFix)return['完整（固定窗／需破壞）','#7db3e8'];
+ return['完整（可開啟）','#7db3e8']}
 // 空間參數（換算成實際單位顯示）：溫度 °C、能見度 m、燃燒面積 ㎡、含氧量 %
 function tacParam(B,x){
  const n=B.L.N[x.c],area=Math.round(n.gw*n.gh*25);

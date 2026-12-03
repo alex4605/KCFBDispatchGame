@@ -95,10 +95,19 @@ function tacYardStep(inc,B,dt){
 function tacYardNm(B,c){const n=B.L.N[c];if(n.ty==='hall')return tacCel(B,0,c).pool?'車道（油池）':n.levee?'堤頂道路':'場內車道';
  const same=B.L.N.filter(m=>m.ty==='room'&&m.kind===n.kind);
  return TAC_RK[n.kind].n+(same.length>1?' '+(n.kind==='island'?same.indexOf(n)+1:String.fromCharCode(65+same.indexOf(n))):'')}
-// 繪製：場區地面與圍籬
+// 繪製：場區地面與圍籬（僅封閉場區繪製圍籬護欄與立柱，開放式露天區域不畫圍牆）
 function tacYardBase(g,G,B){
  g.fillStyle='#24231f';g.fillRect(G.bx-5,G.by-5,G.bw+10,G.bh+10);
- g.save();g.strokeStyle='rgba(190,185,170,.55)';g.lineWidth=2;g.setLineDash([3,4]);g.strokeRect(G.bx-3,G.by-3,G.bw+6,G.bh+6);g.restore()}
+ g.save();
+ if(B.fenced){
+  g.strokeStyle='rgba(205,198,180,.78)';g.lineWidth=2.5;g.setLineDash([6,3]);g.strokeRect(G.bx-3,G.by-3,G.bw+6,G.bh+6);g.setLineDash([]);
+  g.fillStyle='rgba(215,208,190,.85)';
+  const step=Math.max(22,G.t*.65);
+  for(let x=G.bx-3;x<=G.bx+G.bw+4;x+=step){g.fillRect(x-1.5,G.by-5,3,4);g.fillRect(x-1.5,G.by+G.bh+1,3,4)}
+  for(let y=G.by-3;y<=G.by+G.bh+4;y+=step){g.fillRect(G.bx-5,y-1.5,4,3);g.fillRect(G.bx+G.bw+1,y-1.5,4,3)}}
+ else{
+  g.strokeStyle='rgba(170,166,154,.22)';g.lineWidth=1;g.setLineDash([3,6]);g.strokeRect(G.bx-2,G.by-2,G.bw+4,G.bh+4);g.setLineDash([])}
+ g.restore()}
 // 繪製：各區（堆置物、化學桶、鋼瓶、辦公室、加油島、油槽、便利商店、車道）
 function tacYardCell(g,G,B,n,x,r,T){
  const t=G.t,ch=x.char||0,burnt=(x.fu<.05||ch>=.8)&&n.ty==='room';

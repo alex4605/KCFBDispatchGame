@@ -157,14 +157,31 @@ function stepProgress(inc,dt,first,got,tot,cmd,bon,flow,wo,held,atH){
    const pioMul=(inc.pio===2&&inc.pm.ohca)?(inc.pioAed?1.25:1.15):1;
    const nMul=(KIND[inc.k].cls==='救護'&&S.cc&&S.cc.nurse>0&&S.cc.nurseOn)?(S.cc.nurse>=2?1.22:1.12):1;
    let vMul=1;
-   const kCls=KIND[inc.k].cls;
+   const kCls=KIND[inc.k].cls,gsP=typeof hqGearStats==='function'?hqGearStats():null;
+   const warmKind=/hypo|drown|swift|mob|mrescue|boat|fall|water/.test(inc.k);
+   const tacTraumaKind=/trauma|rtc|brawl|armed|lone|stab|shoot|crash|roll/.test(inc.k);
+   const spineKind=/trauma|rtc|fall|moto|stair|bath|bike|sport|crash|collapse|crane/.test(inc.k);
+   const airKind=/smoke|co|choke|asthma|resp|cardiac|ohca/.test(inc.k);
    for(const u of onScene(inc)){
     if(!onDuty(u)||!u.vstats)continue;
     const st=u.vstats;
-    if(kCls==='救護'){const em=(st.emsSpd||1)/(st.stairMult||1);if(em>vMul)vMul=em}
-    else if(kCls==='救助'||kCls==='車禍'){const rm=Math.max(st.extrMult||1,st.srchMult||1,st.chainMult||1,st.roboFront?1.25:1);if(rm>vMul)vMul=rm}
+    if(kCls==='救護'){
+     let em=(st.emsSpd||1)/((st.loadMult||1)*(st.stairMult||1));
+     if(warmKind&&st.warmthLv>=2)em*=st.warmthLv>=3?1.14:1.07;
+     if(tacTraumaKind&&st.traumaTac)em*=1.12;
+     if(spineKind&&st.spineVac)em*=1.10;
+     if(airKind&&st.cpapOn)em*=1.14;
+     if(em>vMul)vMul=em}
+    else if(kCls==='救助'||kCls==='車禍'){
+     let rm=Math.max(st.extrMult||1,st.srchMult||1,st.chainMult||1,st.ropeMult||1,st.roboFront?1.25:1);
+     if(warmKind&&st.warmthLv>=2)rm*=1.06;
+     if(rm>vMul)vMul=rm}
     else if(/火警/.test(kCls)){const fm=Math.max(st.pumpMult||1,(st.foamPow||1)*(st.foamChemMult||1),st.arffPow||1,st.ventMult||1,st.mistPow||1,st.chainMult||1,st.roboVent?1.18:1);if(fm>vMul)vMul=fm}
-    else if(/化災|毒|洩漏/.test(kCls)){const hm=Math.max(st.detMult||1,st.deconMult||1,st.foamChemMult||1);if(hm>vMul)vMul=hm}}
+    else if(/化災|毒|洩漏/.test(kCls)){const hm=Math.max(st.detMult||1,st.identMult||1,st.deconMult||1,st.foamChemMult||1);if(hm>vMul)vMul=hm}}
+   if(gsP){
+    if(kCls==='救護')vMul*=gsP.ems.spdMult/(gsP.ems.loadMult*gsP.ems.stairMult);
+    else if(kCls==='救助'||kCls==='車禍')vMul*=gsP.rescue.workMult;
+    else if(/火警/.test(kCls))vMul*=gsP.fire.cmdMult}
    inc.work+=dt*ratio*cmd*bon*flow*(inc.slow||1)*(inc.epa===3?1.25:1)*(inc.dai&&inc.dai!=='none'?1.18:1)*pioMul*nMul*vMul;
    let txing=false;for(const u of onScene(inc))if(u.st==='tx'){txing=true;break}
    if(txing&&!atH){
@@ -210,19 +227,19 @@ function stepChatter(inc,Kd,dt,first){
      if(boss.length&&Math.random()<.4){const u2=pick(boss),tx=pickFit(CMD,inc);if(tx)radio(inc,u2.cs,say(tx,u2,inc))}
      else{const u2=pick(crew),tx=pickFit(AMB[Kd.cls]||AMB['其他'],inc);if(tx)radio(inc,u2.cs,say(tx,u2,inc))}}}}
 }
-// 結案：獎金、評鑑、訊息、解除車輛
+// 結案：評鑑、分數、訊息、解除車輛（公務預算採每日撥入，一般結案不另發放現金）
 function closeIncident(inc,i){
  const Kd=KIND[inc.k];
-   let bonus=0,tail='';
+   let rg=0,tail='';
    if(inc.pm.ohca){
-    if(inc.dai==='cpr'){bonus+=500;S.money+=500;S.score+=80;repGain(2)}
+    if(inc.dai==='cpr'){S.score+=90;rg+=repGain(2.4)}
     else if(inc.pio!==2){S.rep-=3;tail='；OHCA 未實施 DA-CPR，預後不佳（評鑑 -3）'}
-    if(inc.pio===2){const pb=inc.pioAed?450:300;bonus+=pb;S.money+=pb;S.score+=60;repGain(inc.pioAed?2:1.2);tail+='；急救先鋒提前接手 CPR'+(inc.pioAed?'＋AED':'')}
-    if(onScene(inc).some(u=>u.vstats&&u.vstats.lucasOn)){bonus+=300;S.money+=300;S.score+=45;repGain(1);tail+='；LUCAS 自動 CPR 持續高品質按壓'}}
+    if(inc.pio===2){S.score+=70;rg+=repGain(inc.pioAed?2.2:1.4);tail+='；急救先鋒提前接手 CPR'+(inc.pioAed?'＋AED':'')}
+    if(onScene(inc).some(u=>u.vstats&&u.vstats.lucasOn)){S.score+=50;rg+=repGain(1.2);tail+='；LUCAS 自動 CPR 持續高品質按壓'}}
    if((inc.tac&&inc.tac._f3Eco)||(/火警|化災|毒|洩漏/.test(Kd.cls)&&onScene(inc).some(u=>u.vstats&&u.vstats.ecoBonus))){
-    bonus+=250;S.money+=250;S.score+=40;repGain(.8);tail+='；F3 無氟環保泡沫零汙染評鑑加分'}
+    S.score+=45;rg+=repGain(1.1);tail+='；F3 無氟環保泡沫零汙染評鑑加分'}
    if(Kd.hoax&&!inc.tac){const u0=onScene(inc)[0];radio(inc,u0?u0.cs:'現場','查證完畢，查無火煙與傷患，研判為'+(inc.pm.mal?'惡作劇謊報，建議轉報 110 究辦':'善意誤報')+'。')}
-   if(Kd.hoax&&inc.pm.mal&&inc.pol===2){bonus+=600;S.money+=600;S.score+=60}
-   S.money+=inc.pay;S.score+=Math.round(inc.pay/10);S.solved++;repGain(1+(KIND[inc.k].lv||0)*.5);
-   msg='結案：'+(inc.nm||Kd.n)+' '+inc.addr+'（+$'+(inc.pay+bonus)+'）'+tail;
+   if(Kd.hoax&&inc.pm.mal&&inc.pol===2){S.score+=65;rg+=repGain(1.4);tail+='；惡意謊報移送警方究辦'}
+   S.score+=Math.round((inc.pay||400)/10);S.solved++;rg+=repGain(1.2+(KIND[inc.k].lv||0)*.55);
+   msg='結案：'+(inc.nm||Kd.n)+' '+inc.addr+'（評鑑 +'+rg.toFixed(1)+'）'+tail;
    release(inc,1);S.inc.splice(i,1);if(sel===inc.id)sel=null}

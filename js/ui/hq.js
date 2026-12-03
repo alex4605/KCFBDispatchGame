@@ -1,10 +1,11 @@
 // 局本部各局處選單（點擊地圖上局本部或頂部「局本部」按鈕於右欄開啟，取代原本採購視窗）
 'use strict';
 const HQ_ID=-9;
-let hqTab='cc';
+let hqTab='cc',hqSecOpenId=null;
 
 const HQ_TABS=[
  ['cc','救災救護指揮中心','指揮中心'],
+ ['sec','秘書室（公務預算・捐贈受理・車損理賠）','秘書室'],
  ['civil','民力運用科','民力運用'],
  ['ems','緊急救護科','緊急救護'],
  ['rescue','災害搶救科','災害搶救'],
@@ -27,46 +28,139 @@ function hqVehGroups(i,kind){
  return n==='機場'?HQ_RESC_AP:/^特/.test(n)?HQ_RESC_USAR:HQ_RESC_REG}
 function shopList(i){return hqVehGroups(i,'rescue').concat(hqVehGroups(i,'ems'))}
 
-// 裝備採購目錄：民力運用科（義消／義消+）、緊急救護科（救護人員）、災害搶救科（警消／USAR）
-const HQ_PPE_FIRE=[
- {k:'helmet',n:'歐規頭盔',c:1800,desc:'EN 443 全罩防火頭盔，提升頭部耐衝擊與高溫輻射防護'},
- {k:'turnout',n:'歐規消防衣',c:3200,desc:'EN 469 多層阻燃消防衣褲，強化耐熱隔熱與防潑水保護'},
- {k:'boots',n:'歐規消防鞋',c:1500,desc:'EN 15090 防穿刺耐高溫消防靴，降低火場行進疲勞'},
- {k:'ldv',n:'個人肺力閥',c:2400,opt:1,desc:'個人專屬正壓式肺力閥，提升面罩密合與供氣衛生'}
-];
-const HQ_PPE_EMS=[
- {k:'cap',n:'救護便帽',c:800,desc:'透氣高反光勤務救護便帽，強化夜間與路邊處置辨識度'},
- {k:'vest',n:'救護背心',c:1600,desc:'多口袋反光救護勤務背心，隨身攜帶檢傷與止血耗材'},
- {k:'pants',n:'工作褲',c:1200,desc:'防潑水耐磨多袋勤務工作褲，提升跪姿處置與搬運機動性'},
- {k:'shoes',n:'救護鞋',c:1400,desc:'防滑防血體液滲透勤務救護鞋，減輕長時間救護勤務疲勞'}
-];
-const HQ_GEAR_DEF={
- vol:{title:'義消（一般）個人裝備',sub:'配發予各轄區一般義消人員',mul:1,items:HQ_PPE_FIRE},
- volp:{title:'義消+（進階搶救）個人裝備',sub:'配發予可入室協勤之義消+ 人員',mul:1.15,items:HQ_PPE_FIRE},
- ems:{title:'救護人員個人裝備',sub:'配發予各分隊救護勤務與 EMT 人員',mul:1,items:HQ_PPE_EMS},
- ff:{title:'警消個人裝備',sub:'配發予各一般分隊正式消防人員',mul:1.2,items:HQ_PPE_FIRE},
- usar:{title:'USAR 特搜個人裝備',sub:'配發予第一、第二特種搜救分隊人員',mul:1.35,items:HQ_PPE_FIRE}
+// ===== 全市人員個人裝備升級線（依裝備類型分類，升級後全市俯視圖與實戰能力同步套用） =====
+const HQ_GEAR_LINES={
+ fire:{
+  title:'消防裝備線',
+  sub:'升級後全市消防／特搜／義消入室人員俯視圖與火場戰力同步更新',
+  items:[
+   {k:'helmet',label:'消防頭盔',tiers:[
+    {id:'en443',n:'EN443 標準消防帽',short:'EN443 標準帽',c:0,desc:'預設標配歐規全罩防火頭盔'},
+    {id:'bone',n:'骨傳導耳機消防帽',short:'骨傳導耳機帽',c:2200,desc:'全市 1,500 頂換裝內建骨傳導通話耳機：火場吵雜與排煙環境通訊清晰，室內作業協同 +8%（俯視圖新增耳際通訊模組）'}
+   ]},
+   {k:'suit',label:'消防衣褲',tiers:[
+    {id:'en469',n:'EN469 標準消防衣',short:'EN469 標準衣',c:0,desc:'預設標配歐規多層阻燃消防衣褲'},
+    {id:'blend_drd',n:'混紡消防衣（具拖拉帶）',short:'混紡衣＋拖拉帶',c:4800,desc:'全市 1,500 套芳綸混紡輕量衣＋內建 DRD 救援拖拉帶：耐熱上限提升、火場燒燙傷 -15%、RIT 拖救速度 +25%（全市改為現代高視度金卡其消防衣）'}
+   ]},
+   {k:'boots',label:'消防靴',tiers:[
+    {id:'f2a',n:'F2A 標準消防鞋',short:'F2A 標準鞋',c:0,desc:'預設標配歐規 EN 15090 F2A（結構火警 Type 2＋抗靜電）防穿刺防火靴'},
+    {id:'hi3',n:'F2A HI3 高隔熱消防鞋',short:'F2A HI3 消防鞋',c:1650,desc:'全市 1,500 雙歐規 EN 15090 F2A HI3 最高隔熱等級輕量消防靴：火場行進 +6%、耐熱與防燙提升、體力疲勞累積 -12%（俯視圖強化高視度鞋頭）'}
+   ]},
+   {k:'pass',label:'救命器（PASS）',tiers:[
+    {id:'std',n:'標準救命器',short:'標準救命器',c:0,desc:'預設標配靜止高音警報救命器'},
+    {id:'tele',n:'數位遙測救命器',short:'數位遙測救命器',c:2700,desc:'全市 1,500 組整合無線電／管制站數位遙測：免管制板即時顯示入室小組氣量，倒地自動定位使 RIT 救援 +15%（俯視圖肩部綠光遙測燈）'}
+   ]},
+   {k:'ldv',label:'個人肺力閥（LDV）',tiers:[
+    {id:'vol_none',n:'無（義消）',short:'無（義消）',c:0,desc:'預設狀態：一般義消無個人肺力閥，僅義消+與正職單位配有標準肺力閥'},
+    {id:'all_ldv',n:'個人肺力閥（義消+與其他單位全面配發）',short:'個人肺力閥',c:1100,desc:'全面補齊含一般義消與各單位專屬個人肺力閥：面罩密合提升、著裝戴面罩由 3.0 秒縮短至 2.2 秒'},
+    {id:'lite_ldv',n:'輕量化肺力閥',short:'輕量化肺力閥',c:2800,desc:'全市換裝低呼吸阻抗輕量化肺力閥：戴面罩縮短至 1.4 秒、SCBA 氣瓶續航 +10%、配戴疲勞 -8%（俯視圖低輪廓精簡面罩）'}
+   ]}
+  ]
+ },
+ ems:{
+  title:'救護裝備線',
+  sub:'升級後全市救護人員（91／95／99）俯視圖與處置／搬運效能同步更新',
+  items:[
+   {k:'helmet',label:'頭部防護',tiers:[
+    {id:'cap',n:'救護便帽',short:'救護便帽',c:0,desc:'預設標配勤務救護便帽'},
+    {id:'abs',n:'ABS 救護岩盔',short:'ABS 救護岩盔',c:720,desc:'全市 1,200 頂抗衝擊 ABS 救護安全岩盔（附頭燈扣）：車禍與災區頭部防護強化，現場救護處置 +6%（全市救護員改戴白色岩盔）'}
+   ]},
+   {k:'vest',label:'勤務背心',tiers:[
+    {id:'std',n:'救護背心',short:'救護背心',c:0,desc:'預設標配基礎勤務救護背心'},
+    {id:'hiviz',n:'高視度救護背心',short:'高視度背心',c:540,desc:'全市 1,200 件 EN ISO 20471 螢光高視度反光背心：夜間與快車道防護提升，救護處置 +6%（俯視圖螢光黃反光條）'},
+    {id:'molle',n:'MOLLE 高視度救護背心',short:'MOLLE 高視度背心',c:1150,desc:'全市 1,200 件模組化戰術掛載＋高視度反光背心：止血帶／剪刀／傷票隨手取用，處置 +12%、重傷惡化 -8%（俯視圖戰術模組袋＋高視度十字）'}
+   ]},
+   {k:'pants',label:'勤務褲',tiers:[
+    {id:'cargo',n:'多口袋工作褲',short:'多口袋工作褲',c:0,desc:'預設標配耐磨多口袋勤務褲'},
+    {id:'fluid',n:'防潑水抗體液救護褲',short:'抗體液救護褲',c:600,desc:'全市 1,200 件抗血體液滲透與耐磨機能褲：大出血與高感染風險處置效率 +6%（俯視圖深藍銀邊褲管）'}
+   ]},
+   {k:'boots',label:'勤務靴',tiers:[
+    {id:'steel',n:'鋼頭短筒勤務靴',short:'鋼頭勤務靴',c:0,desc:'預設標配傳統鋼頭短筒皮靴'},
+    {id:'comp',n:'複合材質多重防護救護靴',short:'複合多防救護靴',c:900,desc:'全市 1,200 雙輕量非金屬複合防穿刺鞋頭＋減震止滑底：傷患裝載快 8%、搬運爬梯快 6% 並減緩執勤疲勞'}
+   ]}
+  ]
+ },
+ rescue:{
+  title:'救助裝備線',
+  sub:'升級後全市救助／USAR 特搜人員俯視圖與破拆／搜救／耐力同步更新',
+  items:[
+   {k:'helmet',label:'救助頭盔',tiers:[
+    {id:'abs',n:'ABS 救護岩盔',short:'ABS 救護岩盔',c:0,desc:'預設標配通用型白色 ABS 安全岩盔'},
+    {id:'pchdpe',n:'PC/HDPE 救助盔',short:'PC/HDPE 救助盔',c:580,desc:'全市 450 頂耐高溫高衝擊 PC/HDPE 專業救助盔（附護目鏡）：破拆／支撐／搜救作業 +8%、落物傷害 -15%（全市救助員改戴橘紅救助盔）'},
+    {id:'kevlar',n:'凱夫拉救助盔',short:'凱夫拉救助盔',c:1150,desc:'全市 450 頂 Kevlar 芳綸複合專業救助盔（附雙軌頭燈）：救助作業 +16%、坍塌與高危落物傷害 -30%（全市救助員改戴霧黑凱夫拉盔＋頭燈）'}
+   ]},
+   {k:'suit',label:'救助服',tiers:[
+    {id:'nomex',n:'Nomex 救助服',short:'Nomex 救助服',c:0,desc:'預設標配阻燃 Nomex 單層救助服'},
+    {id:'goretex',n:'Gore-Tex 救助服',short:'Gore-Tex 救助服',c:1250,desc:'全市 450 套防風防水透氣阻燃 Gore-Tex 技術救助服：長時間救助疲勞 -18%、行進速度 +8%（全市救助員改著亮紅深藍雙色防水救助服）'}
+   ]}
+  ]
+ }
 };
 
+function hqGearDefaults(){
+ return{
+  fire:{helmet:'en443',suit:'en469',boots:'f2a',pass:'std',ldv:'vol_none'},
+  ems:{helmet:'cap',vest:'std',pants:'cargo',boots:'steel'},
+  rescue:{helmet:'abs',suit:'nomex'}
+ }}
+
 function hqGearStore(){
- if(!S.gear)S.gear={vol:{},volp:{},ems:{},ff:{},usar:{}};
+ const def=hqGearDefaults();
+ if(!S.gear||!S.gear.fire||!S.gear.ems||!S.gear.rescue){S.gear=def;return S.gear}
+ for(const lk of Object.keys(def)){
+  if(!S.gear[lk])S.gear[lk]=Object.assign({},def[lk]);
+  for(const k of Object.keys(def[lk]))if(!S.gear[lk][k])S.gear[lk][k]=def[lk][k]}
  return S.gear}
 
-function hqGearPrice(grpKey,item){
- const g=HQ_GEAR_DEF[grpKey];
- return Math.round(item.c*(g?g.mul:1)/100)*100}
+// 彙整全市人員個人裝備實戰加成與俯視圖旗標
+function hqGearStats(){
+ const g=hqGearStore();
+ const f=g.fire,e=g.ems,r=g.rescue;
+ const fireFat=+((f.boots==='hi3'?.88:1)*(f.ldv==='lite_ldv'?.92:1)).toFixed(3);
+ const emsSpd=+((e.helmet==='abs'?1.06:1)*(e.vest==='molle'?1.12:e.vest==='hiviz'?1.06:1)*(e.pants==='fluid'?1.06:1)).toFixed(3);
+ return{
+  fire:{
+   helmet:f.helmet,suit:f.suit,boots:f.boots,pass:f.pass,ldv:f.ldv,
+   cmdMult:f.helmet==='bone'?1.08:1.0,
+   hotAdd:f.suit==='blend_drd'?.06:0,
+   fireDmgMult:f.suit==='blend_drd'?.85:1.0,
+   ritDragMult:+((f.suit==='blend_drd'?1.25:1)*(f.pass==='tele'?1.15:1)).toFixed(3),
+   moveMult:f.boots==='hi3'?.94:1.0,
+   fatMult:fireFat,
+   telePass:f.pass==='tele'?1:0,
+   maskTime:f.ldv==='lite_ldv'?1.4:f.ldv==='all_ldv'?2.2:3.0,
+   airMult:f.ldv==='lite_ldv'?1.10:1.0
+  },
+  ems:{
+   helmet:e.helmet,vest:e.vest,pants:e.pants,boots:e.boots,
+   spdMult:emsSpd,
+   stabMult:e.vest==='molle'?.92:1.0,
+   loadMult:e.boots==='comp'?.92:1.0,
+   stairMult:e.boots==='comp'?.94:1.0
+  },
+  rescue:{
+   helmet:r.helmet,suit:r.suit,
+   workMult:r.helmet==='kevlar'?1.16:r.helmet==='pchdpe'?1.08:1.0,
+   dmgMult:r.helmet==='kevlar'?.70:r.helmet==='pchdpe'?.85:1.0,
+   moveMult:r.suit==='goretex'?.92:1.0,
+   fatMult:r.suit==='goretex'?.82:1.0
+  }
+ }}
 
-function hqBuyGear(grpKey,itemKey){
- const def=HQ_GEAR_DEF[grpKey];if(!def)return false;
- const it=def.items.find(x=>x.k===itemKey);if(!it)return false;
+function hqBuyGear(lineKey,itemKey,tierId){
+ const line=HQ_GEAR_LINES[lineKey];if(!line)return false;
+ const it=line.items.find(x=>x.k===itemKey);if(!it)return false;
  const store=hqGearStore();
- const bag=store[grpKey]||(store[grpKey]={});
- if(bag[itemKey]){msg=def.title+'之「'+it.n+'」已完成採購配發';return false}
- const cost=hqGearPrice(grpKey,it);
- if(S.money<cost){msg='經費不足（需 $'+cost+'）';return false}
- S.money-=cost;
- bag[itemKey]=1;
- msg='已為'+def.title.replace(/個人裝備$/,'')+'採購配發「'+it.n+'」（-$'+cost+'）';
+ const curId=store[lineKey][itemKey];
+ const curIdx=Math.max(0,it.tiers.findIndex(t=>t.id===curId));
+ const tgtIdx=tierId?it.tiers.findIndex(t=>t.id===tierId):curIdx+1;
+ if(tgtIdx<=curIdx||tgtIdx<0||tgtIdx>=it.tiers.length){msg='目前已配發此等級或更進階之「'+it.label+'」';return false}
+ if(tgtIdx>curIdx+1){msg='請先完成前一階「'+it.tiers[curIdx+1].n+'」升級';return false}
+ const tgt=it.tiers[tgtIdx];
+ if(S.money<tgt.c){msg='經費不足（需 '+fmtMoney(tgt.c)+'）';return false}
+ S.money-=tgt.c;
+ store[lineKey][itemKey]=tgt.id;
+ msg='全市'+line.title+'升級完成：「'+tgt.n+'」（-'+fmtMoney(tgt.c)+'），全市人員外觀與戰力已同步更新';
  return true}
 
 // 取得局本部（成功分隊）座標並選取開啟右欄局處選單
@@ -95,17 +189,33 @@ function hqStationSelectHTML(showEms){
    (showEms?'（救護車 '+emsN+' 輛 · EMT-P '+S.tp[i]+' 人）':'（'+us.length+' 輛 · EMT-P '+S.tp[i]+' 人）')+'</option>'}
  return h+'</select>'}
 
-function hqGearGridHTML(grpKey){
- const def=HQ_GEAR_DEF[grpKey];
- const bag=hqGearStore()[grpKey]||{};
- const got=def.items.filter(it=>bag[it.k]).length;
- let h='<div class="shopg">'+def.title+' <span class="sub">（已配發 '+got+'/'+def.items.length+' · '+def.sub+'）</span></div><div class="buy hqbuy">';
- for(const it of def.items){
-  const owned=!!bag[it.k];
-  const cost=hqGearPrice(grpKey,it);
-  h+='<button data-hqgear="'+grpKey+':'+it.k+'" class="'+(owned?'on':'')+'"'+(owned||S.money<cost?' disabled':'')+' title="'+esc(it.desc)+'">'+
-   '<b>'+(it.opt?'(可選) ':'')+it.n+'</b> <span class="sub">'+(owned?'✓ 已配發':'$'+cost)+'</span><br>'+
-   '<span class="sub">'+esc(it.desc)+'</span></button>'}
+function hqGearTrackHTML(lineKey,onlyKeys){
+ const line=HQ_GEAR_LINES[lineKey];if(!line)return'';
+ const bag=hqGearStore()[lineKey]||{};
+ const items=onlyKeys?line.items.filter(it=>onlyKeys.includes(it.k)):line.items;
+ let upgN=0,maxN=0;
+ for(const it of items){
+  const ci=Math.max(0,it.tiers.findIndex(t=>t.id===bag[it.k]));
+  upgN+=ci;maxN+=it.tiers.length-1}
+ let h='<div class="shopg">'+line.title+' <span class="sub">（已升級 '+upgN+'/'+maxN+' · 全市俯視圖同步更新）</span></div>';
+ h+='<div class="hqglist">';
+ for(const it of items){
+  const ci=Math.max(0,it.tiers.findIndex(t=>t.id===bag[it.k]));
+  const cur=it.tiers[ci];
+  h+='<div class="hqgcard">'+
+   '<div class="hqgh"><span class="hqgl">'+it.label+'</span><span class="hqgcur">目前：'+cur.short+'</span></div>'+
+   '<div class="hqgtrack">';
+  for(let i=0;i<it.tiers.length;i++){
+   const t=it.tiers[i];
+   const isCur=i===ci,isDone=i<ci,isNext=i===ci+1,locked=i>ci+1;
+   const canBuy=isNext&&S.money>=t.c;
+   if(i>0)h+='<span class="hqgarr">→</span>';
+   h+='<button class="hqgstep'+(isCur?' cur':isDone?' done':isNext?' next':' lock')+'" data-hqgear="'+lineKey+':'+it.k+':'+t.id+'"'+
+    (!canBuy?' disabled':'')+' title="'+esc(t.desc)+'">'+
+    '<b>'+t.n+'</b>'+
+    '<span class="mono">'+(i===0&&isCur?'預設':isCur?'✓ 配發中':isDone?'✓ 已超越':locked?'需先升前階':'升級 '+fmtMoney(t.c))+'</span>'+
+   '</button>'}
+  h+='</div><div class="sub hqgdesc">'+esc((it.tiers[ci+1]||cur).desc)+'</div></div>'}
  return h+'</div>'}
 
 function hqVehGridHTML(kind){
@@ -120,7 +230,7 @@ function hqVehGridHTML(kind){
    const totP=d.c+tplExtra;
    h+='<button data-buy="'+c+'"'+(S.money<totP?' disabled title="經費不足"':'')+'>'+
     '<span class="mono">'+unitCsNext(si,c)+'</span> <span class="sub">'+(cnt(c)?'現有 '+cnt(c):'新車種')+'</span><br>'+
-    '<span class="sub">'+d.n+(d.cap?' '+d.cap+'L':'')+' · $'+totP+(tplExtra?'（含範本）':'')+'</span></button>'}
+    '<span class="sub">'+d.n+(d.cap?' '+d.cap+'L':'')+' · '+fmtMoney(totP)+(tplExtra?'（含範本）':'')+'</span></button>'}
   h+='</div>'}
  return h}
 
@@ -128,52 +238,134 @@ function hqVehGridHTML(kind){
 function hqCCHTML(){
  const cc=S.cc||(S.cc={disp:1,nurse:0,dispOn:1,nurseOn:1,t:0});
  const extraDisp=Math.max(0,cc.disp-1);
- const upkeep=extraDisp*400+cc.nurse*350;
+ const upkeep=extraDisp*ECON.ccDispUpkeep+cc.nurse*ECON.ccNurseUpkeep;
  let h='<div class="ccwrap"><canvas id="ccView" width="340" height="224"></canvas></div>';
  h+='<div class="sub" style="margin:6px 0 4px">開局固定編制 <b>1 名派遣員</b>（免維護費），你坐鎮中央<b>主管席</b>。每增聘一名派遣員或分流護理師，指揮中心俯視圖會即時入座一名值勤人員。</div>';
- h+='<div class="shopg">指揮中心人力配置 <span class="sub">（每日增聘維護費 $'+upkeep+'）</span></div><div class="buy hqbuy">';
- h+='<button data-cc="disp"'+(cc.disp>=4||S.money<5000?' disabled':'')+'><b>增聘派遣員</b> <span class="sub">在席 '+cc.disp+'/4</span><br><span class="sub">自動依編組派遣與補派 · $5000（維護 $400/日）</span></button>';
- h+='<button data-cc="nurse"'+(cc.nurse>=2||S.money<4500?' disabled':'')+'><b>增聘分流護理師</b> <span class="sub">在席 '+cc.nurse+'/2</span><br><span class="sub">自動 DA-CPR、推播急救先鋒、救護加速 · $4500（維護 $350/日）</span></button>';
+ h+='<div class="shopg">指揮中心人力配置 <span class="sub">（每日增聘維護費 '+fmtMoney(upkeep)+'）</span></div><div class="buy hqbuy">';
+ h+='<button data-cc="disp"'+(cc.disp>=4||S.money<ECON.ccDispHire?' disabled':'')+'><b>增聘派遣員</b> <span class="sub">在席 '+cc.disp+'/4</span><br><span class="sub">自動依編組派遣與補派 · '+fmtMoney(ECON.ccDispHire)+'（維護 '+fmtMoney(ECON.ccDispUpkeep)+'/日）</span></button>';
+ h+='<button data-cc="nurse"'+(cc.nurse>=2||S.money<ECON.ccNurseHire?' disabled':'')+'><b>增聘分流護理師</b> <span class="sub">在席 '+cc.nurse+'/2</span><br><span class="sub">自動 DA-CPR、推播急救先鋒、救護加速 · '+fmtMoney(ECON.ccNurseHire)+'（維護 '+fmtMoney(ECON.ccNurseUpkeep)+'/日）</span></button>';
  h+='<button data-cctog="disp" class="'+(cc.dispOn?'on':'')+'"><b>自動派遣</b><br><span class="sub">'+(cc.dispOn?'開啟中（點擊暫停）':'已暫停（點擊開啟）')+'</span></button>';
  if(cc.nurse>0)h+='<button data-cctog="nurse" class="'+(cc.nurseOn?'on':'')+'"><b>護理師分流</b><br><span class="sub">'+(cc.nurseOn?'開啟中（點擊暫停）':'已暫停（點擊開啟）')+'</span></button>';
  h+='</div>';
  return h}
 
-// ② 民力運用科（義消／義消+ 個人裝備採購）
-function hqCivilHTML(){
- return '<div class="sub" style="margin-bottom:4px">負責全市義消與進階搶救義消（義消+）個人防護裝備採購與整備。</div>'+
-  hqGearGridHTML('vol')+hqGearGridHTML('volp')}
+// ①-B 秘書室（公務預算預估、民間／廟宇／企業捐贈待辦佇列、交車與車損理賠紀錄）
+function hqSecHTML(){
+ const nextB=typeof econDailyBudget==='function'?econDailyBudget(S.day+1,S.rep,S.nst):{base:320,stBonus:0,repFac:1,gross:320,upkeep:0,net:320};
+ const dons=S.donations||[],done=S.donDone||[],crashes=S.crashLog||[],blogs=S.budgetLog||[];
+ const donCh=typeof econDonChance==='function'?Math.round(econDonChance(S.rep)*100):0;
+ let h='<div class="sec-box">'+
+  '<div class="sec-h"><b>明日預估公務預算</b><span class="mono" style="color:var(--grn);font-size:14px">+'+fmtMoney(nextB.net)+'</span></div>'+
+  '<div class="kv" style="margin:5px 0 4px">'+
+   '<div><b>基本額度（第 '+(S.day+1)+' 日）</b>'+fmtMoney(nextB.base)+(nextB.stBonus?' +分隊 '+fmtMoney(nextB.stBonus):'')+'</div>'+
+   '<div><b>評鑑係數（評鑑 '+Math.round(S.rep)+'）</b>×'+nextB.repFac.toFixed(2)+' → '+fmtMoney(nextB.gross)+'</div>'+
+   '<div><b>指揮中心日維護</b>'+(nextB.upkeep?'-'+fmtMoney(nextB.upkeep):'0萬')+'</div>'+
+   '<div><b>跨縣市互助信用</b>'+(S.maCredit||0)+' 點'+(S.maCredit?'（鄰縣支援免扣）':'')+'</div>'+
+  '</div>'+
+  '<div class="sub">日常案件與公務改計入評鑑以拉高每日預算與民間捐贈意願（目前日捐贈觸發率約 <b>'+donCh+'%</b>）；親自指揮戰術案件另核發專案獎金。</div>'+
+ '</div>';
 
-// ③ 緊急救護科（救護車 91/95/99、各分隊 EMT-P 招募、救護人員裝備）
+ h+='<div class="shopg">民間／廟宇／企業捐贈意向排程 <span class="sub">（待處理 '+dons.length+' / 8 · 點擊卡片展開辦理）</span></div>';
+ if(!dons.length){
+  h+='<div class="sub" style="padding:8px 10px;background:var(--pnl2);border:1px solid var(--line);border-radius:7px;line-height:1.55">目前尚無排隊中之民間捐贈案。維持高評鑑（85 以上起跳、115／145 以上大幅提高企業大型救災車捐贈機會），廟宇、企業與熱心市民將主動來函表達捐贈意向。</div>'}
+ else{
+  h+='<div class="sec-list">';
+  for(const d of dons){
+   const open=hqSecOpenId===d.id;
+   const codeTxt=d.fixedCode?CODE[d.fixedCode].n+'（捐方指定）':'自選車種（'+d.allowCodes.slice(0,4).map(c=>CODE[c].n).join('／')+(d.allowCodes.length>4?'…':'')+'）';
+   const stTxt=d.fixedSt!=null?(ST_FULL[SPOT[d.fixedSt].n]||SPOT[d.fixedSt].n+'分隊')+'（捐方指定）':'局本部自選配屬分隊';
+   const kCls=d.kind==='temple'?'tm':d.kind==='corp'?'cp':'ct';
+   h+='<div class="sec-card'+(open?' open':'')+'">'+
+    '<button class="sec-ctop" data-donopen="'+d.id+'">'+
+     '<div class="sec-ct1"><span class="sec-tag '+kCls+'">'+d.kindLbl+'</span><b>'+esc(d.donor)+'</b><span class="mono" style="color:var(--amb)">'+fmtMoney(d.budget)+'</span></div>'+
+     '<div class="sub sec-ct2">第 '+d.day+' 日來函 · '+esc(codeTxt)+' · '+esc(stTxt)+'</div>'+
+    '</button>';
+   if(open){
+    h+='<div class="sec-cbody">'+
+     '<div class="sub" style="line-height:1.5;color:var(--fg)">「'+esc(d.note)+'」</div>'+
+     '<div class="kv" style="margin:6px 0">'+
+      '<div><b>捐贈預算額度</b><span class="mono" style="color:var(--grn)">'+fmtMoney(d.budget)+'</span></div>'+
+      '<div><b>超額選配規則</b>超出部分可由局庫自籌補貼</div>'+
+      '<div><b>車種條件</b>'+esc(codeTxt)+'</div>'+
+      '<div><b>駐地分隊</b>'+esc(stTxt)+'</div>'+
+     '</div>'+
+     '<div class="row" style="justify-content:flex-start;gap:6px;padding:0">'+
+      '<button data-doncfg="'+d.id+'" class="on">🔧 進入改裝中心規劃規格與交車</button>'+
+      '<button data-donrej="'+d.id+'">函復婉謝</button>'+
+     '</div></div>'}
+   h+='</div>'}
+  h+='</div>'}
+
+ if(done.length){
+  h+='<div class="shopg">近期受贈交車名錄 <span class="sub">（最近 '+Math.min(6,done.length)+' 筆）</span></div><div class="sec-log">';
+  for(const r of done.slice(0,6)){
+   h+='<div class="sec-lr"><span>第 '+r.day+' 日 · <b>'+esc(r.cs)+'</b>（'+CODE[r.code].n+' → '+esc(r.st)+'）<span class="sub">｜'+esc(r.donor)+'</span></span>'+
+    '<span class="mono">'+(r.copay>0?'補貼 '+fmtMoney(r.copay):'全額受贈')+'</span></div>'}
+  h+='</div>'}
+
+ if(crashes.length){
+  h+='<div class="shopg">車輛出勤事故與保險理賠紀錄</div><div class="sec-log">';
+  for(const c of crashes.slice(0,6)){
+   h+='<div class="sec-lr"><span>第 '+c.day+' 日 · <b style="color:'+(c.severe?'var(--red)':'var(--amb)')+'">'+esc(c.cs)+'</b>（'+(c.severe?'事故報廢':'報停大修')+'）<span class="sub">｜'+esc(c.tier)+'</span></span>'+
+    '<span class="mono" style="color:'+(c.comp>0?'var(--grn)':'var(--fg3)')+'">'+(c.comp>0?'+'+fmtMoney(c.comp):'0萬')+'</span></div>'}
+  h+='</div>'}
+
+ if(blogs.length){
+  h+='<div class="shopg">近期每日公務預算撥入紀錄</div><div class="sec-log">';
+  for(const b of blogs.slice(0,5)){
+   h+='<div class="sec-lr"><span>第 '+b.day+' 日 · 評鑑 '+b.rep+'（×'+b.repFac.toFixed(2)+'）'+(b.upkeep?' · 扣維護 '+fmtMoney(b.upkeep):'')+'</span>'+
+    '<span class="mono" style="color:var(--grn)">+'+fmtMoney(b.net)+'</span></div>'}
+  h+='</div>'}
+
+ return h}
+
+// ② 民力運用科（全市義消與民力防護裝備整備：個人肺力閥升級＋現行全市消防裝備現況）
+function hqCivilHTML(){
+ const gs=hqGearStats().fire;
+ const fLine=HQ_GEAR_LINES.fire.items;
+ const lbl=k=>{const it=fLine.find(x=>x.k===k);const t=it&&it.tiers.find(z=>z.id===gs[k]);return t?t.short:''};
+ return '<div class="sub" style="margin-bottom:6px">全市個人裝備已改採<b>裝備類型線</b>統一配發（升級即全市警消、特搜與義消同步更新）。民力運用科重點督導一般義消「個人肺力閥」補齊與協勤整備。</div>'+
+  hqGearTrackHTML('fire',['ldv'])+
+  '<div class="shopg">現行全市消防防護裝備同步狀態</div>'+
+  '<div class="hqstlist">'+
+   '<span class="hqst'+(gs.helmet!=='en443'?' on':'')+'">頭盔 <i>'+lbl('helmet')+'</i></span>'+
+   '<span class="hqst'+(gs.suit!=='en469'?' on':'')+'">消防衣 <i>'+lbl('suit')+'</i></span>'+
+   '<span class="hqst'+(gs.boots!=='f2a'?' on':'')+'">消防鞋 <i>'+lbl('boots')+'</i></span>'+
+   '<span class="hqst'+(gs.pass!=='std'?' on':'')+'">救命器 <i>'+lbl('pass')+'</i></span>'+
+  '</div>'+
+  '<div class="sub" style="margin-top:6px">其餘消防與救助裝備線升級請至「災害搶救科」辦理；救護裝備線請至「緊急救護科」。</div>'}
+
+// ③ 緊急救護科（救護車 91/95/99、各分隊 EMT-P 招募、救護裝備線）
 function hqEmsHTML(){
  const si=hqEnsureSt();
  let tpTot=0;for(let i=0;i<S.nst;i++)tpTot+=S.tp[i];
- let h='<div class="sub" style="margin-bottom:4px">管理救護車輛（91／95／99）增購、各分隊高級救護技術員（EMT-P，全市共 '+tpTot+' 人）招募與救護個人裝備。</div>';
+ let h='<div class="sub" style="margin-bottom:4px">管理救護車輛（91／95／99）增購、各分隊高級救護技術員（EMT-P，全市共 '+tpTot+' 人）招募與全市救護裝備線升級。</div>';
  h+='<div class="shopg">選擇配屬分隊</div>'+hqStationSelectHTML(true);
  h+=hqVehGridHTML('ems');
  h+='<div class="shopg">高級救護技術員（EMT-P）招募</div><div class="buy hqbuy">';
- h+='<button data-hire="1"'+(S.money<2500?' disabled':'')+'><b>招募 EMT-P</b> <span class="sub">本分隊現有 '+S.tp[si]+' 人</span><br><span class="sub">提升 ALS 出勤量能與救護處置能力 · $2500</span></button>';
+ h+='<button data-hire="1"'+(S.money<ECON.emtpHire?' disabled':'')+'><b>招募 EMT-P</b> <span class="sub">本分隊現有 '+S.tp[si]+' 人</span><br><span class="sub">提升 ALS 出勤量能與救護處置能力 · '+fmtMoney(ECON.emtpHire)+'</span></button>';
  h+='</div>';
- h+=hqGearGridHTML('ems');
+ h+=hqGearTrackHTML('ems');
  return h}
 
-// ④ 災害搶救科（其他救災車輛、警消與 USAR 個人裝備）
+// ④ 災害搶救科（車輛改裝中心、救災車輛增購、消防裝備線、救助裝備線）
 function hqRescueHTML(){
- let h='<div class="row" style="padding:0 0 4px"><span class="sub">管理滅火、救助與特種車輛採購，以及警消／USAR 個人防護裝備。</span><button data-garage="tpl:11" style="flex:none;padding:3px 8px;font-size:11px">車輛改裝中心</button></div>';
+ let h='<div class="sub" style="margin-bottom:6px">管理滅火、救助與特種車輛採購、全車系改裝整備，以及全市消防裝備線與救助裝備線升級。</div>';
+ h+='<button data-garage="tpl:11" class="hqgarbtn"><span class="hqgar-t">🔧 局本部車輛改裝中心</span><span class="hqgar-s">全 20 車系出廠範本・車體升級・2D 器材櫃網格客製</span></button>';
  h+='<div class="shopg">選擇配屬分隊</div>'+hqStationSelectHTML(false);
  h+=hqVehGridHTML('rescue');
- h+=hqGearGridHTML('ff')+hqGearGridHTML('usar');
+ h+=hqGearTrackHTML('fire')+hqGearTrackHTML('rescue');
  return h}
 
 // ⑤ 災害管理科（成立新分隊）
 function hqMgmtHTML(){
- let h='<div class="sub" style="margin-bottom:6px">規劃全市分隊布點與新設分隊成立作業（目前已成立 <b>'+S.nst+'</b> / '+SPOT.length+' 個分隊）。</div>';
+ let h='<div class="sub" style="margin-bottom:6px">規劃全市分隊布點與新設分隊成立作業（目前已成立 <b>'+S.nst+'</b> / '+SPOT.length+' 個分隊；每增設 1 個分隊每日公務預算基本額度 +25萬）。</div>';
  if(S.nst<SPOT.length){
   const n2=SPOT[S.nst].n,rur=SABS[n2]||SABSN[n2];
   h+='<div class="shopg">成立新分隊</div>';
-  h+='<button data-newst="1" class="hqnewst"'+(S.money<12000?' disabled':'')+'>'+
-   '<b>成立 '+n2+'分隊</b> <span class="mono" style="color:var(--amb)">$12000</span><br>'+
-   '<span class="sub">附編幫浦車 3 輛（首輛為 CAFS）、救護車 1 輛、指揮車 1 輛'+(rur?'、越野警備車 1 輛（鄉間分隊）':'')+'；成立後自動重編大隊轄區</span></button>'}
+  h+='<button data-newst="1" class="hqnewst"'+(S.money<ECON.newStation?' disabled':'')+'>'+
+   '<b>成立 '+n2+'分隊</b> <span class="mono" style="color:var(--amb)">'+fmtMoney(ECON.newStation)+'</span><br>'+
+   '<span class="sub">廳舍與基本編制：標準幫浦車 1 輛、救護車 1 輛'+(rur?'、越野警備車 1 輛（鄉間分隊）':'')+'；其餘車輛可自購或等待民間捐贈，成立後自動重編大隊轄區</span></button>'}
  else{
   h+='<div class="note" style="color:var(--grn);border-color:rgba(93,202,165,.35);background:rgba(93,202,165,.08)">全市規劃之 '+SPOT.length+' 個分隊皆已成立完畢！</div>'}
  h+='<div class="shopg">規劃成立分隊進度</div><div class="hqstlist">';
@@ -185,14 +377,16 @@ function hqMgmtHTML(){
 
 function hqHTML(){
  const cur=HQ_TABS.find(t=>t[0]===hqTab)||HQ_TABS[0];
+ const donN=(S.donations||[]).length;
  let body='';
  if(hqTab==='cc')body=hqCCHTML();
+ else if(hqTab==='sec')body=hqSecHTML();
  else if(hqTab==='civil')body=hqCivilHTML();
  else if(hqTab==='ems')body=hqEmsHTML();
  else if(hqTab==='rescue')body=hqRescueHTML();
  else body=hqMgmtHTML();
  return '<div class="dtop"><div class="row" style="padding:0"><span style="font-size:15px;font-weight:600">🏛️ 高雄市政府消防局 · 局本部</span>'+
-  '<span class="mono" style="color:var(--amb)">經費 $'+S.money+'</span></div>'+
+  '<span class="mono" style="color:var(--amb)">經費 '+fmtMoney(S.money)+'</span></div>'+
   '<div class="sub" style="margin-top:2px">'+cur[1]+' · 點選下方各局處切換業務</div>'+
-  '<div class="hqtabs">'+HQ_TABS.map(([k,full,short])=>'<button class="hqtab'+(hqTab===k?' on':'')+'" data-hqtab="'+k+'" title="'+full+'">'+short+'</button>').join('')+'</div></div>'+
+  '<div class="hqtabs">'+HQ_TABS.map(([k,full,short])=>'<button class="hqtab'+(hqTab===k?' on':'')+(k==='sec'&&donN?' has-don':'')+'" data-hqtab="'+k+'" title="'+full+'">'+short+(k==='sec'&&donN?'<span class="hqbdg">'+donN+'</span>':'')+'</button>').join('')+'</div></div>'+
   body}

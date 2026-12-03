@@ -7,7 +7,7 @@ function spawnDuty(){
  if(!cand.length)return;
  const c=pick(cand),a=nbRoad(c[0],c[1]);
  if(!a)return;
- S.duties.push({id:uid++,n:t.n,code:t.c,dur:t.d,pay:t.p,x:c[0],y:c[1],ax:a[0],ay:a[1],
+ S.duties.push({id:uid++,n:t.n,code:t.c,dur:t.d,rep:t.rep||2,sc:t.sc||50,x:c[0],y:c[1],ax:a[0],ay:a[1],
   left:75,unit:null,run:0,addr:pick(RDN)+'路'})}
 function match(g,u){
  // 特搜醫療組支援 USAR 與大傷（MCI）編組（具大傷包與醫療帳篷），不擔任一般單人救護後送

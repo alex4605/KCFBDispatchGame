@@ -162,8 +162,8 @@ function tacSc4RopeOrder(inc,B,q,f,c,quiet){
  if(!quiet)radio(inc,q.cs,'收到，到'+tacFlr(B,tf)+'窗口架設繩索系統，垂降救援'+tacNm(B,f,c)+'外的受困者。');return true}
 function tacSc4Task(inc,B,q,k,cl,dt){
  if(k==='rope'){const T=q.rT,x=T&&tacCel(B,T.f,T.c);if(!x||!(x.vic>0)){q.task='idle';return}
-  q.wk+=dt;if(q.wk<(q.usar?14:20))return;q.wk=0;x.vic--;if(x.pin)x.pin=Math.min(x.pin,x.vic);q.carry=1;q.cvh=x.vh;q.cvc=0;q.task='carry';q.tf=-1;q.tc=0;
-  radio(inc,q.cs,'繩索垂降救援成功，受困者已拉進'+tacFlr(B,q.f)+'窗內，搬運下樓。');tacEvt(inc,B,'victim','繩索救援（'+tacNm(B,T.f,T.c)+'）');return}
+  q.wk+=dt*(q.vcfg&&q.vcfg.ropeMult?q.vcfg.ropeMult:1);if(q.wk<(q.usar?16:20))return;q.wk=0;x.vic--;if(x.pin)x.pin=Math.min(x.pin,x.vic);q.carry=1;q.cvh=x.vh;q.cvc=0;q.task='carry';q.tf=-1;q.tc=0;
+  radio(inc,q.cs,(q.vcfg&&q.vcfg.ropeElec?'以電動上升器＋複合三腳架完成垂降拉升':'繩索垂降救援成功')+'，受困者已拉進'+tacFlr(B,q.f)+'窗內，搬運下樓。');tacEvt(inc,B,'victim','繩索救援（'+tacNm(B,T.f,T.c)+'）');return}
  if(k==='extg'){if(!(cl.h>.03)){q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+'以滅火器撲滅。');return}
   cl.h=Math.max(0,cl.h-dt*.03*(cl.k==='ebox'?1.5:cl.rfKind==='solar'?1.6:1));cl.co2T=S.t+6;if(Math.random()<dt*.05)tacSay(q,'attack');return}
  if(k==='clear'){cl.crowd=Math.max(0,cl.crowd-dt*.025*Math.min(1.3,q.n/3)*(inc.pol===2?1.6:1));

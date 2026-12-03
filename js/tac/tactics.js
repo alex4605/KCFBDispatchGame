@@ -152,14 +152,12 @@ function tacIncident0(inc,dt,first,flow){
    if(B.hoax)radio(inc,first?first.cs:'現場',tacFlr(B,B.hint)+' 各戶查證完畢，查無火煙與傷患，'+(inc.pm.mal?'研判為惡作劇謊報，建議轉報 110 究辦。':'研判為善意誤報。'));
    else radio(inc,first?first.cs:'現場',(half?'建物大部分燒毀，火勢因燃料耗盡熄滅（評鑑 -5）':B.sc&&(!B.peak||B.out)?tacScDone(B):'火勢完全撲滅、殘火處理完成')+'，救出 '+B.resc+' 名、送醫 '+B.tx+' 名'+(B.noTx?'、安全疏散免送醫 '+B.noTx+' 名':'')+(B.lost?'、罹難 '+B.lost+' 名':'')+(B.burnt?'，燒毀 '+B.burnt+' 室':'')+'。');
    if(B.st.media)repGain(B.st.media.auto?1:2);
-   // 親自指揮的戰術案件：依結案報告等級累積評鑑
-   // 親自指揮的獎勵（略高於交給 AI）：等級評鑑、依案件等級加成的指揮獎金、每名送醫多 100 元
-   // 依親自下令的程度給獎勵（tacPlayF）；只開著畫面、全交給 SOP 不算親自指揮
+   // 親自指揮的戰術案件：為唯一專案獎金來源（依結案等級、案件等級與親自指揮比例核發，萬元計）
    const pf=tacPlayF(B),gd=B.played&&!inc.train&&pf>0?(B.report0=tacReport(inc,B)).grade:'',rg=({S:7,A:5,B:2.5,C:1}[gd]||0)*pf;B.pf=pf;
-   if(rg){const g=repGain(rg),bn=Math.round(({S:1500,A:1000,B:500,C:200}[gd])*(1+(KIND[inc.k].lv||0)*.25)*pf);S.money+=bn;S.score+=Math.round(bn/10);B.bonus=bn;
-    radio(inc,'受理','戰術指揮成果（'+gd+' 級，親自指揮 '+Object.keys(B.pcU||{}).length+' 組，獎勵 '+Math.round(pf*100)+'%）：評鑑 +'+g.toFixed(1)+'、指揮獎金 $'+bn+'。')}
+   if(rg){const g=repGain(rg),bn=Math.round(({S:160,A:110,B:60,C:25}[gd])*(1+(KIND[inc.k].lv||0)*.3)*pf);S.money+=bn;S.score+=bn*3;B.bonus=bn;
+    radio(inc,'受理','戰術指揮成果（'+gd+' 級，親自指揮 '+Object.keys(B.pcU||{}).length+' 組，獎勵 '+Math.round(pf*100)+'%）：評鑑 +'+g.toFixed(1)+'、指揮專案獎金 '+fmtMoney(bn)+'。')}
    else if(B.played&&!inc.train&&!pf)radio(inc,'受理','本案由 SOP 自動處置，未親自下令，不計戰術指揮獎勵。');
-   if(!B.paid&&!inc.train){B.paid=1;S.money+=B.tx*(pf>0?400+Math.round(100*pf):400)+(B.noTx||0)*250;S.score+=(B.tx+(B.noTx||0))*50+(B.lodd?0:60)}
+   if(!B.paid&&!inc.train){B.paid=1;S.score+=(B.tx+(B.noTx||0))*50+(B.lodd?0:60)}
    tacEvt(inc,B,'milestone','結案');
    B.report=tacReport(inc,B);if(B.played)tacShowRep(B.report)}}
  else B.doneT=0;

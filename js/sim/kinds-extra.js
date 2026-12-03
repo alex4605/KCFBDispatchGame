@@ -84,9 +84,26 @@ Object.assign(KIND,{
  diveacc:{n:'潛水意外',ch:'潛',t:170,col:C.cmd,lv:1,z:'water',cls:'救助',
   base:[GB('rescue',1),GB('ems',1,1),GB('manpower',1)],dur:15,pay:2200,pen:15,q:'他上來多久了？現在有沒有意識？',
   close:'請讓他平躺並給氧氣，不要讓他再下水，消防人員馬上到。',
-  dlg:[['潛水客浮上來後說胸口悶、手腳發麻','他在船上，意識清楚，但臉色很差'],['有人在海邊潛水後突然昏過去','同伴把他拖上岸，現在叫不太醒']]}
+  dlg:[['潛水客浮上來後說胸口悶、手腳發麻','他在船上，意識清楚，但臉色很差'],['有人在海邊潛水後突然昏過去','同伴把他拖上岸，現在叫不太醒']]},
+ bessfire:{n:'儲能貨櫃火警',ch:'儲',t:240,col:C.red,lv:2,w:1,big:1,z:'city',cls:'火警',
+  base:[GB('water',2),GB('supply',1),G(['履'],1,'消防機器人'),GB('detect',1),GB('cmd',1)],dur:22,pay:3600,pen:18,q:'儲能場高壓電有沒有切斷？旁邊還有幾座電池櫃？',
+  close:'請所有人退到上風處遠離儲能櫃，不要靠近白煙，消防車與機器人馬上出發。',
+  dlg:[['儲能場的鋰電池貨櫃突然冒出大量白煙和火舌','一直傳出啪啪爆裂聲，隔壁還有好幾座電池櫃'],['大型儲能站起火，現場煙味非常刺鼻','保全說裡面全是鋰電池模組，已經通報台電']]},
+ scaffold:{n:'高樓鷹架崩塌',ch:'鷹',t:200,col:C.cmd,lv:2,big:1,carry:1,z:'city',cls:'救助',
+  base:[GB('rescue',1),GB('aerial',1),GB('ems',2),GB('manpower',1)],dur:18,pay:3200,pen:17,q:'有人被壓在鷹架下嗎？上面還有人懸在空中嗎？',
+  close:'請淨空鷹架下方避免二次掉落，消防與雲梯車馬上趕到。',
+  dlg:[['工地外牆鷹架垮掉一半，樓下有工人被壓住','上面六七樓還有一個工人掛在安全繩上晃來晃去'],['大樓外牆整排鷹架歪斜崩落，有人被埋在底下','高樓層還有一名工人卡在斷裂的鷹架上呼救']]},
+ nightmkt:{n:'夜市瓦斯連環氣爆',ch:'夜',t:220,col:C.red,lv:2,w:1,big:1,carry:1,z:'city',cls:'火警',
+  base:[GB('water',2),GB('rescue',1),GB('ems',2),GB('cmd',1)],dur:20,pay:3500,pen:18,q:'現場有幾攤起火？有沒有很多民眾被波及？',
+  close:'請立刻往外圍疏散遠離瓦斯桶，消防車和救護車馬上到。',
+  dlg:[['夜市攤販的桶裝瓦斯突然爆炸，整排攤位都燒起來了','好幾個人被炸飛跟壓傷，現場人潮亂成一團'],['觀光夜市傳出連續兩聲巨響，攤架倒一片','火焰很大，旁邊還擺著好幾桶瓦斯鋼瓶']]},
+ subchem:{n:'地下捷運毒化縱火',ch:'捷',t:230,col:'#c88fd0',lv:3,w:1,big:1,hz:1,carry:1,z:'city',cls:'其他',
+  base:[G(['51','機'],1,'化災車'),GB('water',2),GB('rescue',1),GB('ems',3),GB('cmd',1)],dur:24,pay:4800,pen:22,q:'車廂內有沒有人昏倒？現場有沒有起火或刺鼻氣味？',
+  close:'請所有旅客立即沿月台往地面疏散，通知捷運斷電，消防與化災車馬上抵達。',
+  dlg:[['地下捷運車廂有人潑灑不明液體又點火，大家都在咳嗽昏倒','月台煙很大又有刺鼻味，列車停在月台邊'],['捷運站地下月台傳出毒氣與火警，好多人倒在車廂裡','站務員正在疏散旅客並通知切斷第三軌電源']]}
 });
 PHX.acfire=PHX.evfire;PHX.tinfire=PH.fire;PHX.tentfire=PHX.grassfire;PHX.schoollab=PH.chem;
+PHX.bessfire=PH.fire;PHX.scaffold=PH.rescue;PHX.nightmkt=PH.fire;PHX.subchem=PH.chem;
 // 階段表修正：保留「車內照護」與「到院交接」以維持後送醫院流程
 PHX.snake=PH.animal;PHX.diveacc=PH.water;PHX.kayak=PH.water;PHX.fishing=PH.mount;
 PHX.psych=['接觸評估','建立溝通','安全確保','約束保護','車內照護','到院交接'];
@@ -108,9 +125,9 @@ const ZN=['city','forest','water','hiway','port','airport'],POOL={},POOLB={};
    if(z==='city'){const ex=['ems','ems','ems','mfire','rtc','carfire'];a.push(...ex);b.push(...ex)}
    POOL[z][lv]=a;POOLB[z][lv]=b}}
  // 鄉間：沿用市區案類，但去掉高樓、百貨、捷運等都會型案件，加入雜草火與鐵皮屋
- const NORURAL=['hifire','skyscraper','deptfire','hospfire','transit','crowd','lonewolf','sinkhole','chemfire','majorind','poolgas','polsta','tactical','armedfight','schoollab'];
+ const NORURAL=['hifire','skyscraper','deptfire','hospfire','transit','subchem','scaffold','nightmkt','crowd','lonewolf','sinkhole','chemfire','majorind','poolgas','polsta','tactical','armedfight','schoollab'];
  // 工業區：化工、工廠、工安、儲槽與管線相關案件
- const IND=['chemfire','fact','majorind','warehouse','tanker','gas','gasblast','confined','fall','machine','electro','burn','hazmat','fact','chemfire','ems','ems'];
+ const IND=['chemfire','fact','majorind','warehouse','bessfire','tanker','gas','gasblast','confined','fall','machine','electro','burn','hazmat','fact','chemfire','ems','ems'];
  POOL.industry=[];POOLB.industry=[];
  for(let lv=0;lv<=3;lv++){const ok=k=>KIND[k]&&KIND[k].lv<=lv;POOL.industry[lv]=IND.filter(ok);POOLB.industry[lv]=IND.filter(k=>ok(k)&&!KIND[k].big);
   if(!POOL.industry[lv].length)POOL.industry[lv]=['ems'];if(!POOLB.industry[lv].length)POOLB.industry[lv]=['ems']}

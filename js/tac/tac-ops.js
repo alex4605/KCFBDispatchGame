@@ -171,13 +171,17 @@ function tacPatient(inc,B,vh,who,cont,opt){
 const TAC_SEVN={red:'紅',yellow:'黃',green:'綠'},TAC_SEVP={red:0,yellow:1,green:2};
 function tacEMS(inc,B,dt){
  // 等待中惡化：醫療站處置可大幅減緩，檢傷站也能減緩紅色；91 升級監視器／IVIO 輸液包與 99 醫療帳篷進一步穩固傷患
- let bestStab=1,bestTri=1,bestTent=1,bestStair=1;
+ const emsG=typeof hqGearStats==='function'?hqGearStats().ems:null;
+ let bestStab=emsG?emsG.stabMult:1,bestTri=1,bestTent=1,bestStair=emsG?emsG.stairMult:1,bestBed=1;
  for(const u of onScene(inc)){if(u.st==='work'&&u.vstats){
-  if(u.vstats.emsStab<bestStab)bestStab=u.vstats.emsStab;
+  const stStab=(u.vstats.emsStab||1)*(emsG?emsG.stabMult:1)*(u.code==='95'&&u.vstats.negPress?.9:1);
+  if(stStab<bestStab)bestStab=stStab;
   if(u.vstats.triSpd>bestTri)bestTri=u.vstats.triSpd;
-  if(u.vstats.stairMult<bestStair)bestStair=u.vstats.stairMult;
+  const stStair=(u.vstats.stairMult||1)*(emsG?emsG.stairMult:1);
+  if(stStair<bestStair)bestStair=stStair;
+  if(u.vstats.bedSlowMult&&u.vstats.bedSlowMult<bestBed)bestBed=u.vstats.bedSlowMult;
   if(u.code==='99'&&u.vstats.tentMult>bestTent)bestTent=u.vstats.tentMult*(u.vstats.negPress?1.15:1)}}
- B._stairMult=bestStair;
+ B._stairMult=bestStair;B._bedSlowMult=bestBed;
  const has99=B.sq.some(q=>q.ty==='med'&&!tacIn(q))||onScene(inc).some(u=>u.code==='99'&&u.st==='work');
  for(const p of B.pts.slice()){
   let r=p.sev==='red'?.006:p.sev==='yellow'?.0018:0;
@@ -210,7 +214,7 @@ function tacEMS(inc,B,dt){
   const take=u.code==='95'?q.slice(0,6):(q[0].sev!=='red'&&q[1]&&q[1].sev!=='red'?[q[0],q[1]]:[q[0]]);
   for(const p of take)B.pts.splice(B.pts.indexOf(p),1);
   {const cn=take.filter(p=>p.cont>0).length;if(cn){B.ctx=(B.ctx||0)+cn;S.rep-=cn;tacEvt(inc,B,'warn','受污染傷患未除污即送醫（'+u.cs+'）');radio(inc,'受理',u.cs+'載運未除污的受污染傷患，救護車與急診受到污染（評鑑 -'+cn+'）！')}}
-  const lm=(u.vstats?(u.vstats.loadMult||1)*(u.vstats.stairMult||1):1)/bestTri;
+  const lm=(u.vstats?(u.vstats.loadMult||1)*(u.vstats.stairMult||1):1)*(emsG?emsG.loadMult*emsG.stairMult:1)/bestTri;
   u.carryP=take;u.load=(u.code==='95'?(B.st.triage?6:9):(B.st.triage?4:7))*lm}
  B.ambT=(B.ambT||0)-dt}
 // 請求救護車（玩家按鈕或救護組長自動）
@@ -287,11 +291,12 @@ function tacAsk(inc,B,k){
   if(B.gas!==undefined){B.gasK=1;say('有！'+tacNm(B,B.gasF,B.gas)+'有一桶瓦斯，你們要小心。')}
   else say(tacNoFire(B)?'沒有聞到瓦斯味，也沒有看到漏電或危險物品。':'應該沒有，這棟都是天然氣管線。')}
  else if(k==='lock'){
+  if(B.openPerim){say('現場是開放式露天區域，沿馬路都可以直接進去，沒有門鎖。');return}
   for(const e of B.ents)e.known=1;
   const lk=B.ents.filter(e=>e.lock);
-  if(!lk.length){say('門都沒鎖，可以直接進去。');return}
-  if(Math.random()<.5){const e=lk[0];e.lock=0;say(TAC_SDN[e.side]+'側的鐵捲門我有遙控器，我幫你們打開。'+(lk.length>1?'其他門是鎖著的。':''))}
-  else say(lk.map(e=>TAC_SDN[e.side]+'側').join('、')+'的門是鎖著的，我沒有鑰匙。')}
+  if(!lk.length){say(B.fenced?'圍籬閘門都開著沒上鎖，可以直接進去。':'門都沒鎖，可以直接進去。');return}
+  if(Math.random()<.5){const e=lk[0];e.lock=0;if(e.gate)e.open=1;say(TAC_SDN[e.side]+'側的'+(e.gate?(e.gateNm||'閘門'):'鐵捲門')+'我有鑰匙／遙控器，我幫你們打開。'+(lk.length>1?'其他門是鎖著的。':''))}
+  else say(lk.map(e=>TAC_SDN[e.side]+'側'+(e.gate?(e.gateNm||'閘門'):'')).join('、')+'是鎖著的，我沒有鑰匙。')}
  else if(k==='layout'){
   say('這棟'+(B.F-B.bf)+'層'+(B.bf?'、還有地下室':'')+'，每層大概 '+Math.max(1,Math.round(B.R/2))+' 戶，樓梯在'+TAC_SDN.w+'邊'+(!tacNoFire(B)&&B.sp?'，一樓外面有送水口':'')+'。')}}
 // 瓦斯桶：火燒到時爆炸，波及本室與相鄰空間

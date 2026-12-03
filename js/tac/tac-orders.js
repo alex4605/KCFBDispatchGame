@@ -90,8 +90,11 @@ function tacInit(inc){
  B.vtot=trap;
  tacSite(inc,B);
  if(B.out)tacYardPost(inc,B,T);
- // 上鎖：約半數入口是鐵捲門或上鎖的鐵門；約 15% 的房門上鎖，需破壞進入
- for(const e of B.ents)e.lock=Math.random()<(e.shop?.85:e.ramp?.3:.5)?1:0;
+ // 上鎖：建物約半數入口是鐵捲門或上鎖的鐵門（露天場區改由 tacOutPerimInit 依圍籬／開放邊界處理）；約 15% 的房門上鎖，需破壞進入
+ if(!B.out)for(const e of B.ents)e.lock=Math.random()<(e.shop?.85:e.ramp?.3:.5)?1:0;
+ // 窗戶可否直接開啟（開窗為主、破壞為輔）：超高層／百貨多為固定玻璃帷幕，其餘建物多數可推開開啟，少數為固定窗或卡死
+ const wFixP=/^(skyscraper|deptfire)$/.test(inc.k)?0.75:0.18;
+ for(const x of B.cells){const n=L.N[x.c];if(n&&n.win&&x.f>=bf)x.wFix=Math.random()<wFixP?1:0}
  B.lk=new Set();B.eo={};
  // 防火門（樓梯間與各層之間）：常閉式（自動關門器）、常開式（偵煙連動關閉）、被物品卡住常開、被拆除
  // 經濟狀況差的老舊公寓、宿舍常見防火門被拆走或卡住
@@ -124,6 +127,7 @@ function tacInit(inc){
  if(typeof roeClone==='function'&&typeof ROE_GLOBAL!=='undefined'){B.roeCfg=roeClone(ROE_GLOBAL);B.roe=B.roeCfg.entryMode}
  tacSdbInit(inc,B);
  if(T.sc)tacScInit(inc,B,T);
+ if(B.out&&typeof tacOutPerimInit==='function')tacOutPerimInit(B,T);
  tacDoorSyncLock(B);
  if(typeof tacMobCivInit==='function')tacMobCivInit(inc,B);
  tacSysInit(inc,B);
@@ -205,24 +209,27 @@ function tacNext(B,q){
 function tacStepTime(B,q,ns){
  if(q.ty==='boat')return 1.3/(q.vcfg&&q.vcfg.boatSpd?q.vcfg.boatSpd:1);
  const viaLad=(q.f<0&&q.ent&&q.ent.isLad)||(ns[0]<0&&q.f>=0&&typeof tacLadderOpenAt==='function'&&tacLadderOpenAt(B,q.f,q.c).length>0&&!(q.f<=B.bf&&B.ents.some(e=>e.c===q.c&&tacEF(B,e)===q.f)));
- let t=viaLad?(q.carry?(q.escort?3.5:4.5):2.8):q.f<0||ns[0]<0?1.5:ns[0]!==q.f?(tacElevOK(B,q.f,ns[0])?.6:2.2):1.8;
+ const openEdge=(q.f<0&&q.ent&&q.ent.free)||(ns[0]<0&&B.openPerim);
+ let t=viaLad?(q.carry?(q.escort?3.5:4.5):2.8):openEdge?.9:q.f<0||ns[0]<0?1.5:ns[0]!==q.f?(tacElevOK(B,q.f,ns[0])?.6:2.2):1.8;
  if((q.ppe==='A'||q.ppe==='B'||q.ppe==='C')&&q.vcfg&&q.vcfg.hazSpd)t/=q.vcfg.hazSpd;
  const cl=ns[0]>=0?tacCel(B,ns[0],ns[1]):null;
  if(cl){const tlv=q&&q.vcfg?q.vcfg.ticLv:(tacTIC(q)?1:0);const rLidar=q.ty==='robot'&&q.vcfg&&q.vcfg.roboComm;t*=1+cl.s*(rLidar?.15:tlv>=3?.2:tlv===2?.35:tlv===1?.5:1.4)}
  if(cl&&cl.f===B.F&&cl.rfKind==='tank')t*=1.45;     // 屋頂蓄水塔：物理障礙繞行較慢
  if(cl&&q.ty!=='robot')t*=tacLowPost(cl);           // 煙層低：蹲低、爬行前進          // 濃煙中摸索前進：有 TIC 較快
  if(q.task==='attack'&&q.line)t*=1.4;
- if(q.carry&&!viaLad){t*=q.escort?(q.buddyMask?1.2:1.1):(q.cbed?tacBedSlow(q):1.5);
+ if(q.carry&&!viaLad){t*=q.escort?(q.buddyMask?1.2:1.1):(q.cbed?tacBedSlow(q)*(B._bedSlowMult||1):1.5);
   if(ns[0]!==q.f&&ns[0]>=0&&q.f>=0&&B._stairMult&&B._stairMult<1)t*=B._stairMult}
  if(q.carryGas)t*=1.35;
- if(ns[0]>=0&&(B.L.N[ns[1]].hole||(q.f>=0&&B.L.N[q.c].hole)))t*=q.carry?5:2.5; // 人孔：垂降、以三腳架吊升
+ if(ns[0]>=0&&(B.L.N[ns[1]].hole||(q.f>=0&&B.L.N[q.c].hole)))t*=(q.carry?5:2.5)/(q.vcfg&&q.vcfg.ropeMult?q.vcfg.ropeMult:1); // 人孔：垂降、以三腳架吊升（電動上升器＋複合三腳架可顯著加速）
  if(q.ty==='robot'){t*=1.6*(q.vcfg&&q.vcfg.roboComm?.76:1)*(q.vcfg&&q.vcfg.roboFront&&cl&&cl.rub?.72:q.vcfg&&q.vcfg.roboFront?.88:1)}
+ const gs=typeof hqGearStats==='function'?hqGearStats():null;
+ if(gs&&q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat')t*=q.ty==='resc'?gs.rescue.moveMult:gs.fire.moveMult;
  t*=tacSk(q).t;                            // 能力分級：菜鳥、義消較慢，特搜較快
  if(q.task==='ritgo')t*=.8;
  return t*(1+(q.fat||0)*.6)}
 // 耐熱上限（無水線掩護）：超過就拒絕進入；所在空間再熱一點（+.05）就自動撤退。機器人不受限
-// h .55 約 460°C（正職、特搜）；菜鳥與義消經驗不足，.45 約 370°C 就不進入
-const tacHotLim=q=>q.ty==='robot'?9:q.sdb?.3:q.rookie||q.sk==='rookie'||q.sk==='vol'||q.sk==='volp'?.45:.55;
+// h .55 約 460°C（正職、特搜）；菜鳥與義消經驗不足，.45 約 370°C 就不進入；混紡消防衣＋HI3 消防鞋可提升耐熱上限
+const tacHotLim=q=>q.ty==='robot'?9:q.sdb?.3:(q.rookie||q.sk==='rookie'||q.sk==='vol'||q.sk==='volp'?.45:.55)+(typeof hqGearStats==='function'?hqGearStats().fire.hotAdd:0);
 // 殘火處理需要水線的空間：深層悶燒（堆積物）、鋰電池、油品、可燃物多的倉儲與賣場
 const tacOvhWet=(B,x)=>!!(x&&(x.deep||x.li||x.fuel||(x.ty==='room'&&(TAC_RK[tacK(B,x.f,x.c)]||{fk:1}).fk>=1.4)));
 // 帶著有水、壓力足夠的水線：可以邊射水邊推進，不受耐熱上限限制
@@ -264,6 +271,7 @@ function tacRefuse(B,q,k,f,c){
 const tacCanFoam=q=>!!(q&&(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys)));
 function tacCan(B,q,k,f,c){
  if(q.down)return'該組已倒地，等待 RIT 救援';
+ if(typeof tacSc7Can==='function'){const s7=tacSc7Can(B,q,k,f,c);if(s7!==null)return s7}
  {const s6=tacSc6Can(B,q,k,f,c);if(s6!==null)return s6}
  {const cb=tacCbCan(B,q,k,f,c);if(cb!==null)return cb}
  {const s3=tacSc3Can(B,q,k,f,c);if(s3!==null)return s3}
@@ -315,7 +323,7 @@ function tacCan(B,q,k,f,c){
   if(k==='ladder'||k==='master'||k==='vent'){const n=B.L.N[c];
    if(!n.wins)return'雲梯須靠對外窗作業';
    return tacLadSide(B,q,n.wins)?'':'此室的窗戶面向'+n.wins.map(w=>TAC_SDN[w]+'側'+B.sd[w].nm).join('、')+'，雲梯車無法停靠'}
-  return'雲梯組只能雲梯救援、雲梯射水、架雲梯通道或破窗排煙'}
+  return'雲梯組只能雲梯救援、雲梯射水、架雲梯通道或經窗排煙'}
  if(k==='master'||k==='ladder')return'需要雲梯車';
  if(k==='move'||k==='gas'||k==='ident'||k==='plug')return'';
  if(k==='sky'){if(q.ty!=='pump')return'車頂砲塔需要幫浦車';if(tacIn(q))return'人員在室內，請先撤出';
@@ -343,7 +351,7 @@ function tacCan(B,q,k,f,c){
   return''}
  if(k==='roofres')return q.ty==='robot'?'機器人無法上屋頂':'';
  if(k==='vent'&&f<B.bf)return'地下室沒有對外窗，只能經樓梯與屋頂排煙';
- if(k==='vent')return q.ty==='robot'?'機器人無法破窗':!B.L.N[c].win?(tacStair(B,c)?'屋頂排煙請點頂樓樓梯間':'此處沒有對外窗'):'';
+ if(k==='vent')return q.ty==='robot'?'機器人無法操作窗戶':!B.L.N[c].win?(tacStair(B,c)?'屋頂排煙請點頂樓樓梯間':'此處沒有對外窗'):'';
  if(k==='roof')return q.ty==='robot'?'機器人無法上屋頂':'';
  return''}
 // 下達指令
@@ -365,7 +373,7 @@ function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
  if(q.carryGas&&k!=='exit'){if(!quiet)msg=q.cs+'：正在搬離瓦斯桶撤出中，待放置屋外安全區後再下令';return false}
  if(/^ppe/.test(k))return tacPPE(inc,B,q,k.slice(3),quiet);
  if(k==='relay')return tacRelayOrder(inc,B,q,quiet);
- let rOpen=0;if(k==='vent'&&f===B.F-1&&tacStair(B,c)){k='roof';rOpen=1} // 破窗排煙點頂樓樓梯間＝開啟屋頂出入口
+ let rOpen=0;if(k==='vent'&&f===B.F-1&&tacStair(B,c)){k='roof';rOpen=1} // 經窗排煙點頂樓樓梯間＝開啟屋頂出入口
  if(k==='truck')return tacTruck(inc,B,q,side,quiet);
  if(k==='hyd'){const why=tacCan(B,q,'hyd');if(why){if(!quiet)msg=q.cs+'：'+why;return false}
   if(tacTruck(inc,B,q,B.hyd.side,1)){radio(inc,q.cs,'收到，移車至'+TAC_SDN[B.hyd.side]+'側'+tacHydN(B)+(B.hyd.draft?'架設吸水管取水。':'佔水。'));return true}return false}
@@ -395,6 +403,7 @@ function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
  q._clnSay=0;q.ladCut=0;q.cutSide=null;
  if(q.ty==='ladder'&&k!=='aeriallad'&&typeof tacClearAerialBy==='function')tacClearAerialBy(B,q.u);
  if(typeof tacLadOrder==='function'){const lo=tacLadOrder(inc,B,q,k,f,c,quiet);if(lo!==null)return lo}
+ if(typeof tacSc7Order==='function'){const s7o=tacSc7Order(inc,B,q,k,f,c,quiet);if(s7o!==null)return s7o}
  {const s6o=tacSc6Order(inc,B,q,k,f,c,quiet);if(s6o!==null)return s6o}
  // AI 下令（quiet）：路線或目標經過超過本組防護等級的化學品區域就不派
  if(quiet&&B.chem&&f>=0&&k!=='exit'&&k!=='trans'&&k!=='sky'&&q.ty!=='ladder'&&q.ty!=='robot'){const p=tacPPEx(q,k)+(k==='attack'&&B.st.decon&&B.chem.fl&&!B.chem.tox?1:0),st=q.f>=0?[q.f,q.c]:null;
@@ -403,10 +412,13 @@ function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
  // 攻擊線：先確認水帶拉得到
  let ln=null;
  if((k==='force'||k==='dctrl')&&side){
-  if(!B.ents.some(e=>e.side===side)){if(!quiet)msg=q.cs+'：該側沒有入口';return false}
+  const se=B.ents.find(e=>e.side===side);
+  if(!se){if(!quiet)msg=q.cs+'：該側沒有入口';return false}
+  if(B.openPerim||se.free){if(!quiet)msg=q.cs+'：此側為開放式露天邊界，可直接步入，不需破壞或門控';return false}
+  if(k==='dctrl'&&se.gate){if(!quiet)msg=q.cs+'：圍籬閘門無需室內門控，請直接進入或視上鎖狀態下令破壞進入';return false}
   if(B.sp&&B.sp.u===q.u){B.sp.on=0;B.sp.u=null}
   q.prev=null;q.wk=0;q.dcd=0;q.task=k;q.tf=-1;q.tc=0;q.ws=side;q.dside=side;q.ent=null;
-  if(!quiet)radio(inc,q.cs,'收到，'+TAC_TASK[k]+'，'+TAC_SDN[side]+'側入口。');
+  if(!quiet)radio(inc,q.cs,'收到，'+TAC_TASK[k]+'，'+TAC_SDN[side]+'側'+(se.gate?(se.gateNm||'圍籬閘門'):'入口')+'。');
   return true}
  if(k==='vvent'&&q.ty!=='ladder'){
   q.prev=null;q.wk=0;q.task='vvent';q.vc=c;q.tf=B.F-1;q.tc=tacNearStair(B,B.F-1,c);q.ent=tacBestEnt(B,q.side,q.tf,q.tc,false,q);

@@ -6,6 +6,9 @@ const vehItemReq=(code,slot)=>{
  const cls=VEH_CLASSES[code];
  if(cls&&cls.optReq&&slot in cls.optReq)return !!cls.optReq[slot];
  return !!(VEH_ITEMS[slot]&&VEH_ITEMS[slot].req)};
+const vehTierAllowed=(code,slot,tier)=>{
+ const def=VEH_ITEMS[slot]&&VEH_ITEMS[slot].tiers[tier];
+ return !!(def&&(!def.codes||def.codes.includes(code)))};
 
 function vehItemDim(slot,tier,rot){
  const def=VEH_ITEMS[slot]&&VEH_ITEMS[slot].tiers[tier];
@@ -42,18 +45,19 @@ function vehNormalizeCfg(code,raw){
   const grp=VEH_BODY[bk];
   const v=raw.body[bk];
   if(grp&&grp.tiers[v])out.body[bk]=v}
+ if(code==='履'&&out.body.robofront==='none'&&raw.body.robovent==='micro_mist')out.body.robofront='micro_mist';
  if(!cls.noGrid){
   const seen=new Set();
   for(const it of (raw.items||[])){
    if(!it||!cls.itemKeys.includes(it.slot)||seen.has(it.slot))continue;
    const def=VEH_ITEMS[it.slot];
-   if(!def||!def.tiers[it.tier]||it.tier==='none')continue;
+   if(!def||!def.tiers[it.tier]||it.tier==='none'||!vehTierAllowed(code,it.slot,it.tier))continue;
    seen.add(it.slot);
    out.items.push({slot:it.slot,tier:it.tier,x:Number.isFinite(it.x)?it.x:-1,y:Number.isFinite(it.y)?it.y:-1,rot:it.rot?1:0})}
   for(const sk of cls.itemKeys){
    if(vehItemReq(code,sk)&&!seen.has(sk)){
     const fi=f.items.find(x=>x.slot===sk);
-    const firstValid=VEH_ITEMS[sk].order.find(t=>t!=='none')||VEH_ITEMS[sk].order[0];
+    const firstValid=VEH_ITEMS[sk].order.find(t=>t!=='none'&&vehTierAllowed(code,sk,t))||VEH_ITEMS[sk].order[0];
     const t=fi?fi.tier:firstValid;
     const sp=vehFindSpot(code,out.items,sk,t,0,null);
     out.items.push(sp?{slot:sk,tier:t,x:sp.x,y:sp.y,rot:sp.rot}:{slot:sk,tier:t,x:-1,y:-1,rot:0})}}}
@@ -118,6 +122,7 @@ function vehEvalLayout(cls,cfg,ch){
   for(const it of cfg.items){
    const def=VEH_ITEMS[it.slot]&&VEH_ITEMS[it.slot].tiers[it.tier];
    if(!def||it.tier==='none')continue;
+   if(!vehTierAllowed(cls.code,it.slot,it.tier))reqErrors.push(def.n+'僅限指定車系裝配');
    bySlot[it.slot]=def;
    weight+=def.w;rawPower+=def.p||0;genPower+=def.pGen||0;value+=def.cost||0;
    const d=vehItemDim(it.slot,it.tier,it.rot);
@@ -153,13 +158,16 @@ function vehEvalStats(code,cls,cfg,ch,bDef,bySlot){
  const bg=bDef.boatgear||{boatSrch:1.0};
  const rm=bDef.robomod||{roboEndure:1.0,roboSens:0};
  const rn=bDef.robonoz||{roboPow:1.0,roboCafs:0};
- const rf=bDef.robofront||{roboFront:0};
+ const rf=bDef.robofront||{roboFront:0,roboVent:0};
  const rc=bDef.robocomm||{roboComm:0};
- const rv=bDef.robovent||{roboVent:0};
  const cm=bDef.comp||VEH_BODY.comp.tiers.mech;
  const stB=bDef.stretcher||VEH_BODY.stretcher.tiers.std;
  const stC=bDef.stairchair||{stairMult:1.0};
+ const bLift=bDef.bus_lift||{loadMult:1.0,handoverMult:1.0,stairMult:1.0,rehabBonus:1.0};
+ const bAc=bDef.bus_ac||{negPress:0,busAcBonus:1.0};
+ const bO2=bDef.bus_o2||{o2Bus:0,o2Stab:1.0};
  const lt=bDef.light||VEH_BODY.light.tiers.std;
+ const sft=bDef.safety_sm||bDef.safety_md||bDef.safety_lg||{crashMult:1.0,crashSev:1.0};
 
  const cut=bySlot.cutter||VEH_ITEMS.cutter.tiers.none;
  const spr=bySlot.spreader||VEH_ITEMS.spreader.tiers.none;
@@ -184,27 +192,42 @@ function vehEvalStats(code,cls,cfg,ch,bDef,bySlot){
  const luc=bySlot.lucas||VEH_ITEMS.lucas.tiers.none;
  const ist=bySlot.istat||VEH_ITEMS.istat.tiers.none;
  const bld=bySlot.bloodwarmer||VEH_ITEMS.bloodwarmer.tiers.none;
+ const wrm=bySlot.warmth||{warmthLv:1,warmStab:1.0,warmSpd:1.0};
+ const trm=bySlot.trauma||{traumaSpd:1.0,traumaStab:1.0,traumaTac:0};
+ const cpap=bySlot.cpap||VEH_ITEMS.cpap.tiers.none;
+ const spn=bySlot.spine||{spineVac:0,spineLoad:1.0,spineStab:1.0,bedSlowMult:1.0};
+ const spc=bySlot.specid||{identMult:1.0,standoffSpec:0};
+ const lfb=bySlot.liftbag||{liftMult:1.0,liftAuto:0};
+ const rpk=bySlot.ropekit||{ropeMult:1.0,ropeElec:0};
  const rtf=bySlot.rtfkit||VEH_ITEMS.rtfkit.tiers.none;
  const mst=bySlot.mistpack||VEH_ITEMS.mistpack.tiers.none;
  const wtk=bySlot.watertank_kit||{tankBonus:1.0};
  const prx=bySlot.proxsuit||{heatRes:1.0};
  const mon=bySlot.monitor||VEH_ITEMS.monitor.tiers.none;
+ const aed=bySlot.aedkit||VEH_ITEMS.aedkit.tiers.none;
  const iv=bySlot.ivkit||{ivSpd:1.0,ivStab:1.0};
  const aux=bySlot.auxgen||VEH_ITEMS.auxgen.tiers.none;
+ const pgen=bySlot.portgen||VEH_ITEMS.portgen.tiers.none;
 
- const extrMult=+((cut.extr||1)*(spr.extr||1)*Math.pow(sab.saber||1,.65)*(wn.winchMult||1)*(shr.shorMult||1)).toFixed(3);
+ const extrMult=+((cut.extr||1)*(spr.extr||1)*Math.pow(sab.saber||1,.65)*(wn.winchMult||1)*(shr.shorMult||1)*(lfb.liftMult||1)).toFixed(3);
  const breakMult=+((cut.brk||1)*(spr.brk||1)).toFixed(3);
  const sawMult=+((saw.saw||1)*(sab.saber||1)*Math.pow(chn.chainMult||1,.6)).toFixed(3);
- const emsSpd=+((mon.emsSpd||1)*(iv.ivSpd||1)*(us.usSpd||1)*(vnt.ventSpd||1)*(mt.tentMult||1)*(tri.triSpd||1)*(airw.airwaySpd||1)*(luc.lucasOn?1.20:1)*(bld.bloodOn?1.25:1)).toFixed(3);
- const emsStab=+((mon.emsStab||1)*(iv.ivStab||1)*(us.usStab||1)*(vnt.ventStab||1)*(mt.negPress?.88:1)*(airw.airwayStab||1)*(luc.lucasOn?.78:1)*(ist.istatOn?.78:1)*(bld.bloodOn?.70:1)).toFixed(3);
+ const emsSpd=+((mon.emsSpd||1)*(aed.emsSpd||1)*(iv.ivSpd||1)*(us.usSpd||1)*(vnt.ventSpd||1)*(mt.tentMult||1)*(tri.triSpd||1)*(airw.airwaySpd||1)*(luc.lucasOn?1.20:1)*(bld.bloodOn?1.25:1)*(bAc.busAcBonus||1)*(bO2.o2Bus?1.12:1)*(wrm.warmSpd||1)*(trm.traumaSpd||1)*(cpap.cpapSpd||1)).toFixed(3);
+ const emsStab=+((mon.emsStab||1)*(aed.emsStab||1)*(iv.ivStab||1)*(us.usStab||1)*(vnt.ventStab||1)*(mt.negPress?.88:1)*(bAc.negPress?.84:1)*(bO2.o2Stab||1)*(airw.airwayStab||1)*(luc.lucasOn?.78:1)*(ist.istatOn?.78:1)*(bld.bloodOn?.70:1)*(wrm.warmStab||1)*(trm.traumaStab||1)*(cpap.cpapStab||1)*(spn.spineStab||1)).toFixed(3);
  const srchCombined=+((cls.itemKeys.includes('tic')?tic.srch:1)*(drn.droneSrch||1)*(k9.k9Srch||1)*(ldt.lifeMult||1)*(bg.boatSrch||1)).toFixed(3);
  const cmdCombined=+((rd.cmdBonus||1)*(cmdP.icpBonus||1)*(sat.satcom?1.08:1)*(drn.droneRelay?1.06:1)).toFixed(3);
  const speedMult=+(ch.spd*(lt.spdBonus||1)*(lad?lad.ladSpd:1)*(code==='艇'?bp.boatSpd:1)).toFixed(3);
- const foamActive=(fm.foam||0)||(rn.roboCafs?1:0)||(code==='機'||code==='51'?1:0);
+ const crashMult=+((sft.crashMult||1)*(lt.crashMult||1)*(ch.crashMult||1)).toFixed(3);
+ const crashSevMult=+((sft.crashSev||1)*(ch.crashSev||1)).toFixed(3);
+ const safetyTier=cfg.body.safety_sm||cfg.body.safety_md||cfg.body.safety_lg||'std';
+ const foamActive=(fm.foam||0)||(rn.roboCafs?1:0)||(code==='機'?1:0);
 
  return{
   chassisLv:cls.noChassis?1:cfg.body.chassis,
   speedMult,
+  crashMult,
+  crashSevMult,
+  safetyTier,
   pumpMult:pm.pumpMult||1.0,
   supplyMult:+((sub.supplyMult||1)*(wtk.tankBonus||1)).toFixed(3),
   foamSys:(fm.foam||0)||(rn.roboCafs?1:0),
@@ -239,6 +262,9 @@ function vehEvalStats(code,cls,cfg,ch,bDef,bySlot){
   hazFire:hzs.hazFire||0,
   hazFat:hzs.hazFat||1.0,
   detMult:Math.max(det.detMult||1.0,d75.detMult||1.0),
+  identMult:spc.identMult||1.0,
+  standoffSpec:spc.standoffSpec||0,
+  specIdTier:bySlot.specid?cfg.items.find(x=>x.slot==='specid').tier:'tube',
   // 41 / 指 指揮通訊
   cmdBonus:cmdCombined,
   repeater:(rd.repeater||0)+(drn.droneRelay?1:0)+(rc.roboComm?1:0),
@@ -262,6 +288,10 @@ function vehEvalStats(code,cls,cfg,ch,bDef,bySlot){
   droneTier:bySlot.drone?cfg.items.find(x=>x.slot==='drone').tier:'none',
   k9Turn:k9.k9Turn||1.0,
   shorMult:shr.shorMult||1.0,
+  liftMult:lfb.liftMult||1.0,
+  liftAuto:lfb.liftAuto||0,
+  ropeMult:rpk.ropeMult||1.0,
+  ropeElec:rpk.ropeElec||0,
   rtfArmor:rtf.rtfArmor||0,
   mistPow:mst.mistPow||0,
   // 71 / 搜 空壓機與 RIT
@@ -272,20 +302,27 @@ function vehEvalStats(code,cls,cfg,ch,bDef,bySlot){
   ritSpd:rit.ritSpd||1.0,
   ritAir:rit.ritAir||.70,
   ritHp:rit.ritHp||.50,
-  // 91 / 99 救護與醫療
+  // 91 / 95 / 99 救護與醫療
   stretcherTier:cls.bodyKeys.includes('stretcher')?cfg.body.stretcher:null,
-  loadMult:stB.loadMult||1.0,
-  handoverMult:stB.handoverMult||1.0,
-  rehabBonus:stB.rehabBonus||1.0,
-  stairMult:stC.stairMult||1.0,
+  busLift:cfg.body.bus_lift==='hyd_lift'?1:0,
+  o2Bus:bO2.o2Bus||0,
+  loadMult:+((stB.loadMult||1)*(bLift.loadMult||1)*(spn.spineLoad||1)).toFixed(3),
+  handoverMult:+((stB.handoverMult||1)*(bLift.handoverMult||1)).toFixed(3),
+  rehabBonus:+((stB.rehabBonus||1)*(bLift.rehabBonus||1)).toFixed(3),
+  stairMult:+((stC.stairMult||1)*(bLift.stairMult||1)).toFixed(3),
+  spineVac:spn.spineVac||0,
+  bedSlowMult:spn.bedSlowMult||1.0,
   airwaySpd:airw.airwaySpd||1.0,
   airwayStab:airw.airwayStab||1.0,
   lucasOn:luc.lucasOn||0,
   istatOn:ist.istatOn||0,
   bloodOn:bld.bloodOn||0,
+  warmthLv:wrm.warmthLv||1,
+  traumaTac:trm.traumaTac||0,
+  cpapOn:cpap.cpapOn||0,
   tentTier:cls.bodyKeys.includes('medtent')?cfg.body.medtent:null,
   tentMult:mt.tentMult||1.0,
-  negPress:mt.negPress||0,
+  negPress:(mt.negPress||0)||(bAc.negPress||0),
   triSpd:tri.triSpd||1.0,
   emsSpd,
   emsStab,
@@ -301,8 +338,9 @@ function vehEvalStats(code,cls,cfg,ch,bDef,bySlot){
   roboPow:rn.roboPow||1.0,
   roboFront:rf.roboFront||0,
   roboComm:rc.roboComm||0,
-  roboVent:rv.roboVent||0,
-  hasAuxGen:aux.pGen>0?1:0
+  roboVent:rf.roboVent||0,
+  hasAed:bySlot.aedkit?1:0,
+  hasAuxGen:(aux.pGen>0||pgen.pGen>0)?1:0
  }}
 
 // 計算組態之載重、供電／耗電、網格合法性、前置條件、價值與戰略／戰術效能
@@ -421,7 +459,7 @@ function vehSummaryTags(u){
  for(const bk of cls.bodyKeys){
   const grp=VEH_BODY[bk],tk=c.body[bk];
   if(!grp||!tk)continue;
-  if(['none','analog','std','afff','alum2','manual','rc','fivegas'].includes(tk)&&bk!=='boatprop'&&bk!=='robomod'&&bk!=='robonoz')continue;
+  if(['none','analog','std','afff','alum2','manual','rc','fivegas','cyl'].includes(tk)&&bk!=='boatprop'&&bk!=='robomod'&&bk!=='robonoz')continue;
   if(bk==='pump'&&tk==='mech')continue;
   const t=grp.tiers[tk];
   if(t)out.push(t.short)}
@@ -429,3 +467,18 @@ function vehSummaryTags(u){
   const t=VEH_ITEMS[it.slot]&&VEH_ITEMS[it.slot].tiers[it.tier];
   if(t&&it.tier!=='none')out.push(t.short)}
  return out}
+
+// 計算超出該車種出廠標配的額外選配淨值（避免出廠原配設備與空車基準價重複計價）
+function vehExtraValue(code,ev){
+ if(!vehSupports(code)||!ev)return 0;
+ const fac=vehFactoryCfg(code,false);
+ const fev=fac?vehEval(code,fac):null;
+ return Math.max(0,ev.value-(fev?fev.value:0))}
+
+// 計算單輛車之帳面總值（空車基準價＋超出出廠標配的選配淨值，供保險理賠計算）
+function vehTotalValue(u){
+ if(!u)return 0;
+ const base=(CODE[u.code]&&CODE[u.code].c)||0;
+ if(!vehSupports(u.code)||!u.cfg)return base;
+ const ev=vehEval(u.code,u.cfg);
+ return base+vehExtraValue(u.code,ev)}

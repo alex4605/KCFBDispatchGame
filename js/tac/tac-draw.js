@@ -56,14 +56,23 @@ function tacDrawVehicles(g,inc,B,G,T){
 
 function tacDrawEntrances(g,B,G,TP,vf,t,T){
  // 出入口（1F）、送水口、正壓排煙送風機
+ const accEnt=B.ents.find(x=>x.side===B.arr)||B.ents[0];
  for(const e of B.ents){const d=tacEDoor(G,e),hz=e.side==='n'||e.side==='s',ef=tacEF(B,e);
+  if(tacAcc(B)&&vf===B.bf&&e===accEnt){const dv=TAC_SDV[e.side],bx2=d[0]+dv[0]*40+(dv[0]?0:-34),by2=d[1]+dv[1]*40+(dv[1]?0:-34);
+   g.fillStyle='#e9e7e0';g.fillRect(bx2-9,by2-7,18,14);g.fillStyle='#2a2a27';for(let k=0;k<3;k++)g.fillRect(bx2-7,by2-5+k*4,14,2);
+   g.fillStyle='#e9a13b';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='top';g.fillText('管制板',bx2,by2+8)}
+  if(e.free)continue;
+  if(e.gate){if(vf===B.bf){
+   g.fillStyle=e.lock&&e.known?'#b91c1c':e.open?'#2f855a':'#d97706';
+   if(hz)g.fillRect(d[0]-t*.22,d[1]-3.5,t*.44,7);else g.fillRect(d[0]-3.5,d[1]-t*.22,7,t*.44);
+   g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1;
+   if(hz)g.strokeRect(d[0]-t*.22,d[1]-3.5,t*.44,7);else g.strokeRect(d[0]-3.5,d[1]-t*.22,7,t*.44);
+   g.fillStyle=e.lock&&e.known?'#fca5a5':'#e5e0d4';g.font='600 9.5px '+FONT;g.textAlign='center';g.textBaseline='middle';
+   g.fillText((e.gateNm||'閘門')+(e.lock&&e.known?'（鎖）':''),d[0]+TAC_SDV[e.side][0]*20,d[1]+TAC_SDV[e.side][1]*14)}continue}
   if(e.shop||e.ramp){if(vf===ef){g.fillStyle=e.lock&&e.known?'#8a2f2a':'#6b6960';if(hz)g.fillRect(d[0]-t*.22,d[1]-3,t*.44,6);else g.fillRect(d[0]-3,d[1]-t*.22,6,t*.44);
    g.fillStyle='#cfc9bb';g.font='9px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText((e.ramp?'車道':'鐵捲門')+(e.lock&&e.known?'（鎖）':''),d[0]+TAC_SDV[e.side][0]*22,d[1]+TAC_SDV[e.side][1]*12)}continue}
   if(e.lock&&e.known&&vf===B.bf){g.fillStyle='#8a2f2a';if(hz)g.fillRect(d[0]-t*.18,d[1]-4,t*.36,8);else g.fillRect(d[0]-4,d[1]-t*.18,8,t*.36);
    g.fillStyle='#ff8a6a';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('上鎖',d[0]-TAC_SDV[e.side][0]*16,d[1]-TAC_SDV[e.side][1]*14)}
-  if(tacAcc(B)&&vf===B.bf&&e===(B.ents.find(x=>x.side===B.arr)||B.ents[0])){const dv=TAC_SDV[e.side],bx2=d[0]+dv[0]*40+(dv[0]?0:-34),by2=d[1]+dv[1]*40+(dv[1]?0:-34);
-   g.fillStyle='#e9e7e0';g.fillRect(bx2-9,by2-7,18,14);g.fillStyle='#2a2a27';for(let k=0;k<3;k++)g.fillRect(bx2-7,by2-5+k*4,14,2);
-   g.fillStyle='#e9a13b';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='top';g.fillText('管制板',bx2,by2+8)}
   if(B.dcS&&B.dcS.has(e.side)&&vf===B.bf){g.fillStyle='#e9a13b';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('門控',d[0]+TAC_SDV[e.side][0]*30,d[1]+TAC_SDV[e.side][1]*28)}
   g.fillStyle=vf===B.bf?'#e9a13b':'rgba(233,161,59,.35)';
   if(hz)g.fillRect(d[0]-t*.16,d[1]-3,t*.32,6);else g.fillRect(d[0]-3,d[1]-t*.16,6,t*.32);
@@ -179,9 +188,176 @@ function tacDrawRoutesAndHoses(g,inc,B,G,TP,vf,t,T){
   const len=Math.hypot(ex-bx,ey-by);for(let k=7;k<len;k+=7){const u=k/len;g.moveTo(bx+(ex-bx)*u+nx,by+(ey-by)*u+ny);g.lineTo(bx+(ex-bx)*u-nx,by+(ey-by)*u-ny)}g.stroke();
   if(q.ext>=1){tacMan(g,ex,ey,5,'#f3c43b',a,{scba:1});
    if(q.task==='master'&&q.line&&q.pf>0){const c=G.ctr(q.lc);g.fillStyle='rgba(170,210,245,.5)';for(let k=0;k<6;k++){const ph=(T*2+k/6)%1;
-    g.beginPath();g.arc(ex+(c[0]-ex)*ph,ey+(c[1]-ey)*ph,3+ph*7,0,TAU);g.fill()}}}}}
+    g.beginPath();g.arc(ex+(c[0]-ex)*ph,ey+(c[1]-ey)*ph,3+ph*7,0,TAU);g.fill()}}}
+  const lpr=tacTaskProg(inc,B,q);if(lpr)tacDrawTaskBar(g,ex,ey+10,lpr,T)}}
 
-function tacDrawSquads(g,B,G,TP,vf,t,T){
+// 統一作業進度與阻塞判定：回傳 {p,l,col,warn}（進度條）、{pulse:1,l,col}（持續作業脈動條）或 {wait,col,hold}（阻塞／待援警示）；純移動與待命回傳 null
+function tacTaskProg(inc,B,q){
+ if(!q||q.down||q.gone)return null;
+ const k=q.task,cl=tacIn(q)?tacCel(B,q.f,q.c):null,atTgt=tacIn(q)&&q.f===q.tf&&q.c===q.tc;
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ // 1. 立即性阻塞／特殊狀態（優先於任務進度條，讓指揮官一眼看出卡在哪）
+ if(q.escort&&q.carry>0&&q.escWait)return{wait:'避熱待援',col:'#ef4444'};
+ if(q.burst>0)return{p:clamp(1-q.burst/8),l:'水帶搶修',col:'#ef4444'};
+ if(k==='decon'){
+  if(q.dqw)return{wait:'排隊除污',col:'#f59e0b'};
+  if(q.dcNeed>0)return{p:clamp((q.wk||0)/q.dcNeed),l:'除污中',col:'#38bdf8'};
+  return{pulse:1,l:'除污中',col:'#38bdf8'}}
+ if(k==='dress'){
+  const need=typeof tacDressT==='function'?tacDressT(q,q.ppeT):10;
+  return{p:clamp((q.wk||0)/Math.max(1,need)),l:'著裝中',col:'#a78bfa'}}
+ if(!tacIn(q)&&!tacReady(q)){
+  const dur=Math.max(2,(q.epa?0:(typeof tacDressN==='function'?tacDressN(B,q):4))+(q.off?(q.offD||18)/(B.st.stage?18:12):0));
+  return{p:clamp(1-(q.rdy-S.t)/dur),l:'停車整裝',col:'#94a3b8'}}
+ if(q.refill==='none'&&q.air<1)return{wait:'缺備用瓶',col:'#ef4444'};
+ if((!tacIn(q)||k==='fwdref')&&q.air<1&&q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&q.refill){
+  return{p:clamp(q.air),l:q.refill==='air'?'充填換瓶':'更換氣瓶',col:'#38bdf8'}}
+ // 2. 行進中的門控／接面罩／破門／敲門／天花板掃射（非純步行，而是卡在門口作業）
+ if(q.mkT>0){const mt=typeof hqGearStats==='function'?hqGearStats().fire.maskTime:3;return{p:clamp(q.mkT/Math.max(1,mt)),l:'接肺力閥',col:'#38bdf8'}}
+ if(q.knk>0)return{p:clamp(q.knk/2.2),l:'敲門確認',col:'#fbbf24'};
+ if(q.frc>0){
+  const lockE=q.f<0&&q.ent&&q.ent.lock?q.ent:null;
+  const gsM=typeof hqGearStats==='function'?hqGearStats():null;
+  const spd=(q.vcfg?(lockE?q.vcfg.sawMult:q.vcfg.breakMult):1)*(q.ty==='robot'&&q.vcfg&&q.vcfg.roboFront?1.35:1)*(gsM&&q.ty==='resc'?gsM.rescue.workMult:1);
+  const need=(q.ty==='resc'?4:q.ty==='robot'?6:9)/(q.usar?1.6:1)/Math.max(.5,spd);
+  return{p:clamp(q.frc/need),l:lockE&&lockE.gate?'剪鎖開門':'破門中',col:'#f59e0b'}}
+ if(q.dpK)return{p:clamp((q.dpT||0)/Math.max(1,(typeof TAC_DP!=='undefined'?TAC_DP.cyc*2:8))),l:'門控脈衝',col:'#38bdf8'};
+ if(q.cSwpK)return{p:clamp((q.cSwpT||0)/2.5),l:'掃射天花板',col:'#60a5fa'};
+ // 3. 純移動或待命不顯示進度條
+ if(k==='idle'||k==='move'||k==='exit'||k==='carry'||k==='station'||k==='rit'||k==='fwdgo'||q.tmv)return null;
+ // 4. 雲梯車作業
+ if(q.ty==='ladder'){
+  if(q.ext<1)return{p:clamp(q.ext),l:'架設雲梯',col:'#fbbf24'};
+  if(k==='aeriallad')return q.ladCut?{p:clamp((q.wk||0)/5.5),l:'剪除鐵窗',col:'#f59e0b'}:{pulse:1,l:'通道維持',col:'#34d399'};
+  if(k==='master'){
+   const lc=tacCel(B,q.lf,q.lc);
+   if(!(q.line&&q.pf>0&&waterOK(inc)))return{wait:'待供水',col:'#ef4444'};
+   if(B.rf&&B.rf.h>0&&inc.pow<2&&(q.lf===B.F-1||q.lf===B.F))return{pulse:1,l:'遠距水霧',col:'#f59e0b',warn:'帶電'};
+   return{p:lc?clamp(1-lc.h):1,l:'雲梯射水',col:'#38bdf8'}}
+  if(k==='ladder'){
+   const lc=tacCel(B,q.lf,q.lc);
+   if(lc&&lc.srch<1)return{p:clamp(lc.srch),l:'窗口搜索',col:'#34d399'};
+   return{p:clamp((q.wk||0)/6),l:'雲梯救人',col:'#4ade80'}}
+  if(k==='roofres')return!B.roofS?{p:clamp((q.wk||0)/5),l:'屋頂搜索',col:'#34d399'}:{p:clamp((q.wk||0)/8),l:'屋頂救人',col:'#4ade80'};
+  if(k==='vvent')return{p:clamp((q.wk||0)/10),l:'屋頂開孔',col:'#f59e0b'};
+  if(k==='veis')return q.vp===0?{p:clamp((q.wk||0)/2),l:'VEIS破窗',col:'#fbbf24'}:q.vp===1?{p:clamp((q.wk||0)/2),l:'VEIS隔離',col:'#fbbf24'}:q.vp===2?{p:clamp((q.wk||0)/8),l:'VEIS搜索',col:'#34d399'}:{p:clamp((q.wk||0)/8),l:'VEIS救人',col:'#4ade80'};
+  return{pulse:1,l:'雲梯作業',col:'#fbbf24'}}
+ // 5. 屋外作業（不含純走路到定位）
+ if(!tacIn(q)){
+  if(q.wkS>0)return null;
+  if(k==='zone')return{p:clamp((q.wk||0)/(q.ty==='hazmat'||q.epa?3:6)),l:'劃設管制區',col:'#f59e0b'};
+  if(k==='stand')return B.sp&&B.sp.on?{pulse:1,l:'送水加壓',col:'#38bdf8'}:{p:clamp((q.wk||0)/8),l:'接送水口',col:'#38bdf8'};
+  if(k==='cush')return{p:clamp((q.wk||0)/15),l:'架設氣墊',col:'#34d399'};
+  if(k==='drain'){
+   if(B.pwOn)return{wait:'待台電斷電',col:'#ef4444'};
+   const lv=B.water&&B.water.floodLv!==undefined?B.water.floodLv:0;
+   return{p:clamp(1-lv),l:'抽水排水',col:'#38bdf8'}}
+  if(k==='pitchlad')return q.ladCut?{p:clamp((q.wk||0)/5.5),l:'剪除鐵窗',col:'#f59e0b'}:{p:clamp((q.wk||0)/6.5),l:'架設雙節梯',col:'#fbbf24'};
+  if(k==='veis'){
+   if(q.ext<1)return{p:clamp(q.ext),l:'架梯至窗',col:'#fbbf24'};
+   return q.vp===0?{p:clamp((q.wk||0)/2),l:'VEIS破窗',col:'#fbbf24'}:q.vp===1?{p:clamp((q.wk||0)/2),l:'VEIS隔離',col:'#fbbf24'}:q.vp===2?{p:clamp((q.wk||0)/8),l:'VEIS搜索',col:'#34d399'}:{p:clamp((q.wk||0)/6),l:'VEIS救人',col:'#4ade80'}}
+  if(k==='sky'){
+   if(!(q.line&&q.pf>0&&waterOK(inc)))return{wait:'待供水',col:'#ef4444'};
+   return{p:clamp((q.wk||0)/14),l:'車頂砲塔',col:'#38bdf8'}}
+  if(k==='trans'){
+   if(!(q.line&&q.pf>0&&waterOK(inc)))return{wait:'待供水',col:'#ef4444'};
+   if(q.tHold)return{wait:'警戒・'+(q.tWhy||'待射'),col:'#60a5fa',hold:1};
+   const lc=tacCel(B,q.lf,q.lc);
+   return{p:lc?clamp(1-lc.h):1,l:'過渡射水',col:'#38bdf8'}}
+  if(k==='cover')return!(q.line&&q.pf>0&&waterOK(inc))?{wait:'待供水',col:'#ef4444'}:{pulse:1,l:'周界防護',col:'#38bdf8'};
+  if(k==='relay')return{pulse:1,l:'中繼送水',col:'#38bdf8'};
+  if(k==='ppv')return{pulse:1,l:'正壓排煙',col:'#94a3b8'};
+  if((k==='force'||k==='dctrl')&&q.wk>0){const fe=B.ents.find(x=>x.side===q.dside);return{p:clamp(q.wk/((q.ty==='resc'?4:9)/(q.vcfg?q.vcfg.sawMult:1))),l:fe&&fe.gate?'剪鎖開門':'破壞入口',col:'#f59e0b'}}
+  if(k==='dctrl'&&q.side===q.dside)return{pulse:1,l:'入口控門',col:'#60a5fa'};
+  return null}
+ // 6. 室內／場區作業（若還在往目標點走，不顯示目標進度條）
+ if(!atTgt||q.mt>0)return null;
+ if(k==='attack'||k==='confine'||k==='guard'){
+  if(!(q.line&&q.pf>0&&waterOK(inc)))return{wait:'待供水',col:'#ef4444'};
+  if(k==='attack'&&cl)return{p:clamp(1-cl.h),l:'射水滅火',col:'#38bdf8'};
+  return{pulse:1,l:k==='confine'?'侷限火勢':'防護射水',col:'#38bdf8'}}
+ if(k==='dcool'){
+  if(!(q.line&&q.pf>0&&waterOK(inc)))return{wait:'待供水',col:'#ef4444'};
+  const y=q.dcT&&tacCel(B,q.dcT.f,q.dcT.c);
+  return{p:y?clamp(1-y.h):1,l:'門控冷卻',col:'#38bdf8'}}
+ if(k==='hold')return{pulse:1,l:'守線警戒',col:'#60a5fa'};
+ if(k==='search'){
+  if(cl&&cl.pin>0&&!tacPinFree(cl))return{wait:cl.rub?'待支撐頂升':'待穩固破拆',col:'#f59e0b'};
+  return{p:clamp(cl?cl.srch:0),l:'初期搜索',col:'#34d399'}}
+ if(k==='search2'){
+  if(cl&&cl.pin>0&&!tacPinFree(cl))return{wait:cl.rub?'待支撐頂升':'待穩固破拆',col:'#f59e0b'};
+  return{p:clamp(cl?cl.s2:0),l:'次級搜索',col:'#34d399'}}
+ if(k==='overhaul')return{p:clamp((q.wk||0)/8),l:'殘火處理',col:'#fb923c',warn:cl&&tacOvhWet(B,cl)&&!(q.line&&q.pf>0)?'無水慢':''};
+ if(k==='shore'){const shM=(q.vcfg?q.vcfg.shorMult||1:1)*(typeof hqGearStats==='function'&&q.ty==='resc'?hqGearStats().rescue.workMult:1);return{p:clamp((q.wk||0)/((q.usar?14:20)/shM)),l:'架設支撐',col:'#fbbf24'}}
+ if(k==='stab')return{p:clamp((q.wk||0)/6),l:'車輛穩固',col:'#fbbf24'};
+ if(k==='extr'){
+  if(cl&&cl.pwOn)return{wait:'待斷電LOTO',col:'#ef4444'};
+  if(cl&&cl.holdT>0)return{wait:'待醫療處置',col:'#f59e0b'};
+  return{p:clamp(cl?cl.exP||0:0),l:'破壞脫困',col:'#f59e0b'}}
+ if(k==='locate')return{p:clamp((q.wk||0)/(B.sar?(q.usar?8:16):(q.usar?10:22))),l:B.sar?'山域探測':'生命探測',col:'#a78bfa'};
+ if(k==='care')return{pulse:1,l:cl&&cl.hypo?'回溫救護':'現場救護',col:'#38bdf8'};
+ if(k==='gas')return{p:clamp((q.wk||0)/5),l:'氣體偵測',col:'#a78bfa'};
+ if(k==='ident'){
+  if(B.eod)return{p:clamp((q.wk||0)/(q.ty==='robot'?6:(q.ty==='hazmat'||q.epa?9:14))),l:'爆裂物偵檢',col:'#f59e0b'};
+  const effM=q.vcfg?q.vcfg.identMult||1:1;
+  return{p:clamp((q.wk||0)/((q.epa?8:25)/effM)),l:'化災偵檢',col:'#a78bfa'}}
+ if(k==='plug')return{p:clamp((q.wk||0)/(q.epa?8:(q.ty==='hazmat'?14:20))),l:'止漏作業',col:'#f59e0b'};
+ if(k==='dike')return{p:clamp((q.wk||0)/(q.ty==='hazmat'||q.epa?12:20)),l:'圍堵作業',col:'#f59e0b'};
+ if(k==='neut')return{p:clamp((q.wk||0)/(q.ty==='hazmat'||q.epa?12:22)),l:'中和覆蓋',col:'#a78bfa'};
+ if(k==='vent'){
+  const needB=typeof tacWinBreakNeed==='function'&&tacWinBreakNeed(B,cl,0);
+  const dur=needB?(q.ty==='vent'?2.5:4.5)/(q.vcfg?q.vcfg.breakMult:1):(q.ty==='vent'?1.4:2.5);
+  return{p:clamp((q.wk||0)/dur),l:needB?'破窗排煙':'開窗排煙',col:needB?'#f59e0b':'#94a3b8'}}
+ if(k==='npv')return cl&&!cl.v?{p:clamp((q.wk||0)/3),l:'架負壓機',col:'#94a3b8'}:{pulse:1,l:'負壓排煙',col:'#94a3b8'};
+ if(k==='hydro'){
+  if(cl&&!cl.v)return{p:clamp((q.wk||0)/3),l:'開窗排煙',col:'#94a3b8'};
+  if(!(q.line&&q.pf>0&&waterOK(inc)))return{wait:'待供水',col:'#ef4444'};
+  return{p:clamp(1-(cl?cl.s:0)),l:'水霧排煙',col:'#38bdf8'}}
+ if(k==='vvent')return{p:clamp((q.wk||0)/(12/(q.vcfg?q.vcfg.sawMult:1))),l:'垂直排煙',col:'#f59e0b'};
+ if(k==='carrygas')return{p:clamp((q.wk||0)/4),l:'關閥搬離',col:'#fbbf24'};
+ if(k==='roof')return{p:clamp((q.wk||0)/4),l:'開關屋頂',col:'#94a3b8'};
+ if(k==='roofres')return{p:clamp((q.wk||0)/5),l:'屋頂搜救',col:'#4ade80'};
+ if(k==='ritgo'){const rs=(q.vcfg?q.vcfg.ritSpd||1:1)*(typeof hqGearStats==='function'?hqGearStats().fire.ritDragMult:1);return{p:clamp((q.wk||0)/(4/rs)),l:'RIT急救',col:'#ef4444'}}
+ if(k==='rope')return{p:clamp((q.wk||0)/(q.usar?16:20)),l:'繩索垂降',col:'#4ade80'};
+ if(k==='clear')return{p:clamp(cl?1-Math.max(0,(cl.crowd||0)-.3)/.7:1),l:'疏導人潮',col:'#60a5fa'};
+ if(k==='extg')return{p:clamp(cl?1-cl.h:1),l:'滅火器滅火',col:'#fb923c'};
+ if(k==='bsrch')return{p:clamp(q.wP||0),l:'水面搜救',col:'#38bdf8'};
+ if(k==='throw')return{p:clamp(q.wP||0),l:'拋繩救援',col:'#38bdf8'};
+ if(k==='trv')return{p:clamp(q.wP||0),l:'架橫渡繩',col:'#fbbf24'};
+ if(k==='rtf')return q.rtfPh==='treat'?{p:clamp(q.rtfT||0),l:'RTF救護',col:'#60a5fa'}:{pulse:1,l:'RTF隨警',col:'#60a5fa'};
+ if(k==='beat')return{p:clamp(cl?1-cl.h:1),l:'撲打山火',col:'#fb923c'};
+ if(k==='brk')return{p:clamp((q.wk||0)/(q.ty==='resc'?15:25)),l:'開防火線',col:'#fbbf24'};
+ if(k==='dctrl')return q.dcd?{pulse:1,l:'門控守門',col:'#60a5fa'}:{p:clamp((q.wk||0)/3),l:'關門控煙',col:'#60a5fa'};
+ if(k==='force')return{p:clamp((q.wk||0)/6),l:'破壞門鎖',col:'#f59e0b'};
+ return null}
+
+// 戰術畫布繪製單一作業進度條或阻塞標籤
+function tacDrawTaskBar(g,x,y,pr,T){
+ g.save();
+ if(pr.wait){
+  const tx=(pr.hold?'⏸ ':'⏳ ')+pr.wait;
+  g.font='600 9px '+FONT;const tw=g.measureText(tx).width+8;
+  g.fillStyle=pr.col==='#ef4444'?'rgba(127,29,29,.92)':pr.hold?'rgba(30,58,138,.9)':'rgba(120,53,15,.92)';
+  scRR(g,x-tw/2,y-1,tw,13,3);g.fill();
+  g.strokeStyle=pr.col||'#f59e0b';g.lineWidth=.8;g.stroke();
+  g.fillStyle='#f8fafc';g.textAlign='center';g.textBaseline='middle';g.fillText(tx,x,y+5.5);
+  g.restore();return}
+ const bw=36,bh=5,bx=x-bw/2,by=y;
+ g.fillStyle='rgba(10,12,16,.84)';g.fillRect(bx-1,by-1,bw+2,bh+2);
+ if(pr.pulse){
+  const w2=bw*.45,off=((T*28)%(bw+w2))-w2;
+  g.save();g.beginPath();g.rect(bx,by,bw,bh);g.clip();
+  g.fillStyle=pr.col||'#34d399';g.fillRect(bx+off,by,w2,bh);g.restore()}
+ else{
+  g.fillStyle=pr.col||'#34d399';g.fillRect(bx,by,Math.max(2,bw*(pr.p||0)),bh)}
+ const lb=pr.l+(pr.p!==undefined&&!pr.pulse?' '+Math.round(pr.p*100)+'%':'');
+ g.font='600 8.5px '+FONT;g.textAlign='center';g.textBaseline='top';
+ const lw=g.measureText(lb).width+4;
+ g.fillStyle='rgba(10,12,16,.76)';g.fillRect(x-lw/2,by+bh+1,lw,10);
+ g.fillStyle=pr.warn?'#fca5a5':'rgba(241,245,249,.92)';g.fillText(lb,x,by+bh+1.5);
+ g.restore()}
+
+function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
  // 小組
  const fr=Math.max(3,Math.min(8,t*.055)),slot={};TAC.sqp={};const LBL=[];   // LBL：這一幀已畫的名牌框（避免屋外小組名牌疊在一起）
  // 顯示位置平滑追隨目標位置（換位、換樓層時不瞬移），朝向依實際移動方向平滑轉動
@@ -216,8 +392,9 @@ function tacDrawSquads(g,B,G,TP,vf,t,T){
    // 行進時成縱隊、步伐擺動；靜止時散開成小圈
    const gait=moving?Math.sin(T*11+i*1.7):0,sp2=moving?1.9:1.5,lat=moving?((i%2)-.5)*fr*1.1:Math.sin(i*2.1+qun)*fr*1.3;
    const ox=Math.cos(a)*(-i*fr*sp2)+Math.cos(a+Math.PI/2)*lat+Math.cos(a)*gait*fr*.15,oy=Math.sin(a)*(-i*fr*sp2)+Math.sin(a+Math.PI/2)*lat+Math.sin(a)*gait*fr*.15;
-   const col=q.ty==='resc'?'#f6f6f2':'#f3c43b',coat=q.ty==='resc'?'#c8332c':'#1e2c52';
-   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:q.f>=0||q.task==='rit',coat,step:gait})}
+   const role=q.ty==='resc'?'rescue':q.ty==='med'?'ems':'fire';
+   const col=q.ty==='resc'?'#f6f6f2':q.ty==='med'?'#f8fafc':'#f3c43b',coat=q.ty==='resc'?'#c8332c':q.ty==='med'?'#2563eb':'#1e2c52';
+   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:q.f>=0||q.task==='rit',coat,step:gait,role,haz:!!(q.ppe&&q.ppe!=='F'),down:!!q.down})}
   if(q.task==='sky'&&q.line&&q.pf>0&&q.lf===vf){const tp2=TAC.tp&&TAC.tp[q.u],c2=G.ctr(q.lc);
    if(tp2){g.fillStyle='rgba(170,210,245,.6)';for(let k=0;k<12;k++){const ph=(T*2.8+k/12)%1,sp=(k%3-1)*.1;
     const ex=tp2[0]+(c2[0]-tp2[0])*ph,ey=tp2[1]+(c2[1]-tp2[1])*ph-Math.sin(ph*Math.PI)*22;g.beginPath();g.arc(ex+sp*24,ey,2.5+ph*7,0,TAU);g.fill()}}}
@@ -228,10 +405,8 @@ function tacDrawSquads(g,B,G,TP,vf,t,T){
     const mx=(p[0]+w[0])/2,my=(p[1]+w[1])/2-8;g.fillRect(mx-tw/2,my-6,tw,13);g.fillStyle='#9ecbf2';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,mx,my+.5);g.restore()}
    else{g.fillStyle='rgba(170,210,245,.55)';for(let k=0;k<8;k++){const ph=(T*2.4+k/8)%1,sp=(k%3-1)*.12;
     const ex=p[0]+(c2[0]-p[0])*ph,ey=p[1]+(c2[1]-p[1])*ph-Math.sin(ph*Math.PI)*12;g.beginPath();g.arc(ex+sp*20,ey,2+ph*6,0,TAU);g.fill()}}}
-  // 接上肺力閥中：青色進度條；已接上：人員外圈青色細環（面罩）
-  if(q.mkT>0){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(p[0]-14,p[1]+fr*2.2,28,4);g.fillStyle='#7dd3e8';g.fillRect(p[0]-14,p[1]+fr*2.2,28*Math.min(1,q.mkT/3),4)}
+  // 統一作業進度條／阻塞警示（取代零星進度條，涵蓋所有非移動作業）
   if(q.mk&&tacIn(q)&&!q.down){g.strokeStyle='rgba(125,211,232,.75)';g.lineWidth=1.2;g.beginPath();g.arc(p[0],p[1],fr*1.9,0,TAU);g.stroke()}
-  if(q.frc>0){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(p[0]-14,p[1]+fr*2.2,28,4);g.fillStyle='#e9a13b';g.fillRect(p[0]-14,p[1]+fr*2.2,28*Math.min(1,q.frc/(q.ty==='resc'?4:9)),4)}
   if(q.task==='attack'&&q.line&&q.pf>0&&!q.burst&&tgt&&!q.down){
    g.fillStyle='rgba(170,210,245,.5)';const rch=t*.4*Math.max(.25,q.pf);
    for(let k=0;k<7;k++){const ph=(T*2.2+k/7)%1,sp=(k%3-1)*.25;
@@ -250,7 +425,7 @@ function tacDrawSquads(g,B,G,TP,vf,t,T){
     tacVicDraw(g,cx,cy,fr*.95,a+gait*.15,{pose:'stand',walk:gait,buddyMask:!!q.buddyMask,seed:tacUidN(q.u)+ci+5,T})}}
   else if(q.carry){tacVicDraw(g,p[0]-Math.cos(a)*fr*1.9,p[1]-Math.sin(a)*fr*1.9,fr*1.35,a,{pose:'carry',seed:tacUidN(q.u)||1,T})}
   if(q.carryGas){tacGasCylDraw(g,p[0]+Math.cos(a+Math.PI/2)*fr*1.8,p[1]+Math.sin(a+Math.PI/2)*fr*1.8,.7,'carry',T)}
-  if(q.task==='decon'&&!q.dqw&&q.dcNeed>0){g.fillStyle='rgba(0,0,0,.65)';g.fillRect(p[0]-15,p[1]+fr*2.2,30,4);g.fillStyle=tacDcn(B).mode==='dry'?'#fbbf24':'#38bdf8';g.fillRect(p[0]-15,p[1]+fr*2.2,30*Math.min(1,q.wk/q.dcNeed),4)}
+  const pr=tacTaskProg(inc,B,q);if(pr)tacDrawTaskBar(g,p[0],p[1]+fr*2.2,pr,T);
   g.font='10px '+FONT;g.textAlign='left';g.textBaseline='bottom';
   const dcTag=q.task==='decon'?(q.dqw?'⏳排隊除污 ':'🚿除污中 '):'';
   const escTag=q.escort&&q.carry?(q.escWait?'🔥避熱待援 ':q.buddyMask?'🫧共生面罩 ':'🚶引導民眾 '):'';
@@ -261,7 +436,7 @@ function tacDrawSquads(g,B,G,TP,vf,t,T){
   if(shown){LBL.push([lx,ly-11,lw,11]);
   g.fillStyle=q.down?'#ff5a4a':q.escort&&q.escWait?'#fca5a5':q.escort&&q.buddyMask?'#7dd3fc':q.escort?'#86efac':q.rtfLock?'#93c5fd':q.task==='decon'?'#7dd3fc':sel?'#e9a13b':'rgba(236,234,227,.9)';
   g.fillText(lt,lx,ly);
-  if(q.ty!=='robot'&&q.ty!=='boat'&&(tacAcc(B)||(q.vcfg&&q.vcfg.scbaTele))){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(lx,ly+1,26,3);
+  if(q.ty!=='robot'&&q.ty!=='boat'&&(tacAcc(B)||(q.vcfg&&q.vcfg.scbaTele)||(typeof hqGearStats==='function'&&hqGearStats().fire.telePass))){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(lx,ly+1,26,3);
    g.fillStyle=tacIn(q)&&!q.mk&&!B.wild?'#7a7870':q.air<.25?'#e2564f':q.air<.5?'#e9a13b':'#5dcaa5';g.fillRect(lx,ly+1,26*q.air,3)}}
   TAC.hits.unshift({t:'sq',id:q.u,x:p[0]-fr*3.5,y:p[1]-fr*4,w:fr*7,h:fr*7})}
  // 對話泡泡：入室小組喊話（約 3 秒）
@@ -404,7 +579,7 @@ function drawTac(){
  else tacDrawFloor(g,inc,B,G,L,vf,t,T);
  tacDrawEntrances(g,B,G,TP,vf,t,T);
  tacDrawRoutesAndHoses(g,inc,B,G,TP,vf,t,T);
- tacDrawSquads(g,B,G,TP,vf,t,T);
+ tacDrawSquads(g,inc,B,G,TP,vf,t,T);
  tacDrawFloorSidebar(g,B,G,vf,T);
  // 提示列
  g.font='12px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillStyle='rgba(236,234,227,.85)';

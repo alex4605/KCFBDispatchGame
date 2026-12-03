@@ -214,11 +214,15 @@ function tacRtfInit(inc,B,T,put){
   scored.sort((a,b)=>b.d-a.d);
   const t0=scored[0]||{f:B.F-1,c:rooms[rooms.length-1].c};
   const pt0=tacRtfCellPt(B,t0.c);
-  const threats=[{id:1,nm:mode==='active'?'持械攻擊者':'武裝持槍嫌犯',f:t0.f,c:t0.c,vf:t0.f,vgx:pt0[0],vgy:pt0[1],ang:Math.PI,hp:1,state:'active',mvT:mode==='active'?14:26,atkT:10,fireT:1.4,mobile:mode==='active'?1:0}];
-  if(mode==='active'&&inc.train!==6&&B.F>=2&&R()<.25&&scored.length>4){
+  const threats=[{id:1,nm:mode==='brawl'?'持械滋事者':mode==='active'?'持械攻擊者':'武裝持槍嫌犯',f:t0.f,c:t0.c,vf:t0.f,vgx:pt0[0],vgy:pt0[1],ang:Math.PI,hp:mode==='brawl'?.65:1,state:'active',mvT:mode==='brawl'?15:mode==='active'?14:26,atkT:mode==='brawl'?13:10,fireT:mode==='brawl'?2.2:1.4,mobile:mode==='standoff'?0:1}];
+  if(mode==='brawl'&&scored.length>3){
+   const n2=scored.length>6&&R()<.45?2:1;
+   for(let j=0;j<n2;j++){const tj=scored[Math.min(scored.length-1,2+j*2)],ptj=tacRtfCellPt(B,tj.c);
+    threats.push({id:2+j,nm:'持械滋事者',f:tj.f,c:tj.c,vf:tj.f,vgx:ptj[0],vgy:ptj[1],ang:Math.PI,hp:.62,state:'active',mvT:16+j*2,atkT:14,fireT:2.3,mobile:1})}}
+  else if(mode==='active'&&inc.train!==6&&B.F>=2&&R()<.25&&scored.length>4){
    const t1=scored[Math.min(scored.length-1,3)],pt1=tacRtfCellPt(B,t1.c);
    threats.push({id:2,nm:'持械共犯',f:t1.f,c:t1.c,vf:t1.f,vgx:pt1[0],vgy:pt1[1],ang:Math.PI,hp:.85,state:'active',mvT:18,atkT:12,fireT:1.8,mobile:1})}
-  B.rtf={mode,threats,pol:[],maxPol:8,polSeq:0,nextPolT:16,wave:2,zones:{},cleared:0,t0:S.t,
+  B.rtf={mode,threats,pol:[],maxPol:mode==='brawl'?6:8,polSeq:0,nextPolT:16,wave:2,zones:{},cleared:0,t0:S.t,
    swept:new Set(),locks:new Set(),smokes:[],sprays:[],flashes:[],marks:[],dust:new Map(),srchd:new Map(),phase:'cordon',intel:0,alarmT:0,sweepTot:reachRooms.length||B.cells.filter(x=>x.ty==='room'&&!(N[x.c]&&N[x.c].court)).length,sweepDone:0,shots:[],polRepCnt:0,lastComT:0,
    civs:[],civEscaped:0,civWounded:0,polWounded:0,ffWounded:0,maxPolInj:2};
   tacRtfZones(B,true);
@@ -242,9 +246,11 @@ function tacRtfInit(inc,B,T,put){
   tacRtfSpawnPol(inc,B,'patrol',true);
   B.of=t0.f;B.oc=t0.c;B.vtot=vt;
   const cR=B.rtf.civs.filter(c=>c.role==='run').length,cH=B.rtf.civs.filter(c=>c.role==='hide').length,cF=B.rtf.civs.filter(c=>c.role==='fight').length;
-  B.sc.brief=(mode==='active'
+  B.sc.brief=(mode==='brawl'
+   ?'持械互毆多傷患（RTF 聯合救護）：現場有 '+threats.length+' 名持械滋事者仍在衝突，'+vt+' 名刀傷／鈍傷倒地傷患散落各區！紅色熱區嚴禁消防單獨進入；警方快打部隊（員警／霹靂小組）將進場壓制清場，暖區傷患可下達「編成 RTF」隨警進入止血後送。'
+   :mode==='active'
    ?'孤狼攻擊（RTF 聯合救護）：現場有 '+threats.length+' 名移動中的持械威脅，約 '+vt+' 名倒地傷患散落各區，另有 '+B.rtf.civs.length+' 名可行動民眾正逃生／躲藏（跑離 '+cR+'、躲藏 '+cH+(cF?'、反擊 '+cF:'')+'）。紅色熱區嚴禁消防進入；警力（員警／霹靂小組／NPASOG，最多 8 組）將自主增援壓制並即時通報倒地傷患位置。對黃色暖區傷患可下達「編成 RTF」隨警進入急救；威脅排除後特勤將逐室清場，員警同步協助急救搬運傷患。'
-   :'高危情境戒護（RTF 聯合救護）：武裝嫌犯據守 '+tacNm(B,t0.f,t0.c)+'，現場共 '+vt+' 名傷患／人質，建物內另有 '+B.rtf.civs.length+' 名民眾避難中（躲藏 '+cH+'、跑離 '+cR+(cF?'、反擊 '+cF:'')+'）。初期員警先行持槍對峙封控，待霹靂小組與 NPASOG 到場攻堅壓制，過程中警方會持續通報指揮中心傷患位置；暖區可下達「編成 RTF」隨警急救，威脅排除後特勤將逐室清場、員警協助急救搬運。')+'嫌犯多半沒有制式煙霧彈，常就地取用建物滅火器噴灑乾粉遮蔽視線、按下火警發信機干擾，並躲藏在桌下、櫃內等死角；警方須到最後目擊位置（LKP）逐室搜索。';
+   :'高危情境戒護（RTF 聯合救護）：武裝嫌犯據守 '+tacNm(B,t0.f,t0.c)+'，現場共 '+vt+' 名傷患／人質，建物內另有 '+B.rtf.civs.length+' 名民眾避難中（躲藏 '+cH+'、跑離 '+cR+(cF?'、反擊 '+cF:'')+'）。初期員警先行持槍對峙封控，待霹靂小組與 NPASOG 到場攻堅壓制，過程中警方會持續通報指揮中心傷患位置；暖區可下達「編成 RTF」隨警急救，威脅排除後特勤將逐室清場、員警協助急救搬運。')+(mode==='brawl'?'':'嫌犯多半沒有制式煙霧彈，常就地取用建物滅火器噴灑乾粉遮蔽視線、按下火警發信機干擾，並躲藏在桌下、櫃內等死角；警方須到最後目擊位置（LKP）逐室搜索。');
   return true}
 
 // RTF 交火／受攻擊受傷機率分級：警員極低（防彈背心／盾牌與戰術掩蔽）、消防員中（無武器交火防護有限）、民眾高（無防護）

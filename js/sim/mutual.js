@@ -3,13 +3,13 @@
 // 二、外縣市請求我方：偶爾會收到其他縣市的支援請求，派出指定車種（USAR 只能由特搜分隊執行）完成後以評鑑為報酬。
 'use strict';
 const MA_DEF={
- tn:{n:'臺南市消防局',cs:'臺南',cost:15,prep:240,from:'n',fx:'幫浦車 3、水庫車 1、指揮車 1（歸仁、關廟、仁德、龍崎分隊）',
+ tn:{n:'臺南市消防局',cs:'臺南',cost:5,prep:240,from:'n',fx:'幫浦車 3、水庫車 1、指揮車 1（歸仁、關廟、仁德、龍崎分隊）',
   us:[['11','歸仁'],['11','關廟'],['11','仁德'],['61','龍崎'],['41','歸仁']]},
- pt:{n:'屏東縣消防局',cs:'屏東',cost:10,prep:240,from:'e',fx:'幫浦車 2、救助車 1、特搜 1（新園、萬丹、里港分隊與屏東特搜）',
+ pt:{n:'屏東縣消防局',cs:'屏東',cost:4,prep:240,from:'e',fx:'幫浦車 2、救助車 1、特搜 1（新園、萬丹、里港分隊與屏東特搜）',
   us:[['11','新園'],['11','萬丹'],['71','里港'],['搜','屏東']]},
- nfa:{n:'內政部消防署特種搜救隊',cs:'署搜',grp:'署特搜',cost:12,prep:360,from:'n',fx:'特搜 2、救助車 1、消防機器人 1（重型破壞、倒塌搜救、侷限空間）',
+ nfa:{n:'內政部消防署特種搜救隊',cs:'署搜',grp:'署特搜',cost:0,prep:360,from:'n',fx:'特搜 2、救助車 1、消防機器人 1（重型破壞、倒塌搜救、侷限空間）',
   us:[['搜','署搜'],['搜','署搜'],['71','署搜'],['履','署搜']]},
- sf:{n:'輪值 USAR Strike Force',cs:'輪值特搜',cost:12,rot:1}};
+ sf:{n:'輪值 USAR Strike Force',cs:'輪值特搜',cost:0,rot:1}};
 // 輪值支援單位：重大災害時由該縣市負責支援 USAR 能量；每週（7 個遊戲日）輪替
 const MA_ROT=[
  ['臺北市',['民權'],'n',900],['新北市',['南雅','德音','慈福','秀峰','大埔'],'n',900],['桃園市',['一搜','二搜','三搜','四搜'],'n',840],
@@ -36,12 +36,33 @@ const maGrp=k=>k==='sf'?'輪值特搜':MA_DEF[k].grp||MA_DEF[k].n;
 function maEntry(side){let best=null,bv=-INF;
  for(let x=0;x<N;x++)for(let y=0;y<N;y++){const r=RD[K(x,y)];if(!r||r===5)continue;const v=side==='n'?-y:side==='e'?x:side==='s'?y:-x;if(v>bv){bv=v;best=[x,y]}}
  return best}
+// 依現實跨縣市聯防原則動態計算評鑑成本：
+// 1. 署特搜／輪值 USAR：本市已派足先遣（≥3 車）則依中央聯防免費（0），否則酌扣 3
+// 2. 鄰縣市（臺南／屏東）：有互助信用自動免扣；交界區域（北區→臺南、東區→屏東）減免 2；本市救災車待命 <35% 減免 3；待命 >60% 且現場投入 <5 車視為濫用加扣 6
+function maEffectiveCost(inc,key){
+ const D=MA_DEF[key];if(!D)return{cost:5,usesCredit:false,note:''};
+ const ownOn=onScene(inc).filter(u=>!u.ma&&!u.trainee).length;
+ if(key==='nfa'||key==='sf'){
+  if(ownOn>=3)return{cost:0,usesCredit:false,note:'本市已投入救災能量，依中央／輪值聯防免扣評鑑'};
+  return{cost:3,usesCredit:false,note:'本市投入尚未滿 3 車，過早請求中央／輪值特搜酌扣 3'}}
+ if((S.maCredit||0)>0){
+  return{cost:0,usesCredit:true,note:'抵用跨縣市互助信用（免扣評鑑，現有 '+S.maCredit+' 點）'}}
+ let cost=D.cost;const notes=[];
+ const isNorth=inc.y<OY+20,isEast=inc.x>OX+CITY-16;
+ if((key==='tn'&&isNorth)||(key==='pt'&&isEast)){cost-=2;notes.push('縣市交界聯防 -2')}
+ const pool=S.units.filter(u=>!u.ma&&!u.trainee&&!u.gone&&['11','16','57','61','71'].includes(u.code));
+ const idleR=pool.length?pool.filter(u=>u.st==='idle').length/pool.length:1;
+ if(idleR<.35){cost-=3;notes.push('本市戰力吃緊減免 -3')}
+ else if(idleR>.60&&ownOn<5){cost+=6;notes.push('本市待命充裕卻未全力投入 +6')}
+ cost=Math.max(0,cost);
+ return{cost,usesCredit:false,note:notes.length?notes.join('、'):'跨縣市區域互助基本協調成本'}}
 function maCall(inc,key){
  const D=MA_DEF[key];inc.ma=inc.ma||{};
  if(inc.ma[key]){msg=maName(key)+'已在支援中';return false}
  if(!maOK(inc,key)){msg=key==='nfa'||key==='sf'?'僅支援三級火警或重大救助案件':'三級火警才能請求跨縣市支援';return false}
  if(!maMCV(inc)){msg='需有行動指揮車（MCV）到場，才能協調跨縣市支援單位（可派「呼叫行動指揮車」）';return false}
- if(S.rep-D.cost<5){msg='評鑑不足（需 '+D.cost+'，且請求後須保留 5 以上）';return false}
+ const ec=maEffectiveCost(inc,key);
+ if(ec.cost>0&&S.rep-ec.cost<5){msg='評鑑不足（需 '+ec.cost+'，且請求後須保留 5 以上）';return false}
  // 輪值 Strike Force：由本日輪值縣市的分隊組成（3 個以上分隊取 3 個；單一分隊時另加救助車）
  let us=D.us,from=D.from,prep=D.prep,fx=D.fx,nm=D.n;
  if(D.rot){const R=maRot(),pick=R[1].slice().sort(()=>Math.random()-.5).slice(0,3);
@@ -49,7 +70,9 @@ function maCall(inc,key){
   fx=us.map(u=>u[0]==='71'?maRotCs(R[0],u[1]).replace(/搜$/,'')+'71':maRotCs(R[0],u[1])).join('、')}
  const e=maEntry(from);if(!e){msg='找不到進入轄區的道路';return false}
  let si=0,bd=INF;for(let i=0;i<S.nst;i++){const d=Math.hypot(SPOT[i].p[0]-e[0],SPOT[i].p[1]-e[1]);if(d<bd){bd=d;si=i}}
- S.rep-=D.cost;const cnt={};
+ if(ec.usesCredit)S.maCredit=Math.max(0,(S.maCredit||0)-1);
+ else if(ec.cost>0)S.rep-=ec.cost;
+ const cnt={};
  for(const[c,st]of us){
   addU(si,c);const u=S.units[S.units.length-1];u.ma=key;u.usar=0;
   const tag=st+c;cnt[tag]=(cnt[tag]||0)+1;
@@ -62,7 +85,8 @@ function maCall(inc,key){
   u.x=e[0];u.y=e[1];reindex();
   if(send(inc,u))u.turn=prep+Math.random()*60;else u.gone=1}
  inc.ma[key]={t:S.t,nm};
- radio(inc,'受理','已請求'+nm+'支援（評鑑 -'+D.cost+'）：'+fx+'，集結後由'+(from==='n'?'北邊國道':'東邊高屏溪橋')+'進入轄區。');
+ const costTag=ec.usesCredit?'抵用互助信用・免扣評鑑':ec.cost>0?'評鑑 -'+ec.cost:'區域聯防・免扣評鑑';
+ radio(inc,'受理','已請求'+nm+'支援（'+costTag+'）：'+fx+'，集結後由'+(from==='n'?'北邊國道':'東邊高屏溪橋')+'進入轄區。');
  return true}
 // 支援車隊在現場的狀態
 function maStat(inc,key){const us=S.units.filter(u=>u.ma===key&&u.inc===inc.id);
@@ -71,10 +95,12 @@ function maStat(inc,key){const us=S.units.filter(u=>u.ma===key&&u.inc===inc.id);
 // 詳情面板按鈕
 function maHTML(inc){
  let h='';
- for(const k in MA_DEF){if(!maOK(inc,k))continue;const D=MA_DEF[k],st=inc.ma&&inc.ma[k];
-  const tip=k==='sf'?'第 '+maWeek()+' 週輪值：'+maRot()[0]+'（'+maRot()[1].join('、')+'）；集結約 '+Math.round(maRot()[3]/60)+' 分鐘':D.fx+'；集結約 '+Math.round(D.prep/60)+' 分鐘';
+ for(const k in MA_DEF){if(!maOK(inc,k))continue;const D=MA_DEF[k],st=inc.ma&&inc.ma[k],ec=maEffectiveCost(inc,k);
+  const baseTip=k==='sf'?'第 '+maWeek()+' 週輪值：'+maRot()[0]+'（'+maRot()[1].join('、')+'）；集結約 '+Math.round(maRot()[3]/60)+' 分鐘':D.fx+'；集結約 '+Math.round(D.prep/60)+' 分鐘';
+  const tip=baseTip+(ec.note?'｜'+ec.note:'');
+  const cLbl=ec.usesCredit?'抵互助信用':ec.cost>0?'評鑑 -'+ec.cost:'免扣評鑑';
   h+=st?'<span class="tag" style="background:#3d5a80">'+(k==='sf'?'輪值特搜':D.cs)+'支援：'+(maStat(inc,k)||'已返隊')+'</span>':
-   '<button data-ma="'+k+'" title="'+esc(tip)+'"'+(S.rep-D.cost<5?' disabled':'')+'>請求'+maName(k)+'支援（評鑑 -'+D.cost+'）</button>'}
+   '<button data-ma="'+k+'" title="'+esc(tip)+'"'+(ec.cost>0&&S.rep-ec.cost<5?' disabled':'')+'>請求'+maName(k)+'支援（'+cLbl+'）</button>'}
  return h}
 // ===== 外縣市請求我方支援 =====
 const MR_FROM=['臺南市','屏東縣','嘉義縣','臺東縣','臺中市','花蓮縣','雲林縣'];
@@ -83,13 +109,13 @@ function mrStep(dt){
  S.mr=S.mr||[];S.mrT=S.mrT===undefined?420+Math.random()*300:S.mrT-dt;
  if(S.mrT<=0){S.mrT=600+Math.random()*420;
   if(!S.mr.some(r=>!r.sent)){const t=pick(MR_TYPE),f=pick(MR_FROM);
-   S.mr.push({id:uid++,from:f,n:t[0],need:t[1].map(x=>({c:x[0],n:x[1]})),rep:t[2],pay:1500+Math.round(Math.random()*3000),left:120,dur:360+Math.random()*240,sent:0,us:[]});
+   S.mr.push({id:uid++,from:f,n:t[0],need:t[1].map(x=>({c:x[0],n:x[1]})),rep:t[2],left:120,dur:360+Math.random()*240,sent:0,us:[]});
    msg=f+'消防局請求跨縣市支援：'+t[0]+'（點進線案件查看）'}}
  for(let i=S.mr.length-1;i>=0;i--){const r=S.mr[i];
   if(!r.sent){if(!TAC.open)r.left-=dt;if(r.left<=0){S.mr.splice(i,1);if(sel===r.id)sel=null;msg=r.from+'的支援請求已由其他縣市承接。'}continue}
   if(S.units.filter(u=>r.us.includes(u.id)).every(u=>u.st!=='away')){
-   const g=repGain(r.rep);S.money+=r.pay;S.score+=Math.round(r.pay/10);
-   msg='支援'+r.from+'（'+r.n+'）完成返隊：評鑑 +'+g.toFixed(1)+'、補助 $'+r.pay;S.mr.splice(i,1);if(sel===r.id)sel=null}}}
+   const g=repGain(r.rep);S.score+=r.rep*25;S.maCredit=(S.maCredit||0)+1;
+   msg='支援'+r.from+'（'+r.n+'）完成返隊：評鑑 +'+g.toFixed(1)+'、獲跨縣市互助信用 +1';S.mr.splice(i,1);if(sel===r.id)sel=null}}}
 // 可派出的車：USAR 只能由特搜分隊（特一、特二）出勤；其他依車種，優先從待命車多的分隊抽
 function mrPick(r){const out=[],used=new Set();
  for(const g of r.need){const c=S.units.filter(u=>u.st==='idle'&&!u.ma&&!used.has(u.id)&&(g.c==='usar'?u.usar&&u.code!=='99':u.code===g.c&&!u.usar))
@@ -103,7 +129,7 @@ function mrHTML(r,mm){
  const L=g=>g.c==='usar'?'USAR（特搜分隊）':CODE[g.c].n;
  let h=mm+'<div class="hd">跨縣市支援請求</div><div style="font-size:15px">'+r.from+'消防局 · '+r.n+'</div>'+
   '<div class="sub" style="margin:6px 0">請求 '+r.need.map(g=>L(g)+' × '+g.n).join('、')+'；支援約 '+Math.round(r.dur/60)+' 分鐘'+(r.sent?'':' · 回覆時限 '+fmt(r.left))+'</div>'+
-  '<div class="sub">報酬：評鑑 +'+r.rep+'（實際依目前評鑑遞減）、補助 $'+r.pay+'。派出期間這些車無法在轄區出勤。</div>';
+  '<div class="sub">報酬：評鑑 +'+r.rep+'（實際依目前評鑑遞減）＋ <b>跨縣市互助信用 +1</b>（下次請求鄰縣市支援免扣評鑑）。派出期間這些車無法在轄區出勤。</div>';
  if(r.sent)h+='<div class="sub" style="margin-top:6px">支援中：'+S.units.filter(u=>r.us.includes(u.id)).map(u=>u.cs+(u.st==='away'?'（剩 '+fmt(u.awayT)+'）':'（已返隊）')).join('、')+'</div>';
  else{const us=mrPick(r);h+='<div class="sub" style="margin-top:6px">將派出：'+(us?us.map(u=>u.cs).join('、'):'<span style="color:var(--red)">待命車輛不足</span>')+'</div>'+
   '<div class="row" style="gap:6px;margin-top:6px"><button data-mrsend="'+r.id+'"'+(us?'':' disabled')+'>派遣支援</button><button data-mrno="'+r.id+'">婉拒</button></div>'}

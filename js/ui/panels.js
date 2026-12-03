@@ -80,9 +80,10 @@ function unitHTML(u,inRoster){
   ' <span class="sub">'+CODE[u.code].n+' · '+(u.stn||stName(u)+'分隊')+'</span></div>';
  h+='<div class="sub" style="margin:6px 0">狀態：<span style="color:'+ST[u.st][1]+'">● '+ST[u.st][0]+'</span>'+
   (u.turn>0?'（整裝中 '+Math.ceil(u.turn)+' 秒）':'')+
-  (u.st==='oos'?'（'+Math.ceil(u.oosT)+' 秒後復歸）':'')+
+  (u.st==='oos'?'（'+(u.oosReason?u.oosReason+'・':'')+Math.ceil(u.oosT)+' 秒後復歸）':'')+
   (u.mode?' · '+u.mode+' 編組 '+u.crew+' 人'+(u.tp?'、EMT-P 隨車':'、無 EMT-P'):'')+
   (inc?' · 執行 '+KIND[inc.k].n+' '+esc(inc.addr):'')+(dy?' · '+dy.n:'')+'</div>';
+ if(u.donor)h+='<div class="sub" style="color:var(--amb)">🎁 受贈銘牌：'+esc(u.donor)+' 敬贈</div>';
  if(CODE[u.code].cap)h+='<div class="sub">水箱 '+Math.round(u.tank)+' / '+CODE[u.code].cap+' L</div>';
  if(typeof vehSummaryTags==='function'&&vehSupports(u.code)){
   const tags=vehSummaryTags(u);

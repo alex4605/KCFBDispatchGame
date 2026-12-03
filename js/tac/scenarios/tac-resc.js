@@ -62,7 +62,9 @@ function tacExtrStep(inc,B,q,cl,dt){
  else if(crush)radio(inc,'救護組','釋放前已預先輸液，受困者生命徵象穩定。');
  cl.pin--;if(!cl.kidc)cl.lbv=(cl.lbv||0)+1;cl.pT=cl.pin>0?cl.pT:0;cl.srch=1;cl.sl=Math.max(cl.sl||0,1);
  const exTool=q.vcfg&&q.vcfg.extrMult>1.15?'電動破壞剪、電壓撐開器':'油壓剪、擴張器';
- radio(inc,q.cs,tacNm(B,q.f,q.c)+(cl.kidc?'擊破離孩子最遠的車窗、開鎖後':cl.rub?'以氣墊頂升、破壞後':B.mach?'拆解機台（'+exTool+'、切斷滾輪軸）後':'破壞救援（'+exTool+'）')+'救出 1 名受困者'+(cl.pin>0?'，還有 '+cl.pin+' 名被夾住':'')+(cl.kidc?'，抱出交給救護人員降溫。':'，上長背板搬運。'));
+ const liftN=q.vcfg&&q.vcfg.liftAuto?'以液壓／氣動自動頂舉系統同步頂升、破壞後':'以碳纖氣墊頂升、破壞後';
+ const spineN=B._bedSlowMult&&B._bedSlowMult<1?'，以抽吸式固定擔架穩固搬運。':'，上長背板搬運。';
+ radio(inc,q.cs,tacNm(B,q.f,q.c)+(cl.kidc?'擊破離孩子最遠的車窗、開鎖後':cl.rub?liftN:B.mach?'拆解機台（'+exTool+'、切斷滾輪軸）後':'破壞救援（'+exTool+'）')+'救出 1 名受困者'+(cl.pin>0?'，還有 '+cl.pin+' 名被夾住':'')+(cl.kidc?'，抱出交給救護人員降溫。':spineN));
  tacEvt(inc,B,'victim','破壞救援：'+tacNm(B,q.f,q.c));
  if(cl.kidc&&cl.vic>0){cl.vic--;q.carry=1;q.cvh=cl.vh;q.cvc=cl.vcz||0;q.cbed=0;q.task='carry';q.tf=-1;q.tc=0;return}
  if(cl.pin<=0){q.task='search';q.tf=q.f;q.tc=q.c}}

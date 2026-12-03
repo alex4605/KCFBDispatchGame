@@ -31,13 +31,15 @@ function morph(el,html){_tpl.innerHTML=html;patchKids(el,_tpl.content)}
 let rh='',dh='',hud='';
 function ui(){
  reindex();
- const hs=S.day+'|'+Math.floor(S.t)+'|'+S.money+'|'+Math.round(S.rep)+'|'+S.score;
+ const donN=(S.donations||[]).length;
+ const hs=S.day+'|'+Math.floor(S.t)+'|'+S.money+'|'+Math.round(S.rep)+'|'+S.score+'|'+donN;
  if(hs!==hud){hud=hs;
   $('hDay').textContent=S.day;$('hClock').textContent=fmt(S.t);
-  $('hMoney').textContent='$'+S.money;$('hRep').textContent=Math.round(S.rep)+(S.repLast&&S.t-S.repLast.t<4?' +'+S.repLast.g.toFixed(1):'');
+  $('hMoney').textContent=fmtMoney(S.money);$('hRep').textContent=Math.round(S.rep)+(S.repLast&&S.t-S.repLast.t<4?' +'+S.repLast.g.toFixed(1):'');
   $('hScore').textContent=S.score;
   let fr=0;for(let i=0;i<S.nst;i++)fr+=S.ix.idle[i];
-  $('hIdle').textContent=fr+'/'+S.units.length}
+  $('hIdle').textContent=fr+'/'+S.units.length;
+  const bh=$('btnHQ');if(bh){bh.textContent=donN?'局本部 ('+donN+')':'局本部';bh.classList.toggle('has-don',donN>0)}}
  const b=callsHTML();if(b!==rh){rh=b;morph($('calls'),b)}
  if(!(document.activeElement&&document.activeElement.id==='note')){
   const c=detailHTML();
@@ -81,7 +83,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();const i=ids.indexOf(sel);
  selInc(ids[i<0?0:(i+(e.key==='ArrowDown'?1:ids.length-1))%ids.length])});
 // 指揮中心面板的按鈕：點擊時依 data-* 屬性分派。新增按鈕屬性時要加進 MAIN_CLICK（tests/regress.js lint 會檢查）
-const MAIN_CLICK=['mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs','sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear','rosterclose','gosch','train','trainstop','trainskip','dtab','rf','ru','ruc','ucenter','garage'];
+const MAIN_CLICK=['mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs','sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear','donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip','dtab','rf','ru','ruc','ucenter','garage'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
  const b=e.target.closest(MAIN_CLICK_SEL);
@@ -90,7 +92,10 @@ document.body.addEventListener('click',e=>{
  const D=b.dataset;
  if(D.dtab){dTab=D.dtab;dirty();ui();return}
  if(D.hqtab){hqTab=D.hqtab;dirty();ui();return}
- if(D.hqgear){const [gk,ik]=String(D.hqgear).split(':');hqBuyGear(gk,ik);dirty();ui();return}
+ if(D.hqgear){const [gk,ik,tk]=String(D.hqgear).split(':');hqBuyGear(gk,ik,tk);dirty();ui();return}
+ if(D.donopen){const id=+D.donopen;hqSecOpenId=(hqSecOpenId===id?null:id);dirty();ui();return}
+ if(D.doncfg){if(typeof garageOpen==='function')garageOpen({mode:'donate',donId:+D.doncfg});return}
+ if(D.donrej){if(typeof econRejectDonation==='function')econRejectDonation(+D.donrej);if(hqSecOpenId===+D.donrej)hqSecOpenId=null;dirty();ui();return}
  if(D.rf){rosterFilter=D.rf;rsh='';ui();return}
  if(D.ru){const id=+D.ru;rosterSelU=(rosterSelU===id?null:id);rsh='';ui();return}
  if(D.ruc){rosterSelU=null;rsh='';ui();return}
@@ -102,8 +107,8 @@ document.body.addEventListener('click',e=>{
  if(D.rosterclose){rosterOn=false;rsh='';return}
  if(D.cc){
   const cc=S.cc||(S.cc={disp:1,nurse:0,dispOn:1,nurseOn:1,t:0});
-  if(D.cc==='disp'&&cc.disp<4&&S.money>=5000){S.money-=5000;cc.disp++;cc.dispOn=1;msg='已增聘派遣員（在席 '+cc.disp+'/4，維護費 $400/日）'}
-  if(D.cc==='nurse'&&cc.nurse<2&&S.money>=4500){S.money-=4500;cc.nurse++;cc.nurseOn=1;msg='已增聘分流護理師（在席 '+cc.nurse+'/2，維護費 $350/日）'}
+  if(D.cc==='disp'&&cc.disp<4&&S.money>=ECON.ccDispHire){S.money-=ECON.ccDispHire;cc.disp++;cc.dispOn=1;msg='已增聘派遣員（在席 '+cc.disp+'/4，維護費 '+fmtMoney(ECON.ccDispUpkeep)+'/日）'}
+  if(D.cc==='nurse'&&cc.nurse<2&&S.money>=ECON.ccNurseHire){S.money-=ECON.ccNurseHire;cc.nurse++;cc.nurseOn=1;msg='已增聘分流護理師（在席 '+cc.nurse+'/2，維護費 '+fmtMoney(ECON.ccNurseUpkeep)+'/日）'}
   dirty();ui();return}
  if(D.cctog){
   const cc=S.cc;if(cc){
@@ -117,22 +122,21 @@ document.body.addEventListener('click',e=>{
    else if(k==='tpl')garageOpen({mode:'tpl',cls:v||'11'});
    else garageOpen()}
   return}
- if(D.hire){if(S.money>=2500){S.money-=2500;S.tp[shopSt]++;msg='已為 '+(ST_FULL[SPOT[shopSt].n]||SPOT[shopSt].n+'分隊')+' 招募 1 名 EMT-P'}dirty();ui();return}
+ if(D.hire){if(S.money>=ECON.emtpHire){S.money-=ECON.emtpHire;S.tp[shopSt]++;msg='已為 '+(ST_FULL[SPOT[shopSt].n]||SPOT[shopSt].n+'分隊')+' 招募 1 名 EMT-P（-'+fmtMoney(ECON.emtpHire)+'）'}dirty();ui();return}
  if(D.buy){const c=D.buy;
   const tplExtra=(typeof vehSupports==='function'&&vehSupports(c)&&VEH_STORE.autoApply[c])?vehDiffCost(c,vehFactoryCfg(c,false),vehGetTemplate(c)):0;
   const totP=CODE[c].c+tplExtra;
-  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;addU(shopSt,c,true)}dirty();ui();return}
- if(D.newst){if(S.money>=12000&&S.nst<SPOT.length){S.money-=12000;
-  const i=S.nst++;addU(i,'11');addU(i,'11');addU(i,'11');addU(i,'91');addU(i,'41');
-  // 鄉間分隊另配越野警備車；新設分隊的第一輛幫浦車為新式 CAFS
+  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;const u=addU(shopSt,c,true);msg='已增購 '+u.cs+'（'+CODE[c].n+'，-'+fmtMoney(totP)+'）'}dirty();ui();return}
+ if(D.newst){if(S.money>=ECON.newStation&&S.nst<SPOT.length){S.money-=ECON.newStation;
+  const i=S.nst++;addU(i,'11');addU(i,'91');
+  // 鄉間分隊另配越野警備車；其餘車輛由局庫增購或待民間捐贈充實
   if(SABS[SPOT[i].n]||SABSN[SPOT[i].n])addU(i,'43');
-  const nu=S.units.find(u=>u.si===i&&u.code==='11');if(nu){nu.cafs=1;if(typeof vehInitUnit==='function')vehInitUnit(nu,false,true)}
   const nb=mcvBrigades();
-  msg='已增設 '+SPOT[i].n+'分隊'+(nb&&nb.length?'，並新成立 '+nb.join('、')+'！':'，各救災救護大隊轄區已自動平均重編。')}dirty();ui();return}
+  msg='已成立 '+SPOT[i].n+'分隊（-'+fmtMoney(ECON.newStation)+'，配屬 1 幫浦 1 救護'+(SABS[SPOT[i].n]||SABSN[SPOT[i].n]?' 1 越野警備':'')+'）'+(nb&&nb.length?'，並新成立 '+nb.join('、')+'！':'，每日公務預算基本額度 +25萬。')}dirty();ui();return}
  if(D.u){selU=+D.u;const u=S.units.find(x=>x.id===selU);if(u&&u.st!=='idle')center(u);dirty();return}
  if(D.uc){selU=null;dirty();return}
- if(D.oos){const u=S.units.find(x=>x.id===+D.oos);if(u&&u.st==='idle'){u.st='oos';u.oosT=60}dirty();return}
- if(D.ret){const u=S.units.find(x=>x.id===+D.ret);if(u&&u.st==='oos'){u.st='idle';u.oosT=0}dirty();return}
+ if(D.oos){const u=S.units.find(x=>x.id===+D.oos);if(u&&u.st==='idle'){u.st='oos';u.oosT=60;u.oosReason='例行保養'}dirty();return}
+ if(D.ret){const u=S.units.find(x=>x.id===+D.ret);if(u&&u.st==='oos'){u.st='idle';u.oosT=0;u.oosReason=''}dirty();return}
  if(D.sel){if(!b.closest('#calls'))selInc(+D.sel);return}
  // 消防學校
  if(D.gosch){sel=SCHOOL_ID;selU=null;if(SCHOOL)center({x:SCHOOL.p[0],y:SCHOOL.p[1]});dirty();return}
@@ -158,8 +162,8 @@ document.body.addEventListener('click',e=>{
    msg=ag+'回覆：現場有人受傷或危及安全，仍應由消防處理（評鑑 -4）';
    radio(inc,'受理',ag+'回覆本案涉及人員受傷，不予受理，請消防隊續處。')}
   else{
-   S.money+=Math.round(inc.pay*.45);S.score+=25;S.solved++;
-   msg='已轉報'+ag+'受理：'+KIND[inc.k].n+' '+inc.addr;
+   const g=repGain(.8);S.score+=30;S.solved++;
+   msg='已轉報'+ag+'受理：'+KIND[inc.k].n+' '+inc.addr+'（評鑑 +'+g.toFixed(1)+'）';
    release(inc,0);S.inc.splice(S.inc.indexOf(inc),1);if(sel===inc.id)sel=null}
   dirty();return}
  if(D.dai&&!inc.dai){
@@ -221,7 +225,6 @@ document.body.addEventListener('input',e=>{
 document.body.addEventListener('change',e=>{if(e.target.id==='selSt'){shopSt=+e.target.value;dh='';ui()}});
 $('btnPause').onclick=e=>{paused=!paused;e.target.textContent=paused?'繼續':'暫停'};
 $('btnHQ').onclick=()=>{if(typeof hqFocus==='function')hqFocus()};
-$('btnGarage').onclick=()=>{if(typeof garageOpen==='function')garageOpen()};
 $('btnRoster').onclick=()=>{rosterOn=!rosterOn;rsh=''};
 $('btnRoe').onclick=()=>{if(typeof roeOpen==='function')roeOpen('global')};
 $('btnFs').onclick=()=>{

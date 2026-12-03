@@ -1,0 +1,282 @@
+// 經濟系統：每日公務預算撥入、高評鑑民間／廟宇／企業捐贈、車輛出勤事故與保險理賠
+'use strict';
+
+// ===== 一、每日公務預算（隨天數、分隊編制與評鑑浮動） =====
+function econRepFactor(rep){
+ const r=rep==null?100:Number(rep);
+ if(r>=100)return Math.min(1.65,1+(r-100)*.0055);
+ return Math.max(.55,1-(100-r)*.009)}
+
+function econDailyBudget(day,rep,nst){
+ const d=Math.max(1,day|0);
+ const base=320+Math.min(d-1,15)*35+Math.max(0,d-16)*15;
+ const stBonus=Math.max(0,((nst!=null?nst:S.nst)|0)-14)*25;
+ const repFac=econRepFactor(rep!=null?rep:S.rep);
+ const gross=Math.round((base+stBonus)*repFac);
+ const cc=(S&&S.cc)||{disp:1,nurse:0};
+ const extraDisp=Math.max(0,(cc.disp|0)-1);
+ const nurse=cc.nurse|0;
+ const upkeep=extraDisp*ECON.ccDispUpkeep+nurse*ECON.ccNurseUpkeep;
+ return{day:d,base,stBonus,repFac,gross,upkeep,net:gross-upkeep,extraDisp,nurse}}
+
+function econDailyTick(){
+ const b=econDailyBudget(S.day,S.rep,S.nst);
+ S.money+=b.gross;
+ let pausedCC=false,paidUpkeep=0;
+ if(b.upkeep>0){
+  if(S.money>=b.upkeep){S.money-=b.upkeep;paidUpkeep=b.upkeep}
+  else{S.cc.dispOn=0;S.cc.nurseOn=0;pausedCC=true}}
+ S.budgetLog=S.budgetLog||[];
+ S.budgetLog.unshift({day:S.day,gross:b.gross,upkeep:paidUpkeep,net:b.gross-paidUpkeep,rep:Math.round(S.rep),repFac:+b.repFac.toFixed(2)});
+ if(S.budgetLog.length>10)S.budgetLog.length=10;
+ const gotDon=econTryDonate(false,true);
+ msg='第 '+S.day+' 天公務預算撥入 +'+fmtMoney(b.gross)+'（評鑑 ×'+b.repFac.toFixed(2)+
+  (b.upkeep?(pausedCC?'；經費不足，指揮中心自動輔助暫停':'；扣指揮中心維護 -'+fmtMoney(b.upkeep)):'')+
+  '）'+(gotDon?'｜秘書室收到新的民間捐贈意向！':'')}
+
+// ===== 二、高評鑑民間／廟宇／企業捐贈（進入局本部「秘書室」排隊待辦） =====
+const DONOR_TEMPLES=[
+ {n:'鳳山龍山寺管理委員會',st:'鳳山'},
+ {n:'三民三鳳宮管理委員會',st:'苓雅'},
+ {n:'覆鼎金保安宮管理委員會',st:'鼎金'},
+ {n:'旗津天后宮慈善會',st:'旗津'},
+ {n:'左營啟明堂公益基金',st:'左營'},
+ {n:'高雄關帝廟管理委員會',st:'苓雅'},
+ {n:'林園廣應廟管理委員會',st:'林園'},
+ {n:'岡山壽天宮管理委員會',st:'岡山'},
+ {n:'楠梓天后宮管理委員會',st:'楠梓'},
+ {n:'旗山天后宮信眾會',st:'旗山'}
+];
+const DONOR_CORPS=[
+ {n:'南部鋼鐵工業股份有限公司'},
+ {n:'高雄港區航運文教基金會'},
+ {n:'南科半導體慈善基金會'},
+ {n:'高科光電公益信託'},
+ {n:'大高雄石化安全協進會'},
+ {n:'港都造船與海事公益協會'},
+ {n:'南部精密製造企業聯誼會'},
+ {n:'高雄百貨流通集團基金會'}
+];
+const DONOR_CITIZENS=[
+ {n:'陳姓市民紀念遺願捐贈'},
+ {n:'林氏宗親公益紀念基金'},
+ {n:'在地熱心企業主伉儷'},
+ {n:'高市退休醫護公益聯盟'},
+ {n:'民間緊急救護之友會'},
+ {n:'港都善心市民聯名捐贈'}
+];
+
+function econDonationStations(code){
+ const out=[];
+ for(let i=0;i<S.nst;i++){
+  const nm=SPOT[i]&&SPOT[i].n;if(!nm)continue;
+  if(code==='99'||code==='搜'){if(/^特/.test(nm))out.push(i);continue}
+  if(code==='機'){if(nm==='機場'||!/^特/.test(nm))out.push(i);continue}
+  if(nm==='機場'){if(code==='95'||code==='91'||code==='71')out.push(i);continue}
+  if(/^特/.test(nm)){if(['11','16','71','43','履','41','75'].includes(code))out.push(i);continue}
+  out.push(i)}
+ return out}
+
+function econDonChance(rep){
+ const r=rep==null?100:Number(rep);
+ if(r<85)return 0;
+ if(r<105)return .24;
+ if(r<125)return .40;
+ if(r<150)return .58;
+ return .74}
+
+function econPickDonation(rep){
+ const r=rep==null?100:Number(rep);
+ // 依評鑑層級決定可觸發的捐贈類型與額度（台灣實務以救護車、警備／指揮車最常見，高評鑑漸增企業重車捐贈）
+ const pool=[
+  {w:34,kind:'mix',codes:['91'],bMin:380,bMax:540,note:'感念消防救護人員辛勞，捐贈高頂救護車一輛（含基本救護配備預算）'},
+  {w:14,kind:'mix',codes:['41'],bMin:310,bMax:450,note:'捐贈消防指揮勤務車一輛，協助第一線災情指揮調度'},
+  {w:12,kind:'mix',codes:['43'],bMin:270,bMax:390,note:'捐贈四輪驅動越野警備車一輛，強化山區與偏鄉搶救機動性'},
+  {w:9,kind:'citizen',codes:['警'],bMin:180,bMax:280,note:'捐贈消防警備車一輛，支應日常災防查察與協勤作業'},
+  {w:8,kind:'temple',codes:['艇'],bMin:95,bMax:145,note:'信眾集資捐贈水域救生艇一艘，支援港區與溪流防汛搜救'}
+ ];
+ if(r>=112){
+  pool.push(
+   {w:13,kind:'corp',codes:['16'],bMin:800,bMax:1080,note:'企業回饋地方消防安全，捐贈小型水箱幫浦車一輛（深入狹窄巷弄救災）'},
+   {w:12,kind:'corp',codes:['11'],bMin:1100,bMax:1520,note:'企業公益專案捐贈主力水箱消防車一輛，歡迎局本部依需求選配器材'},
+   {w:9,kind:'corp',codes:['履'],bMin:520,bMax:720,note:'科技企業捐贈無人消防機器人一台，降低高危火場消防員風險'},
+   {w:12,kind:'mix',codes:['91','41','43','警','艇','履'],free:true,bMin:460,bMax:720,note:'指定作為消防車輛購置基金，車種與撥交分隊由局本部統籌規劃'}
+  )}
+ if(r>=145){
+  pool.push(
+   {w:10,kind:'corp',codes:['71'],bMin:1850,bMax:2450,note:'企業聯合捐贈重型救助器材車一輛，強化車禍破拆與都會搜救能量'},
+   {w:9,kind:'corp',codes:['57'],bMin:1600,bMax:2150,note:'石化安全基金會捐贈泡沫 CAFS 消防車一輛，提升工業區滅火戰力'},
+   {w:8,kind:'corp',codes:['61'],bMin:1300,bMax:1700,note:'在地企業捐贈大容量水庫消防車一輛，強化偏鄉與工業區供水'},
+   {w:7,kind:'corp',codes:['95'],bMin:1400,bMax:1880,note:'醫療公益基金會捐贈大量傷病患救護巴士一輛，強化重大災難應變'},
+   {w:10,kind:'corp',codes:['11','16','57','61','71','75','91','95','41','43','履'],free:true,bMin:1200,bMax:2000,note:'年度重大消防救災捐贈專案，授權局本部在預算內自選車種、配備與駐地分隊'}
+  )}
+ if(r>=175){
+  pool.push(
+   {w:5,kind:'corp',codes:['21'],bMin:3500,bMax:4200,note:'指標企業感佩消防局卓越評鑑表現，特別捐贈高空雲梯消防車一輛！'}
+  )}
+ let tw=0;for(const x of pool)tw+=x.w;
+ let roll=Math.random()*tw,item=pool[0];
+ for(const x of pool){roll-=x.w;if(roll<=0){item=x;break}}
+
+ // 決定捐贈者身分
+ let dKind=item.kind;
+ if(dKind==='mix'){
+  const r2=Math.random();
+  dKind=r2<.42?'temple':r2<.74?'citizen':'corp'}
+ const src=dKind==='temple'?DONOR_TEMPLES:dKind==='corp'?DONOR_CORPS:DONOR_CITIZENS;
+ const donorObj=pick(src);
+
+ // 決定車種與分隊是由捐贈者指定或由局本部自選
+ const isFree=!!item.free;
+ const fixedCode=isFree?null:item.codes[0];
+ const allowCodes=item.codes.slice();
+ const defCode=fixedCode||allowCodes[0];
+ const validSts=econDonationStations(defCode);
+ let fixedSt=null;
+ // 廟宇與單車指定案有較高機率由捐贈方指定轄區分隊；企業大筆基金多由局本部決定
+ const specStProb=isFree?.15:(dKind==='temple'?.68:dKind==='citizen'?.48:.32);
+ if(validSts.length&&Math.random()<specStProb){
+  const pref=donorObj.st?SNAME.indexOf(donorObj.st):-1;
+  if(pref>=0&&validSts.includes(pref))fixedSt=pref;
+  else fixedSt=pick(validSts)}
+ const pickSt=fixedSt!=null?fixedSt:(validSts[0]||0);
+ const budget=Math.round((item.bMin+Math.random()*(item.bMax-item.bMin))/10)*10;
+ const kindLbl=dKind==='temple'?'廟宇善信':dKind==='corp'?'企業公益':'熱心民眾';
+ return{
+  id:uid++,
+  day:S.day,
+  donor:donorObj.n,
+  kind:dKind,
+  kindLbl,
+  note:item.note,
+  budget,
+  fixedCode,
+  fixedSt,
+  allowCodes,
+  pickCode:defCode,
+  pickSt
+ }}
+
+function econTryDonate(force,isDaily){
+ S.donations=S.donations||[];
+ if(S.donations.length>=8)return false;
+ if(!force){
+  const ch=econDonChance(S.rep)*(isDaily?1:.36);
+  if(Math.random()>=ch)return false}
+ const don=econPickDonation(S.rep);
+ S.donations.push(don);
+ if(!isDaily){
+  msg='秘書室通報：'+don.donor+' 表達捐贈意向（預算 '+fmtMoney(don.budget)+'），請至局本部「秘書室」排程辦理'}
+ return don}
+
+function econFinalizeDonation(donId,code,si,cfg){
+ S.donations=S.donations||[];
+ const idx=S.donations.findIndex(d=>d.id===donId);
+ if(idx<0)return{ok:false,err:'找不到該筆捐贈案件'};
+ const don=S.donations[idx];
+ if(don.fixedCode&&code!==don.fixedCode)return{ok:false,err:'捐贈方已指定車種為 '+CODE[don.fixedCode].n};
+ if(!don.allowCodes.includes(code))return{ok:false,err:'該車種不在本次捐贈專案允許範圍內'};
+ const sts=econDonationStations(code);
+ if(don.fixedSt!=null&&si!==don.fixedSt)return{ok:false,err:'捐贈方已指定撥交分隊'};
+ if(!sts.includes(si))return{ok:false,err:'所選分隊無法配置此車種'};
+ const ev=vehEval(code,cfg);
+ if(!ev||!ev.valid)return{ok:false,err:'車輛配置未通過載重／電力／器材櫃檢查'};
+ const baseCost=CODE[code].c;
+ const upgCost=typeof vehExtraValue==='function'?vehExtraValue(code,ev):ev.value;
+ const totCost=baseCost+upgCost;
+ const copay=Math.max(0,totCost-don.budget);
+ if(S.money<copay)return{ok:false,err:'局庫自籌補貼經費不足（需補貼 '+fmtMoney(copay)+'）'};
+ if(copay>0)S.money-=copay;
+ const u=addU(si,code,false);
+ vehApplyToUnit(u,cfg);
+ u.donor=don.donor;
+ u.donDay=S.day;
+ S.donations.splice(idx,1);
+ S.donDone=S.donDone||[];
+ const stLbl=ST_FULL[SPOT[si].n]||SPOT[si].n+'分隊';
+ S.donDone.unshift({day:S.day,donor:don.donor,kindLbl:don.kindLbl,cs:u.cs,code,st:stLbl,budget:don.budget,totCost,copay});
+ if(S.donDone.length>20)S.donDone.length=20;
+ msg='受贈交車完成：'+don.donor+' 捐贈 '+u.cs+'（'+CODE[code].n+'）撥交 '+stLbl+
+  (copay>0?'，超出預算部分由局庫自籌 '+fmtMoney(copay):'，全額由捐贈預算支應')+'！';
+ return{ok:true,unit:u,copay,totCost}}
+
+function econRejectDonation(donId){
+ S.donations=S.donations||[];
+ const idx=S.donations.findIndex(d=>d.id===donId);
+ if(idx<0)return false;
+ const don=S.donations[idx];
+ S.donations.splice(idx,1);
+ msg='已由秘書室函復婉謝「'+don.donor+'」本次捐贈意向';
+ return true}
+
+// ===== 三、車輛出勤交通事故、安全輔助減險與變動保險理賠 =====
+function econStepCrash(u,dt){
+ if(!u||u.ma||u.trainee||u.gone||!u.path||!u.path.length)return false;
+ if(isBoat(u.code)||u.code==='履'||(SPOT[u.si]&&SPOT[u.si].n==='機場'))return false;
+ if(typeof TRAIN!=='undefined'&&TRAIN.inc)return false;
+ if((S.crashCd||0)>0)return false;
+ const hot=u.st==='go'||u.st==='tx'||u.st==='dgo';
+ const warm=u.st==='back'||u.st==='fill';
+ if(!hot&&!warm)return false;
+ const cm=u.vstats&&u.vstats.crashMult!=null?u.vstats.crashMult:1;
+ const baseRate=hot?.000072:.000034;
+ if(Math.random()<baseRate*cm*dt){
+  econTriggerCrash(u);
+  return true}
+ return false}
+
+function econTriggerCrash(u){
+ S.crashCd=210;
+ const sevMult=u.vstats&&u.vstats.crashSevMult!=null?u.vstats.crashSevMult:1;
+ const severe=Math.random()<(.22*sevMult);
+ const val=typeof vehTotalValue==='function'?vehTotalValue(u):(CODE[u.code]?CODE[u.code].c:500);
+ // 4 種現實理賠結果（反映對方有無保險、財力與是否出險）
+ const r=Math.random();
+ let comp=0,tier='';
+ if(r<.22){
+  tier='保險足額理賠';
+  comp=severe?Math.round(val*(.72+Math.random()*.16)):Math.max(10,Math.round(val*(.06+Math.random()*.05)))
+ }else if(r<.60){
+  tier='保險折舊部分理賠';
+  comp=severe?Math.round(val*(.36+Math.random()*.18)):Math.max(5,Math.round(val*(.03+Math.random()*.03)))
+ }else if(r<.88){
+  tier='肇事方資力有限・少額和解';
+  comp=severe?Math.round(val*(.10+Math.random()*.12)):Math.max(4,Math.round(val*(.01+Math.random()*.015)))
+ }else{
+  tier='對方無保無資力／不予出險';
+  comp=0}
+
+ // 安全釋放該車原本執行中的案件或公務，避免流程卡死
+ if(u.inc!=null){
+  const ic=S.inc.find(x=>x.id===u.inc);
+  if(ic){
+   if(u.st==='tx'){
+    radio(ic,u.cs,'後送途中發生交通事故，病患無大礙，已由鄰近救護車接駁送醫，本車退出勤務。');
+    if(ic.ph>=ic.phs.length-2&&!onScene(ic).some(x=>x!==u&&isAmb(x)))ic.work=ic.dur}
+   else{
+    radio(ic,u.cs,severe?'出勤途中發生重大交通事故，車輛全毀報廢（無人員重傷），請立即改派其他車輛支援！':'出勤途中發生交通事故，車輛受損無法行駛，請改派支援！')}}
+  u.inc=null;u.load=0}
+ if(u.duty!=null){
+  const dy=S.duties.find(x=>x.id===u.duty);
+  if(dy&&dy.unit===u.id){dy.unit=null;dy.run=0;dy.left=Math.max(dy.left,45)}
+  u.duty=null}
+ u.back=null;u.path=[];u.turn=0;u.wait=0;u.clean=0;crewDown(u);
+
+ if(severe){
+  u.gone=1;u.st='oos';u.oosReason='事故報廢'
+ }else{
+  u.st='oos';
+  u.oosT=180+Math.round(Math.random()*120);
+  u.oosReason='事故大修';
+  if(SPOT[u.si]&&SPOT[u.si].x){u.x=SPOT[u.si].x[0];u.y=SPOT[u.si].x[1]}}
+
+ if(comp>0)S.money+=comp;
+ const rec={day:S.day,cs:u.cs,code:u.code,st:stName(u),severe,comp,tier,val};
+ S.crashLog=S.crashLog||[];
+ S.crashLog.unshift(rec);
+ if(S.crashLog.length>15)S.crashLog.length=15;
+
+ msg='⚠ 出勤車禍：'+u.cs+'（'+CODE[u.code].n+'）'+
+  (severe?'嚴重受損報廢！':'受損報停大修（'+Math.ceil(u.oosT)+' 秒）')+'｜'+tier+
+  (comp>0?'，獲補償 +'+fmtMoney(comp):'，未獲補償（0萬）');
+ return rec}

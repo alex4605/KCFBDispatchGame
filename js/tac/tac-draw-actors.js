@@ -1,14 +1,80 @@
 // 戰術指揮繪製：消防人員、受困民眾、ICS 開設站點與桶裝瓦斯鋼瓶俯視圖元
 'use strict';
 function tacMan(g,x,y,r,col,a,opt){
+ opt=opt||{};
+ const gs=typeof hqGearStats==='function'?hqGearStats():null;
+ const role=opt.role||(opt.coat==='#c8332c'?'rescue':'fire'),isHaz=!!opt.haz;
  g.save();g.translate(x,y);g.rotate(a);
  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(1,1.5,r*1.25,r*.95,0,0,TAU);g.fill();
- // 行走時兩腳交替（步伐）
- if(opt.step){const s=opt.step*r*.45;g.fillStyle='#14141a';g.beginPath();g.ellipse(s,-r*.45,r*.32,r*.22,0,0,TAU);g.ellipse(-s,r*.45,r*.32,r*.22,0,0,TAU);g.fill()}
- g.fillStyle=opt.coat||'#1e2c52';g.beginPath();g.ellipse(0,0,r*.85,r*1.2,0,0,TAU);g.fill();
- if(opt.scba){g.fillStyle='#c9d0d8';scRR(g,-r*1.05,-r*.45,r*.5,r*.9,r*.15);g.fill()}
- g.fillStyle=col;g.beginPath();g.arc(r*.1,0,r*.62,0,TAU);g.fill();
- g.fillStyle='rgba(0,0,0,.35)';g.fillRect(r*.35,-r*.25,r*.3,r*.5);
+ // 行走時兩腳交替（步伐＋鞋靴升級外觀）
+ if(opt.step){
+  const s=opt.step*r*.45;
+  const hi3=role==='fire'&&!isHaz&&gs&&gs.fire.boots==='hi3';
+  const compB=role==='ems'&&!isHaz&&gs&&gs.ems.boots==='comp';
+  g.fillStyle=compB?'#334155':'#14141a';
+  g.beginPath();g.ellipse(s,-r*.45,r*.32,r*.22,0,0,TAU);g.ellipse(-s,r*.45,r*.32,r*.22,0,0,TAU);g.fill();
+  if(hi3||compB){
+   g.fillStyle=hi3?'#f59e0b':'#94a3b8';
+   g.beginPath();g.arc(s+r*.18,-r*.45,r*.11,0,TAU);g.arc(-s+r*.18,r*.45,r*.11,0,TAU);g.fill()}}
+ // 軀幹與服裝（依消防／救護／救助裝備線呈現全市統一升級外觀）
+ if(role==='fire'&&!isHaz){
+  const blend=gs&&gs.fire.suit==='blend_drd';
+  g.fillStyle=blend?'#b89448':(opt.coat||'#1e2c52');
+  g.beginPath();g.ellipse(0,0,r*.85,r*1.2,0,0,TAU);g.fill();
+  g.fillStyle=blend?'#d9f99d':'#f3c43b';
+  g.fillRect(-r*.2,-r*1.08,r*.26,r*2.16);
+  if(blend){g.fillStyle='#ef4444';g.fillRect(-r*.62,-r*.26,r*.28,r*.52)} // DRD 拖拉帶
+ }else if(role==='rescue'&&!isHaz){
+  const gtx=gs&&gs.rescue.suit==='goretex';
+  g.fillStyle=gtx?'#dc2626':(opt.coat||'#c8332c');
+  g.beginPath();g.ellipse(0,0,r*.85,r*1.2,0,0,TAU);g.fill();
+  if(gtx){
+   g.fillStyle='#1e3a5f';g.fillRect(-r*.52,-r*1.12,r*.48,r*.42);g.fillRect(-r*.52,r*.7,r*.48,r*.42);
+   g.fillStyle='#bef264';g.fillRect(-r*.1,-r*1.05,r*.22,r*2.1)}
+  else{g.fillStyle='#f0c53a';g.fillRect(-r*.18,-r*1.02,r*.22,r*2.04)}
+ }else if(role==='ems'&&!isHaz){
+  const vTier=gs?gs.ems.vest:'std';
+  g.fillStyle='#e5e7eb';g.beginPath();g.ellipse(0,0,r*.84,r*1.18,0,0,TAU);g.fill();
+  g.fillStyle=vTier==='hiviz'?'#bef264':vTier==='molle'?'#1e3a5f':'#2563eb';
+  g.beginPath();g.ellipse(0,0,r*.72,r*1.02,0,0,TAU);g.fill();
+  if(vTier==='molle'){
+   g.fillStyle='#a3e635';g.fillRect(-r*.14,-r*.92,r*.24,r*1.84);
+   g.fillStyle='#0f172a';g.fillRect(r*.18,-r*.62,r*.26,r*.4);g.fillRect(r*.18,r*.22,r*.26,r*.4)}
+  else if(vTier==='hiviz'){g.fillStyle='#f8fafc';g.fillRect(-r*.1,-r*.9,r*.18,r*1.8)}
+ }else{
+  g.fillStyle=opt.coat||'#1e2c52';g.beginPath();g.ellipse(0,0,r*.85,r*1.2,0,0,TAU);g.fill()}
+ // SCBA 背架與輕量化肺力閥外觀
+ if(opt.scba){
+  const lite=gs&&gs.fire.ldv==='lite_ldv';
+  g.fillStyle=lite?'#94a3b8':'#c9d0d8';scRR(g,-r*1.05,-r*.45,r*.5,r*.9,r*.15);g.fill();
+  if(lite){g.fillStyle='#38bdf8';g.fillRect(-r*.95,-r*.32,r*.24,r*.64)}}
+ // 數位遙測救命器（肩部綠光／倒地閃紅光 LED）
+ if(role==='fire'&&!isHaz&&gs&&gs.fire.pass==='tele'){
+  g.fillStyle=opt.down?'#ef4444':'#34d399';
+  g.beginPath();g.arc(r*.14,-r*.82,r*.19,0,TAU);g.fill()}
+ // 頭盔／帽具（依裝備線顯示升級外觀）
+ if(role==='rescue'&&!isHaz&&gs){
+  const rh=gs.rescue.helmet;
+  const hCol=rh==='kevlar'?'#1e293b':rh==='pchdpe'?'#f97316':'#f8fafc';
+  g.fillStyle=hCol;g.beginPath();g.arc(r*.1,0,r*.62,0,TAU);g.fill();
+  if(rh==='kevlar'){
+   g.fillStyle='#475569';g.fillRect(-r*.18,-r*.6,r*.52,r*.14);g.fillRect(-r*.18,r*.46,r*.52,r*.14);
+   g.fillStyle='#fbbf24';g.beginPath();g.arc(r*.58,0,r*.15,0,TAU);g.fill()}
+  else if(rh==='pchdpe'){
+   g.fillStyle='#0f172a';g.fillRect(r*.28,-r*.42,r*.28,r*.84)}
+  else{g.fillStyle='rgba(0,0,0,.3)';g.fillRect(r*.35,-r*.25,r*.26,r*.5)}
+ }else if(role==='ems'&&!isHaz&&gs){
+  const eh=gs.ems.helmet;
+  g.fillStyle=eh==='abs'?'#f8fafc':'#1d4ed8';
+  g.beginPath();g.arc(r*.1,0,r*(eh==='abs'?.6:.54),0,TAU);g.fill();
+  if(eh==='abs'){g.fillStyle='#38bdf8';g.beginPath();g.arc(r*.56,0,r*.14,0,TAU);g.fill()}
+  else{g.fillStyle='#1e3a8a';g.fillRect(r*.4,-r*.34,r*.3,r*.68)}
+ }else{
+  g.fillStyle=col;g.beginPath();g.arc(r*.1,0,r*.62,0,TAU);g.fill();
+  g.fillStyle='rgba(0,0,0,.35)';g.fillRect(r*.35,-r*.25,r*.3,r*.5);
+  if(role==='fire'&&!isHaz&&gs&&gs.fire.helmet==='bone'){
+   g.fillStyle='#38bdf8';
+   g.beginPath();g.arc(r*.04,-r*.58,r*.16,0,TAU);g.arc(r*.04,r*.58,r*.16,0,TAU);g.fill()}}
  g.restore()}
 // 俯視受困／待救民眾：依狀態繪製倒地（含四肢、衣物、頭髮、意識揮手與危急警示圈）、臥床（含床墊枕頭棉被）、站立／揮手呼救、蹲姿待救或擔架搬運
 const TAC_VSHIRT=['#5b8fb9','#c97a63','#5f9e86','#c29a4b','#8d74a8','#6d8ea0'];

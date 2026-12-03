@@ -72,7 +72,7 @@ function tacBestEnt(B,side,f,c,hose,q){
  for(const e of B.ents){
   const ef=tacEF(B,e),p=tacPath(B,ef,e.c,f,c,pOpt);
   if(p.length===0&&(ef!==f||e.c!==c))continue;
-  const d=(hose?tacOutLen(side,e.side)+(e.lock?3:0)+(e.ramp?2:0):tacWalk(side,e.side)+1.5+(e.lock?8:0)+(e.ramp?3:0))+pathScore(ef,e.c,p);
+  const d=(hose?tacOutLen(side,e.side)+(e.lock?3:0)+(e.ramp?2:0):tacWalk(side,e.side)+(e.free?.9:1.5)+(e.lock?8:0)+(e.ramp?3:0))+pathScore(ef,e.c,p);
   if(d<bd){bd=d;best=e}}
  if(!isBot&&B.ladders&&B.ladders.length){
   for(const l of B.ladders){
@@ -200,6 +200,31 @@ function tacExtraEnts(B){const L=B.L;
   const rs=L.N.filter(n=>n.ty==='room'&&!n.small&&n.edge.some(s=>sides.includes(s)));
   if(rs.length){const n=rs[Math.floor(Math.random()*rs.length)],s=n.edge.find(x=>sides.includes(x));
    B.ents.push({side:s,c:n.c,f,ramp:1,pt:tacEntPt(L,n,s)});B.ramp={f,c:n.c,side:s}}}}
+// 室外場區邊界分類：有周遭圍籬／護欄之封閉場區保留固定閘門（可能上鎖需剪鎖／破開）；開放式露天場景沿馬路全線皆可直接步入、無門鎖
+const TAC_FENCED_YARD={waste:'場區鐵門',cargo:'場區閘門',plant:'廠區大門',csite:'工地圍籬門',rail:'鐵道護欄門',apron:'空側閘門'};
+function tacOutPerimInit(B,T){
+ const y=T&&T.yard,L=B.L,roads=TAC_SIDES.filter(s=>B.sd[s]&&B.sd[s].road);
+ const gateNm=TAC_FENCED_YARD[y]||null;
+ B.fenced=gateNm?1:0;B.openPerim=gateNm?0:1;
+ const ents=[];
+ if(B.fenced){
+  const lkP=y==='apron'?0:(y==='waste'||y==='cargo')?.35:y==='rail'?.4:.25;
+  for(const s of roads){
+   const base=B.ents.find(e=>e.side===s);
+   const c=base?base.c:L.ent[s];if(c===undefined)continue;
+   const n=L.N[c],canLock=y==='waste'||y==='cargo'||s!==B.arr;
+   const lock=canLock&&Math.random()<lkP?1:0;
+   ents.push({side:s,c,gate:1,gateNm,lock,open:lock?0:1,pt:n?tacEntPt(L,n,s):null})}}
+ else{
+  for(const s of roads){
+   let cand=L.N.filter(n=>!n.court&&!n.walled&&n.edge&&n.edge.includes(s));
+   if(y==='tunnel')cand=L.N.filter(n=>n.portal===s);
+   else if(y==='water'&&!(B.water&&B.water.flood)){
+    const shore=cand.filter(n=>!n.water&&!n.bar&&!n.rock);
+    if(shore.length)cand=shore}
+   if(!cand.length&&L.ent[s]!==undefined)cand=[L.N[L.ent[s]]];
+   for(const n of cand)if(n)ents.push({side:s,c:n.c,free:1,lock:0,open:1,pt:tacEntPt(L,n,s)})}}
+ if(ents.length)B.ents=ents}
 // ===== 車輛停放模型（模擬端，以公尺計；畫面依此繪製） =====
 // 每側可停長度＝建物面寬＋兩側各 8 公尺（鄰棟門前）；一般道路兩排、窄路一排；車距 2 公尺
 // 停放順序依車種優先度由正面中央往兩側排；作業中的雲梯車固定在目標窗戶正對處；停不下的停在畫面外，步行與水帶都要多算

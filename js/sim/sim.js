@@ -6,13 +6,12 @@ function step(dt){
  S.t+=dt;
  if(S.t>200*S.day){
   S.day++;
-  // 指揮中心升級維護費（每日結算；開局固定編制 1 名派遣員免維護費，一般分隊不收維護費）
-  const cc=S.cc;
-  if(cc){
-   const extraDisp=Math.max(0,(cc.disp|0)-1),fee=extraDisp*400+(cc.nurse|0)*350;
-   if(fee>0){
-    if(S.money>=fee){S.money-=fee;msg='第 '+S.day+' 天指揮中心人事維護費 -$'+fee+'（增聘派遣員×'+extraDisp+'、護理師×'+cc.nurse+'）'}
-    else{cc.dispOn=0;cc.nurseOn=0;msg='第 '+S.day+' 天經費不足支付維護費（$'+fee+'），自動派遣與護理師分流已暫停'}}}
+  if(typeof econDailyTick==='function')econDailyTick();
+ }
+ if(!TRAIN.inc){
+  if(S.crashCd>0)S.crashCd=Math.max(0,S.crashCd-dt);
+  S.donT=(S.donT===undefined?105:S.donT)-dt;
+  if(S.donT<=0){S.donT=135+Math.random()*75;if(typeof econTryDonate==='function')econTryDonate(false,false)}
  }
  if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=Math.max(19,42-S.day*3)+Math.random()*12}
  if(!TRAIN.inc)S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+Math.random()*80}
@@ -55,7 +54,7 @@ function stepCC(dt){
 function stepUnit(u,dt){
   // 支援外縣市：派出期間不在轄區，時間到返回分隊待命
   if(u.st==='away'){u.awayT-=dt;if(u.awayT<=0){u.st='idle';u.awayTo=null;crewDown(u)}return}
-  if(u.st==='oos'){u.oosT-=dt;if(u.oosT<=0){u.st='idle';u.oosT=0}return}
+  if(u.st==='oos'){u.oosT-=dt;if(u.oosT<=0){u.st='idle';u.oosT=0;u.oosReason=''}return}
   if(u.st==='tx'){
    u.txT=(u.txT||0)+dt;
    if(!u.path.length||u.txT>150){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give';u.clean=1;u.txT=0;return}}
@@ -87,10 +86,12 @@ function stepUnit(u,dt){
    const d=S.duties.find(x=>x.id===u.duty);
    if(!d){home(u);u.duty=null}
    else{d.run-=dt;
-    if(d.run<=0){S.money+=d.pay;S.score+=Math.round(d.pay/12);
+    if(d.run<=0){const g=repGain(d.rep||2);S.score+=(d.sc||50);
+     msg='公務完成：'+d.n+'（評鑑 +'+g.toFixed(1)+'）';
      S.duties.splice(S.duties.indexOf(d),1);u.duty=null;home(u)}}
    return}
   if(u.path.length){
+   if(typeof econStepCrash==='function'&&econStepCrash(u,dt))return;
    const t=u.path[0],tk=K(t[0],t[1]),tc=t[2]?4:(kcls(tk,modeOf(u.code))||(HWL[tk]?4:2));
    const sp=CODE[u.code].s*MULT[tc]*(u.vstats?u.vstats.speedMult:1)*dt;
    const dx=t[0]-u.x,dy=t[1]-u.y,d=Math.hypot(dx,dy);

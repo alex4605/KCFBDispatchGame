@@ -377,10 +377,11 @@ const onScene=inc=>(S.ix&&S.ix.m.get(inc.id))||[];
 const onDuty=u=>u.st==='work'||u.st==='tx'||u.st==='give'||u.st==='clean';
 function reset(){
  build();
- S={day:1,t:0,money:15000,rep:100,score:0,solved:0,units:[],inc:[],duties:[],
+ S={day:1,t:0,money:ECON.startMoney,rep:100,score:0,solved:0,units:[],inc:[],duties:[],
   spawn:10,dspawn:90,nst:14,over:false,hyd:[],tp:SPOT.map(s=>s.tp),
+  donations:[],donDone:[],crashLog:[],budgetLog:[],maCredit:0,crashCd:120,donT:105,
   cc:{disp:1,nurse:0,dispOn:1,nurseOn:1,t:0},
-  gear:{vol:{},volp:{},ems:{},ff:{},usar:{}}};
+  gear:typeof hqGearDefaults==='function'?hqGearDefaults():{fire:{helmet:'en443',suit:'en469',boots:'f2a',pass:'std',ldv:'vol_none'},ems:{helmet:'cap',vest:'std',pants:'cargo',boots:'steel'},rescue:{helmet:'abs',suit:'nomex'}}};
  for(let x=0;x<N;x++)for(let y=0;y<N;y++){const k=K(x,y);
   if(RD[k]&&RD[k]<4&&(TR[k]===7?Math.random()<.14:!TR[k]&&(inCity(x,y)?(RC.indexOf(x)>=0||RR.indexOf(y)>=0)&&Math.random()<.085:Math.random()<.05)))S.hyd.push([x,y])}
  // 消防訓練中心、警訓中心與機場內部消防栓

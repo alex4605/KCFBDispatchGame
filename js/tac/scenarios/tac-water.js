@@ -22,6 +22,23 @@ function tacSc6Lay(T,K,L,add,room,cuts,R){
  const lane=(gx,gy,gw,gh,o)=>add(Object.assign({ty:'hall',gx,gy,gw,gh,lane:1,shore:1},o||{}));
  const lanes=(x0,x1,y0,y1,o)=>{const hs=cuts(x0,x1,1,1.5);for(let i=0;i<hs.length-1;i++)lane(hs[i],y0,hs[i+1]-hs[i],y1-y0,o)};
  const wm=T.wmode||'drown';
+ if(wm==='flood'){
+  L.var='flood';L.varN='積水地下道';
+  L.GW=4.2+K*.35;L.GH=3.2;
+  const y1=.55,y2=1.6,y3=2.65;
+  lanes(0,L.GW,0,y1); // 北側高處道路
+  const xs1=cuts(0,L.GW,.85,1.25),ci1=Math.floor((xs1.length-1)/2);
+  for(let i=0;i<xs1.length-1;i++){
+   const isCar=i===ci1;
+   const n=room(xs1[i],y1,xs1[i+1]-xs1[i],y2-y1,isCar?'car':'shallow');
+   n.water=1;n.shallow=1;n.flood=1}
+  const xs2=cuts(0,L.GW,.85,1.25),ci2=Math.max(0,Math.floor((xs2.length-1)/2)-1);
+  for(let i=0;i<xs2.length-1;i++){
+   const isCar=i===ci2&&R()<.6;
+   const n=room(xs2[i],y2,xs2[i+1]-xs2[i],y3-y2,isCar?'car':'shallow');
+   n.water=1;n.shallow=1;n.flood=1}
+  lanes(0,L.GW,y3,L.GH); // 南側高處道路
+  return true}
  const v=L.var=wm==='swift'?'river':(wm==='fishing'||wm==='mob')?'coast':wm==='diveacc'?(R()<.7?'coast':'lake'):(R()<.45?'river':'lake');
  L.varN={river:'溪流急流',coast:'海岸與防波堤',lake:'開放水域'}[v];
  L.GW=4.4+K*.35;L.GH=3.35;
@@ -79,6 +96,7 @@ function tacSc6Lay(T,K,L,add,room,cuts,R){
 function tacWCanLand(B,c){
  const n=B.L.N[c];if(!n)return false;
  if(n.shore||n.lane)return true;
+ if(B.water&&B.water.mode==='flood'&&(B.water.floodLv||0)<=.25&&(n.flood||n.shallow||n.kind==='car'))return true;
  const x=tacCel(B,0,c);
  return!!(x&&x.rope)}
 function tacWCanBoat(B,c){
@@ -109,15 +127,18 @@ function tacSc6Next(B,q){
  if(q.f<0&&q.tf<0)return null;
  const allow=q.ty==='boat'?(f,c)=>tacWCanBoat(B,c):(f,c)=>tacWCanLand(B,c);
  if(q.f<0){
-  const e=B.ents[0];if(!e)return null;
+  if(!B.ents.length)return null;
   if(q.ty==='boat'){const ln=B.L.N.find(n=>n.launch);if(ln)return[0,ln.c]}
-  return[0,e.c]}
+  let best=B.ents[0],bd=INF;
+  if(q.tf>=0)for(const e of B.ents){const p=tacSc6Path(B,0,e.c,q.tf,q.tc,allow);const d=p.length||(e.c===q.tc?0:999);if(d<bd){bd=d;best=e}}
+  q.ent=best;return[0,best.c]}
  if(q.tf<0){
-  const e=B.ents[0];if(!e)return[-1,0];
-  const exitC=q.ty==='boat'?(B.L.N.find(n=>n.launch)||e).c:e.c;
-  if(q.f===0&&q.c===exitC)return[-1,0];
-  const p=tacSc6Path(B,q.f,q.c,0,exitC,allow);
-  return p[0]||[-1,0]}
+  if(!B.ents.length)return[-1,0];
+  if(q.ty==='boat'){const exitC=(B.L.N.find(n=>n.launch)||B.ents[0]).c;if(q.f===0&&q.c===exitC)return[-1,0];const p=tacSc6Path(B,q.f,q.c,0,exitC,allow);return p[0]||[-1,0]}
+  if(q.f===0&&B.ents.some(e=>e.c===q.c))return[-1,0];
+  let bestP=null;
+  for(const e of B.ents){const p=tacSc6Path(B,q.f,q.c,0,e.c,allow);if(p.length&&(!bestP||p.length<bestP.length))bestP=p}
+  return bestP?bestP[0]:[-1,0]}
  if(q.f===q.tf&&q.c===q.tc)return null;
  const p=tacSc6Path(B,q.f,q.c,q.tf,q.tc,allow);
  return p[0]||null}
@@ -141,6 +162,16 @@ function tacWaterInit(inc,B,T,put){
   if(v==='river'){B.sd.w.nm=dir>0?'上游':'下游';B.sd.e.nm=dir>0?'下游':'上游'}
   let vt=0;
   const pickC=fn=>{const a=rooms.filter(fn);return a.length?pk(a):pk(rooms.filter(n=>n.water)||rooms)};
+  if(wm==='flood'){
+   tacSc3Sides(B,{n:{road:2,big:true,nm:'北側高處道路'},s:{road:2,big:true,nm:'南側高處道路'},e:{road:0,big:false,nm:'地下道護牆'},w:{road:0,big:false,nm:'地下道護牆'}});
+   B.pwScn=1;B.water.floodLv=.85;B.water.flow=.15;
+   const cars=rooms.filter(n=>n.kind==='car');
+   const tg=cars.length?cars:[rooms[0]];
+   for(const o of tg){put(0,o.c,1,.74+R()*.14,1);const cx=cel(0,o.c);cx.pin=1;cx.stab=1;vt++}
+   B.oc=tg[0].c;B.water.lkp=B.oc;B.of=0;B.vtot=vt;
+   B.sc.brief='積水地下道受困抽水：強降雨造成車行地下道嚴重積水（深度 85%），'+vt+' 輛汽車拋錨進水、駕駛受困車內且配電箱帶電！請先於側欄通知台電斷電，派幫浦車執行「抽水排水」將水位降至 25% 以下，再派員進入車道「破壞救援」脫困（亦可先以救生艇或岸際拋繩應急）。';
+   B.sc.done='地下道積水抽排完成，受困車輛與駕駛安全脫困';
+   return true}
   if(wm==='fishing'){
    const ts=rooms.filter(n=>n.tetra),n=tacRint(1,2);
    for(let i=0;i<n;i++){const o=ts.length?ts[i%ts.length]:pickC(x=>x.water);put(0,o.c,1,.82+R()*.12,1);vt++}
@@ -183,6 +214,9 @@ function tacWaterInit(inc,B,T,put){
 
 function tacWaterStep(inc,B,dt){
   const W=B.water;
+  if(W.mode==='flood'){
+   for(const x of B.cells)if(x.vic>0&&(W.floodLv||0)>.25)x.vh=Math.max(.08,x.vh-dt*.0011);
+   return}
   // 溪流暴漲水位上升
   if(W.mode==='swift'&&W.rise<1){
    const prev=W.rise;W.rise=Math.min(1,W.rise+dt*.0065);
