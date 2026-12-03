@@ -1,28 +1,43 @@
-# 高雄市消防局勤務指揮中心
+# 高雄市政府消防局勤務指揮中心
 
-> 本遊戲為策略型嚴肅遊戲，不能取代任何正式訓練、認證課程或指導。也不代表任何官方機構立場，遊戲內提及之城市，以及其所屬之單位僅為沉浸感需求而製作之，勿延伸至現實生活真實存在的具體法人機構等。
+> **免責聲明**
+>
+> - 本專案為個人興趣與 AI 協作的實驗性作品，不保證定期更新或客製化新增功能，贊助純屬隨喜支持，不包含優先開發或售後服務承諾。
+> - 本遊戲為策略型嚴肅遊戲，不能取代任何正式訓練、認證課程或專業指導，亦不代表任何官方機構立場；遊戲內提及之城市、單位與場所僅為模擬沉浸感需求，切勿延伸對應至現實生活中真實存在的具體法人或商業機構。
 
-扮演高雄市消防局勤務指揮中心的指揮官：
+這是一款以**高雄市政府消防局勤務指揮中心（CAD）**為背景的即時派遣與火場戰術指揮模擬遊戲。你將扮演指揮官：
 
-- 受理報案電話，依案件派出車輛。
-- 在全市地圖上看著車隊趕赴現場。
-- 遇到重大火警時，親自進入現場指揮各小組救人滅火。
+- **受理與派遣**：接聽 119 報案電話、判斷災情並依編組派出合適的消防與救護車輛。
+- **全市調度**：在全市地圖上掌握車隊行進路線、水源配置與跨區支援。
+- **火場戰術指揮**：遇到重大火警、化災、水域或高危事件時，親自進入戰術畫面指揮各小組救人、滅火與排除危機。
+
+## 目錄
+
+- [快速開始](#快速開始)
+- [遊戲的三個層次](#遊戲的三個層次)
+- [一、指揮中心](#一指揮中心)
+- [二、全市地圖](#二全市地圖)
+- [三、山火作戰圖（山林火警）](#三山火作戰圖山林火警)
+- [四、戰術指揮](#四戰術指揮)
+- [開發說明](#開發說明)
+- [授權條款](#授權條款)
 
 ## 快速開始
 
-- 下載後直接用瀏覽器開啟 `index.html`，不需要安裝或建置；也可執行 `npm install` 後以 `npm start`（`node server.js`，預設埠 `3000`）啟動本機伺服器。
-- 進線案件出現在右上列表，點選後在右下的案件詳情派遣車輛，車輛到場作業完成即結案。
-- 空白鍵暫停；滑鼠滾輪縮放地圖、拖曳平移。
+- **零建置直接遊玩**：下載後以瀏覽器開啟 `index.html` 即可執行，無須安裝或打包。
+- **本機伺服器啟動**：若需透過 HTTP 啟動，可執行 `npm install` 後輸入 `npm start`（`node server.js`，預設埠 `3000`）。
+- **基本操作**：進線案件會出現在右上角列表，點選後於右下角的案件詳情派遣車輛，待車輛到場完成作業即可結案。
+- **快捷控制**：按 `空白鍵` 暫停／繼續；滑鼠滾輪縮放地圖、拖曳平移視野。
 
 ## 遊戲的三個層次
 
-| 層次 | 做什麼 | 什麼時候 |
+| 層次 | 核心職責 | 介入時機 |
 |---|---|---|
-| 指揮中心（戰略層） | 受理、派遣、調度全市車輛、回覆現場請求、外部支援 | 一直都在 |
-| 地圖現場模式 | 在全市地圖上放大，直接看見各現場的車輛、水線與人員 | 隨時放大地圖，或選取案件 |
-| 戰術指揮 | 親自指揮建物火災現場的每一個小組 | 建物火災類案件首車到場後 |
+| 指揮中心（戰略層） | 受理報案、編組派遣、調度全市車輛、回覆現場請求與協調外部支援 | 全程常駐 |
+| 地圖現場模式 | 放大全市地圖，直接檢視各災點的車輛佈署、水線延伸與人員作業 | 隨時放大地圖或點選案件 |
+| 戰術指揮 | 進入建築／場區平面圖，親自指揮每一支消防、救助與救護小組 | 適用戰術指揮之案件首車到場後 |
 
-山林火警另有「山火作戰圖」，在戰略層以分區派遣處置。
+> 山林火警則於戰略層切換為專屬的「山火作戰圖」，透過分區派遣與空中／地面支援進行處置。
 
 ---
 
@@ -207,11 +222,11 @@
 - **醫院（參考高雄的醫院）：** 高醫附設醫院、大同醫院、高雄榮總、小港醫院、高雄長庚。俯視圖為主建物與中庭、屋頂紅十字、直升機坪；臨路一側有急診雨遮與救護車位，正在交接或清消的救護車會停在這裡。
 - **機場：** 航廈登機門與空橋、停機坪上的客機、塔台、停機坪接往兩條跑道的滑行道、跑道編號，以及機場消防隊。
 - **消防訓練中心與警察局訓練中心：** 位於楠梓分隊附近（見「消防學校」）；警察局訓練中心緊鄰消防訓練中心，佔 2 格，配置警訓主大樓／室內靶場與 CQB 戰術模擬場（放大可見警員 CQB 演練動畫，點選可直接啟動第六關或前往消防學校）。
-- **地標設施（1～4 格）：** 高雄車站（地下化，站前廣場與玻璃天篷）、高鐵左營站（高架車站）與往北延伸的高架高鐵、高雄巨蛋、百貨公司（漢神百貨、夢時代、大遠百、新光三越、漢神巨蛋，集中在市中心）、量販店、學校（國小、國中、高中、大學，校舍與操場跑道）、85 大樓與 50 層大樓（屋頂停機坪）、鄉間的農地工廠。
-  - **管制區：** 左營海軍基地、岡山空軍基地（郊區，5×2 格含一條跑道）、鳳山陸軍官校（含操場）、兵工廠，圍牆與斜線標示，平時不能進入，不會發生一般案件。
+- **地標設施（1～4 格）：** 高雄車站（地下化，站前廣場與玻璃天篷）、高鐵左營站（高架車站）與往北延伸的高架高鐵、高雄碩卵、百貨公司（瀚森百貨、萌世代、大圓百、星光三悅、瀚森碩卵，集中在市中心）、量販店、學校（國小、國中、高中、大學，校舍與操場跑道）、85 大樓與 50 層大樓（屋頂停機坪）、鄉間的農地工廠。
+  - **管制區：** 左營海軍基地、岡山空軍基地（郊區，5×2 格含一條跑道）、鳳山陸軍官校（含操場）、兵工廠，以圍牆與斜線標示，平時無法進入，亦不會發生一般案件。
   - **旗津海水浴場：** 旗津西側面向海的沙灘（陽傘、救生台），會有水域救溺、熱傷害等案件。
   - **超高層：** 85 大樓、50 層大樓發生火警時，戰術畫面模擬 20～24 層（85 大樓）或 15～17 層（50 層大樓）。縮小時以圖示標示，放大後畫俯視圖與名稱。
-  - **地標案件：** 抽到的案類適合某類地標時，約三成會發生在地標，地址寫地標名稱。高雄車站：鐵路事故、人潮推擠、地下車站濃煙、昏厥、爆裂物查處等；高鐵站：鐵路事故、人潮推擠；巨蛋：人潮推擠、大量傷病患、熱傷害、運動傷害；百貨公司：百貨公司火警、電梯受困、人潮推擠；量販店：量販店火警、電梯受困、異物梗塞；學校：運動傷害、過度換氣、鬥毆、游泳池氣體中毒等。
+  - **地標案件：** 抽到的案類適合某類地標時，約三成機率會發生於該地標，地址直接顯示地標名稱。高雄車站：鐵路事故、人潮推擠、地下車站濃煙、昏厥、爆裂物查處等；高鐵站：鐵路事故、人潮推擠；碩卵：人潮推擠、大量傷病患、熱傷害、運動傷害；百貨公司：百貨公司火警、電梯受困、人潮推擠；量販店：量販店火警、電梯受困、異物梗塞；學校：運動傷害、過度換氣、鬥毆、游泳池氣體中毒等。
 
 ### 地圖現場模式
 
@@ -994,38 +1009,47 @@ LPG 槽車（油罐車翻覆的一種）與資源回收場的鋼瓶區是壓力�
 
 ### 檔案結構
 
-各 JS 檔是一般 script（不是 ES module），共用同一個全域範圍。
+本專案維持零打包架構：各 JS 檔皆為標準 `<script>`（非 ES module），共用瀏覽器全域命名空間，雙擊 `index.html` 即可運作。
 
-- `index.html` 的載入順序不可更動（下表 `js/*.js` 順序即為實際載入順序）。
-- 新增的頂層名稱不能與其他檔案重複。
+- `index.html` 的 `<script>` 載入順序不可任意更動，且需與 `js/` 目錄內的檔案完全一致（由 `tests/regress.js lint` 自動驗證）。
+- 新增的頂層宣告不可與其他檔案重複（由 `eslint .` 的跨檔全域檢查自動把關）。
 
 | 檔案 | 內容 |
 |---|---|
-| `index.html` | 頁面骨架與 script 載入順序 |
+| `index.html` | 頁面骨架與 `<script>` 載入順序 |
+| `LICENSE` | MIT License 授權條款 |
 | `css/style.css` | 基礎主題與戰略指揮中心 CAD 版面樣式 |
 | `css/tactical.css` | 戰術指揮畫面、管制牌看板、指令列、ICS 架構圖與結案報告樣式 |
 | `css/modals.css` | ROE 作戰規則與局本部車輛改裝中心彈窗樣式 |
 | `server.js` | 選用本機 Express 5 靜態伺服器（預設埠 `3000`） |
-| `package.json` | 專案腳本（`start`、`dev`、`build`、`lint`）與 Express 依賴 |
-| `tests/regress.js` | 靜態語法／腳本清單／按鈕檢查與 Playwright 無頭 Chromium 回歸測試 |
+| `package.json` | 專案腳本（`start`、`dev`、`build`、`lint`、`typecheck`、`test:*`）與依賴設定 |
+| `jsconfig.json` / `types.d.ts` | 核心狀態型別宣告（`S`、`Incident`、`TacBoard`、`Squad`、`Cell`、`TacScenarioModule`）與漸進式 `tsc --noEmit` 檢查設定 |
+| `eslint.config.mjs` | 跨檔全域感知的 ESLint 靜態檢查設定（`no-undef`、`no-redeclare`、`no-unused-vars` 等） |
+| `.github/workflows/ci.yml` | GitHub Actions 持續整合（並行執行靜態檢查、快速回歸與 44 場戰術 AI 回歸測試） |
+| `.github/workflows/pages.yml` | GitHub Pages 自動部署工作流程 |
+| `tests/regress.js` | 靜態語法／腳本清單／按鈕處理檢查與 Playwright 無頭 Chromium 回歸測試 |
 | `js/data/config.js` | 畫布、常數（地圖大小 `N`、市區範圍 `CITY`）、車種（含機場消防車 `機`、大傷巴士 `95`）、派遣編組、分隊與醫院位置 |
-| `js/data/equipment.js` | 車載器材、器材需求對照與需求編組產生 |
-| `js/data/veh-catalog.js` | 局本部 6 大車系分類、車體本體升級目錄（`VEH_BODY`）與器材櫃裝備目錄（`VEH_ITEMS`） |
-| `js/data/veh-classes.js` | 局本部全 19 車系規格註冊表（`VEH_CLASSES`）與底盤 3 階產生器 |
+| `js/data/equipment.js` | 車載器材目錄、器材相容表（`EQ_COMPAT`）與需求編組產生 |
+| `js/data/equipment-carries.js` | 車輛實際裝載器材解析 `carries()`（同步 20 車系客製化改裝配置） |
+| `js/data/veh-catalog.js` | 局本部 6 大車系分類（`VEH_CATS`）與車體本體升級目錄（`VEH_BODY`） |
+| `js/data/veh-items.js` | 局本部 2D 器材櫃裝備目錄（`VEH_ITEMS`） |
+| `js/data/veh-classes.js` | 局本部全車系規格註冊表（`VEH_CLASSES`）與底盤 3 階產生器 |
 | `js/data/veh-upgrade.js` | 局本部改裝引擎：2D 器材櫃網格配置、載重／電力檢核、`vehEval()` 效能衍生與範本持久化 |
-| `js/data/kinds.js` | 案類定義 `KIND` |
+| `js/data/kinds.js` | 案類定義 `KIND`（火警、救護） |
+| `js/data/kinds-rescue.js` | 案類定義 `KIND`（救助、其他、公務） |
 | `js/data/protocols.js` | 階段流程、階段所需器材、病況 `MED`、現場請求 `EV` |
 | `js/world/world.js` | 全域狀態、市區地圖生成、分層路網（`HWL`、`HG`）與雙層路徑搜尋 `field()`、車輛與開局 |
-| `js/world/world-rural.js` | 鄉間與郊區：地形、鄉鎮、省縣鄉道、台 88、道路分級 `roadGrades()`、作物與水圳等繪製細節、鄉間地址 |
-| `js/world/world-north.js` | 地圖位移 `shiftWorld()` 與北側擴展 `extendNorth()`（路竹、阿蓮、湖內、茄萣、田寮、北側郊區帶、二仁溪、國一與台 1 北延、鄉間農路）、山區死路清除 `pruneDeadEnds()` |
+| `js/world/world-rural.js` | 鄉間與郊區：地形、鄉鎮、省縣鄉道、台 88、道路分級 `roadGrades()`、作物與水圳細節、鄉間地址 |
+| `js/world/world-north.js` | 地圖位移 `shiftWorld()` 與北側擴展 `extendNorth()`（路竹、阿蓮、湖內、茄萣、田寮、二仁溪、國一與台 1 北延）、山區死路清除 `pruneDeadEnds()` |
 | `js/world/airport.js` | 機場管制區配置：東西向跑道、滑行道、機場聯絡道、航廈、機場消防隊與附屬建物位置 |
-| `js/world/landmarks.js` | 地標設施：高雄車站、高鐵站與高架高鐵、巨蛋、百貨公司、量販店、學校 |
+| `js/world/landmarks.js` | 地標設施：高雄車站、高鐵站與高架高鐵、高雄碩卵、百貨公司、量販店、學校、超高層與管制區 |
 | `js/sim/incidents.js` | 案件生成：災情參數、報案對話、區域判定 |
 | `js/sim/kinds-extra.js` | 追加案類、各區域案件池 `POOL`（含鄉間） |
 | `js/sim/spawn.js` | 案件進線 `spawn()` |
 | `js/sim/radio.js` | 無線電通聯文字 |
 | `js/sim/dispatch.js` | 派遣：編組比對、水源、出動、停車、到場、機場與大傷巴士優先配對 |
 | `js/sim/tender.js` | 水庫車循環送水：移動式水槽、卸水排隊、往返補水、供水量估算、請求加派 |
+| `js/sim/economy.js` | 經濟系統：每日公務預算撥入、民間／廟宇／企業捐贈排程、出勤事故與保險理賠 |
 | `js/sim/sim.js` | 每幀模擬 `step()`：時間、進線、車輛移動、公務勤務 |
 | `js/sim/sim-incident.js` | 單一案件的水源、外部單位、器材關卡、進度與結案 |
 | `js/sim/epa.js` | 環保署化災應變隊 |
@@ -1034,8 +1058,10 @@ LPG 槽車（油罐車翻覆的一種）與資源回收場的鋼瓶區是壓力�
 | `js/sim/strat-ai.js` | 戰略 AI：玩家在戰術畫面時代理指揮中心 |
 | `js/sim/school.js` | 消防訓練中心與警察局訓練中心（`POL_TC`）：園區配置與演練動畫、六關教學（基礎 3 關＋進階 3 關）、訓練假想單位與解鎖 |
 | `js/tac/tac-core.js` | 戰術指揮基礎常數、時間尺度換算、溫煙／門控／空間查詢輔助函式 |
-| `js/tac/tac-orders.js` | 戰術建物模型初始化 `tacInit()`、小組同步、路徑搜尋、拒絕與能力判定 `tacCan()`、指令下達 `tacOrder()` |
-| `js/tac/tac-squad.js` | 戰術小組每幀更新 `tacSquad()`：維生與耗氣、移動與門控脈衝、屋外任務、室內任務與換瓶交接 |
+| `js/tac/tac-init.js` | 戰術建物模型初始化 `tacInit()`、小組同步 `tacSync()` 與室內路徑搜尋 |
+| `js/tac/tac-orders.js` | 戰術命令拒絕與能力判定 `tacCan()`／`tacRefuse()`、指令下達與執行 `tacOrder()` |
+| `js/tac/tac-squad-tasks.js` | 戰術小組屋內外任務執行：`tacSquadOutTask()` 與 `tacSquadInTask()` |
+| `js/tac/tac-squad.js` | 戰術小組每幀更新 `tacSquad()`：維生耗氣、移動與門控脈衝、換瓶與撤出 |
 | `js/tac/tactics.js` | 戰術水線與水壓分配、單案步進 `tacIncident()`、外部火源與義消編組 |
 | `js/tac/tac-layout.js` | 建物版面產生 `tacLayout()`：透天（街屋／寬面／分租套房／獨棟）、開放式（廠辦／十字市場）、走廊式（回字中庭／十字／L 型／折廊） |
 | `js/tac/tac-fire.js` | 火煙模擬 `tacFire()`：通風路徑（Flow Path）、高溫熱煙層、外牆竄火、煙囪效應、毒性、漸進炭化與延燒、受困者狀況 |
@@ -1045,6 +1071,20 @@ LPG 槽車（油罐車翻覆的一種）與資源回收場的鋼瓶區是壓力�
 | `js/tac/tac-cmd.js` | 指揮層：事件暫停、結構、升降機、前進指揮所、幕僚建議、增援、結案報告 |
 | `js/tac/tac-haz.js` | 化學災害：防護裝備（每車 A 級 2 套、B 級 2 套）、化學品擴散、化物辨識、止漏、除污狀態清理 |
 | `js/tac/cbrne.js` | CBRNE 共用核心：化學品性質、蒸氣比重、管制區、三段式乾濕除污通道繪製與排隊、傷患除污與大量除污、圍堵、中和覆蓋、下風處民眾、偵測儀器、化災 AI |
+| `js/tac/scenarios/tac-sc-registry.js` | 戰術場景模組註冊表：依優先序統一管理與分派 `sc1`～`sc7` 的初始化、步進、指令、AI、UI 與繪製鉤子 |
+| `js/tac/scenarios/tac-yard.js` | 室外場景：資源回收場、加油站、雜草火、建物防護 |
+| `js/tac/scenarios/tac-sc.js` | 擴充情境 `sc1`：汽機車火警、國道火燒車、油罐／化槽車翻覆、瓦斯外洩、一氧化碳中毒、侷限空間、游泳池氯氣 |
+| `js/tac/scenarios/tac-sc2.js` | 優先二級情境 `sc2`：隧道、船舶、貨櫃場、建物倒塌（支撐）、破門救援、異味破門、電梯受困，以及 1F 騎樓店面打通後處理 |
+| `js/tac/scenarios/tac-sc3.js` | 擴充情境 `sc3`：化學物質洩漏、學校實驗室、國道多車事故、吊車倒塌與大型工安、人孔掉落 |
+| `js/tac/scenarios/tac-sc4.js` | 擴充情境 `sc4`：鐵路與捷運事故、路面坍陷與邊坡崩塌、高空受困與幼童受困陽台外、航空器事故與客機迫降、變電箱起火、人潮推擠與大量傷病患 |
+| `js/tac/scenarios/tac-resc.js` | 救助深化：受困者惡化與醫療處置、擠壓症候群、協同破壞救援與未爆氣囊、生命探測、長背板搬運、受困者側欄 |
+| `js/tac/scenarios/tac-sc5.js` | 擴充情境 `sc5`：車禍受困、兒童受困車內、機械夾傷、工安墜落、電線掉落、集體食物中毒、露營帳篷火警 |
+| `js/tac/scenarios/tac-water.js` | 水域與急流救助（SWR）：溪流／海岸／開放水域版面、救生艇與岸際尋路、初始化與漂流／漲水物理 |
+| `js/tac/scenarios/tac-rtf.js` | 高危攻擊（RTF）核心：熱／暖／冷區劃、警力編組與隊形可視同步、可行動民眾（Run／Hide／Fight）與傷亡判定 |
+| `js/tac/scenarios/tac-rtf-ai.js` | 高危攻擊（RTF）AI：戰爭迷霧、乾粉干擾、嫌犯行為、自主三層警力（員警／霹靂小組／NPASOG）攻堅護衛與逐室清場 |
+| `js/tac/scenarios/tac-sc6.js` | 擴充情境 `sc6`：水域救助（SWR）與高危攻擊（RTF）整合調度（指令、任務、SOP、面板與繪製） |
+| `js/tac/scenarios/tac-rtf-draw.js` | RTF 疊加層繪製：區域底色、乾粉雲與粉塵、俯視警員編組隊形與動畫、武裝威脅、彈道、外圍封鎖線與警車／特勤車 |
+| `js/tac/scenarios/tac-sc7.js` | 擴充情境 `sc7`：積水地下道抽水、爆裂物防爆、山域搜救、儲能貨櫃鋰電池熱失控、高樓鷹架倒塌、夜市攤販火警與地下化工管線外洩等 |
 | `js/tac/tac-sys.js` | 場所自有設備（排煙、加壓、排風、射流風機、機艙 CO₂）、BLEVE、國道後方來車與相關繪製、AI |
 | `js/tac/tac-phys.js` | 物理第二批：射水產汽、受困者躲藏與自行移動、臥床病患搬運、中繼送水 |
 | `js/tac/tac-sdb.js` | 自衛消防編組：訓練程度、到場前的侷限與滅火、現場詢問、在場協助與陸續離開 |
@@ -1061,21 +1101,12 @@ LPG 槽車（油罐車翻覆的一種）與資源回收場的鋼瓶區是壓力�
 | `js/tac/tac-draw-veh.js` | 戰術繪製：全車種等比例俯視圖 `tacVeh()` 與車側警示燈（戰術畫面、地圖與改裝預覽共用） |
 | `js/tac/tac-draw-actors.js` | 戰術繪製：消防人員、受困民眾、ICS 站點帳篷與桶裝瓦斯俯視圖元 |
 | `js/tac/tac-draw-floor.js` | 戰術繪製：屋頂分區（RF）與樓層平面（隔間、牆門、防火門、鐵窗、民眾與架梯出入口） |
-| `js/tac/tac-draw.js` | 戰術繪製主流程 `drawTac()`：周邊道路、車輛、出入口、水線、小組、樓層概況列與空間檢視卡 |
-| `js/tac/tac-panel.js` | 戰術畫面面板 HTML：頂列、戰場瓶頸警示條 `#tacWarn`、側欄、小組看板、指令列 |
-| `js/tac/scenarios/tac-yard.js` | 室外場景：資源回收場、加油站、雜草火、建物防護 |
-| `js/tac/scenarios/tac-sc.js` | 擴充情境：汽機車火警、國道火燒車、油罐／化槽車翻覆、瓦斯外洩、一氧化碳中毒、侷限空間、游泳池氯氣 |
-| `js/tac/scenarios/tac-sc2.js` | 優先二級情境：隧道、船舶、貨櫃場、建物倒塌（支撐）、破門救援、異味破門、電梯受困，以及 1F 騎樓店面打通後處理 |
-| `js/tac/scenarios/tac-sc3.js` | 化學物質洩漏、學校實驗室、國道多車事故、吊車倒塌與大型工安、人孔掉落 |
-| `js/tac/scenarios/tac-sc4.js` | 鐵路與捷運事故、路面坍陷與邊坡崩塌、高空受困與幼童受困陽台外、航空器事故與客機迫降、變電箱起火、人潮推擠與大量傷病患 |
-| `js/tac/scenarios/tac-resc.js` | 救助深化：受困者惡化與醫療處置、擠壓症候群、協同破壞救援與未爆氣囊、生命探測、長背板搬運、受困者側欄 |
-| `js/tac/scenarios/tac-sc5.js` | 沿用現成機制的小型案件：車禍受困、兒童受困車內、機械夾傷、工安墜落、電線掉落、集體食物中毒、露營帳篷火警 |
-| `js/tac/scenarios/tac-water.js` | 水域與急流救助（SWR）：溪流／海岸／開放水域版面、救生艇與岸際尋路、初始化與漂流／漲水物理 |
-| `js/tac/scenarios/tac-rtf.js` | 高危攻擊（RTF）核心：熱／暖／冷區劃、警力編組與隊形可視同步、可行動民眾（Run／Hide／Fight）與傷亡判定 |
-| `js/tac/scenarios/tac-rtf-ai.js` | 高危攻擊（RTF）AI：戰爭迷霧、乾粉干擾、嫌犯行為、自主三層警力（員警／霹靂小組／NPASOG）攻堅護衛與逐室清場 |
-| `js/tac/scenarios/tac-sc6.js` | 水域救助（SWR）與高危攻擊（RTF）整合調度：指令、任務、SOP、面板與繪製入口 |
-| `js/tac/scenarios/tac-rtf-draw.js` | RTF 疊加層繪製：區域底色、乾粉雲與粉塵、俯視警員編組隊形與動畫、武裝威脅、彈道、外圍封鎖線與警車／特勤車 |
-| `js/render/map.js` | 大地圖繪製：地形、道路分級繪製 `roadPass()`、路線標誌、機場、警訓／消訓園區、地圖現場模式、縮圖、夜間 |
+| `js/tac/tac-draw-hud.js` | 戰術畫面 HUD：小組標記、作業進度條 `tacTaskProg()`、樓層概況側欄與空間檢視懸停卡 |
+| `js/tac/tac-draw.js` | 戰術繪製主流程 `drawTac()`：周邊道路、車輛、出入口、水線與總控編排 |
+| `js/tac/tac-panel-bot.js` | 戰術面板底部：管制牌看板（分欄／小組卡片）與指揮指令列 |
+| `js/tac/tac-panel.js` | 戰術面板核心：頂列、戰場瓶頸警示條 `#tacWarn`、右側概況分頁與 `tacUI()` |
+| `js/render/map-bg.js` | 大地圖靜態底圖烘培 `bakeBG()`：地形、水圳、田園細節、道路分級 `roadPass()` 與路線標誌 |
+| `js/render/map.js` | 大地圖即時繪製 `draw()`：車輛、案件標籤、地圖現場模式、縮圖、夜間光照與互動命中 |
 | `js/render/map-sites.js` | 放大時的設施俯視圖：分隊、醫院、機場 |
 | `js/render/scene-kit.js` | 現場畫面：畫布、人員圖元、通用特效、晝夜 |
 | `js/render/scene.js` | 現場畫面主流程 `drawScene()` 與共用圖層 `sceneLayers()`（現場面板與地圖現場模式共用） |
@@ -1088,40 +1119,56 @@ LPG 槽車（油罐車翻覆的一種）與資源回收場的鋼瓶區是壓力�
 | `js/render/scene-agencies.js` | 警方人員與台電工程車 |
 | `js/render/scene-special.js` | 大量傷病患與化災的專屬佈置 |
 | `js/ui/roe.js` | 作戰規則（ROE）設定中心：全域預設政策、單案即時微調、情境卡片與快捷方案 |
-| `js/ui/garage.js` | 局本部全車系客製化改裝中心 UI：6 分類分頁、19 車系範本＋單車改裝、2D 網格與即時俯視圖預覽 |
+| `js/ui/garage-view.js` | 改裝車庫 HTML 與效能指標渲染 |
+| `js/ui/garage.js` | 局本部全車系客製化改裝中心 UI：6 分類分頁、範本＋單車改裝、2D 網格互動與即時俯視圖預覽 |
 | `js/ui/panels.js` | 進線案件、通聯紀錄、名冊與即時車輛燈號、車輛資料面板 |
 | `js/ui/hq-cc-view.js` | 局本部・救災救護指揮中心室內俯視圖（中央主管席、派遣席、護理分流席與即時態勢牆） |
-| `js/ui/hq.js` | 局本部各局處選單（指揮中心、民力運用科、緊急救護科、災害搶救科、災害管理科） |
+| `js/ui/hq.js` | 局本部各局處選單（指揮中心、秘書室、民力運用科、緊急救護科、災害搶救科、災害管理科） |
 | `js/ui/panel-detail.js` | 案件詳情面板 |
 | `js/ui/panel-detail-parts.js` | 案件詳情面板的各區塊 |
 | `js/main.js` | 面板更新、事件處理、主迴圈 |
 
-### 部署（GitHub Pages）
+### 部署（GitHub Pages）與 CI（GitHub Actions）
 
-`.github/workflows/pages.yml` 會在每次推送到 `main`（或在 Actions 頁手動執行）時，把 `index.html`、`css/`、`js/` 原樣上傳到 GitHub Pages，不需要建置。
+- **GitHub Pages 自動部署（`.github/workflows/pages.yml`）**：每次推送到 `main`（或在 Actions 頁手動觸發）時，會直接將 `index.html`、`css/`、`js/` 上傳至 GitHub Pages，無須建置步驟。
+  - **一次性設定**：Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
+- **持續整合 CI（`.github/workflows/ci.yml`）**：每次開立 PR 或推送至 `main` 時，並行執行三項自動檢查：
+  1. `static-checks`：`npm run build`（伺服器語法、腳本清單／按鈕靜態檢查、ESLint 跨檔檢查、TypeScript 型別檢查）。
+  2. `playwright-fast`：`npm run test:fast`（載入、地圖、限定派遣、消防學校、一般玩法、善後交接）。
+  3. `playwright-tac`：`npm run test:tac`（44 場戰術 AI 回歸測試）。
 
-- **一次性設定：** Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
-- **查看部署：** 每次部署的紀錄在 Actions 的「Deploy to GitHub Pages」。新的推送會取消還在排隊的舊部署。
+### 靜態檢查與回歸測試
 
-### 回歸測試
-
-需要可 `require('playwright')` 的環境（無頭 Chromium），直接開啟 `index.html`，不需要伺服器：
+靜態檢查不需要瀏覽器；回歸測試需要可 `require('playwright')` 的無頭 Chromium 環境，直接開啟 `index.html` 執行，無須啟動伺服器：
 
 ```bash
-node tests/regress.js all
-# 僅做語法與按鈕靜態檢查（不需要瀏覽器）：
-npm run build   # 等同 node --check server.js && node tests/regress.js lint
+# 完整靜態檢查（server.js 語法 + tests/regress.js lint + ESLint + tsc --noEmit）
+npm run build
+
+# 快速 Playwright 回歸（load / map / dispatch / school / normal / handoff）
+npm run test:fast
+
+# 44 場戰術 AI 回歸測試
+npm run test:tac
+
+# 執行全部檢查與測試
+npm test
 ```
 
-也可以只跑其中一項：`lint`（靜態檢查：每個按鈕的 `data-*` 屬性都要有點擊處理，不需要瀏覽器）、`load`（載入）、`map`（分隊可達與立體交叉）、`normal`（一般玩法 600 秒）、`dispatch`（限定派遣）、`tac`（41 種不重複案類、共 42 場由戰術 AI 指揮到結案，涵蓋建物、車輛、氣體、侷限空間、優先二級與擴充情境；容許 3 件未結案）、`handoff`（交給轄區分隊善後）、`school`（消防學校第一關）。有失敗時結束碼為 1。
+亦可透過 `node tests/regress.js <套件名>` 單獨執行：`lint`、`load`、`map`、`normal`、`dispatch`、`tac`（43 種不重複案類、共 44 場由戰術 AI 指揮至結案，涵蓋建物、車輛、氣體、侷限空間、優先二級與擴充情境；容許 3 件未結案）、`handoff`、`school`。任一項目失敗時結束碼為 `1`。
 
-### 慣例
+### 開發慣例
 
-- `scene-*.js` 的 `sc…()` 由 `sceneLayers()` 依序呼叫，呼叫順序就是圖層順序；`onMap` 參數為 true 時是畫在大地圖上。
-- `panel-detail-parts.js` 的 `d…()` 由 `panel-detail.js` 依序呼叫，各自回傳一個區塊的 HTML。
-- `sim.js` 的 `step()` 每幀依序處理車輛、公務勤務，再對每個案件呼叫 `stepIncident()`。
-- 按鈕點擊：指揮中心面板的按鈕屬性登記在 `MAIN_CLICK`（`main.js`），戰術畫面的登記在 `TAC_CLICK`（`tac-view.js`）；新增按鈕忘了登記時，`tests/regress.js lint` 會失敗。
-- 案件候選災點 `SPAWNC` 在地圖生成後快取一次（`spawnCands()`），`spawn()` 只排除鄰近已有案件的格。
-- 地圖座標：市區左上角在 `(OX,OY)`；`inCity()`、`isSub()`、`riverX()` 等都以此為基準。生成時先以原點 (0,0) 建基礎區域，`shiftWorld()` 位移後才設定 `OX`、`OY`。
-- `RD` 是道路的功能類別（尋路用），`RG` 是道路等級（繪製與命名用）。
-- 分層交會格（`HWL`）的國道層只為分層格配置：路徑場節點 `N*N + HLI[k]` 是格 `k` 的國道層，`cellOf(n)` 把節點換回格索引。
+- **戰術情境模組註冊**：`tac-sc.js`～`tac-sc7.js` 透過 `registerTacScenario({ id, priority, ... })`（定義於 `js/tac/scenarios/tac-sc-registry.js`）掛載生命週期與繪製鉤子；新增情境模組無須修改核心檔案的呼叫鏈。
+- `scene-*.js` 的 `sc…()` 由 `sceneLayers()` 依序呼叫，呼叫順序即為圖層順序；`onMap` 為 `true` 時繪製於大地圖上。
+- `panel-detail-parts.js` 的 `d…()` 由 `panel-detail.js` 依序呼叫，各自回傳對應區塊的 HTML。
+- `sim.js` 的 `step()` 每幀依序更新車輛、公務勤務，再對每個案件呼叫 `stepIncident()`。
+- **按鈕點擊登記**：指揮中心面板按鈕的 `data-*` 屬性登記在 `MAIN_CLICK`（`main.js`），戰術畫面登記在 `TAC_CLICK`（`tac-view.js`）；遺漏登記時 `tests/regress.js lint` 會失敗。
+- 案件候選災點 `SPAWNC` 於地圖生成後快取一次（`spawnCands()`），`spawn()` 僅排除鄰近已有案件的格。
+- **地圖座標與雙層路網**：市區左上角位於 `(OX, OY)`，`inCity()`、`isSub()`、`riverX()` 等均以此為基準；生成時先於原點 `(0, 0)` 建置基礎區域，經 `shiftWorld()` 位移後才設定 `OX`、`OY`。`RD` 為尋路用道路功能類別，`RG` 為繪製與命名用道路等級；分層交會格（`HWL`）的國道層節點為 `N*N + HLI[k]`，`cellOf(n)` 可將節點轉回格索引。
+
+---
+
+## 授權條款
+
+本專案採用 [MIT License](LICENSE) 釋出，詳情請參閱專案根目錄之 `LICENSE` 檔案。

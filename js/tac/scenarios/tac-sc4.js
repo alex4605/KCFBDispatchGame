@@ -141,7 +141,6 @@ function tacSc4Step(inc,B,dt){
 // ===== 拒絕：帶電、人群 =====
 function tacSc4Refuse(B,q,k,f,c,rt){
  const sc=B.sc&&B.sc.k;if(!sc||k==='exit')return'';
- {const r5=tacSc5Refuse(B,q,k,f,c,rt);if(r5)return r5}
  if(sc==='rail'&&B.pwOn&&rt.some(p=>{const n=B.L.N[p[1]];return n.trk||/rcar|loco/.test(n.kind)}))return'拒絕：'+(B.L.var==='mrt'?'第三軌':'電車線')+'還沒斷電，進入軌道有觸電危險；先通知斷電（側欄）';
  if(sc==='elec'&&B.pwOn&&c===B.ebx&&/attack|sky|trans|confine|master|hydro|guard/.test(k))return'拒絕：變電箱帶電，禁止射水（觸電危險）；改用滅火器，或等台電斷電';
  if(sc==='crowd'&&k!=='clear'){const x=tacCel(B,f,c);if(x.crowd>.5)return'拒絕：'+tacNm(B,f,c)+'人潮太擠進不去，先人潮疏導'}
@@ -265,3 +264,13 @@ function tacTrainDraw(g,B,n,r,k,dark){
  // 連結通道
  g.fillStyle='#3a3a3e';if(!last)g.fillRect(x0+len-1,y0+wid*.3,3,wid*.4);if(!first)g.fillRect(x0-2,y0+wid*.3,3,wid*.4);
  g.restore()}
+
+registerTacScenario({
+ id:'sc4',priority:40,
+ lay:tacSc4Lay,init:tacSc4Init,step:tacSc4Step,
+ can:tacSc4Can,refuse:tacSc4Refuse,
+ preOrder:(inc,B,q,k,f,c,quiet)=>k==='rope'?tacSc4RopeOrder(inc,B,q,f,c,quiet):null,
+ outTask:(inc,B,q,k,dt)=>{if(k==='cush'){tacSc4Cush(inc,B,q,dt);return true}return false},
+ task:(inc,B,q,k,cl,dt)=>{if(k==='rope'||k==='extg'||k==='clear'){tacSc4Task(inc,B,q,k,cl,dt);return true}return false},
+ ai:tacSc4AI,civ:tacSc4Civ,done:tacSc4Done,
+ structHTML:tacSc4HTML,draw:tacSc4Draw,overlay:tacSc4LedgeDraw});

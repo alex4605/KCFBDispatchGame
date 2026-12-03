@@ -43,7 +43,6 @@ function tacSc2Lay(T,K,L,add,room,cuts,R){
  return false}
 // 初始化：回傳 true 表示已處理
 function tacSc2Init(inc,B,T,put,seed){
- if(tacSc3Init(inc,B,T,put,seed))return true;
  const sc=T.sc,t=tacTxt(inc),R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  const sides=(m)=>{const sd={};for(const s of TAC_SIDES)sd[s]=m[s];B.sd=sd;B.exp={};B.sp=null;
   B.ents=TAC_SIDES.filter(s=>sd[s].road&&B.L.ent[s]!==undefined).map(s=>({side:s,c:B.L.ent[s],lock:0}));
@@ -183,3 +182,9 @@ function tacLayPost(inc,B){
   B.cd.delete(tacDK(B,B.bf,a.c,b.c));B.lk.delete(tacDK(B,B.bf,a.c,b.c))};
  for(const c of shopSet){const a=L.N[c];
   for(const o of a.wl.concat(a.nb)){if(o<=c||!shopSet.has(o))continue;open1(a,L.N[o])}}}
+
+registerTacScenario({
+ id:'sc2',priority:20,
+ lay:tacSc2Lay,init:tacSc2Init,step:tacSc2Step,
+ refuse:tacSc2Refuse,ai:tacSc2AI,
+ civ:tacSc2Civ,done:tacSc2Done,draw:tacSc2Draw});

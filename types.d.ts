@@ -663,3 +663,36 @@ interface TacticalUIState {
   wc?: Record<string, { t: number; w: string }>;
   cwhy?: Record<string, string>;
 }
+
+/** 戰術場景模組註冊介面（sc1～sc7 透過 registerTacScenario 註冊） */
+interface TacScenarioModule {
+  id: string;
+  /** 優先順序（數值越大越先攔截 first-match hook；post／step／overlay／rows 依升冪執行） */
+  priority: number;
+  lay?: (T: any, K: number, L: TacticalLayout, add: Function, room: Function, cuts: Function, R: () => number) => boolean | void;
+  init?: (inc: Incident, B: TacticalState, T: any, put: Function, seed: Function) => boolean | void;
+  post?: (inc: Incident, B: TacticalState, T: any, seed: Function) => number | void;
+  step?: (inc: Incident, B: TacticalState, dt: number) => void;
+  can?: (B: TacticalState, q: Squad, k: string, f?: number, c?: number) => string | null | undefined;
+  canFallback?: (B: TacticalState, q: Squad, k: string, f?: number, c?: number) => string;
+  refuse?: (B: TacticalState, q: Squad, k: string, f: number, c: number, rt: Array<[number, number]>) => string;
+  preOrder?: (inc: Incident, B: TacticalState, q: Squad, k: string, f: number, c: number, quiet?: boolean | number) => boolean | null | undefined;
+  order?: (inc: Incident, B: TacticalState, q: Squad, k: string, f: number, c: number, quiet?: boolean | number) => boolean | null | undefined;
+  outTask?: (inc: Incident, B: TacticalState, q: Squad, k: string, dt: number) => boolean | void;
+  task?: (inc: Incident, B: TacticalState, q: Squad, k: string, cl: Cell, dt: number) => boolean | void;
+  outside?: (inc: Incident, B: TacticalState, q: Squad) => void;
+  next?: (B: TacticalState, q: Squad) => any;
+  safetyAI?: (inc: Incident, B: TacticalState, free: Squad[], take: Function, M: any) => void;
+  ai?: (inc: Incident, B: TacticalState, free: Squad[], take: Function, M: any) => void;
+  readyDone?: (B: TacticalState) => boolean;
+  prog?: (B: TacticalState) => number | null | undefined;
+  done?: (B: TacticalState) => string | undefined;
+  hints?: (inc: Incident, B: TacticalState, add: Function) => void;
+  civ?: (inc: Incident, B: TacticalState, k: string) => any;
+  sideHTML?: (inc: Incident, B: TacticalState) => string;
+  structHTML?: (inc: Incident, B: TacticalState) => string;
+  rows?: (B: TacticalState, x: Cell) => Array<[string, string]>;
+  draw?: (g: CanvasRenderingContext2D, G: any, B: TacticalState, n: LayoutNode, x: Cell, r: number[], k: string | undefined, dark: boolean, rnd: () => number) => boolean | void;
+  postDraw?: (g: CanvasRenderingContext2D, B: TacticalState, x: Cell, r: number[]) => void;
+  overlay?: (g: CanvasRenderingContext2D, G: any, B: TacticalState, vf: number, T: number) => void;
+}

@@ -68,3 +68,7 @@ function tacSc5Draw(g,G,B,n,x,r,k,dark){
    g.beginPath();g.moveTo(cx,cy-w*.6);g.lineTo(cx+w*.7,cy+w*.5);g.lineTo(cx-w*.7,cy+w*.5);g.closePath();g.fill();g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=1;g.beginPath();g.moveTo(cx,cy-w*.6);g.lineTo(cx,cy+w*.5);g.stroke()}
   return true}
  return false}
+
+registerTacScenario({
+ id:'sc5',priority:50,
+ post:tacSc5Post,step:tacSc5Step,refuse:tacSc5Refuse,draw:tacSc5Draw});

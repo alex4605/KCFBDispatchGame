@@ -149,7 +149,7 @@ function tacYardCell(g,G,B,n,x,r,T){
  else if(k==='cars')tacCarRow(g,r,dark,rnd);
  else if(k==='wash'){g.strokeStyle='rgba(125,179,232,.3)';g.lineWidth=1;for(let i=1;i<5;i++){g.beginPath();g.moveTo(r[0]+r[2]*i/5,r[1]+4);g.lineTo(r[0]+r[2]*i/5,r[1]+r[3]-4);g.stroke()}}
  tacCharFloor(g,r,n,x,n.c*11+3);tacCharTop(g,r,n,x,n.c*13+2);
- tacScDraw(g,G,B,n,x,r,k,dark,rnd);tacSc3Pin(g,B,x,r);
+ tacScDraw(g,G,B,n,x,r,k,dark,rnd);tacScPostDraw(g,B,x,r);
  g.strokeStyle='rgba(190,185,170,.18)';g.lineWidth=1;g.strokeRect(r[0]+1,r[1]+1,r[2]-2,r[3]-2)}
 // 繪製：遮雨棚、化學品危害區、風向
 function tacYardTop(g,G,B,T){

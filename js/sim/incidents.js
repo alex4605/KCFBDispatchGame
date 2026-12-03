@@ -192,7 +192,7 @@ function mkLog(k,d,inc){
   add('台','我們馬上安排派遣消防車與救護車。')}
  else if(d.police){
   const sc=inc.pm.sc||pick(d.dlg),W='警';
-  add('台','高雄市消防局，請說。');
+  add('台','高雄市政府消防局，請說。');
   add(W,sc[0]);
   add('台','確切位置？');
   add(W,inc.addr+'，我們的人在現場。',{addrLine:1});
