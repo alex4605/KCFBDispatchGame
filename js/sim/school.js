@@ -7,11 +7,11 @@ const SCHOOL_ID=-7,POL_TC_ID=-8;
 let SCHOOL=null,POL_TC=null;
 // 園區設施（CROP 代碼）：13 訓練塔、15 操場、16 報廢消防車停車場、17 火災模擬屋、18 警訓主大樓／室內靶場、19 警訓戰術模擬場
 const TRAIN={pass:[0,0,0,0,0,0],inc:null,lv:0};
-try{const v=JSON.parse(localStorage.getItem('kcfb.train')||'null');if(v&&Array.isArray(v.pass))TRAIN.pass=[0,1,2,3,4,5].map(i=>v.pass[i]?1:0)}catch(e){}
+try{const v=JSON.parse(localStorage.getItem('kcfb.train')||'null');if(v&&Array.isArray(v.pass))TRAIN.pass=[0,1,2,3,4,5].map(i=>v.pass[i]?1:0)}catch{}
 const tacUnlocked=()=>TRAIN.pass.slice(0,3).every(Boolean);
 // 跳過教學：前三關視為通過
 function trainSkip(){TRAIN.pass=[1,1,1,TRAIN.pass[3]?1:0,TRAIN.pass[4]?1:0,TRAIN.pass[5]?1:0];trainSave();msg='已跳過教學，取得現場指揮權；之後仍可回消防學校練習。';dirty()}
-function trainSave(){try{localStorage.setItem('kcfb.train',JSON.stringify({pass:TRAIN.pass}))}catch(e){}}
+function trainSave(){try{localStorage.setItem('kcfb.train',JSON.stringify({pass:TRAIN.pass}))}catch{}}
 // 關卡：車輛、受困人數、說明與目標（每個目標回傳是否達成）
 const TRAIN_LV=[
  {n:'第一關：基礎滅火與佈線',units:['11','11','16'],trap:0,

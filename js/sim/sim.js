@@ -6,13 +6,15 @@ function step(dt){
  S.t+=dt;
  if(S.t>200*S.day){
   S.day++;
-  // 指揮中心升級維護費（每日結算；一般分隊不收維護費）
+  // 指揮中心升級維護費（每日結算；開局固定編制 1 名派遣員免維護費，一般分隊不收維護費）
   const cc=S.cc;
-  if(cc&&(cc.disp||cc.nurse)){
-   const fee=cc.disp*400+cc.nurse*350;
-   if(S.money>=fee){S.money-=fee;msg='第 '+S.day+' 天指揮中心人事維護費 -$'+fee+'（派遣員×'+cc.disp+'、護理師×'+cc.nurse+'）'}
-   else{cc.dispOn=0;cc.nurseOn=0;msg='第 '+S.day+' 天經費不足支付維護費（$'+fee+'），自動派遣與護理師分流已暫停'}}}
- if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=(Math.max(19,42-S.day*3)+Math.random()*12)*(aiActive()?AI_SLOW:1)}
+  if(cc){
+   const extraDisp=Math.max(0,(cc.disp|0)-1),fee=extraDisp*400+(cc.nurse|0)*350;
+   if(fee>0){
+    if(S.money>=fee){S.money-=fee;msg='第 '+S.day+' 天指揮中心人事維護費 -$'+fee+'（增聘派遣員×'+extraDisp+'、護理師×'+cc.nurse+'）'}
+    else{cc.dispOn=0;cc.nurseOn=0;msg='第 '+S.day+' 天經費不足支付維護費（$'+fee+'），自動派遣與護理師分流已暫停'}}}
+ }
+ if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=Math.max(19,42-S.day*3)+Math.random()*12}
  if(!TRAIN.inc)S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+Math.random()*80}
  for(const u of S.units)stepUnit(u,dt);
  if(S.units.some(u=>u.gone)){S.units=S.units.filter(u=>!u.gone);if(selU&&!S.units.some(u=>u.id===selU))selU=null;reindex()}
@@ -26,7 +28,7 @@ function step(dt){
 function stepCC(dt){
  const cc=S.cc;if(!cc||(!cc.disp&&!cc.nurse))return;
  cc.t=(cc.t||0)-dt;if(cc.t>0)return;
- cc.t=cc.disp>=3?3.5:cc.disp===2?6.5:10;
+ cc.t=cc.disp>=4?2.8:cc.disp>=3?4.5:cc.disp===2?7:10;
  for(const inc of S.inc){
   if(inc.train||!addrKnown(inc))continue;
   const d=KIND[inc.k];

@@ -1,0 +1,172 @@
+/* 戰術指揮畫面、管制牌看板、指令列、ICS 架構圖與結案報告 */
+#tac{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+#tac[hidden]{display:none}
+#tacTop{display:flex;flex-wrap:nowrap;align-items:center;gap:9px;padding:7px 12px;overflow:hidden;white-space:nowrap;background:var(--pnl);border-bottom:1px solid var(--line);flex:none}
+#tacTop .tt{font-size:15px;color:var(--amb)}
+#tacTop .strat{font-size:12px;color:var(--blu)}
+#tacTop .tmsg{font-size:12px;color:var(--amb);min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#tacTop .tadr{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}#tacTop .strat{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 2 auto}#tacTop>*{flex-shrink:0}#tacTop>.tadr,#tacTop>.tmsg,#tacTop>.strat{flex-shrink:1}
+@media (max-width:900px){#tacTop{flex-wrap:wrap}}
+#tacWarn{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 12px;background:#241412;border-bottom:1px solid rgba(226,86,79,.45);flex:none;font-size:12px}
+#tacWarn[hidden]{display:none}
+.twi{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-weight:600;line-height:1.35}
+.twi.crit{background:rgba(226,86,79,.22);border:1px solid rgba(226,86,79,.65);color:#ffd2cc}
+.twi.warn{background:rgba(233,161,59,.16);border:1px solid rgba(233,161,59,.5);color:#f5d59c}
+.handw{font-size:11px;color:var(--fg2);background:var(--pnl2);border:1px solid var(--line);border-radius:5px;padding:2px 7px;white-space:nowrap}
+#tacMid{flex:1;display:flex;min-height:0;gap:6px;padding:6px}
+#tcv{display:block;border-radius:8px;background:#0d1015;touch-action:none;cursor:crosshair}
+#tacSide{width:290px;flex:none;background:var(--pnl);border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto}
+#tacSide .tlog div{font-size:12px;padding:3px 0;border-bottom:1px solid var(--line);color:var(--fg2)}
+#tacSide .tlog .lt{color:var(--blu)}
+#tacBot{flex:none;background:var(--pnl);border-top:1px solid var(--line);padding:4px 8px;display:flex;flex-direction:column;gap:3px;max-height:36vh;overflow:auto}
+.tacbtn{border-color:var(--amb);color:var(--amb)}
+@media (max-width:760px){#tacMid{flex-direction:column}#tacSide{width:auto;max-height:24vh}}
+#tacSide .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* 戰術側欄：精簡概況、水源、民眾 */
+.tstat{display:flex;flex-wrap:wrap;gap:4px}
+.tch{background:var(--pnl2);border-radius:5px;padding:3px 7px;font-size:12px;display:flex;gap:5px;align-items:baseline}
+.tch i{font-style:normal;color:var(--fg3);font-size:11px}
+.twater .row{padding:2px 0;font-size:12px}.twater .row>span:first-child{color:var(--fg3)}
+.tbar{display:inline-block;width:60px;height:5px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden;vertical-align:middle}
+.tbar i{display:block;height:100%}
+.tline{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;font-size:12px;padding:2px 0;border-top:1px solid var(--line)}
+.tline .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tacSide .tlog .lm{color:var(--amb)}
+/* 管制牌看板 */
+.tboard{display:grid;grid-template-columns:var(--cols,repeat(6,minmax(0,1fr)));gap:4px}
+.tcol{background:var(--pnl2);border-radius:6px;padding:3px;min-height:40px;max-height:98px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.tch2{font-size:11px;color:var(--fg2);padding:0 2px;display:flex;justify-content:space-between}
+.c-in .tch2{color:#ff8a6a}.c-rit .tch2{color:var(--red)}.c-rest .tch2{color:var(--amb)}.c-stn .tch2{color:var(--pur)}
+.mtag{flex:none;background:#eceae3;color:#1a1a18;border-radius:4px;cursor:pointer;overflow:hidden;border:2px solid transparent;font-size:11px}
+.mtag .mh{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:1px 5px;color:#fff;background:#c8332c}
+.mtag .mh b{font-family:var(--mono);font-size:11px}.mtag .mh span{font-size:10px;opacity:.85}
+.mtag.ty-resc .mh{background:#d9a51e;color:#1a1a18}.mtag.ty-vent .mh{background:#7a6fc4}.mtag.ty-ladder .mh{background:#d46a1e}.mtag.ty-robot .mh{background:#5b6570}
+.mtag.ty-hazmat .mh{background:#2f8f6a}.mtag.ty-epa .mh{background:#7f77dd}.mtag.ty-med .mh{background:#5dcaa5;color:#111}
+.mtag .ppe{font-style:normal;font-size:10px;padding:0 4px;margin-right:4px;border-radius:3px;background:#3d5a80;color:#fff}
+.mtag .ppe.cont{background:#a8362f}
+.mtag .mb{padding:1px 5px;line-height:1.25}.mtag .mb>div:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtag .mb .sub{color:#55534d;font-size:10px}
+.mtag .mf{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:1px}
+.mtag .mg{font-size:10px;color:#3a3833;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtag .tbar{width:46px;background:#c8c4ba}
+.mtag.sel{border-color:var(--amb);box-shadow:0 0 0 2px rgba(233,161,59,.4)}
+.mtag.dn{background:#ffd9d4;animation:mdn 1s infinite}
+@keyframes mdn{50%{background:#ff9d92}}
+/* 義消名卡：右側藍條（義消淺藍、義消+深藍），一眼看出能力 */
+.mtag.vol{box-shadow:inset -6px 0 0 #6fb3f0}.mtag.volp{box-shadow:inset -6px 0 0 #2f6fd0}
+.mtag.vol.sel{box-shadow:inset -6px 0 0 #6fb3f0,0 0 0 2px rgba(233,161,59,.4)}.mtag.volp.sel{box-shadow:inset -6px 0 0 #2f6fd0,0 0 0 2px rgba(233,161,59,.4)}
+@media (max-width:1100px){.tboard{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.thint{font-size:12px;color:var(--fg);background:rgba(125,179,232,.08);border-left:3px solid var(--blu);padding:4px 7px;margin-bottom:3px;border-radius:3px}
+.tspd{display:flex;gap:2px;align-items:center;font-size:11px;color:var(--fg3)}.tspd button{padding:3px 6px}
+/* 結案報告 */
+#tacRep{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+#tacRep[hidden]{display:none}
+#tacRep .rbox{width:min(720px,94vw);max-height:88vh;overflow:auto;background:var(--pnl);border:1px solid var(--line2);border-radius:12px;padding:16px}
+.rgrade{font-size:42px;font-weight:700;color:var(--amb);display:flex;align-items:baseline;gap:10px}.rgrade span{font-size:14px;color:var(--fg2);font-weight:400}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.rrow{display:grid;grid-template-columns:70px 1fr 34px;gap:6px;align-items:center;font-size:12px;padding:3px 0}.rrow .tbar{width:100%}
+.rev div{display:grid;grid-template-columns:52px 1fr;gap:6px;font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)}
+@media (pointer:coarse){#tac button{min-height:34px;padding:6px 10px}.mtag{font-size:12px}}
+@media (max-width:640px){.rgrid{grid-template-columns:1fr}}
+/* 戰術畫面：交給轄區分隊善後 */
+button.hand{background:#24463a;border-color:#3f7d66;color:#d9f3e8}
+button.hand:hover{background:#2d5a4a}
+/* 戰術側欄分頁 */
+.ttabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0 4px;position:sticky;top:-1px;background:var(--pnl);padding:4px 0;z-index:2}
+.ttabs button{padding:5px 2px;font-size:12px;display:flex;justify-content:center;align-items:baseline;gap:4px}
+.ttabs button i{font-style:normal;font-size:10px;color:var(--fg3)}
+.ttabs button.on{background:#2a4a6a;border-color:#4a7aa8}
+.ttabs button.on i{color:#cfe2f5}
+.ttabc>.hd.mt:first-child{margin-top:4px}
+/* 戰術指令列的 Emoji */
+.emo{font-style:normal;margin-right:3px;font-size:12px}
+/* 戰術側欄：現場民眾對談 */
+.civlog{display:flex;flex-direction:column-reverse;gap:5px;margin:4px 0 6px;max-height:220px;overflow:auto}
+.civlog div{font-size:12px;line-height:1.5;padding:5px 8px;border-radius:8px;max-width:92%}
+.civlog b{display:block;font-size:10px;font-weight:600;opacity:.7;margin-bottom:1px}
+.civlog .cm{background:rgba(233,161,59,.12);border:1px solid rgba(233,161,59,.3);color:#f0dcc0;align-self:flex-start}
+.civlog .cf{background:rgba(125,179,232,.12);border:1px solid rgba(125,179,232,.3);color:#d6e6f6;align-self:flex-end}
+/* 戰術指令面板：說明列＋依類別分組的按鈕 */
+.tinfo{flex:none;display:flex;gap:8px;align-items:stretch;background:var(--pnl2);border:1px solid var(--line);border-radius:6px;padding:3px 7px;min-height:32px;font-size:11px}
+.tisel{flex:none;min-width:110px;max-width:190px;display:flex;flex-direction:column;justify-content:center;gap:1px;border-right:1px solid var(--line);padding-right:8px;line-height:1.25}
+.tisel .sub{font-size:10px}
+.tidesc{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;line-height:1.3}
+.tidesc .otg,.tgrps button.otg::after{color:#7db3e8}.tidesc .onw,.tgrps button.onw::after{color:var(--amb)}
+.tih{display:flex;flex-wrap:wrap;gap:3px 8px;align-items:baseline}
+.tih .go{color:var(--amb)}.tih .no{color:var(--red)}
+.tif{display:flex;flex-wrap:wrap;gap:1px 12px;color:var(--fg2)}
+.tif i{font-style:normal;color:var(--fg3);font-size:10px;margin-right:3px}
+.tgrps{display:flex;flex-wrap:wrap;gap:3px;flex:none}
+.tgrp{display:flex;flex-wrap:wrap;gap:2px;align-items:center;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:5px;padding:2px 3px}
+.tgrp .tgl{font-size:10px;color:var(--fg3);padding:0 3px 0 2px;writing-mode:horizontal-tb}
+.tgrps button{padding:2px 6px;font-size:11px;position:relative;white-space:nowrap;flex:none}
+.tgrps button.otg::after,.tgrps button.onw::after{position:absolute;top:0;right:2px;font-size:8px;line-height:1}
+.tgrps button.otg::after{content:'◎'}.tgrps button.onw::after{content:'⚡'}
+.tgrps button .key{font-family:var(--mono);font-size:10px;color:var(--fg3);border:1px solid var(--line2);border-radius:3px;padding:0 3px;margin-left:2px}
+.tgrps button .cnt{font-style:normal;font-size:10px;color:var(--amb)}
+.tgrps button.dis{opacity:.38;cursor:not-allowed}
+.tgrps button.on{background:rgba(93,202,165,.14)}
+.tglob{margin-left:auto}
+.tgrps button.evac{border-color:var(--red);color:#ff8a7a}
+@media (max-width:760px){.tinfo{flex-direction:column;gap:4px}.tisel{border-right:0;padding-right:0;max-width:none;flex-direction:row;gap:6px}.tglob{margin-left:0}}
+/* ICS 編組（直式樹狀）：每列一個站點／幕僚，綠＝運作中、黃框＝可開設、灰＝條件不足 */
+.icsleg{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:10px;color:var(--fg3);margin:2px 0 6px}
+.icsleg>span:not(.sub):before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.icsleg .on:before{background:var(--grn)}.icsleg .av:before{border:1.5px solid var(--amb)}.icsleg .no:before{background:#4a4842}
+.ics2{display:flex;flex-direction:column;gap:6px;font-size:11px}
+.icsg{position:relative;margin-left:10px;padding-left:10px;border-left:1px solid var(--line2,#4a4842);display:flex;flex-direction:column;gap:3px}
+.icsg:before{content:'';position:absolute;left:-1px;top:-6px;height:6px;border-left:1px solid var(--line2,#4a4842)}
+.icsgh{display:flex;justify-content:space-between;font-weight:600;color:var(--fg2);font-size:11px;padding:2px 2px 1px}
+.icsgh span{font-weight:400;color:var(--fg3);font-family:var(--mono);font-size:10px}
+.icsr{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:6px;width:100%;text-align:left;padding:5px 8px;border:1px solid var(--line);border-left-width:3px;border-radius:5px;background:var(--pnl2,#1c1b19);color:var(--fg);cursor:pointer;line-height:1.2}
+.icsr .ic{font-size:13px;text-align:center}
+.icsr b{font-weight:600;font-size:12px;display:flex;flex-direction:column}
+.icsr b small{font-weight:400;font-size:9px;color:var(--fg3)}
+.icsr i{font-style:normal;font-size:10px;color:var(--fg3);max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.icsr.on{border-color:rgba(93,202,165,.55);border-left-color:var(--grn);background:rgba(93,202,165,.12)}
+.icsr.on i{color:var(--grn);font-weight:600}
+.icsr.av{border-left-color:var(--amb)}.icsr.av i{color:var(--amb)}
+.icsr.av:hover{background:rgba(233,161,59,.12)}
+.icsr.no{opacity:.55;cursor:not-allowed;border-left-color:#4a4842}
+.icsr.top{padding:7px 8px}.icsr.top b{font-size:13px}
+/* 水線影響原因：每條線下方一行 */
+.lnw{font-family:var(--sans);font-size:11px;color:var(--fg2)}.lnw b{color:var(--blu);font-family:var(--mono)}
+.tline .tlr{grid-column:1/-1;font-size:11px;color:var(--fg2);padding:0 0 2px 2px;line-height:1.35}.tline .tlr b{font-family:var(--mono);color:var(--blu)}.tline .tlr i{font-style:normal;color:var(--amb)}
+/* 寬螢幕（1900 以上，例如 2560×1440）：戰術畫面側欄加寬、字級與按鈕放大（平面圖由畫布等比例放大） */
+@media (min-width:1900px){
+ #tacTop{padding:9px 16px;gap:12px;font-size:15px}#tacTop .tt{font-size:18px}#tacTop .strat,#tacTop .tmsg{font-size:14px}#tacTop button{font-size:14px;padding:5px 10px}
+ #tacSide{width:400px;padding:14px;font-size:15px}
+ #tacSide .row,#tacSide .sub,.twater .row,#tacSide .tlog div,.thint,.tline{font-size:14px}
+ .tch{font-size:14px;padding:4px 9px}.tch i{font-size:12px}.hd{font-size:12px}
+ .tline .tlr,.lnw{font-size:13px}
+ .ttabs button{font-size:14px;padding:7px 4px}
+ #tacBot{padding:8px 14px;gap:7px}
+ .tinfo{font-size:14px;min-height:54px;padding:7px 10px}
+ .tgrps{gap:7px}.tgrp{gap:5px;padding:4px 6px}.tgrp .tgl{font-size:13px}
+ .tgrps button{padding:6px 11px;font-size:14px}.tgrps button .key{font-size:11px}
+ .mtag{font-size:13px}.mtag .mh b{font-size:14px}.mtag .mh span,.mtag .mb .sub,.mtag .mg{font-size:12px}
+ .icsr{padding:7px 10px}.icsr b{font-size:14px}.icsr i{font-size:12px}.icsgh{font-size:13px}
+}
+@media (min-width:2300px){#tacSide{width:480px}.tboard{gap:10px}}
+/* 看板表頭（待分派、全部套用建議、SOP 狀態、收合）與收合模式 */
+.tbhd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}.tbhd .sp{flex:1}.tbhd button{padding:2px 7px;font-size:11px}
+.tbhd .pendq{border-color:var(--amb);color:#ffb84a;animation:pendA 1.4s ease-in-out infinite}
+.tbmini{display:flex;flex-wrap:wrap;gap:3px}
+.mchip{background:var(--pnl2);border:1px solid var(--line);border-left:3px solid #c8332c;border-radius:5px;padding:1px 6px;font-size:11px;cursor:pointer;white-space:nowrap}
+.mchip.ty-resc{border-left-color:#e9a13b}.mchip.ty-ladder{border-left-color:#7db3e8}.mchip.ty-vent{border-left-color:#afa9ec}.mchip.ty-hazmat,.mchip.ty-epa{border-left-color:#7f77dd}
+.mchip.sel{border-color:var(--amb);background:var(--pnl3)}.mchip.dn{background:#5a2420}.mchip i{font-style:normal;font-size:10px;color:var(--grn)}
+.mchip.new,.mtag.new{animation:newA 1s ease-in-out infinite}
+@keyframes newA{50%{box-shadow:0 0 0 2px rgba(233,161,59,.85)}}
+.tcol.empty{opacity:.55}.tcol.empty .tch2{flex-direction:column}
+.tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:2px}
+.mtag .sopb{background:#2a5a4a}
+.unsop{padding:0 4px;font-size:10px;line-height:1.3;border-radius:3px;background:rgba(42,90,74,.9);border:1px solid rgba(93,202,165,.55);color:#d9f3e8;margin-left:3px}
+.unsop:hover:not(:disabled){background:#34705c}
+.sugb{align-self:flex-start;margin:1px 0 0;padding:1px 8px;font-size:11px;border-color:var(--grn);color:#bdf0de}
+.note.fin{background:#1f3a30;color:#d9f3e8}.note.fin .finb{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.note.fin button{padding:3px 8px;font-size:12px}
+.tbhd .tgrp.tglob{margin-left:0;padding:1px 3px}.tbhd .tglob button{padding:2px 6px}
+/* 決策點 */
+.tdec{border:1px solid var(--red);background:rgba(226,86,79,.12);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.tdec>b{color:var(--red);display:block;margin-bottom:3px}
+.tdec button{display:block;width:100%;text-align:left;margin:5px 0 0;padding:6px 8px;font-weight:600}
+.tdec button span{display:block;font-weight:400;font-size:11px;opacity:.75;margin-top:2px}
+.tmore{opacity:.85}

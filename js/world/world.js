@@ -20,7 +20,7 @@ const K=(x,y)=>x*N+y;
 const RC=[],RR=[];
 let FX=0,FY=0,FYE=0,SPOT=[],HOSP=[],AP=null;   // AP：機場範圍
 let S,cw=900,ch=700,base=14,zoom=2,cam={x:0,y:0},uid=1,sel=null,selU=null,paused=false,
- last=0,uiT=0,msg='',mt=0,shopSt=0,shopOn=false,rosterOn=false,rsh='',dpr=1;
+ last=0,uiT=0,msg='',mt=0,shopSt=0,rosterOn=false,rsh='',dpr=1;
 const cell=()=>base*zoom;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const wpick=o=>{const r=Math.random();let s=0;for(const k in o){s+=o[k];if(r<s)return k}return Object.keys(o)[0]};
@@ -379,7 +379,8 @@ function reset(){
  build();
  S={day:1,t:0,money:15000,rep:100,score:0,solved:0,units:[],inc:[],duties:[],
   spawn:10,dspawn:90,nst:14,over:false,hyd:[],tp:SPOT.map(s=>s.tp),
-  cc:{disp:0,nurse:0,dispOn:1,nurseOn:1,t:0}};
+  cc:{disp:1,nurse:0,dispOn:1,nurseOn:1,t:0},
+  gear:{vol:{},volp:{},ems:{},ff:{},usar:{}}};
  for(let x=0;x<N;x++)for(let y=0;y<N;y++){const k=K(x,y);
   if(RD[k]&&RD[k]<4&&(TR[k]===7?Math.random()<.14:!TR[k]&&(inCity(x,y)?(RC.indexOf(x)>=0||RR.indexOf(y)>=0)&&Math.random()<.085:Math.random()<.05)))S.hyd.push([x,y])}
  // 消防訓練中心、警訓中心與機場內部消防栓

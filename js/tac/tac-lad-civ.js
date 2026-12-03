@@ -391,11 +391,10 @@ function tacMobCivStep(inc,B,dt){
   else if(cv.state==='shelter'){
    // 確實將本室所有可關閉的房門關上（關門待救）
    if(!cv.closedDoor){
-    const n=B.L.N[cv.c];let closed=0;
     for(const o of tacNb(B,cv.f,cv.c)){
      if(tacOpn(B,cv.c,o,cv.f))continue;
      const dk=tacDK(B,cv.f,cv.c,o);
-     if(!tacDGone(B,dk)&&!(B.fd&&B.fd.get(dk)&&B.fd.get(dk).t==='gone')){B.cd.add(dk);closed++}}
+     if(!tacDGone(B,dk)&&!(B.fd&&B.fd.get(dk)&&B.fd.get(dk).t==='gone'))B.cd.add(dk)}
     cv.closedDoor=1;cv.waitT=4+Math.random()*5}
    const n=B.L.N[cv.c];
    if(n&&n.wins&&n.wins.length){

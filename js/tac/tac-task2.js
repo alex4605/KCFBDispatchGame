@@ -156,7 +156,7 @@ function tacTgtSet(B,qs,k,vf){
  const cells=new Set(),sides=[],wins=[],ck=k==='cover'&&B.out?'guard':k;
  const isLadCmd=k==='pitchlad'||k==='aeriallad'||k==='ladder'||k==='veis';
  if(vf<B.F)for(const n of B.L.N){
-  let ok=false;try{ok=tacTgtOK(B,q,k,vf,n.c)&&(k==='dcool'||k==='veis'||k==='pitchlad'||k==='aeriallad'||!tacCan(B,q,ck,vf,n.c))}catch(e){ok=false}
+  let ok=false;try{ok=tacTgtOK(B,q,k,vf,n.c)&&(k==='dcool'||k==='veis'||k==='pitchlad'||k==='aeriallad'||!tacCan(B,q,ck,vf,n.c))}catch{ok=false}
   if(ok){cells.add(n.c);
    if(isLadCmd&&n.wins&&n.wins.length&&vf>=B.bf){
     const isAer=k==='aeriallad'||(k==='ladder')||(k==='veis'&&q.ty==='ladder');
