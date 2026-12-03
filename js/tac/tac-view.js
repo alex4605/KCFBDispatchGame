@@ -4,6 +4,7 @@ const tcv=document.getElementById('tcv'),tctx=tcv.getContext('2d');
 let tW=800,tH=500,tTopH='',tWarnH='',tSideH='',tBotH='';
 // 指令列：依類別分組；[代碼, 名稱, 快捷鍵, 說明]
 // 說明格式：誰能做｜點哪裡｜做什麼、效果｜注意事項（提示框分行顯示）
+/** @type {Array<[string, string[][]]>} */
 const TAC_GRP=[
  ['水線',[['attack','入室攻擊','A','幫浦組、義消+（自現場幫浦車拉線）、機器人｜點起火的房間或走廊｜帶水線進入火點射水，撲滅後自動往同層最近火點推進，全層熄滅後原地守線｜水帶長度有限，太遠請移車或送水口加壓'],
   ['sky','車頂砲塔','','幫浦組（人員須在車邊）｜點 1F～3F 窗戶面向道路的房間｜必要時先移車到那一側，由車頂砲塔（朝天瞄）經窗口大流量射水，約 14 秒壓制後自動轉入室攻擊｜占兩條水線；室內有小組時會把熱煙蒸汽壓回去'],
@@ -62,8 +63,13 @@ const TAC_GRP=[
   ['hyd','佔據水源','','幫浦組（人員須在車邊）｜立即執行｜移車到消防栓那一側接栓佔水，水線改由消防栓持續供水｜沒有佔水只能用車上水箱'],
   ['stand','送水口加壓','C','幫浦組（人員須在車邊）｜立即執行｜移車到送水口那一側，接連結送水管，約 8 秒後各樓層出水口可接線｜七層以上，或五層以上的大型場所（百貨、醫院、機構）才有']]]];
 // 指令的 Emoji
-const TAC_EMO={foam:'🫧',bsrch:'⛵',throw:'🛟',trv:'🪢',drain:'🌊',rtf:'🛡️',care:'🩹',locate:'🐕',cush:'🛟',rope:'🪢',clear:'🚶',extg:'🧯',snatch:'🏃',stab:'🪵',extr:'✂️',zone:'🚧',dike:'🧱',neut:'⚗️',dcool:'🚪',veis:'🪟',relay:'🔗',shore:'🧱',hyd:'🚰',cover:'🛡️',attack:'🔥',sky:'⛲',trans:'💦',guard:'🛡️',confine:'💧',overhaul:'🧯',force:'🪓',dctrl:'🚪',pitchlad:'🪜',aeriallad:'🚒',search:'🔦',search2:'🔍',carrygas:'🛢️',gas:'📟',
- vent:'🪟',hydro:'🌫️',ppv:'🌀',npv:'💨',vvent:'⬆️',roof:'🏠',beat:'💨',brk:'⛏️',ident:'🧪',plug:'🔩',ppeF:'🧥',ppeC:'😷',ppeB:'🥽',ppeA:'🦺',
+const TAC_EMO={
+ foam:'🫧',bsrch:'⛵',throw:'🛟',trv:'🪢',drain:'🌊',rtf:'🛡️',care:'🩹',locate:'🐕',cush:'🛟',rope:'🪢',
+ clear:'🚶',extg:'🧯',snatch:'🏃',stab:'🪵',extr:'✂️',zone:'🚧',dike:'🧱',neut:'⚗️',dcool:'🚪',veis:'🪟',
+ relay:'🔗',shore:'🧱',hyd:'🚰',cover:'🛡️',attack:'🔥',sky:'⛲',trans:'💦',guard:'🛡️',confine:'💧',overhaul:'🧯',
+ force:'🪓',dctrl:'🚪',pitchlad:'🪜',aeriallad:'🚒',search:'🔦',search2:'🔍',carrygas:'🛢️',gas:'📟',
+ vent:'🪟',hydro:'🌫️',ppv:'🌀',npv:'💨',vvent:'⬆️',roof:'🏠',beat:'💨',brk:'⛏️',ident:'🧪',plug:'🔩',
+ ppeF:'🧥',ppeC:'😷',ppeB:'🥽',ppeA:'🦺',
  ladder:'🪜',master:'🚿',move:'➡️',rit:'🆘',exit:'↩️',truck:'🚒',stand:'🔌',roofres:'🚁',decon:'🚿'};
 const TAC_ORD=TAC_GRP.flatMap(g=>g[1]);
 const TAC_KEYS={};for(const o of TAC_ORD)if(o[2])TAC_KEYS[o[2].toLowerCase()]=o[0];
@@ -78,7 +84,11 @@ function tacFlameGlow(g,fx,fy,rad,alpha){
  if(alpha!==undefined&&alpha<1){g.save();g.globalAlpha=alpha;g.drawImage(_tacGlow,fx-rad,fy-rad,rad*2,rad*2);g.restore()}
  else g.drawImage(_tacGlow,fx-rad,fy-rad,rad*2,rad*2)}
 // 需要再點選目標的指令
-const TAC_NEEDT={bsrch:1,throw:1,trv:1,rtf:1,care:1,locate:1,rope:1,clear:1,extg:1,snatch:1,stab:1,extr:1,dike:1,neut:1,dcool:1,veis:1,shore:1,cover:1,sky:1,beat:1,brk:1,ident:1,plug:1,gas:1,attack:1,trans:1,guard:1,confine:1,overhaul:1,force:1,dctrl:1,pitchlad:1,aeriallad:1,search:1,search2:1,carrygas:1,vent:1,hydro:1,npv:1,vvent:1,ladder:1,master:1,move:1,truck:1};
+const TAC_NEEDT={
+ bsrch:1,throw:1,trv:1,rtf:1,care:1,locate:1,rope:1,clear:1,extg:1,snatch:1,stab:1,extr:1,
+ dike:1,neut:1,dcool:1,veis:1,shore:1,cover:1,sky:1,beat:1,brk:1,ident:1,plug:1,gas:1,
+ attack:1,trans:1,guard:1,confine:1,overhaul:1,force:1,dctrl:1,pitchlad:1,aeriallad:1,
+ search:1,search2:1,carrygas:1,vent:1,hydro:1,npv:1,vvent:1,ladder:1,master:1,move:1,truck:1};
 let TAC_UIS=1; // 戰術畫面的縮放倍率（寬螢幕放大）
 function sizeTac(){
  const mid=tcv.parentElement,r=mid.getBoundingClientRect(),sd=document.getElementById('tacSide');
@@ -277,7 +287,10 @@ function tacClick(inc,B,hit,e,x,y){
  if(qs.length>1)msg='下令 '+ok+' / '+qs.length+' 組';
  TAC.ord=null;tBotH='';tacUI()}
 // 戰術畫面的按鈕：點擊時依 data-* 屬性分派（新增時加進 TAC_CLICK）
-const TAC_CLICK=['tdec','tall','tpow','tdcm','tdcs','tdw','tsop','tunsop','tsug','tsugall','tidle','tbmin','tfin','tsys','troe','troeopen','tfl','ttab','tsq','tord','tpause','texit','thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma'];
+const TAC_CLICK=[
+ 'tdec','tall','tpow','tdcm','tdcs','tdw','tsop','tunsop','tsug','tsugall','tidle',
+ 'tbmin','tfin','tsys','troe','troeopen','tfl','ttab','tsq','tord','tpause','texit',
+ 'thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma'];
 const TAC_CLICK_SEL=TAC_CLICK.map(k=>'[data-'+k+']').join(',');
 document.getElementById('tac').addEventListener('click',e=>{
  const b=e.target.closest(TAC_CLICK_SEL);if(!b)return;
@@ -293,11 +306,28 @@ document.getElementById('tac').addEventListener('click',e=>{
  if(D.telev&&B.elev&&!B.elOn&&!(B.elT>0)){B.elT=10;radio(ic,'受理','消防專用升降機切換消防模式中。')}}
  if(D.tspd){TAC.spd=+D.tspd}
  if(D.troeopen){if(typeof roeOpen==='function')roeOpen('inc');return}
- if(D.troe){const ic=S.inc.find(i=>i.id===TAC.id);if(ic&&ic.tac){ic.tac.roe=D.troe;ic.tac.roeSet=1;if(typeof tacRoe==='function')tacRoe(ic.tac).entryMode=D.troe;radio(ic,'受理','進入方式 ROE：'+(D.troe==='dctrl'?'門控進入（在門口反覆開關門、短促射水冷卻後才進去；較慢，悶燒空間不易爆燃）':'破壞進入（較快，悶燒空間容易爆燃）')+'。');tBotH=''}}
+ if(D.troe){
+  const ic=S.inc.find(i=>i.id===TAC.id);
+  if(ic&&ic.tac){
+   ic.tac.roe=D.troe;ic.tac.roeSet=1;
+   if(typeof tacRoe==='function')tacRoe(ic.tac).entryMode=D.troe;
+   const desc=D.troe==='dctrl'
+    ?'門控進入（在門口反覆開關門、短促射水冷卻後才進去；較慢，悶燒空間不易爆燃）'
+    :'破壞進入（較快，悶燒空間容易爆燃）';
+   radio(ic,'受理','進入方式 ROE：'+desc+'。');tBotH=''}}
  if(D.tap){TAC.autoPause=!TAC.autoPause}
  if(D.tbmin){TAC.bmin=!TAC.bmin;tBotH='';tacUI();return}
  if(ic&&ic.tac){const B=ic.tac;
-  if(D.tstn){if(B.st[D.tstn]){tacStnClose(ic,B,D.tstn);if(D.tstn==='air')B.airOff=1;if(D.tstn==='icp')B.icpOff=1;if(D.tstn==='stage')(B.staffOff||(B.staffOff={})).stage=1}else{if(D.tstn==='icp')B.icpOff=0;if(D.tstn==='stage'&&B.staffOff)delete B.staffOff.stage;tacStnOpen(ic,B,D.tstn)}}
+  if(D.tstn){
+   if(B.st[D.tstn]){
+    tacStnClose(ic,B,D.tstn);
+    if(D.tstn==='air')B.airOff=1;
+    if(D.tstn==='icp')B.icpOff=1;
+    if(D.tstn==='stage')(B.staffOff||(B.staffOff={})).stage=1}
+   else{
+    if(D.tstn==='icp')B.icpOff=0;
+    if(D.tstn==='stage'&&B.staffOff)delete B.staffOff.stage;
+    tacStnOpen(ic,B,D.tstn)}}
   if(D.trole){const nxt=!B.role[D.trole];if(!nxt)(B.staffOff||(B.staffOff={}))[D.trole]=1;else if(B.staffOff)delete B.staffOff[D.trole];tacRoleSet(ic,B,D.trole,nxt)}
   if(D.tsop){B.sop=B.sop===1?2:B.sop===2?0:1;if(!B.sop)for(const q of B.sq)q.pc=1;radio(ic,'指揮官',B.sop===1?'各組依到場標準作業（SOP）行動，另有指示再下令。':B.sop===2?'SOP 只管安全與後勤（佔水、救護、RIT），攻擊與搜索由指揮官下令。':'取消 SOP，各組待命，等指揮官下令。')}
   if(D.tunsop){const id=/^\d+$/.test(D.tunsop)?+D.tunsop:D.tunsop,q=B.sq.find(x=>x.u===id);if(q){q.pc=0;q.pcI=0;msg=q.cs+' 已交回 SOP 接手';radio(ic,'指揮官',q.cs+' 交回標準作業（SOP）自動調度。')}}

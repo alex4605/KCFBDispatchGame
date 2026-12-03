@@ -584,7 +584,17 @@ function drawTac(){
  // 提示列
  g.font='12px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillStyle='rgba(236,234,227,.85)';
  const sq=B.sq.find(q=>q.u===TAC.sq);
- g.fillText((B.out?'場區平面'+(B.wind&&(!tacNoFire(B)||B.chem)?'（'+B.wind.nm+'）':''):vf>=B.F?'屋頂':tacFlr(B,vf)+' 平面'+(L.nm?' · '+L.nm:'')+(vf<B.bf?'（地下室：無對外窗）':vf===B.bf&&L.arcade?'（1F 騎樓店面）':''))+'　'+(sq?(TAC.ord?'【'+sq.cs+'】'+(tacTN(B,TAC.ord)||TAC.ord)+'：'+((TAC_ORD.find(o=>o[0]===TAC.ord)||[])[3]||'').split('｜')[1]+'（Esc 取消）':'【'+sq.cs+'】左鍵查房況 · 右鍵／雙擊下智慧指令；選下方指令再左鍵點目標'):'點選小組或車輛（或按 1–9）；左鍵房間查房況；左側／[ ] 切換樓層'),G.sx+G.sw+18,8);
+ const titleTxt=B.out
+  ?'場區平面'+(B.wind&&(!tacNoFire(B)||B.chem)?'（'+B.wind.nm+'）':'')
+  :vf>=B.F
+   ?'屋頂'
+   :tacFlr(B,vf)+' 平面'+(L.nm?' · '+L.nm:'')+(vf<B.bf?'（地下室：無對外窗）':vf===B.bf&&L.arcade?'（1F 騎樓店面）':'');
+ const hintTxt=sq
+  ?(TAC.ord
+   ?'【'+sq.cs+'】'+(tacTN(B,TAC.ord)||TAC.ord)+'：'+((TAC_ORD.find(o=>o[0]===TAC.ord)||[])[3]||'').split('｜')[1]+'（Esc 取消）'
+   :'【'+sq.cs+'】左鍵查房況 · 右鍵／雙擊下智慧指令；選下方指令再左鍵點目標')
+  :'點選小組或車輛（或按 1–9）；左鍵房間查房況；左側／[ ] 切換樓層';
+ g.fillText(titleTxt+'　'+hintTxt,G.sx+G.sw+18,8);
  // 坍塌樓層：整層斜線遮罩
  if(B.cz&&B.cz.has(vf)){g.save();g.beginPath();g.rect(G.bx,G.by,G.bw,G.bh);g.clip();g.fillStyle='rgba(60,20,15,.55)';g.fillRect(G.bx,G.by,G.bw,G.bh);
   g.strokeStyle='rgba(255,90,60,.35)';g.lineWidth=3;for(let k=-G.bh;k<G.bw;k+=22){g.beginPath();g.moveTo(G.bx+k,G.by+G.bh);g.lineTo(G.bx+k+G.bh,G.by);g.stroke()}g.restore();

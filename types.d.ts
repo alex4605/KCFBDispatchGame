@@ -1,0 +1,665 @@
+// 核心資料結構型別宣告（零建置，供編輯器補全與 tsc --noEmit / 檔案頂部 // @ts-check 漸進檢查使用）
+
+/** 方向代號（北、東、南、西） */
+type TacSide = 'n' | 'e' | 's' | 'w';
+
+/** 車輛狀態 */
+type UnitStatus =
+  | 'idle'
+  | 'go'
+  | 'work'
+  | 'back'
+  | 'fill'
+  | 'filling'
+  | 'hosp'
+  | 'tx'
+  | 'give'
+  | 'clean'
+  | 'dgo'
+  | 'duty'
+  | 'oos'
+  | 'away';
+
+/** 戰術小組類型 */
+type SquadType =
+  | 'pump'
+  | 'ladder'
+  | 'resc'
+  | 'vent'
+  | 'hazmat'
+  | 'med'
+  | 'crew'
+  | 'epa'
+  | 'robot'
+  | 'boat';
+
+/** 空間類型 */
+type CellType = 'stair' | 'hall' | 'room';
+
+/** 車輛改裝後能力統計 */
+interface VehicleStats {
+  speedMult?: number;
+  handoverMult?: number;
+  ticLv?: number;
+  ladMaxF?: number;
+  scbaTele?: boolean;
+  repeater?: boolean;
+  [key: string]: any;
+}
+
+/** 單一消防／救護／特種車輛（S.units 元素） */
+interface Unit {
+  id: number;
+  /** 所屬分隊索引（對應 SPOT[si]） */
+  si: number;
+  /** 車種代碼（'11','16','21','31','41','43','51','57','61','71','75','91','95','99','機','指','警','艇','搜','履'） */
+  code: string;
+  /** 呼號（如「苓雅11」、「機消1」） */
+  cs: string;
+  usar: number;
+  lim: 'usar' | 'arff' | null;
+  x: number;
+  y: number;
+  path: Array<[number, number] | [number, number, number]>;
+  st: UnitStatus;
+  inc: number | null;
+  duty: number | null;
+  off: number;
+  wait: number;
+  turn: number;
+  oosT: number;
+  oosReason?: string;
+  oosAfter?: number;
+  mode: string | null;
+  tp: boolean;
+  crew: number;
+  res: boolean;
+  slot: any;
+  arm: any;
+  parked: number;
+  ox: number;
+  oy: number;
+  hd: number;
+  tank: number;
+  back: number | null;
+  cafs?: number;
+  hq?: number;
+  brig?: number;
+  stn?: string;
+  ma?: string | null;
+  trainee?: number;
+  trInc?: number;
+  gone?: boolean;
+  clean?: number;
+  txT?: number;
+  awayT?: number;
+  awayTo?: string | null;
+  load?: number;
+  vstats?: VehicleStats | null;
+}
+
+/** 分隊資料（SPOT 元素） */
+interface Station {
+  n: string;
+  p: [number, number];
+  x: [number, number];
+  tp: number;
+  [key: string]: any;
+}
+
+/** 指揮中心人力編制（S.cc） */
+interface CommandCenterStaff {
+  disp: number;
+  nurse: number;
+  dispOn: number;
+  nurseOn: number;
+  t: number;
+}
+
+/** 案件／車輛每幀索引快取（S.ix） */
+interface UnitIndex {
+  m: Map<number, Unit[]>;
+  bySt: Unit[][];
+  idle: number[];
+}
+
+/** 公務勤務（S.duties 元素） */
+interface Duty {
+  id: number;
+  n: string;
+  addr: string;
+  code: string;
+  dur: number;
+  run: number;
+  left: number;
+  rep?: number;
+  sc?: number;
+  unit: number | null;
+  x: number;
+  y: number;
+}
+
+/** 無線電／報案通聯紀錄 */
+interface RadioEntry {
+  w: string;
+  s: string;
+  t: number;
+}
+
+/** 案件車輛／器材需求項 */
+interface NeedGroup {
+  c?: string[];
+  n: number;
+  l?: string;
+  als?: boolean | number;
+  k?: string;
+  item?: string;
+  items?: string[];
+  [key: string]: any;
+}
+
+/** 案件參數（inc.pm） */
+interface IncidentParams {
+  lvl?: number;
+  area?: number;
+  load?: string;
+  stab?: string;
+  trap?: number;
+  cc?: number;
+  als?: boolean;
+  ohca?: boolean;
+  dead?: number;
+  fake?: number;
+  mal?: boolean;
+  special?: boolean;
+  sc?: any;
+  [key: string]: any;
+}
+
+/** 單一進線案件（inc，S.inc 元素） */
+interface Incident {
+  id: number;
+  /** 案類代號（對應 KIND[k]） */
+  k: string;
+  nm?: string;
+  x: number;
+  y: number;
+  /** 臨路進場格 X */
+  ax: number;
+  /** 臨路進場格 Y */
+  ay: number;
+  z: string;
+  bigOK: boolean;
+  F: any;
+  left: number;
+  max: number;
+  work: number;
+  dur: number;
+  pay: number;
+  pen: number;
+  pm: IncidentParams;
+  need: NeedGroup[];
+  hy: [number, number] | null;
+  hd: number;
+  hp: Array<[number, number]> | null;
+  relay: number;
+  tender: number;
+  shuttle?: number;
+  draft?: number;
+  drN?: string;
+  hin?: number;
+  addr: string;
+  addrHint?: string;
+  addrKind?: string;
+  addrCue?: string;
+  addrAt?: number;
+  rev: number;
+  note: string;
+  t0: number;
+  fl: Record<string, any>;
+  phs: string[];
+  ph: number;
+  req: any;
+  reqT: number;
+  pol: number;
+  polT: number;
+  pow: number;
+  powT: number;
+  pio: number;
+  pioT: number;
+  pioAed: number;
+  dai: string;
+  defl: number;
+  clr: number;
+  lines: number;
+  dry: number;
+  hook: number;
+  hooked: number;
+  burst: number;
+  burstT: number;
+  calls?: number;
+  log: RadioEntry[];
+  al?: number;
+  train?: number;
+  wrap?: number;
+  tfl?: [number, number];
+  /** 戰術指揮現場狀態（進入戰術模式後建立） */
+  tac?: TacticalState;
+  /** 山火作戰圖狀態 */
+  wf?: any;
+  ma?: Record<string, any>;
+  epa?: number;
+  epaT?: number;
+}
+
+/** 全域遊戲狀態（S） */
+interface GameState {
+  day: number;
+  t: number;
+  money: number;
+  rep: number;
+  score: number;
+  solved: number;
+  units: Unit[];
+  inc: Incident[];
+  duties: Duty[];
+  spawn: number;
+  dspawn: number;
+  nst: number;
+  over: boolean;
+  hyd: Array<[number, number]>;
+  tp: number[];
+  donations: any[];
+  donDone: any[];
+  crashLog: any[];
+  budgetLog: Array<{
+    day: number;
+    gross: number;
+    upkeep: number;
+    net: number;
+    rep: number;
+    repFac: number;
+  }>;
+  maCredit: number;
+  crashCd: number;
+  donT: number;
+  cc: CommandCenterStaff;
+  gear: Record<string, any>;
+  ix: UnitIndex | null;
+  tick?: number;
+  mr?: any[];
+  brigMap?: Record<number, number>;
+  repLast?: { g: number; t: number };
+}
+
+/** 樓層平面節點（B.L.N 元素） */
+interface LayoutNode {
+  c: number;
+  ty: CellType;
+  kind: string;
+  gx: number;
+  gy: number;
+  gw: number;
+  gh: number;
+  nb: number[];
+  wl: number[];
+  nbO?: number[];
+  nb1?: number[];
+  win?: TacSide;
+  wins?: TacSide[];
+  no?: number;
+  bi?: number;
+  u?: number;
+  uent?: boolean;
+  small?: boolean;
+  court?: boolean;
+  atr?: boolean;
+  walled?: boolean;
+  isl?: boolean;
+  riv?: boolean;
+  water?: boolean;
+  launch?: boolean;
+  drl?: number;
+  [key: string]: any;
+}
+
+/** 建物樓層平面模型（B.L） */
+interface TacticalLayout {
+  N: LayoutNode[];
+  nr: number;
+  GW: number;
+  GH: number;
+  op?: Set<number>;
+  op1?: Set<number>;
+  door?: Record<string, any>;
+  ent?: Record<string, number>;
+  var?: string;
+  [key: string]: any;
+}
+
+/** 單一樓層房間／走廊／場區格（Cell，B.cells 元素） */
+interface Cell {
+  /** 樓層索引（0 起算；B.bf 為 1F，小於 B.bf 為地下室，等於 B.F 為屋頂） */
+  f: number;
+  /** 平面節點索引（對應 B.L.N[c]） */
+  c: number;
+  ty: CellType;
+  /** 覆寫的空間用途（對應 TAC_RK） */
+  k?: string;
+  /** 屋頂分區類型 */
+  rfKind?: string;
+  /** 搜索等級（0 未搜、1 初搜、2 複搜） */
+  sl: number;
+  s2: number;
+  srch: number;
+  ps?: number;
+  /** 初搜遺漏的隱藏受困者數 */
+  hid: number;
+  /** 含氧量（%），常態 20.9 */
+  o2: number;
+  /** 餘燼／殘火 */
+  emb: number;
+  /** 可燃物倍率 */
+  fk: number;
+  /** 火勢強度（0～1） */
+  h: number;
+  /** 氣層／熱氣強度 */
+  gh: number;
+  /** 剩餘可燃物（0～1） */
+  fu: number;
+  fuel?: number;
+  /** 煙濃度（0～1） */
+  s: number;
+  /** 煙層下緣高度（0～1） */
+  lay?: number;
+  /** 窗戶是否已開啟／破窗排煙 */
+  v: number;
+  vHow?: 'open' | 'break' | string;
+  wFix?: number;
+  wcr?: number;
+  /** 目前空間內受困者數 */
+  vic: number;
+  /** 受困者生命值（0～1） */
+  vh: number;
+  bedv?: number;
+  pin?: number;
+  stab?: number;
+  kidc?: number;
+  lbv?: number;
+  rep?: number;
+  rub?: number;
+  /** 是否閃燃（Flashover） */
+  fl: number;
+  wet: number;
+  char: number;
+  soot: number;
+  wmark: number;
+  li?: number;
+  dcw?: number;
+  gm?: Record<string, any>;
+  cz?: number;
+  sub?: number;
+  ledge?: number;
+  crowd?: number;
+  hypo?: number;
+  walled?: boolean;
+}
+
+/** 戰術指揮小組（Squad，B.sq 元素） */
+interface Squad {
+  /** 對應車輛 ID（S.units[].id），義消／毒化災等外部組可為字串或負數 */
+  u: number | string;
+  cs: string;
+  code: string;
+  ty: SquadType;
+  /** 組員人數 */
+  n: number;
+  sk?: 'rookie' | 'vol' | 'volp' | 'reg' | 'usar';
+  rookie?: number;
+  vol?: number;
+  usar?: number;
+  epa?: number;
+  sdb?: number;
+  cafs?: number;
+  foam?: number;
+  ma?: string | null;
+  vcfg?: VehicleStats | null;
+  /** 目前所在樓層（-1 為屋外） */
+  f: number;
+  /** 目前所在節點 */
+  c: number;
+  nf: number;
+  nc: number;
+  mt: number;
+  /** 目標樓層 */
+  tf: number;
+  /** 目標節點 */
+  tc: number;
+  lf?: number;
+  lc?: number;
+  /** 現行任務代號（對應 TAC_TASK） */
+  task: string;
+  prev: any;
+  /** 氣瓶殘量（0～1） */
+  air: number;
+  airK?: number;
+  cyl: number;
+  refill?: boolean | 'none' | number;
+  /** 隊員體力／生命值（0～1） */
+  hp: number;
+  /** 疲勞度（0～1） */
+  fat: number;
+  /** 是否倒地 MAYDAY */
+  down: number;
+  carry: number;
+  carryGas?: number;
+  escort?: number;
+  escWait?: number;
+  buddyMask?: number;
+  /** 是否分到水線 */
+  line: number;
+  lt: number;
+  lu?: number | string;
+  lent?: any;
+  inEnt?: any;
+  /** 水壓係數（0～1） */
+  pf: number;
+  pfR?: Array<[string, number]>;
+  fs?: number;
+  len: number;
+  src: string | null;
+  burst: number;
+  resc: any;
+  low: number;
+  ext: number;
+  wk: number;
+  frc?: number;
+  knk?: number;
+  mk?: number;
+  mkT?: number;
+  inT?: number;
+  sayT?: number;
+  say?: { s: string; t: number };
+  tside: TacSide;
+  side: TacSide;
+  tgt?: TacSide;
+  tmv: number;
+  dside?: TacSide;
+  cside?: TacSide;
+  ws: TacSide | null;
+  ent: any;
+  stn?: string;
+  /** 是否由玩家手動接管（true＝手動，false＝SOP 自動） */
+  pc?: number | boolean;
+  seen?: number;
+  off?: number;
+  ppe?: string;
+  cont?: number;
+  ladCut?: number;
+  dcd?: number;
+  dpK?: any;
+  dpN?: number;
+  cSwpK?: any;
+  tHold?: number;
+  tWhy?: string;
+  bCarry?: any[];
+  rtfLock?: number | boolean;
+  rtfPh?: string;
+  hotLagT?: number;
+  rT?: any;
+}
+
+/** 特殊戰術場景元資料（B.sc） */
+interface ScenarioMeta {
+  k: string;
+  brief?: string;
+  done?: string;
+  [key: string]: any;
+}
+
+/** 戰術指揮現場狀態（B，inc.tac） */
+interface TacticalState {
+  /** 總樓層數（含地下室） */
+  F: number;
+  /** 地下室層數（也是 1F 的索引） */
+  bf: number;
+  /** 每層房間數 */
+  R: number;
+  /** 每層節點總數（L.N.length） */
+  W: number;
+  L: TacticalLayout;
+  cells: Cell[];
+  rfCells?: Cell[];
+  /** 關閉中的門鍵集合（tacDK） */
+  cd: Set<number>;
+  /** 上鎖的門鍵集合（tacDK） */
+  lk: Set<number>;
+  eo: Record<string, any>;
+  fd?: Map<number, { t: string; f: number; s: number; o: number }>;
+  fdO?: Map<number, any>;
+  fdK?: Set<number>;
+  roofV: number;
+  roofS: number;
+  roofH: number;
+  roof: number;
+  /** 已開設站點（icp, stage, air, decon, rehab, triage, med 等） */
+  st: Record<string, any>;
+  /** 已指派幕僚職務 */
+  role: Record<string, any>;
+  /** 等待後送的傷患陣列 */
+  pts: Array<{ sev: 'red' | 'yellow' | 'green'; [key: string]: any }>;
+  tx: number;
+  noTx?: number;
+  exp: Record<string, number>;
+  expW: Record<string, any>;
+  expL: Record<string, any>;
+  ppv: number;
+  ppvW: number;
+  /** 現場所有戰術小組 */
+  sq: Squad[];
+  resc: number;
+  lost: number;
+  burnt?: number;
+  vtot: number;
+  peak: number;
+  p: number;
+  done: number;
+  doneT: number;
+  paid: number;
+  hOK?: boolean;
+  mayday: number;
+  lodd: number;
+  hint: number;
+  aiT: number;
+  fk: number;
+  /** 起火樓層索引 */
+  of: number;
+  /** 起火節點索引 */
+  oc: number;
+  noRit: number;
+  hoax?: boolean;
+  T?: Record<string, any>;
+  k?: string;
+  out?: boolean | number;
+  wild?: boolean | number;
+  wui?: number;
+  wk?: any;
+  wh?: number;
+  fside?: TacSide;
+  homeLost?: number;
+  chem?: any;
+  chemK?: number;
+  leak?: { f: number; c: number; on: number } | null;
+  zone?: any;
+  wind?: { nm: string; [key: string]: any };
+  rub?: number[];
+  gasL?: { c: number; t: number };
+  gas?: number;
+  gasF?: number;
+  gasK?: number;
+  gasX?: number;
+  gasOut?: number;
+  ext?: { f: number; c: number; h: number; side: TacSide };
+  rf?: { h: number; fu?: number };
+  rfW?: number;
+  thin?: boolean;
+  poor?: boolean;
+  spk?: { ok: boolean; fl: Record<string, any> };
+  staff?: { n: number; t: number };
+  civ?: any;
+  civs?: any[];
+  ladders?: any[];
+  t0?: number;
+  ti?: number;
+  ev?: any[];
+  viol?: Record<string, any>;
+  stab?: number;
+  dmg?: number;
+  cz?: Set<number>;
+  elev?: boolean;
+  elOn?: number | boolean;
+  elT?: number;
+  fwdF?: number;
+  fwd?: { f: number; stock: number; [key: string]: any };
+  roe?: string;
+  roeCfg?: Record<string, any>;
+  sop?: number;
+  sd?: Record<TacSide, { road: number; big: boolean; nm: string }>;
+  hyd?: { side: TacSide; d: number; draft?: boolean; [key: string]: any } | null;
+  sp?: { side: TacSide; on?: boolean; [key: string]: any } | null;
+  arr?: TacSide;
+  ents?: any[];
+  sc?: ScenarioMeta;
+  water?: any;
+  rtf?: any;
+  eod?: any;
+  sar?: any;
+  bess?: number;
+  lift?: number;
+  bv?: { n: string; p: number; boom?: boolean; rel?: boolean; cool?: number };
+  mach?: number;
+  pwScn?: number;
+  pwOn?: boolean;
+  wire?: any;
+  bdN?: number;
+}
+
+/** 戰術畫面 UI 狀態（TAC） */
+interface TacticalUIState {
+  open: boolean;
+  id: number | null;
+  sq: number | string | null;
+  ord: string | null;
+  hord?: string | null;
+  hits: any[];
+  spd: number;
+  autoPause: boolean;
+  ms: Array<number | string>;
+  vf?: number;
+  tab?: string;
+  bmin?: boolean;
+  allCmd?: boolean;
+  off?: Array<{ u: Unit; [key: string]: any }>;
+  wc?: Record<string, { t: number; w: string }>;
+  cwhy?: Record<string, string>;
+}

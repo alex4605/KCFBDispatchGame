@@ -1,9 +1,11 @@
+// @ts-check
 // 戰術指揮：建物火災的樓層平面模型、火煙動態、小組指令與現場戰術 AI
 // 每層平面相同：節點 0 是樓梯間（不燃，上下樓與出入口），中間一排走廊，走廊南北兩側各一排房間；
 // 節點之間有門（人、煙、火可通過）或牆（只有火會慢慢延燒）。f=-1 代表建物外
 'use strict';
 // 可進入戰術指揮的案類：樓層數、格局（house 透天、corridor 走廊式、open 開放賣場／廠房）、每排空間數、樓梯座數
 // b：有地下一層（B1）的機率
+/** @type {Record<string, any>} */
 const TACK={mfire:{f:[2,4],lay:'house',k:[1,1],b:0},hifire:{f:[7,10],lay:'corridor',k:[3,4],b:.6},fact:{f:[1,2],lay:'open',k:[3,3],st:1,b:.3},
  deptfire:{f:[5,7],lay:'open',k:[3,4],st:2,b:.7,spk:1},skyscraper:{f:[11,14],lay:'corridor',k:[3,3],b:.8,spk:1},hospfire:{f:[4,6],lay:'corridor',k:[4,4],b:.5},
  // 煮食不慎：公寓或透天的廚房起火；誤報謊報：沒有火，查證報案的樓層
@@ -35,6 +37,7 @@ const TACK={mfire:{f:[2,4],lay:'house',k:[1,1],b:0},hifire:{f:[7,10],lay:'corrid
  // 山林火警的建物防護：作戰圖上火線逼近民宅時，就地守住聚落（林地邊緣、防禦空間、民宅、道路）
  forest:{f:[1,1],lay:'yard',yard:'wui',k:[3,4],b:0,out:1,wild:1,wui:1,vic:[0,2]}};
 // 依報案內容調整建物：地下室層數、起火樓層與空間、建物型態
+/** @type {Record<string, Array<[RegExp, Record<string, any>]>>} */
 const TAC_VAR={
  smoke:[[/B2/,{bfN:2,ofB:0}],[/B1/,{bfN:1}],[/電箱/,{ofK:'mech'}]],
  deptfire:[[/地下停車場/,{bfN:1,ofB:0}],[/美食街/,{food:1}]],
@@ -45,17 +48,24 @@ const TAC_VAR={
  gasblast:[[/公寓/,{ok:1}]],
  grassfire:[[/河堤/,{river:1}]],
  ship:[[/漁船/,{f:[2,2],k:[2,2]}],[/貨船|貨輪/,{f:[4,5],k:[3,4]}]]};
+/** @param {Incident} inc */
 const tacTxt=inc=>{const sc=inc.pm&&inc.pm.sc;return Array.isArray(sc)?sc.slice(0,2).join(' '):''};
-function tacVar(inc){const T=Object.assign({},TACK[inc.k]),t=tacTxt(inc);T.txt=t;
+/** @param {Incident} inc */
+function tacVar(inc){
+ const T=Object.assign({},TACK[inc.k]),t=tacTxt(inc);
+ T.txt=t;
  for(const v of TAC_VAR[inc.k]||[])if(v[0].test(t))Object.assign(T,v[1]);
  if(inc.k==='forest'&&inc.wf)T.fdir=wfFireDir(inc); // 建物防護：林地朝向作戰圖上火的來向
  if(inc.tfl)T.f=inc.tfl;                              // 地標超高層（85 大樓、50 層大樓）
  return T}
 // 此案件是否適用戰術指揮（氣爆只有建物那種報案才適用）
+/** @param {Incident} inc */
 const tacHas=inc=>inc.k==='forest'?!!(inc.tac||inc.wf&&wfWuiTodo(inc.wf).length):!!TACK[inc.k]&&(!TACK[inc.k].only||!!tacVar(inc).ok);
 // 非火災戰術情境（初始無火且尚未起火）：隱藏純火場標記與參數，一旦起火自動恢復火場顯示
+/** @param {TacticalState} B */
 const tacNoFire=B=>!!(B&&B.T&&B.T.nofire&&!(B.peak>0)&&!B.cells.some(x=>x.h>.02)&&!(B.ext&&B.ext.h>0)&&!(B.rf&&B.rf.h>0));
 // 是否需要呼吸器／氣瓶管控（火災、非油品化災、缺氧／毒氣／瓦斯／密閉空間）
+/** @param {TacticalState} B */
 const tacNeedSCBA=B=>!tacNoFire(B)||!!(B.chem&&!B.chem.fuel)||!!(B.sc&&/^(pit|lab|pool|gas|co|chem)$/.test(B.sc.k));
 // 玩家戰術畫面的介面狀態
 // 時間尺度：場內動作（移動、氣瓶、火勢）約以 1:10 模擬（1 秒＝現實 10 秒）。
@@ -63,82 +73,180 @@ const tacNeedSCBA=B=>!tacNoFire(B)||!!(B.chem&&!B.chem.fuel)||!!(B.sc&&/^(pit|la
 const TAC_RT=10,TAC_SPDS=[.2,.3,.5,1];
 // 顯示用：模擬秒數換算成現場時間（說明、無線電、側欄、報告一律用現場時間，和頂列「現場」時鐘一致）
 const tacRF=s=>fmt(s*TAC_RT); // 時鐘 mm:ss
-function tacRS(s){const r0=s*TAC_RT,r=r0<10?Math.max(1,Math.round(r0)):Math.round(r0/5)*5;return r<60?r+' 秒':r%60===0?r/60+' 分鐘':r<600?Math.round(r/6)/10+' 分鐘':Math.round(r/60)+' 分鐘'}
+function tacRS(s){
+ const r0=s*TAC_RT,r=r0<10?Math.max(1,Math.round(r0)):Math.round(r0/5)*5;
+ return r<60?r+' 秒':r%60===0?r/60+' 分鐘':r<600?Math.round(r/6)/10+' 分鐘':Math.round(r/60)+' 分鐘'}
 // 文字中的「N 秒」「A～B 秒」（模擬秒）改寫成現場時間
-const tacRStr=t=>String(t).replace(/(\d+(?:\.\d+)?)～(\d+(?:\.\d+)?) 秒/g,(m,a,b)=>{const x=tacRS(+a),y=tacRS(+b);return(x.split(' ')[1]===y.split(' ')[1]?x.split(' ')[0]:x)+'～'+y}).replace(/(\d+(?:\.\d+)?) 秒/g,(m,a)=>tacRS(+a));
+const tacRStr=t=>String(t)
+ .replace(/(\d+(?:\.\d+)?)～(\d+(?:\.\d+)?) 秒/g,(m,a,b)=>{
+  const x=tacRS(+a),y=tacRS(+b);
+  return(x.split(' ')[1]===y.split(' ')[1]?x.split(' ')[0]:x)+'～'+y})
+ .replace(/(\d+(?:\.\d+)?) 秒/g,(m,a)=>tacRS(+a));
 // 戰術畫面開著時，其他案件的時限暫停
+/** @param {Incident} inc */
 const tacFrozen=inc=>TAC.open&&inc.id!==TAC.id;
+/** @type {TacticalUIState} */
 const TAC={open:false,id:null,sq:null,ord:null,hits:[],spd:.3,autoPause:true,ms:[]};
 const TAC_AIR=110; // 滿瓶可在室內作業的秒數
+/** @type {Record<string, number>} */
 const TAC_LADR={'21':10,'31':7}; // 雲梯可達樓層數（出廠預設）
+/** @param {Squad} q */
 const tacLadMax=q=>(q&&q.vcfg&&q.vcfg.ladMaxF)||TAC_LADR[q&&q.code]||7;
 // 車種 → 小組類型；水庫車、指揮車、救護車不編成入室小組
 // 人員能力分級：移動與動作時間 t、作業效率 w、疲勞累積 fat
 // 菜鳥（僅教學）＜義消＝菜鳥（且不執行高危險任務）＜義消+（接近正職）＜正職＜特搜
-const TAC_SKL={rookie:{n:'菜鳥',t:1.25,w:.7,fat:1.3},vol:{n:'義消',t:1.25,w:.7,fat:1.3},volp:{n:'義消+',t:1.1,w:.9,fat:1.15},reg:{n:'正職',t:1,w:1,fat:1},usar:{n:'特搜',t:.88,w:1.2,fat:.85}};
+const TAC_SKL={
+ rookie:{n:'菜鳥',t:1.25,w:.7,fat:1.3},
+ vol:{n:'義消',t:1.25,w:.7,fat:1.3},
+ volp:{n:'義消+',t:1.1,w:.9,fat:1.15},
+ reg:{n:'正職',t:1,w:1,fat:1},
+ usar:{n:'特搜',t:.88,w:1.2,fat:.85}};
 // 熱顯像儀（TIC）：消防車上大多都有；義消與菜鳥沒有，濃煙中幾乎看不見
 // 入室對話泡泡（臨場感）：同一組至少間隔 12 秒
-const TAC_SAY={search:['有人嗎？我們是消防隊的！','消防隊！有人聽得到嗎？','出個聲音！我們來救你了！','有沒有人？敲牆壁讓我們知道！'],
- attack:['開水！','水線往前推！','溫度很高，壓低身體！','注意頭上！','火點在前面，射水！'],found:['找到人了！','這裡有人！準備搬運！'],
+/** @type {Record<string, string[]>} */
+const TAC_SAY={
+ search:['有人嗎？我們是消防隊的！','消防隊！有人聽得到嗎？','出個聲音！我們來救你了！','有沒有人？敲牆壁讓我們知道！'],
+ attack:['開水！','水線往前推！','溫度很高，壓低身體！','注意頭上！','火點在前面，射水！'],
+ found:['找到人了！','這裡有人！準備搬運！'],
  stair:['上樓，注意腳步。','樓梯間有煙，跟緊！'],
  // 各任務的對話泡泡：看畫面就知道這組在做什麼
- vent:['固定窗打不開，破窗！注意玻璃！','窗框受熱卡死了，改破窗排煙！','窗戶打掉了，熱煙往外排！'],ventOpen:['推開窗戶，熱煙往外排！','開窗建立排煙口，注意風向！','窗戶打開了，視線清楚多了！'],npv:['排風機架好了，開！','煙往窗外抽，注意線路！'],ppv:['送風機就位，開機！','出風口開了沒？確認一下！'],
- hydro:['水霧打出去，把煙帶走！','開花瞄子，對著窗口！'],vvent:['屋頂開孔！注意腳下！','電鋸切下去，熱氣出來了！'],roof:['屋頂門開了！','樓梯間的煙往上走了！'],
- overhaul:['天花板拉下來看看！','這裡還有餘燼，澆一下！','翻開沙發，底下還在冒煙！','牆裡面摸起來還很燙！'],confine:['守住這裡，別讓火過來！','牆面打濕，擋住延燒！'],
- hold:['水線守著，有狀況回報！','火熄了，持續觀察！'],force:['破門器！一、二、三！','鎖頭很硬，換油壓剪！','門開了，注意回燃！'],dctrl:['門慢慢開，先看煙！','門控住，不要讓空氣灌進去！'],
- carry:['抬穩！往樓梯走！','撐著點，我們帶你出去！','注意頭，低一點！'],carrygas:['瓦斯閥關好了，抱起來撤出！','這桶很重，小心腳步往外搬！'],exit:['撤出！跟著水帶走！','往出口方向，保持接觸！'],gas:['偵測器讀數上來了！','O₂ 偏低，注意！','量測中，大家先別動！'],
- ladder:['梯子架好了，往窗口！','窗邊有人嗎？我們在外面！'],master:['雲梯瞄子對準窗口！','水柱打進去了！'],sky:['砲塔對準窗口，開水！','大流量壓下去！'],trans:['從窗口先打一波！','打天花板，降溫！','先別進去，外面先壓！'],
- cover:['鄰棟外牆打濕！','別讓火過去隔壁！'],relay:['中繼送水，加壓中！','水壓上來了沒？'],stand:['送水口接好了，加壓！','各樓層出水口可以用了！'],rit:['RIT 待命，裝備檢查！','隨時準備進去救人！'],
- ritgo:['RIT 出發！救人！','跟著 PASS 警報聲找！'],shore:['支撐架起來，慢慢頂！','這裡會塌，先撐住！'],plug:['止漏中，不要用工具敲！','閥門關緊了沒？'],ident:['看一下標示，聯合國編號！','偵檢中，保持上風處！'],
- roofres:['屋頂的民眾，跟我們走！','一個一個來，扶好欄杆！'],beat:['吹葉機把火勢壓回去！','背負水袋壓制火線！','火線往這邊來了，快撲滅！'],brk:['防火線再寬一點！','雜草清掉！'],drain:['抽水幫浦啟動！水位開始降了！','排水管架穩，加速抽除積水！'],decon:['除污，手舉起來轉一圈！','防護衣脫下來放這裡！'],dcool:['開門、短射、關門！','隔壁還在燒，守住這扇門！','門把很燙，再冷卻一輪！','不要進去，從門口打！'],veis:['關門！先隔離！','床下、衣櫃都要翻！','窗口是我們的出口！','房門關好了，快搜！'],dpulse:['開門！短點射！','關門！再一次！','門後還很熱，再冷卻一輪！','打煙層，短促一點！','開——射——關！'],csweep:['沒有門，先掃射天花板！','先把上方掉落物打下來！','掃天花板確認頭頂安全再進！'],smoke:['什麼都看不到，沿牆走！','能見度零，保持接觸！'],pitchlad:['雙節梯架穩，確認仰角！','梯腳固定，鐵窗剪除開通！'],aeriallad:['雲梯靠抵窗沿，注意穩定！','剪除鐵窗，高空固定出入口就位！'],escort:['民眾跟緊我們，往無煙方向下樓！','別慌，扶好扶手跟著我們走！','跟著我走安全路線出去！'],buddy:['共生面罩戴穩，跟著我通過濃煙！','深呼吸別慌，共用氣瓶快出去！','氣瓶耗很快，加快腳步離開濃煙區！']};
+ vent:['固定窗打不開，破窗！注意玻璃！','窗框受熱卡死了，改破窗排煙！','窗戶打掉了，熱煙往外排！'],
+ ventOpen:['推開窗戶，熱煙往外排！','開窗建立排煙口，注意風向！','窗戶打開了，視線清楚多了！'],
+ npv:['排風機架好了，開！','煙往窗外抽，注意線路！'],
+ ppv:['送風機就位，開機！','出風口開了沒？確認一下！'],
+ hydro:['水霧打出去，把煙帶走！','開花瞄子，對著窗口！'],
+ vvent:['屋頂開孔！注意腳下！','電鋸切下去，熱氣出來了！'],
+ roof:['屋頂門開了！','樓梯間的煙往上走了！'],
+ overhaul:['天花板拉下來看看！','這裡還有餘燼，澆一下！','翻開沙發，底下還在冒煙！','牆裡面摸起來還很燙！'],
+ confine:['守住這裡，別讓火過來！','牆面打濕，擋住延燒！'],
+ hold:['水線守著，有狀況回報！','火熄了，持續觀察！'],
+ force:['破門器！一、二、三！','鎖頭很硬，換油壓剪！','門開了，注意回燃！'],
+ dctrl:['門慢慢開，先看煙！','門控住，不要讓空氣灌進去！'],
+ carry:['抬穩！往樓梯走！','撐著點，我們帶你出去！','注意頭，低一點！'],
+ carrygas:['瓦斯閥關好了，抱起來撤出！','這桶很重，小心腳步往外搬！'],
+ exit:['撤出！跟著水帶走！','往出口方向，保持接觸！'],
+ gas:['偵測器讀數上來了！','O₂ 偏低，注意！','量測中，大家先別動！'],
+ ladder:['梯子架好了，往窗口！','窗邊有人嗎？我們在外面！'],
+ master:['雲梯瞄子對準窗口！','水柱打進去了！'],
+ sky:['砲塔對準窗口，開水！','大流量壓下去！'],
+ trans:['從窗口先打一波！','打天花板，降溫！','先別進去，外面先壓！'],
+ cover:['鄰棟外牆打濕！','別讓火過去隔壁！'],
+ relay:['中繼送水，加壓中！','水壓上來了沒？'],
+ stand:['送水口接好了，加壓！','各樓層出水口可以用了！'],
+ rit:['RIT 待命，裝備檢查！','隨時準備進去救人！'],
+ ritgo:['RIT 出發！救人！','跟著 PASS 警報聲找！'],
+ shore:['支撐架起來，慢慢頂！','這裡會塌，先撐住！'],
+ plug:['止漏中，不要用工具敲！','閥門關緊了沒？'],
+ ident:['看一下標示，聯合國編號！','偵檢中，保持上風處！'],
+ roofres:['屋頂的民眾，跟我們走！','一個一個來，扶好欄杆！'],
+ beat:['吹葉機把火勢壓回去！','背負水袋壓制火線！','火線往這邊來了，快撲滅！'],
+ brk:['防火線再寬一點！','雜草清掉！'],
+ drain:['抽水幫浦啟動！水位開始降了！','排水管架穩，加速抽除積水！'],
+ decon:['除污，手舉起來轉一圈！','防護衣脫下來放這裡！'],
+ dcool:['開門、短射、關門！','隔壁還在燒，守住這扇門！','門把很燙，再冷卻一輪！','不要進去，從門口打！'],
+ veis:['關門！先隔離！','床下、衣櫃都要翻！','窗口是我們的出口！','房門關好了，快搜！'],
+ dpulse:['開門！短點射！','關門！再一次！','門後還很熱，再冷卻一輪！','打煙層，短促一點！','開——射——關！'],
+ csweep:['沒有門，先掃射天花板！','先把上方掉落物打下來！','掃天花板確認頭頂安全再進！'],
+ smoke:['什麼都看不到，沿牆走！','能見度零，保持接觸！'],
+ pitchlad:['雙節梯架穩，確認仰角！','梯腳固定，鐵窗剪除開通！'],
+ aeriallad:['雲梯靠抵窗沿，注意穩定！','剪除鐵窗，高空固定出入口就位！'],
+ escort:['民眾跟緊我們，往無煙方向下樓！','別慌，扶好扶手跟著我們走！','跟著我走安全路線出去！'],
+ buddy:['共生面罩戴穩，跟著我通過濃煙！','深呼吸別慌，共用氣瓶快出去！','氣瓶耗很快，加快腳步離開濃煙區！']};
+/** @param {Squad} q @param {string} k */
 function tacSay(q,k){if(q.sayT&&S.t-q.sayT<12)return;q.sayT=S.t;const a=TAC_SAY[k];q.say={s:a[Math.floor(Math.random()*a.length)],t:performance.now()}}
+/** @param {Squad} q */
 const tacTIC=q=>q&&q.vcfg?q.vcfg.ticLv>0:!q.vol&&!q.rookie&&q.ty!=='robot';
 // 能見度（濃煙）對作業效率的影響：煙濃到能見度近 0 時，沒有 TIC 的小組效率大減；高解析／個人用 TIC 可進一步提升能見度
 // 煙層還高（下緣在一半以上）時，蹲低就看得到地面：濃煙的影響打七折
-const tacVisF=(q,x)=>{if(!x)return 1;const s=x.lay!==undefined&&x.lay>.5?x.s*.7:x.s;if(s<.6)return 1;const lv=q&&q.vcfg?q.vcfg.ticLv:(tacTIC(q)?1:0);const pen=lv>=3?.03:lv===2?.08:lv===1?.15:.55;return 1-pen*(s-.6)/.4};
+/** @param {Squad} q @param {Cell | null} x */
+const tacVisF=(q,x)=>{
+ if(!x)return 1;
+ const s=x.lay!==undefined&&x.lay>.5?x.s*.7:x.s;
+ if(s<.6)return 1;
+ const lv=q&&q.vcfg?q.vcfg.ticLv:(tacTIC(q)?1:0);
+ const pen=lv>=3?.03:lv===2?.08:lv===1?.15:.55;
+ return 1-pen*(s-.6)/.4};
+/** @param {Squad} q */
 const tacSk=q=>TAC_SKL[q.sk||(q.rookie?'rookie':q.usar?'usar':'reg')];
 // 義消（一般）不執行的高危險任務：深入火場、容易發生 MAYDAY（乾淨無煙空間可做初期搜索）
+/** @type {Record<string, number>} */
 const TAC_VOLNO={attack:1,search2:1,carrygas:1,pitchlad:1,rit:1,ritgo:1,vvent:1,hydro:1,confine:1,sky:1,fwdgo:1,roofres:1,dctrl:1,dcool:1,veis:1,npv:1,vent:1};
+/** @type {Record<string, SquadType>} */
 const TAC_SQ={'機':'pump','43':'resc','99':'med','51':'hazmat','11':'pump','16':'pump','57':'pump','21':'ladder','31':'ladder','71':'resc','搜':'resc','75':'vent','履':'robot','艇':'boat'};
+/** @type {Record<string, string>} */
 const TAC_TYN={crew:'人力組',med:'特搜醫療組',hazmat:'化災組',epa:'毒化災應變隊',pump:'幫浦組',ladder:'雲梯組',resc:'救助組',vent:'排煙組',robot:'機器人',boat:'救生艇'};
-const TAC_TASK={relay:'中繼送水',drain:'抽水排水',sky:'車頂砲塔射水',hyd:'佔據水源',beat:'撲打',brk:'開設防火線',gas:'氣體偵測',ident:'化物辨識',snatch:'快速救援',zone:'劃設管制區',dike:'圍堵',neut:'中和／覆蓋',plug:'止漏',dress:'換裝',decon:'除污',fwdref:'前進指揮所換瓶',fwdgo:'前往設置前進指揮所',idle:'待命',move:'移動',truck:'移車',stand:'送水口加壓',hold:'守線',attack:'入室攻擊',trans:'過渡射水',
- guard:'周界防護',cover:'周界防護（鄰棟）',confine:'侷限火勢',search:'初期搜索',search2:'次級搜索',carry:'搬運傷者',carrygas:'搬離瓦斯桶',pitchlad:'架雙節梯',aeriallad:'架雲梯通道',
- vent:'經窗排煙',hydro:'水霧排煙',roof:'屋頂排煙',ppv:'正壓排煙',npv:'負壓排煙',vvent:'垂直排煙',force:'破壞進入',dctrl:'門控進入',dcool:'門控冷卻',veis:'VEIS',overhaul:'殘火處理',ladder:'雲梯救援',master:'雲梯射水',roofres:'屋頂救援',
- rit:'RIT 待命',ritgo:'RIT 救援',exit:'撤出',station:'駐守站點'};
+/** @type {Record<string, string>} */
+const TAC_TASK={
+ relay:'中繼送水',drain:'抽水排水',sky:'車頂砲塔射水',hyd:'佔據水源',beat:'撲打',brk:'開設防火線',
+ gas:'氣體偵測',ident:'化物辨識',snatch:'快速救援',zone:'劃設管制區',dike:'圍堵',neut:'中和／覆蓋',
+ plug:'止漏',dress:'換裝',decon:'除污',fwdref:'前進指揮所換瓶',fwdgo:'前往設置前進指揮所',
+ idle:'待命',move:'移動',truck:'移車',stand:'送水口加壓',hold:'守線',attack:'入室攻擊',trans:'過渡射水',
+ guard:'周界防護',cover:'周界防護（鄰棟）',confine:'侷限火勢',search:'初期搜索',search2:'次級搜索',
+ carry:'搬運傷者',carrygas:'搬離瓦斯桶',pitchlad:'架雙節梯',aeriallad:'架雲梯通道',
+ vent:'經窗排煙',hydro:'水霧排煙',roof:'屋頂排煙',ppv:'正壓排煙',npv:'負壓排煙',vvent:'垂直排煙',
+ force:'破壞進入',dctrl:'門控進入',dcool:'門控冷卻',veis:'VEIS',overhaul:'殘火處理',
+ ladder:'雲梯救援',master:'雲梯射水',roofres:'屋頂救援',rit:'RIT 待命',ritgo:'RIT 救援',
+ exit:'撤出',station:'駐守站點'};
 // 需要水線的任務
 // 室外（工廠廠區、資源回收場、鐵皮屋、山林等）不叫「入室」：任務名稱改用戶外說法
-const TAC_OUTN={attack:['滅火攻擊','帶水線到火點射水滅火，撲滅後自動往最近火點推進'],trans:['外圍射水','先在外圍射水壓制，再推進攻擊'],search:['搜索','快速搜索建物與周邊，找出受困者'],search2:['複搜','徹底翻找，找出初搜遺漏的受困者'],exit:['撤離','撤離危險區域']};
+/** @type {Record<string, [string, string]>} */
+const TAC_OUTN={
+ attack:['滅火攻擊','帶水線到火點射水滅火，撲滅後自動往最近火點推進'],
+ trans:['外圍射水','先在外圍射水壓制，再推進攻擊'],
+ search:['搜索','快速搜索建物與周邊，找出受困者'],
+ search2:['複搜','徹底翻找，找出初搜遺漏的受困者'],
+ exit:['撤離','撤離危險區域']};
+/** @param {TacticalState} B @param {string} k */
 const tacTN=(B,k)=>B&&B.out&&TAC_OUTN[k]?TAC_OUTN[k][0]:TAC_TASK[k];
+/** @type {Record<string, number>} */
 const TAC_WET={dcool:1,confine:1,attack:1,sky:1,hold:1,trans:1,guard:1,hydro:1,cover:1,master:1};
 // 用水量較大的任務：占用兩條水線的流量
+/** @type {Record<string, number>} */
 const TAC_WET2={sky:1};
 // 門的開關：關上的門延燒與煙的流動都大幅降低（人員通過時會打開）
+/** @param {TacticalState} B @param {number} f @param {number} a @param {number} b */
 const tacDK=(B,f,a,b)=>f*B.W*B.W+Math.min(a,b)*B.W+Math.max(a,b);
 // 門關著且確實隔絕煙熱（具通風口、玻璃窗門、被破壞的門關著也擋不住，見 tac-door.js）
+/** @param {TacticalState} B @param {number} f @param {number} a @param {number} b */
 const tacShut=(B,f,a,b)=>tacSeal(B,f,a,b);
 // 相通區塊之間沒有門的開口（含 1F 騎樓店面打通與地下開放停車場）
+/** @param {TacticalState} B @param {number} a @param {number} b @param {number} [f] */
 const tacOpn=(B,a,b,f)=>{const k=Math.min(a,b)*1000+Math.max(a,b);
  if(B.L.op&&B.L.op.has(k))return true;
  if(f!==undefined&&f===B.bf&&B.L.op1&&B.L.op1.has(k))return true;
  if(f!==undefined&&f<B.bf&&B.L.N[a]&&B.L.N[a].nbO&&B.L.N[a].nbO.includes(b))return true;
  return false};
 const tacRint=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+/** @param {TacticalState} B @param {number} f @param {number} c @returns {Cell} */
 const tacCel=(B,f,c)=>f===B.F&&B.rfCells?B.rfCells[c]:B.cells[f*B.W+c];
+/** @param {TacticalState} B @param {number} f */
 const tacFlr=(B,f)=>f<0?'屋外':B.out?'場區':f>=B.F?'屋頂':f<B.bf?'B'+(B.bf-f):(f-B.bf+1)+'F';
 // 房間用途：可燃物倍率 fk、搜索時間倍率 sr
-const TAC_RK={bed:{n:'臥室',fk:1,sr:1.1},living:{n:'客廳',fk:1.1,sr:1},kitchen:{n:'廚房',fk:1.25,sr:.9},bath:{n:'浴室',fk:.35,sr:.5},
- store:{n:'儲藏室',fk:1.45,sr:1.3},ware:{n:'倉儲區',fk:1.55,sr:1.6},dock:{n:'裝卸區',fk:1.15,sr:1.1},office:{n:'辦公室',fk:1,sr:1.1},ward:{n:'病房',fk:.9,sr:1.1},shelf:{n:'賣場',fk:1.3,sr:1.4},machine:{n:'廠區',fk:1.2,sr:1.2},
- park:{n:'停車場',fk:1.35,sr:1.3},mech:{n:'機房',fk:.8,sr:.7},shop:{n:'店面',fk:1.2,sr:1},lobby:{n:'大廳',fk:.6,sr:.8},nurse:{n:'護理站',fk:.8,sr:.6},food:{n:'美食街',fk:1.3,sr:1.1},shrine:{n:'神明廳',fk:1.15,sr:.8},clinic:{n:'門診',fk:.8,sr:.9},act:{n:'活動室',fk:.9,sr:.9},
+/** @type {Record<string, { n: string, fk: number, sr: number }>} */
+const TAC_RK={
+ bed:{n:'臥室',fk:1,sr:1.1},living:{n:'客廳',fk:1.1,sr:1},kitchen:{n:'廚房',fk:1.25,sr:.9},bath:{n:'浴室',fk:.35,sr:.5},
+ store:{n:'儲藏室',fk:1.45,sr:1.3},ware:{n:'倉儲區',fk:1.55,sr:1.6},dock:{n:'裝卸區',fk:1.15,sr:1.1},office:{n:'辦公室',fk:1,sr:1.1},
+ ward:{n:'病房',fk:.9,sr:1.1},shelf:{n:'賣場',fk:1.3,sr:1.4},machine:{n:'廠區',fk:1.2,sr:1.2},park:{n:'停車場',fk:1.35,sr:1.3},
+ mech:{n:'機房',fk:.8,sr:.7},shop:{n:'店面',fk:1.2,sr:1},lobby:{n:'大廳',fk:.6,sr:.8},nurse:{n:'護理站',fk:.8,sr:.6},
+ food:{n:'美食街',fk:1.3,sr:1.1},shrine:{n:'神明廳',fk:1.15,sr:.8},clinic:{n:'門診',fk:.8,sr:.9},act:{n:'活動室',fk:.9,sr:.9},
  care:{n:'住房',fk:.9,sr:1.2},bunk:{n:'寢室',fk:1.25,sr:1.3},stall:{n:'攤位區',fk:1.4,sr:1.2},rack:{n:'貨架區',fk:1.5,sr:1.4},
- plastic:{n:'塑膠堆',fk:1.6,sr:1.2},paper:{n:'紙類堆',fk:1.4,sr:1.2},metal:{n:'金屬堆',fk:.3,sr:1},ewaste:{n:'電子廢料',fk:1.3,sr:1.1},drum:{n:'化學桶區',fk:1.2,sr:1},
- cylz:{n:'鋼瓶區',fk:.6,sr:.8},yoff:{n:'辦公室',fk:.9,sr:.9},island:{n:'加油島',fk:1.5,sr:.6},tank:{n:'油槽區',fk:1,sr:.6},mart:{n:'便利商店',fk:1.1,sr:1},grass:{n:'雜草',fk:2,sr:.5},reed:{n:'芒草',fk:2.2,sr:.5},shrub:{n:'灌木',fk:1.6,sr:.6},shack:{n:'鐵皮屋',fk:1.3,sr:1},cars:{n:'停放汽車',fk:1.2,sr:.6},forest:{n:'林地',fk:1.8,sr:.6},home:{n:'民宅',fk:1.1,sr:1},wash:{n:'洗車區',fk:.3,sr:.6}};
+ plastic:{n:'塑膠堆',fk:1.6,sr:1.2},paper:{n:'紙類堆',fk:1.4,sr:1.2},metal:{n:'金屬堆',fk:.3,sr:1},ewaste:{n:'電子廢料',fk:1.3,sr:1.1},
+ drum:{n:'化學桶區',fk:1.2,sr:1},cylz:{n:'鋼瓶區',fk:.6,sr:.8},yoff:{n:'辦公室',fk:.9,sr:.9},island:{n:'加油島',fk:1.5,sr:.6},
+ tank:{n:'油槽區',fk:1,sr:.6},mart:{n:'便利商店',fk:1.1,sr:1},grass:{n:'雜草',fk:2,sr:.5},reed:{n:'芒草',fk:2.2,sr:.5},
+ shrub:{n:'灌木',fk:1.6,sr:.6},shack:{n:'鐵皮屋',fk:1.3,sr:1},cars:{n:'停放汽車',fk:1.2,sr:.6},forest:{n:'林地',fk:1.8,sr:.6},
+ home:{n:'民宅',fk:1.1,sr:1},wash:{n:'洗車區',fk:.3,sr:.6}};
 // 空間用途：同一格局的各樓層可有不同用途（地下停車場、1F 店面或大廳）；屋頂分區回傳 rfKind
+/** @param {TacticalState} B @param {number} f @param {number} c */
 const tacK=(B,f,c)=>{if(f===B.F&&B.rfCells&&B.rfCells[c])return B.rfCells[c].rfKind;const x=B.cells[f*B.W+c];return x&&x.k||B.L.N[c].kind};
 // 分戶住宅（走廊式公寓）：房間依戶分組，只有玄關所在的客廳開門到走廊
+/** @type {Record<string, number>} */
 const TAC_UNIT={hifire:1,cook:1,hoax:1,smoke:1};
-const TAC_KINDS={cook:['bed','living','kitchen'],hoax:['bed','living','office','kitchen'],hifire:['bed','living','bed','kitchen'],skyscraper:['office','office','living'],hospfire:['ward','ward','ward','office'],
- deptfire:['shelf','shelf','shelf'],fact:['machine','machine','store'],mfire:['bed'],
- warehouse:['rack','rack','store'],farmfire:['machine','store'],tinfire:['store','machine'],chemfire:['machine','store','machine'],market:['stall','stall','store'],
+/** @type {Record<string, string[]>} */
+const TAC_KINDS={
+ cook:['bed','living','kitchen'],hoax:['bed','living','office','kitchen'],hifire:['bed','living','bed','kitchen'],
+ skyscraper:['office','office','living'],hospfire:['ward','ward','ward','office'],deptfire:['shelf','shelf','shelf'],
+ fact:['machine','machine','store'],mfire:['bed'],warehouse:['rack','rack','store'],farmfire:['machine','store'],
+ tinfire:['store','machine'],chemfire:['machine','store','machine'],market:['stall','stall','store'],
  nursing:['care','care','care','living'],dorm:['bunk','bunk','bunk','kitchen'],smoke:['bed','living','bed','kitchen']};
 // 樓層平面（隨機不規則）：gx/gy/gw/gh 為平面格座標；nb 為門、wl 為共用牆；
 // door[side] 為該側入口在平面上的位置、ent[side] 為入口通往的節點；房間貼著外牆的方向就有對外窗（wins）
@@ -150,39 +258,59 @@ const TAC_CVW={hifire:TAC_RES,cook:TAC_RES,hoax:TAC_RES,alarm:TAC_RES,cookodor:T
  nursing:{cross:.3,lshape:.25,single:.22,ring:.13,end:.1},
  dorm:{studio:.42,single:.26,lshape:.18,end:.14}};
 // 初期搜索完成：每名受困者有一定機率被漏掉（煙越濃越容易漏），留給次級搜索
-function tacPrim(B,x,extra){x.sl=Math.max(x.sl,1);x.srch=1;x.ps=Math.max(x.ps||0,x.s+extra);
+/** @param {TacticalState} B @param {Cell} x @param {number} extra */
+function tacPrim(B,x,extra){
+ x.sl=Math.max(x.sl,1);x.srch=1;x.ps=Math.max(x.ps||0,x.s+extra);
  const clear=!x.rub&&x.s<.15&&(B.out||(B.T&&B.T.nofire));
- const hd=x.ty==='room'?TAC_HIDE[tacK(B,x.f,x.c)]||0:0;let m=0;if(!clear)for(let i=0;i<x.vic-(x.bedv||0);i++)if(Math.random()<.08+.25*x.s+hd+extra)m++;
+ const hd=x.ty==='room'?TAC_HIDE[tacK(B,x.f,x.c)]||0:0;
+ let m=0;
+ if(!clear)for(let i=0;i<x.vic-(x.bedv||0);i++)if(Math.random()<.08+.25*x.s+hd+extra)m++;
  x.vic-=m;x.hid+=m}
 // 經窗排煙是否需要破壞（開窗為主、破壞為輔）：自外側雲梯／VEIS、固定幕牆窗、卡死或受高溫變形龜裂才改採破窗
+/** @param {TacticalState} B @param {Cell | null} x @param {boolean | number} [ext] */
 const tacWinBreakNeed=(B,x,ext)=>!!(ext||!x||x.wFix||x.wcr||x.h>=.55);
 // 打開窗戶（開窗或破窗）：缺氧的悶燒火場突然開口，可能發生爆燃（Backdraft）
+/** @param {Incident} inc @param {TacticalState} B @param {Cell} x @param {string} cs @param {string} [how] */
 function tacOpenWin(inc,B,x,cs,how){
  if(x.v)return;x.v=1;x.vHow=how||'break';
  if(tacVL(x))tacBackdraft(inc,B,x,1,'開口瞬間');
  else tacEarlyVent(inc,B,x)}
 // 通風控制燃燒（悶燒缺氧）：突然進氣會爆燃
+/** @param {Cell} x */
 const tacVL=x=>x.o2<13.5&&x.h>.2&&x.s>.6&&!x.wet;
 // 爆燃（Backdraft）：dmg 為對附近小組的傷害倍率（門控開門較輕）；extra 小組為開門的小組（站在門口也會受傷）
+/** @param {Incident} inc @param {TacticalState} B @param {Cell} x @param {number} dmg @param {string} [how] @param {Squad} [extra] */
 function tacBackdraft(inc,B,x,dmg,how,extra){
  x.h=1;x.fl=1;x.char=Math.max(x.char||0,.72);x.soot=Math.max(x.soot||0,.85);
  radio(inc,'安全官',tacNm(B,x.f,x.c)+(how||'')+'發生爆燃（Backdraft）！');
  B.bdN=(B.bdN||0)+1;tacEvt(inc,B,'danger',tacNm(B,x.f,x.c)+'爆燃（Backdraft）',1);
- for(const q of B.sq)if((q===extra||tacIn(q)&&q.f===x.f&&(q.c===x.c||B.L.N[x.c].nb.includes(q.c)))&&q.ty!=='robot'&&!q.down){q.hp=Math.max(.15,q.hp-.35*dmg);if(q.hp<.3)tacDown(inc,B,q,'遭遇爆燃')}}
+ for(const q of B.sq){
+  const near=q===extra||(tacIn(q)&&q.f===x.f&&(q.c===x.c||B.L.N[x.c].nb.includes(q.c)));
+  if(near&&q.ty!=='robot'&&!q.down){
+   q.hp=Math.max(.15,q.hp-.35*dmg);
+   if(q.hp<.3)tacDown(inc,B,q,'遭遇爆燃')}}}
 // 開門進入某空間：破壞進入（門的開關不受控制，大量新鮮空氣湧入）在悶燒缺氧的空間很容易爆燃；
 // 門控進入（控制門的開度、慢慢開、先觀察煙況與射水）較慢，但不容易爆燃、受傷也較輕
+/** @param {Incident} inc @param {TacticalState} B @param {Squad} q @param {Cell | null} x @param {string} mode */
 function tacDoorIn(inc,B,q,x,mode){
  if(!x||!tacVL(x))return;
- if(mode==='dctrl'){if(Math.random()<.12)tacBackdraft(inc,B,x,.4,'門控開門時',q);else if(!x.dcw){x.dcw=1;radio(inc,q.cs,'門控開門，'+tacNm(B,x.f,x.c)+'煙往內吸、門縫冒黑煙，悶燒缺氧！控制開度、先射水降溫。')}}
- else if(Math.random()<(mode==='panel'?.75:.6))tacBackdraft(inc,B,x,mode==='panel'?1.15:1,mode==='panel'?'破開門板瞬間':'破門瞬間',q)}
+ if(mode==='dctrl'){
+  if(Math.random()<.12)tacBackdraft(inc,B,x,.4,'門控開門時',q);
+  else if(!x.dcw){x.dcw=1;radio(inc,q.cs,'門控開門，'+tacNm(B,x.f,x.c)+'煙往內吸、門縫冒黑煙，悶燒缺氧！控制開度、先射水降溫。')}}
+ else if(Math.random()<(mode==='panel'?.75:.6)){
+  tacBackdraft(inc,B,x,mode==='panel'?1.15:1,mode==='panel'?'破開門板瞬間':'破門瞬間',q)}}
 // 過早排煙：火點還沒有水線壓制就開口或送風，給火充足的氧氣，火勢變大、更難撲滅
+/** @param {Incident} inc @param {TacticalState} B @param {Cell} x */
 function tacEarlyVent(inc,B,x){
- if(x.h<.45||x.wet||B.sq.some(q=>q.line&&q.f===x.f&&(q.c===x.c||B.L.N[x.c].nb.includes(q.c))&&(q.task==='attack'||q.task==='hold')))return;
+ const covered=B.sq.some(q=>q.line&&q.f===x.f&&(q.c===x.c||B.L.N[x.c].nb.includes(q.c))&&(q.task==='attack'||q.task==='hold'));
+ if(x.h<.45||x.wet||covered)return;
  if(!B.viol.earlyV){B.viol.earlyV=1;tacEvt(inc,B,'warn','過早排煙：'+tacNm(B,x.f,x.c)+'火點尚無水線就開口')}
  radio(inc,'安全官','注意：'+tacNm(B,x.f,x.c)+'還沒有水線壓制就開口排煙，火勢會因進氣變大！')}
 // 入口或房門的開門方式：指定任務優先，其餘依 ROE（預設破壞進入）
+/** @param {TacticalState} B @param {Squad} q */
 const tacEntryMode=(B,q)=>q.task==='dctrl'?'dctrl':q.task==='force'?'force':(B.roe||(typeof tacRoe==='function'?tacRoe(B).entryMode:'force'));
 // 對外窗戶狀態：無（沒有對外窗或地下室）／已開窗／已破窗或受熱爆裂／部分破損（受高溫龜裂）／完整（可開啟或固定窗）
+/** @param {TacticalState} B @param {Cell} x @param {LayoutNode} n */
 function tacWinSt(B,x,n){
  if(!n.win||x.f<B.bf)return['無','#9d9a92'];
  if(x.v)return x.vHow==='open'?['已開窗（排煙開口）','#7cc9a0']:['已破窗／破裂（開口）','#ff8a5a'];
