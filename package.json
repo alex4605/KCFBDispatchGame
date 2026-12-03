@@ -2,7 +2,8 @@
   "name": "kaohsiung-fire-cad",
   "version": "1.0.0",
   "private": true,
-  "description": "高雄市消防局 · 勤務指揮中心 CAD 與火場戰術指揮模擬",
+  "license": "MIT",
+  "description": "高雄市政府消防局 · 勤務指揮中心 CAD 與火場戰術指揮模擬",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",

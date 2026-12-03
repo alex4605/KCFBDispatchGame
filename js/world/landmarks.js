@@ -1,4 +1,4 @@
-// 地標設施：高雄車站（地下化）、高鐵左營站與高架高鐵、巨蛋、百貨公司、量販店、學校、85 大樓、50 層大樓、農地工廠、
+// 地標設施：高雄車站（地下化）、高鐵左營站與高架高鐵、碩卵、百貨公司、量販店、學校、85 大樓、50 層大樓、農地工廠、
 // 軍事基地與兵工廠（管制區，平時不能進入、不會發生一般案件）。各佔 1～4 格，放在相關分隊附近、臨路的空地
 'use strict';
 let LMK=[];const LMKC=new Map();   // LMKC：格 → {m:地標, i}
@@ -6,9 +6,9 @@ let THSR=[],LMK_NEXT=null;          // THSR：高架高鐵經過的格（由高�
 const LMK_DEF=[
  {k:'tra',n:'高雄車站',sub:'地下化車站',w:2,h:1,near:['苓雅',0,-9],col:'#3f5a74',ic:'🚉'},
  {k:'hsr',n:'高鐵左營站',sub:'高架車站',w:2,h:1,near:['左營',2,-4],col:'#c8732c',ic:'🚄'},
- {k:'dome',n:'高雄巨蛋',sub:'室內體育館',w:2,h:1,near:['左營',0,5],col:'#6a7480',ic:'🏟'},
- {k:'dept',n:'百貨公司',sub:'漢神百貨',w:1,h:1,near:['苓雅',3,2],col:'#7a4a6a',ic:'🛍'},
- {k:'dept',n:'百貨公司',sub:'夢時代',w:2,h:1,near:['前鎮',-2,3],col:'#7a4a6a',ic:'🛍'},
+ {k:'dome',n:'高雄碩卵',sub:'室內體育館',w:2,h:1,near:['左營',0,5],col:'#6a7480',ic:'🏟'},
+ {k:'dept',n:'百貨公司',sub:'瀚森百貨',w:1,h:1,near:['苓雅',3,2],col:'#7a4a6a',ic:'🛍'},
+ {k:'dept',n:'百貨公司',sub:'萌世代',w:2,h:1,near:['前鎮',-2,3],col:'#7a4a6a',ic:'🛍'},
  {k:'mart',n:'量販店',sub:'',w:1,h:1,near:['鳳山',-3,2],col:'#2f6a5a',ic:'🛒'},
  {k:'mart',n:'量販店',sub:'',w:1,h:1,near:['鼓山',3,3],col:'#2f6a5a',ic:'🛒'},
  {k:'edu',n:'國中',sub:'',w:2,h:1,near:['楠梓',-4,4],col:'#5a6a3a',ic:'🏫'},
@@ -29,9 +29,9 @@ const LMK_DEF=[
  {k:'edu',n:'大學',sub:'燕巢校區',w:2,h:1,near:['燕巢',3,-3],col:'#5a6a3a',ic:'🎓'},
  {k:'edu',n:'國中',sub:'',w:1,h:1,near:['大寮',2,2],col:'#5a6a3a',ic:'🏫'},
  {k:'edu',n:'國小',sub:'',w:1,h:1,near:['旗山',2,2],any:1,col:'#5a6a3a',ic:'🏫'},
- {k:'dept',n:'百貨公司',sub:'大遠百',w:1,h:1,near:['苓雅',-2,-2],col:'#7a4a6a',ic:'🛍'},
- {k:'dept',n:'百貨公司',sub:'新光三越',w:1,h:1,near:['苓雅',5,-3],col:'#7a4a6a',ic:'🛍'},
- {k:'dept',n:'百貨公司',sub:'漢神巨蛋',w:1,h:1,near:['左營',2,7],col:'#7a4a6a',ic:'🛍'},
+ {k:'dept',n:'百貨公司',sub:'大圓百',w:1,h:1,near:['苓雅',-2,-2],col:'#7a4a6a',ic:'🛍'},
+ {k:'dept',n:'百貨公司',sub:'星光三悅',w:1,h:1,near:['苓雅',5,-3],col:'#7a4a6a',ic:'🛍'},
+ {k:'dept',n:'百貨公司',sub:'瀚森碩卵',w:1,h:1,near:['左營',2,7],col:'#7a4a6a',ic:'🛍'},
  {k:'t85',n:'85 大樓',sub:'超高層',w:1,h:1,near:['苓雅',-3,6],col:'#8a6a3a',ic:'🏙'},
  {k:'t50',n:'50 層大樓',sub:'',w:1,h:1,near:['前鎮',3,-6],col:'#6a5a4a',ic:'🏢'},
  {k:'t50',n:'50 層大樓',sub:'',w:1,h:1,near:['鼓山',4,-2],col:'#6a5a4a',ic:'🏢'},
@@ -132,7 +132,7 @@ if(m.k==='lake'){ // 湖泊（澄清湖、金獅湖、蓮池潭）：湖面、�
  else if(m.k==='hsr'){ // 高架車站：長條站體與月台雨棚
   ctx.fillStyle='#8a8a84';ctx.fillRect(px,py+c*.2,c+.6,c*.6);ctx.fillStyle='#c8732c';ctx.fillRect(px,py+c*.2,c+.6,c*.08);
   ctx.fillStyle='rgba(255,255,255,.18)';for(let q=0;q<5;q++)ctx.fillRect(px+c*(.06+q*.19),py+c*.34,c*.12,c*.32)}
- else if(m.k==='dome'){ // 巨蛋：橢圓屋頂（跨兩格）
+ else if(m.k==='dome'){ // 碩卵：橢圓屋頂（跨兩格）
   const cx=hz?px+(first?c:0):px+c/2,cy=hz?py+c/2:py+(first?c:0);
   ctx.save();ctx.beginPath();ctx.rect(px,py,c+.6,c+.6);ctx.clip();
   ctx.fillStyle='#8a929c';ctx.beginPath();ctx.ellipse(cx,cy,hz?c*.95:c*.45,hz?c*.45:c*.95,0,0,TAU);ctx.fill();
