@@ -255,107 +255,81 @@ function garagePerfItems(code,cls,st){
  if(!cls.noChassis&&code!=='41'&&code!=='指')out.push('通訊 <b class="mono">+'+Math.round((st.cmdBonus-1)*100)+'%</b>'+(st.repeater?' · 中繼':''));
  return out}
 
-function garageHTML(){
- const code=garageCurCode(),cls=VEH_CLASSES[code];
- const u=garageCurUnit();
- const isTpl=GAR.mode==='tpl';
- const readOnly=!isTpl&&(!u||u.st!=='idle');
- if(!GAR.draft)garageLoadDraft();
- const ev=vehEval(code,GAR.draft);
- const st=ev.stats;
- const noGrid=!!cls.noGrid,noCh=!!cls.noChassis;
+function garageMetricsHTML(ev,noCh,noGrid){
+ if(noCh)return'';
+ const wPct=Math.min(100,Math.round(ev.weight/Math.max(1,ev.maxWeight)*100));
+ const pPct=Math.min(100,Math.round(ev.effPower/Math.max(.1,ev.maxPower)*100));
+ const gPct=noGrid?0:Math.min(100,Math.round(ev.usedSlots/Math.max(1,ev.totalSlots)*100));
+ return'<div class="gmet'+(noGrid?' two':'')+'">'+
+  '<div class="gmcard'+(ev.overWeight?' over':'')+'">'+
+   '<div class="gmh"><span>車體載重上限</span><b class="mono">'+ev.weight+' / '+ev.maxWeight+' kg'+(ev.overWeight?' · 超載':'')+'</b></div>'+
+   '<div class="gmbar"><i style="width:'+wPct+'%;background:'+(ev.overWeight?'var(--red)':wPct>85?'var(--amb)':'var(--grn)')+'"></i></div>'+
+  '</div>'+
+  '<div class="gmcard'+(ev.overPower?' over':'')+'">'+
+   '<div class="gmh"><span>電力負載'+(ev.pSave?' · 智慧配電 -15%':'')+(ev.genPower>0?' · 外掛 +'+ev.genPower.toFixed(1)+'kW':'')+'</span><b class="mono">'+ev.effPower.toFixed(1)+' / '+ev.maxPower.toFixed(1)+' kW'+(ev.overPower?' · 超載':'')+'</b></div>'+
+   '<div class="gmbar"><i style="width:'+pPct+'%;background:'+(ev.overPower?'var(--red)':pPct>85?'var(--amb)':'var(--blu)')+'"></i></div>'+
+  '</div>'+
+  (noGrid?'':'<div class="gmcard'+(ev.unplaced.length||ev.overlaps.length||ev.outOfBounds.length?' over':'')+'">'+
+   '<div class="gmh"><span>器材櫃空間（'+ev.gridW+'×'+ev.gridH+'）</span><b class="mono">'+ev.usedSlots+' / '+ev.totalSlots+' 格'+(ev.unplaced.length?' · 未放 '+ev.unplaced.length:'')+'</b></div>'+
+   '<div class="gmbar"><i style="width:'+gPct+'%;background:'+(ev.unplaced.length?'var(--red)':gPct>85?'var(--amb)':'#7f66b8')+'"></i></div>'+
+  '</div>')+
+ '</div>'}
 
- // 0) 6 大車系分類分頁列
- const catBar='<div class="gcatbar">'+VEH_CATS.map(ct=>{
-  const cnt=isTpl?garageCatCodes(ct.id).length:garageOwnedUnits(null,ct.id).length;
-  return'<button class="gcattab'+(GAR.cat===ct.id?' on':'')+'" data-gcat="'+ct.id+'">'+ct.label+' <span class="mono">'+cnt+'</span></button>'}).join('')+'</div>';
-
- // 1) 頂部硬上限儀表（純模組車系改顯示模組狀態）
- let metrics='';
- if(!noCh){
-  const wPct=Math.min(100,Math.round(ev.weight/Math.max(1,ev.maxWeight)*100));
-  const pPct=Math.min(100,Math.round(ev.effPower/Math.max(.1,ev.maxPower)*100));
-  const gPct=noGrid?0:Math.min(100,Math.round(ev.usedSlots/Math.max(1,ev.totalSlots)*100));
-  metrics='<div class="gmet'+(noGrid?' two':'')+'">'+
-   '<div class="gmcard'+(ev.overWeight?' over':'')+'">'+
-    '<div class="gmh"><span>車體載重上限</span><b class="mono">'+ev.weight+' / '+ev.maxWeight+' kg'+(ev.overWeight?' · 超載':'')+'</b></div>'+
-    '<div class="gmbar"><i style="width:'+wPct+'%;background:'+(ev.overWeight?'var(--red)':wPct>85?'var(--amb)':'var(--grn)')+'"></i></div>'+
-   '</div>'+
-   '<div class="gmcard'+(ev.overPower?' over':'')+'">'+
-    '<div class="gmh"><span>電力負載'+(ev.pSave?' · 智慧配電 -15%':'')+(ev.genPower>0?' · 外掛 +'+ev.genPower.toFixed(1)+'kW':'')+'</span><b class="mono">'+ev.effPower.toFixed(1)+' / '+ev.maxPower.toFixed(1)+' kW'+(ev.overPower?' · 超載':'')+'</b></div>'+
-    '<div class="gmbar"><i style="width:'+pPct+'%;background:'+(ev.overPower?'var(--red)':pPct>85?'var(--amb)':'var(--blu)')+'"></i></div>'+
-   '</div>'+
-   (noGrid?'':'<div class="gmcard'+(ev.unplaced.length||ev.overlaps.length||ev.outOfBounds.length?' over':'')+'">'+
-    '<div class="gmh"><span>器材櫃空間（'+ev.gridW+'×'+ev.gridH+'）</span><b class="mono">'+ev.usedSlots+' / '+ev.totalSlots+' 格'+(ev.unplaced.length?' · 未放 '+ev.unplaced.length:'')+'</b></div>'+
-    '<div class="gmbar"><i style="width:'+gPct+'%;background:'+(ev.unplaced.length?'var(--red)':gPct>85?'var(--amb)':'#7f66b8')+'"></i></div>'+
-   '</div>')+
-  '</div>'}
-
- // 1b) 俯視圖預覽卡（含 Lv.0 訓練車切換對照）＋戰力指標列
- const lvTag=cls.noLvVisual?'專用構型':GAR.prevLv0?'Lv.0 訓練車塗裝':'Lv.'+st.chassisLv;
- const subMeta=cls.noLvVisual?(code==='艇'?(st.boatJet?'噴流推進':'螺旋槳推進'):(st.cafs?'CAFS 泡沫砲':'2.5 吋渦輪瞄')):
-  (st.strobe?'LED 爆閃燈':'傳統警燈')+(st.satcom?' · 衛星通訊':st.repeater?' · 中繼天線':'')+(st.ladH?' · '+st.ladH+'m':'');
- const lvToggle=cls.noLvVisual?'':'<button class="glv0'+(GAR.prevLv0?' on':'')+'" data-gact="prevlv0" title="切換檢視訓練中心 Lv.0 舊塗裝與目前改裝 Lv.'+st.chassisLv+' 外觀差異">'+(GAR.prevLv0?'返回 Lv.'+st.chassisLv:'對照 Lv.0')+'</button>';
- const prevBox='<div class="gprev"><canvas id="garPrev" width="236" height="72"></canvas><div class="gprev-m"><b>'+cls.short+' · '+lvTag+'</b><span class="sub">'+subMeta+'</span>'+lvToggle+'</div></div>';
- const perfStrip='<div class="gperf-wrap">'+prevBox+'<div class="gperf">'+garagePerfItems(code,cls,st).join('<span class="gsep">·</span>')+'</div></div>';
-
- // 2) 左欄：車種範本 / 現役單車清單（依當前分類頁籤過濾）
+function garageLeftHTML(code,cls,u,isTpl){
  const catCodes=garageCatCodes(GAR.cat);
- let leftH='<div class="gmode">'+
+ let h='<div class="gmode">'+
   '<button data-gmode="unit" class="'+(!isTpl?'on':'')+'">單車獨立改裝</button>'+
   '<button data-gmode="tpl" class="'+(isTpl?'on':'')+'">車種範本</button>'+
  '</div>';
  if(isTpl){
-  leftH+='<div class="sub" style="margin:2px 0">選擇本分類車種範本編輯，可設為新購車自動套用，或批次改裝所有待命車。</div><div class="gulist">';
+  h+='<div class="sub" style="margin:2px 0">選擇本分類車種範本編輯，可設為新購車自動套用，或批次改裝所有待命車。</div><div class="gulist">';
   for(const c of catCodes){
    const cl=VEH_CLASSES[c],bs=garageBatchStats(c,VEH_STORE.templates[c]||vehFactoryCfg(c,false));
    const autoOn=!!VEH_STORE.autoApply[c];
-   leftH+='<div class="gtpl'+(code===c?' sel':'')+'" data-gcls="'+c+'">'+
+   h+='<div class="gtpl'+(code===c?' sel':'')+'" data-gcls="'+c+'">'+
     '<div class="row" style="padding:0"><b>'+cl.name+'</b><span class="mono sub">'+(cl.noGrid?'純升級':cl.gridW+'×'+cl.gridH)+'</span></div>'+
     '<div class="sub">局屬現役 '+bs.tot+' 輛 · 待命 '+bs.idleN+' 輛 · 新車套用 '+(autoOn?'<span style="color:var(--grn)">開</span>':'關')+'</div>'+
    '</div>'}
-  leftH+='</div>';
+  h+='</div>';
   const autoCur=!!VEH_STORE.autoApply[code];
-  leftH+='<div class="gauto"><button data-gauto="'+code+'" class="'+(autoCur?'on':'')+'">新購 '+cls.short+' 自動套用範本：'+(autoCur?'開啟':'關閉')+'</button></div>';
- }else{
-  const catOwn=garageOwnedUnits(null,GAR.cat);
-  if(GAR.filter!=='all'&&!catCodes.includes(GAR.filter))GAR.filter='all';
-  leftH+='<div class="gfilt">'+
-   [['all','全分類 '+catOwn.length]].concat(catCodes.map(c=>[c,c+' '+catOwn.filter(x=>x.code===c).length]))
-   .map(([k,lb])=>'<button data-gfilt="'+k+'" class="'+(GAR.filter===k?'on':'')+'">'+lb+'</button>').join('')+
-  '</div><div class="gulist">';
-  const vis=catOwn.filter(x=>GAR.filter==='all'||x.code===GAR.filter);
-  const bySt=new Map();
-  for(const x of vis){const sn=stName(x);if(!bySt.has(sn))bySt.set(sn,[]);bySt.get(sn).push(x)}
-  for(const [sn,list] of bySt){
-   leftH+='<div class="gust">'+esc(sn)+'</div>';
-   for(const x of list){
-    const stInfo=ST[x.st]||['待命','#5dcaa5'];
-    const sum=garageUnitSummary(x);
-    leftH+='<button class="gurow'+(u&&u.id===x.id?' sel':'')+(x.st!=='idle'?' busy':'')+'" data-gunit="'+x.id+'">'+
-     '<span class="gdot" style="background:'+stInfo[1]+'"></span>'+
-     '<b class="mono">'+esc(x.cs)+'</b>'+
-     '<span class="sub">'+x.code+(sum?' · '+sum:'')+'</span>'+
-     '<span class="gustat" style="color:'+stInfo[1]+'">'+stInfo[0]+'</span>'+
-    '</button>'}}
-  if(!vis.length){
-   leftH+='<div class="sub" style="padding:10px;line-height:1.5">此分類目前尚無局屬現役車輛（可於增購介面購買，或切至「車種範本」預先規劃配置）。</div>'}
-  leftH+='</div>'}
+  return h+'<div class="gauto"><button data-gauto="'+code+'" class="'+(autoCur?'on':'')+'">新購 '+cls.short+' 自動套用範本：'+(autoCur?'開啟':'關閉')+'</button></div>'}
+ const catOwn=garageOwnedUnits(null,GAR.cat);
+ if(GAR.filter!=='all'&&!catCodes.includes(GAR.filter))GAR.filter='all';
+ h+='<div class="gfilt">'+
+  [['all','全分類 '+catOwn.length]].concat(catCodes.map(c=>[c,c+' '+catOwn.filter(x=>x.code===c).length]))
+  .map(([k,lb])=>'<button data-gfilt="'+k+'" class="'+(GAR.filter===k?'on':'')+'">'+lb+'</button>').join('')+
+ '</div><div class="gulist">';
+ const vis=catOwn.filter(x=>GAR.filter==='all'||x.code===GAR.filter);
+ const bySt=new Map();
+ for(const x of vis){const sn=stName(x);if(!bySt.has(sn))bySt.set(sn,[]);bySt.get(sn).push(x)}
+ for(const [sn,list] of bySt){
+  h+='<div class="gust">'+esc(sn)+'</div>';
+  for(const x of list){
+   const stInfo=ST[x.st]||['待命','#5dcaa5'];
+   const sum=garageUnitSummary(x);
+   h+='<button class="gurow'+(u&&u.id===x.id?' sel':'')+(x.st!=='idle'?' busy':'')+'" data-gunit="'+x.id+'">'+
+    '<span class="gdot" style="background:'+stInfo[1]+'"></span>'+
+    '<b class="mono">'+esc(x.cs)+'</b>'+
+    '<span class="sub">'+x.code+(sum?' · '+sum:'')+'</span>'+
+    '<span class="gustat" style="color:'+stInfo[1]+'">'+stInfo[0]+'</span>'+
+   '</button>'}}
+ if(!vis.length)h+='<div class="sub" style="padding:10px;line-height:1.5">此分類目前尚無局屬現役車輛（可於增購介面購買，或切至「車種範本」預先規劃配置）。</div>';
+ return h+'</div>'}
 
- // 3) 中欄：車體本體升級（純升級車系則佔據主要工作區並以 2 欄呈現選項）
- let bodyH='<div class="gsec-h"><b>'+(noCh?'專用模組升級':noGrid?'車體與核心設備升級':'車體本體升級')+'</b><span class="sub">'+(noGrid?'本車種採純升級改裝，免排器材櫃網格':'固定於車體結構，不佔用器材櫃格位')+'</span></div>';
+function garageBodyHTML(cls,noCh,noGrid,readOnly){
+ let h='<div class="gsec-h"><b>'+(noCh?'專用模組升級':noGrid?'車體與核心設備升級':'車體本體升級')+'</b><span class="sub">'+(noGrid?'本車種採純升級改裝，免排器材櫃網格':'固定於車體結構，不佔用器材櫃格位')+'</span></div>';
  if(!noCh){
-  bodyH+='<div class="ggrp"><div class="ggrpl">底盤與發電機組（Lv.1–Lv.3 影響俯視圖外觀、載重與供電）</div><div class="gopts'+(noGrid?' g2':'')+'">';
+  h+='<div class="ggrp"><div class="ggrpl">底盤與發電機組（Lv.1–Lv.3 影響俯視圖外觀、載重與供電）</div><div class="gopts'+(noGrid?' g2':'')+'">';
   for(const lv of [1,2,3]){
    const ch=cls.chassis[lv],on=GAR.draft.body.chassis===lv;
-   bodyH+='<button class="gopt'+(on?' on':'')+'" data-gbody="chassis:'+lv+'"'+(readOnly?' disabled':'')+'>'+
+   h+='<button class="gopt'+(on?' on':'')+'" data-gbody="chassis:'+lv+'"'+(readOnly?' disabled':'')+'>'+
     '<div class="gopth"><b>'+ch.n+'</b><span class="mono">'+(ch.cost?'$'+ch.cost:'出廠')+'</span></div>'+
     '<div class="sub">載重 '+ch.maxW+' kg · 供電 '+ch.maxP.toFixed(1)+' kW'+(ch.pSave?' · 全車省電 15%':'')+(ch.spd>1?' · 車速 +'+Math.round((ch.spd-1)*100)+'%':'')+'</div>'+
    '</button>'}
-  bodyH+='</div></div>'}
+  h+='</div></div>'}
  for(const bk of cls.bodyKeys){
   const grp=VEH_BODY[bk];if(!grp)continue;
-  bodyH+='<div class="ggrp"><div class="ggrpl">'+grp.label+'</div><div class="gopts'+(noGrid?' g2':'')+'">';
+  h+='<div class="ggrp"><div class="ggrpl">'+grp.label+'</div><div class="gopts'+(noGrid?' g2':'')+'">';
   for(const tk of grp.order){
    const t=grp.tiers[tk],on=GAR.draft.body[bk]===tk;
    const needPump=!!(t.reqPump&&cls.bodyKeys.includes('pump')&&GAR.draft.body.pump!==t.reqPump);
@@ -365,116 +339,125 @@ function garageHTML(){
    if(t.p)specParts.push(t.p.toFixed(1)+' kW');
    if(needPump)specParts.push('需先裝配電腦穩壓幫浦');
    if(needFoam)specParts.push('需先加裝泡沫或 CAFS 系統');
-   bodyH+='<button class="gopt'+(on?' on':'')+(needPump||needFoam?' req':'')+'" data-gbody="'+bk+':'+tk+'"'+(readOnly?' disabled':'')+'>'+
+   h+='<button class="gopt'+(on?' on':'')+(needPump||needFoam?' req':'')+'" data-gbody="'+bk+':'+tk+'"'+(readOnly?' disabled':'')+'>'+
     '<div class="gopth"><b>'+t.n+'</b><span class="mono">'+(t.cost?'$'+t.cost:'出廠')+'</span></div>'+
     '<div class="sub">'+(specParts.length?specParts.join(' · ')+' — ':'')+t.desc+'</div>'+
    '</button>'}
-  bodyH+='</div></div>'}
- if(noGrid){
-  bodyH+='<div class="gtools" style="margin-top:4px"><button data-gact="factory"'+(readOnly?' disabled':'')+' title="恢復出廠標準配備">還原出廠配備</button></div>'}
+  h+='</div></div>'}
+ if(noGrid)h+='<div class="gtools" style="margin-top:4px"><button data-gact="factory"'+(readOnly?' disabled':'')+' title="恢復出廠標準配備">還原出廠配備</button></div>';
+ return h}
 
- // 4) 右欄：2D 器材櫃網格配置 ＋ 器材升級清單（僅一般 16 車系顯示）
- let gridH='';
- if(!noGrid){
-  const selIt=GAR.selSlot?GAR.draft.items.find(x=>x.slot===GAR.selSlot):null;
-  const selDim=selIt?vehItemDim(selIt.slot,selIt.tier,selIt.rot):null;
-  let prevCells=new Set(),prevOk=false;
-  if(selIt&&GAR.hover&&!readOnly&&selDim&&selDim.w&&selDim.h){
-   const cx=Math.max(0,Math.min(cls.gridW-selDim.w,GAR.hover.x));
-   const cy=Math.max(0,Math.min(cls.gridH-selDim.h,GAR.hover.y));
-   prevOk=vehCanPlace(code,GAR.draft.items,selIt.slot,selIt.tier,cx,cy,selIt.rot,selIt.slot);
-   for(let dy=0;dy<selDim.h;dy++)for(let dx=0;dx<selDim.w;dx++)prevCells.add((cy+dy)+','+(cx+dx))}
+function garageGridHTML(code,cls,ev,readOnly){
+ const selIt=GAR.selSlot?GAR.draft.items.find(x=>x.slot===GAR.selSlot):null;
+ const selDim=selIt?vehItemDim(selIt.slot,selIt.tier,selIt.rot):null;
+ const prevCells=new Set();
+ let prevOk=false;
+ if(selIt&&GAR.hover&&!readOnly&&selDim&&selDim.w&&selDim.h){
+  const cx=Math.max(0,Math.min(cls.gridW-selDim.w,GAR.hover.x));
+  const cy=Math.max(0,Math.min(cls.gridH-selDim.h,GAR.hover.y));
+  prevOk=vehCanPlace(code,GAR.draft.items,selIt.slot,selIt.tier,cx,cy,selIt.rot,selIt.slot);
+  for(let dy=0;dy<selDim.h;dy++)for(let dx=0;dx<selDim.w;dx++)prevCells.add((cy+dy)+','+(cx+dx))}
+ let h='<div class="gsec-h"><b>器材櫃空間配置（2D Grid）</b><span class="sub">'+cls.short+' · '+cls.gridW+'×'+cls.gridH+' 格'+(readOnly?' · 出勤中唯讀':' · 點選器材 → 點空位移動，按 R 旋轉')+'</span></div>';
+ h+='<div class="gtools">'+
+  '<button data-gact="rot"'+(readOnly||!selIt?' disabled':'')+' title="旋轉 90°（快捷鍵 R）">旋轉 90° (R)</button>'+
+  '<button data-gact="pack"'+(readOnly?' disabled':'')+' title="自動整理器材至網格">自動排櫃</button>'+
+  '<button data-gact="unplace"'+(readOnly||!selIt||selIt.x<0?' disabled':'')+' title="暫時拿起此器材">暫時拿起</button>'+
+  '<button data-gact="factory"'+(readOnly?' disabled':'')+' title="恢復出廠標準配備">還原出廠</button>'+
+  '<span class="sp"></span>'+
+  (selIt?'<span class="sub">已選：<b style="color:var(--amb)">'+VEH_ITEMS[selIt.slot].label+'</b>（'+selDim.w+'×'+selDim.h+'）</span>':'<span class="sub">點擊器材塊可移動或旋轉</span>')+
+ '</div>';
+ const cellPx=cls.gridW<=4?56:cls.gridW<=5?50:46;
+ h+='<div class="gcab-wrap"><div class="gcab" style="--gw:'+cls.gridW+';--gh:'+cls.gridH+';--cp:'+cellPx+'px">';
+ for(let y=0;y<cls.gridH;y++){
+  for(let x=0;x<cls.gridW;x++){
+   const pv=prevCells.has(y+','+x);
+   h+='<button class="gcell'+(pv?(prevOk?' pv-ok':' pv-bad'):'')+'" style="grid-column:'+(x+1)+';grid-row:'+(y+1)+'" data-gcell="'+x+','+y+'"'+(readOnly?' disabled':'')+' aria-label="器材櫃格位 '+(x+1)+','+(y+1)+'"></button>'}}
+ for(const it of GAR.draft.items){
+  if(it.x<0||it.y<0)continue;
+  const meta=VEH_ITEMS[it.slot],td=meta&&meta.tiers[it.tier];if(!td)continue;
+  const d=vehItemDim(it.slot,it.tier,it.rot);
+  const bad=ev.overlaps.includes(it.slot)||ev.outOfBounds.includes(it.slot);
+  const isSel=GAR.selSlot===it.slot;
+  h+='<button class="gblk'+(isSel?' sel':'')+(bad?' bad':'')+'" data-gslot="'+it.slot+'" style="grid-column:'+(it.x+1)+' / span '+d.w+';grid-row:'+(it.y+1)+' / span '+d.h+';--bc:'+meta.color+'" title="'+esc(td.n+'（'+d.w+'×'+d.h+'格｜'+td.w+'kg｜'+(td.pGen?'+'+td.pGen+'kW供電':td.p+'kW')+'）')+'">'+
+   '<span class="gblkt">'+td.short+'</span>'+
+   '<span class="gblkm mono">'+d.w+'×'+d.h+' · '+td.w+'kg'+(td.pGen?' · +'+td.pGen+'kW':td.p?' · '+td.p+'kW':'')+'</span>'+
+  '</button>'}
+ h+='</div></div>';
+ const unpl=GAR.draft.items.filter(it=>it.x<0||it.y<0);
+ if(unpl.length){
+  h+='<div class="gunpl"><div class="gunplh">待放入器材櫃（空間不足或已拿起，點選後再點上方空位放置）：</div><div class="gunplb">';
+  for(const it of unpl){
+   const meta=VEH_ITEMS[it.slot],td=meta.tiers[it.tier],d=vehItemDim(it.slot,it.tier,it.rot);
+   h+='<button class="gchip'+(GAR.selSlot===it.slot?' sel':'')+'" data-gslot="'+it.slot+'" style="border-color:'+meta.color+'"><b>'+td.short+'</b> <span class="mono">'+d.w+'×'+d.h+'</span></button>'}
+  h+='</div></div>'}
+ h+='<div class="gsec-h" style="margin-top:6px"><b>器材櫃裝備選配與升級</b><span class="sub">選配高階電動／輕量器材可省格減重，但需考量電力與載重</span></div><div class="gitlist">';
+ for(const sk of cls.itemKeys){
+  const meta=VEH_ITEMS[sk];if(!meta)continue;
+  const isReq=vehItemReq(code,sk);
+  const curIt=GAR.draft.items.find(x=>x.slot===sk);
+  const curTier=curIt?curIt.tier:'none';
+  h+='<div class="gitrow"><div class="gitlbl"><i style="background:'+meta.color+'"></i><b>'+meta.label+'</b><span class="sub">'+(isReq?'必備':'可選配')+'</span></div><div class="gitbtns">';
+  for(const tk of meta.order){
+   if(tk==='none'&&isReq)continue;
+   const t=meta.tiers[tk],on=curTier===tk;
+   const spec=tk==='none'?'0格 · 0kg':(t.gw+'×'+t.gh+'格 · '+t.w+'kg · '+(t.pGen?'+'+t.pGen+'kW':t.p?t.p+'kW':'免電')+(t.cost?' · $'+t.cost:''));
+   h+='<button class="gitb'+(on?' on':'')+'" data-gitem="'+sk+':'+tk+'"'+(readOnly?' disabled':'')+' title="'+esc(t.desc)+'"><b>'+t.n+'</b><span class="mono">'+spec+'</span></button>'}
+  h+='</div></div>'}
+ return h+'</div>'}
 
-  gridH='<div class="gsec-h"><b>器材櫃空間配置（2D Grid）</b><span class="sub">'+cls.short+' · '+cls.gridW+'×'+cls.gridH+' 格'+(readOnly?' · 出勤中唯讀':' · 點選器材 → 點空位移動，按 R 旋轉')+'</span></div>';
-  gridH+='<div class="gtools">'+
-   '<button data-gact="rot"'+(readOnly||!selIt?' disabled':'')+' title="旋轉 90°（快捷鍵 R）">旋轉 90° (R)</button>'+
-   '<button data-gact="pack"'+(readOnly?' disabled':'')+' title="自動整理器材至網格">自動排櫃</button>'+
-   '<button data-gact="unplace"'+(readOnly||!selIt||selIt.x<0?' disabled':'')+' title="暫時拿起此器材">暫時拿起</button>'+
-   '<button data-gact="factory"'+(readOnly?' disabled':'')+' title="恢復出廠標準配備">還原出廠</button>'+
-   '<span class="sp"></span>'+
-   (selIt?'<span class="sub">已選：<b style="color:var(--amb)">'+VEH_ITEMS[selIt.slot].label+'</b>（'+selDim.w+'×'+selDim.h+'）</span>':'<span class="sub">點擊器材塊可移動或旋轉</span>')+
-  '</div>';
-
-  const cellPx=cls.gridW<=4?56:cls.gridW<=5?50:46;
-  gridH+='<div class="gcab-wrap"><div class="gcab" style="--gw:'+cls.gridW+';--gh:'+cls.gridH+';--cp:'+cellPx+'px">';
-  for(let y=0;y<cls.gridH;y++){
-   for(let x=0;x<cls.gridW;x++){
-    const pv=prevCells.has(y+','+x);
-    gridH+='<button class="gcell'+(pv?(prevOk?' pv-ok':' pv-bad'):'')+'" style="grid-column:'+(x+1)+';grid-row:'+(y+1)+'" data-gcell="'+x+','+y+'"'+(readOnly?' disabled':'')+' aria-label="器材櫃格位 '+(x+1)+','+(y+1)+'"></button>'}}
-  for(const it of GAR.draft.items){
-   if(it.x<0||it.y<0)continue;
-   const meta=VEH_ITEMS[it.slot],td=meta&&meta.tiers[it.tier];if(!td)continue;
-   const d=vehItemDim(it.slot,it.tier,it.rot);
-   const bad=ev.overlaps.includes(it.slot)||ev.outOfBounds.includes(it.slot);
-   const isSel=GAR.selSlot===it.slot;
-   gridH+='<button class="gblk'+(isSel?' sel':'')+(bad?' bad':'')+'" data-gslot="'+it.slot+'" style="grid-column:'+(it.x+1)+' / span '+d.w+';grid-row:'+(it.y+1)+' / span '+d.h+';--bc:'+meta.color+'" title="'+esc(td.n+'（'+d.w+'×'+d.h+'格｜'+td.w+'kg｜'+(td.pGen?'+'+td.pGen+'kW供電':td.p+'kW')+'）')+'">'+
-    '<span class="gblkt">'+td.short+'</span>'+
-    '<span class="gblkm mono">'+d.w+'×'+d.h+' · '+td.w+'kg'+(td.pGen?' · +'+td.pGen+'kW':td.p?' · '+td.p+'kW':'')+'</span>'+
-   '</button>'}
-  gridH+='</div></div>';
-
-  const unpl=GAR.draft.items.filter(it=>it.x<0||it.y<0);
-  if(unpl.length){
-   gridH+='<div class="gunpl"><div class="gunplh">待放入器材櫃（空間不足或已拿起，點選後再點上方空位放置）：</div><div class="gunplb">';
-   for(const it of unpl){
-    const meta=VEH_ITEMS[it.slot],td=meta.tiers[it.tier],d=vehItemDim(it.slot,it.tier,it.rot);
-    gridH+='<button class="gchip'+(GAR.selSlot===it.slot?' sel':'')+'" data-gslot="'+it.slot+'" style="border-color:'+meta.color+'"><b>'+td.short+'</b> <span class="mono">'+d.w+'×'+d.h+'</span></button>'}
-   gridH+='</div></div>'}
-
-  gridH+='<div class="gsec-h" style="margin-top:6px"><b>器材櫃裝備選配與升級</b><span class="sub">選配高階電動／輕量器材可省格減重，但需考量電力與載重</span></div>';
-  gridH+='<div class="gitlist">';
-  for(const sk of cls.itemKeys){
-   const meta=VEH_ITEMS[sk];if(!meta)continue;
-   const isReq=vehItemReq(code,sk);
-   const curIt=GAR.draft.items.find(x=>x.slot===sk);
-   const curTier=curIt?curIt.tier:'none';
-   gridH+='<div class="gitrow"><div class="gitlbl"><i style="background:'+meta.color+'"></i><b>'+meta.label+'</b><span class="sub">'+(isReq?'必備':'可選配')+'</span></div><div class="gitbtns">';
-   for(const tk of meta.order){
-    if(tk==='none'&&isReq)continue;
-    const t=meta.tiers[tk],on=curTier===tk;
-    const spec=tk==='none'?'0格 · 0kg':(t.gw+'×'+t.gh+'格 · '+t.w+'kg · '+(t.pGen?'+'+t.pGen+'kW':t.p?t.p+'kW':'免電')+(t.cost?' · $'+t.cost:''));
-    gridH+='<button class="gitb'+(on?' on':'')+'" data-gitem="'+sk+':'+tk+'"'+(readOnly?' disabled':'')+' title="'+esc(t.desc)+'"><b>'+t.n+'</b><span class="mono">'+spec+'</span></button>'}
-   gridH+='</div></div>'}
-  gridH+='</div>'}
-
- // 5) 底部防呆警示與操作列
- let footH='';
- if(ev.errors.length){
-  footH+='<div class="gerr"><b>無法套用：</b> '+ev.errors.map(esc).join(' · ')+'</div>'}
- else if(GAR.notice){
-  footH+='<div class="gnote">'+esc(GAR.notice)+'</div>'}
+function garageFootHTML(code,cls,u,ev,isTpl,readOnly){
+ let h='';
+ if(ev.errors.length)h+='<div class="gerr"><b>無法套用：</b> '+ev.errors.map(esc).join(' · ')+'</div>';
+ else if(GAR.notice)h+='<div class="gnote">'+esc(GAR.notice)+'</div>';
  if(isTpl){
   const bs=garageBatchStats(code,GAR.draft);
   const sameTpl=vehSameCfg(VEH_STORE.templates[code],GAR.draft);
   const canBatch=ev.valid&&bs.diffN>0&&S.money>=bs.totCost;
-  footH+='<div class="gfoot">'+
+  return h+'<div class="gfoot">'+
    '<span class="sub">範本估值 <b class="mono">$'+ev.value+'</b> · 局屬待命 '+cls.short+' '+bs.idleN+'/'+bs.tot+' 輛（待變更 '+bs.diffN+' 輛）</span>'+
    '<span class="sp"></span>'+
    '<button data-gact="savetpl"'+(ev.valid&&!sameTpl?'':' disabled')+' class="gpri">儲存為 '+cls.short+' 範本</button>'+
    '<button data-gact="batch"'+(canBatch?'':' disabled')+' title="'+(bs.diffN===0?'所有待命同型車皆已符合此範本':S.money<bs.totCost?'經費不足（需 $'+bs.totCost+'）':'批次套用至所有待命同型車')+'">批次套用至待命車（'+bs.diffN+' 輛 · $'+bs.totCost+'）</button>'+
-  '</div>';
- }else{
-  const cost=u&&u.cfg?vehDiffCost(code,u.cfg,GAR.draft):0;
-  const sameU=u&&u.cfg?vehSameCfg(u.cfg,GAR.draft):true;
-  const canApply=!readOnly&&ev.valid&&!sameU&&S.money>=cost;
-  footH+='<div class="gfoot">'+
-   '<span class="sub">'+(u?(readOnly?'<b style="color:var(--amb)">'+esc(u.cs)+' 目前非待命狀態，須返隊待命後方可進廠改裝</b>':'改裝對象：<b class="mono">'+esc(u.cs)+'</b>（'+esc(stName(u))+'） · 淨費用 <b class="mono">$'+cost+'</b>'):'此分類尚無現役車輛可改裝')+'</span>'+
-   '<span class="sp"></span>'+
-   '<button data-gact="loadtpl"'+(readOnly?' disabled':'')+'>載入車種範本</button>'+
-   '<button data-gact="unit2tpl"'+(ev.valid?'':' disabled')+'>存為車種範本</button>'+
-   '<button data-gact="applyunit" class="gpri"'+(canApply?'':' disabled')+'>'+(sameU?'已為目前配置':S.money<cost?'經費不足（需 $'+cost+'）':'確認改裝此車（-$'+cost+'）')+'</button>'+
   '</div>'}
+ const cost=u&&u.cfg?vehDiffCost(code,u.cfg,GAR.draft):0;
+ const sameU=u&&u.cfg?vehSameCfg(u.cfg,GAR.draft):true;
+ const canApply=!readOnly&&ev.valid&&!sameU&&S.money>=cost;
+ return h+'<div class="gfoot">'+
+  '<span class="sub">'+(u?(readOnly?'<b style="color:var(--amb)">'+esc(u.cs)+' 目前非待命狀態，須返隊待命後方可進廠改裝</b>':'改裝對象：<b class="mono">'+esc(u.cs)+'</b>（'+esc(stName(u))+'） · 淨費用 <b class="mono">$'+cost+'</b>'):'此分類尚無現役車輛可改裝')+'</span>'+
+  '<span class="sp"></span>'+
+  '<button data-gact="loadtpl"'+(readOnly?' disabled':'')+'>載入車種範本</button>'+
+  '<button data-gact="unit2tpl"'+(ev.valid?'':' disabled')+'>存為車種範本</button>'+
+  '<button data-gact="applyunit" class="gpri"'+(canApply?'':' disabled')+'>'+(sameU?'已為目前配置':S.money<cost?'經費不足（需 $'+cost+'）':'確認改裝此車（-$'+cost+'）')+'</button>'+
+ '</div>'}
 
+function garageHTML(){
+ const code=garageCurCode(),cls=VEH_CLASSES[code];
+ const u=garageCurUnit();
+ const isTpl=GAR.mode==='tpl';
+ const readOnly=!isTpl&&(!u||u.st!=='idle');
+ if(!GAR.draft)garageLoadDraft();
+ const ev=vehEval(code,GAR.draft);
+ const st=ev.stats;
+ const noGrid=!!cls.noGrid,noCh=!!cls.noChassis;
+ const catBar='<div class="gcatbar">'+VEH_CATS.map(ct=>{
+  const cnt=isTpl?garageCatCodes(ct.id).length:garageOwnedUnits(null,ct.id).length;
+  return'<button class="gcattab'+(GAR.cat===ct.id?' on':'')+'" data-gcat="'+ct.id+'">'+ct.label+' <span class="mono">'+cnt+'</span></button>'}).join('')+'</div>';
+ const lvTag=cls.noLvVisual?'專用構型':GAR.prevLv0?'Lv.0 訓練車塗裝':'Lv.'+st.chassisLv;
+ const subMeta=cls.noLvVisual?(code==='艇'?(st.boatJet?'噴流推進':'螺旋槳推進'):(st.cafs?'CAFS 泡沫砲':'2.5 吋渦輪瞄')):
+  (st.strobe?'LED 爆閃燈':'傳統警燈')+(st.satcom?' · 衛星通訊':st.repeater?' · 中繼天線':'')+(st.ladH?' · '+st.ladH+'m':'');
+ const lvToggle=cls.noLvVisual?'':'<button class="glv0'+(GAR.prevLv0?' on':'')+'" data-gact="prevlv0" title="切換檢視訓練中心 Lv.0 舊塗裝與目前改裝 Lv.'+st.chassisLv+' 外觀差異">'+(GAR.prevLv0?'返回 Lv.'+st.chassisLv:'對照 Lv.0')+'</button>';
+ const prevBox='<div class="gprev"><canvas id="garPrev" width="236" height="72"></canvas><div class="gprev-m"><b>'+cls.short+' · '+lvTag+'</b><span class="sub">'+subMeta+'</span>'+lvToggle+'</div></div>';
+ const perfStrip='<div class="gperf-wrap">'+prevBox+'<div class="gperf">'+garagePerfItems(code,cls,st).join('<span class="gsep">·</span>')+'</div></div>';
  return'<div class="gbox">'+
   '<div class="ghd"><div><span class="hd" style="margin:0">局本部 · 全車系客製化改裝中心</span><div class="sub">全 19 車系改裝與車種範本 · 2D 器材櫃網格 · 載重／電力硬上限 · Lv.0–Lv.3 俯視圖即時預覽</div></div>'+
    '<div class="ghdr"><span class="gmoney">局庫經費 <b class="mono">$'+S.money+'</b></span><button data-gclose="1">關閉</button></div></div>'+
-  catBar+metrics+perfStrip+
+  catBar+garageMetricsHTML(ev,noCh,noGrid)+perfStrip+
   '<div class="gbody'+(noGrid?' nogrid':'')+'">'+
-   '<aside class="gleft">'+leftH+'</aside>'+
-   '<section class="gmid">'+bodyH+'</section>'+
-   (noGrid?'':'<section class="gright">'+gridH+'</section>')+
+   '<aside class="gleft">'+garageLeftHTML(code,cls,u,isTpl)+'</aside>'+
+   '<section class="gmid">'+garageBodyHTML(cls,noCh,noGrid,readOnly)+'</section>'+
+   (noGrid?'':'<section class="gright">'+garageGridHTML(code,cls,ev,readOnly)+'</section>')+
   '</div>'+
-  footH+
+  garageFootHTML(code,cls,u,ev,isTpl,readOnly)+
  '</div>'}
 
 function garageDrawPreview(){

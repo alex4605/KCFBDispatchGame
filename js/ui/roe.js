@@ -46,8 +46,8 @@ function roeClone(src){
  if(!['knock','lock','panel','hold'].includes(o.doorLock))o.doorLock='lock';
  if(!['auto','always','off'].includes(o.foamPolicy))o.foamPolicy='auto';
  return o}
-let ROE_GLOBAL=(()=>{try{const raw=localStorage.getItem(ROE_KEY);return roeClone(raw?JSON.parse(raw):null)}catch(e){return roeClone(null)}})();
-function saveRoe(){try{localStorage.setItem(ROE_KEY,JSON.stringify(ROE_GLOBAL))}catch(e){}}
+let ROE_GLOBAL=(()=>{try{const raw=localStorage.getItem(ROE_KEY);return roeClone(raw?JSON.parse(raw):null)}catch{return roeClone(null)}})();
+function saveRoe(){try{localStorage.setItem(ROE_KEY,JSON.stringify(ROE_GLOBAL))}catch{}}
 function tacRoe(B){
  if(!B)return ROE_GLOBAL;
  if(!B.roeCfg){B.roeCfg=roeClone(ROE_GLOBAL);if(B.roe)B.roeCfg.entryMode=B.roe;else B.roe=B.roeCfg.entryMode}

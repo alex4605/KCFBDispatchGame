@@ -9,7 +9,7 @@ const TAC_RFK={
 };
 function tacRoofInit(inc,B){
  if(B.out){B.rfCells=null;return}
- const L=B.L,W=B.W,rf=[];
+ const L=B.L,rf=[];
  const rooms=L.N.filter(n=>n.ty==='room'&&!n.court).map(n=>n.c);
  const pool=rooms.slice().sort(()=>Math.random()-.5);
  const assign={};
@@ -44,7 +44,7 @@ function tacRoofNb(B,c){
 // 屋頂火煙物理與設施互動（太陽能帶電、空調燃燒、水塔隔熱阻火、與頂樓熱交換）
 function tacRoofStep(inc,B,dt){
  if(!B.rfCells||B.out)return;
- const rf=B.rfCells,L=B.L,topF=B.F-1;
+ const rf=B.rfCells,topF=B.F-1;
  let maxSolarH=0,anySolarFire=false;
  for(const x of rf){
   x.o2=20.9;

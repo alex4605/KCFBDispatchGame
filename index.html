@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>高雄市消防局 · 勤務指揮中心</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/tactical.css">
+<link rel="stylesheet" href="css/modals.css">
 </head>
 <body>
 <div id="app">
@@ -17,8 +19,7 @@
  <span class="chip"><i>待命</i><b id="hIdle">0</b></span>
  <span class="sp"></span>
  <button id="btnPause">暫停</button>
- <button id="btnAI">AI 通話</button>
- <button id="btnShop">採購</button>
+ <button id="btnHQ" title="定位並開啟局本部各局處選單（點選地圖上局本部亦可開啟）">局本部</button>
  <button id="btnGarage" title="開啟局本部車輛改裝中心（全 19 車系範本與單車改裝）">局本部改裝</button>
  <button id="btnRoster" title="開啟名冊與各分隊即時車輛燈號">名冊</button>
  <button id="btnRoe" title="開啟作戰規則（ROE）設定中心：快捷戰術方案、泡沫策略、41 自動開站與門控設定">ROE 規則</button>
@@ -35,9 +36,7 @@
    <div><i style="background:#7db3e8"></i>消防栓　<i style="background:#a8431f"></i>分隊　<i style="background:#1a6bb8"></i>醫院</div>
    <div><i style="background:#0e2436"></i>水域（艇可航行）　<i style="background:#202836"></i>港區　<i style="background:#212327"></i>機場　<i style="background:#514c43"></i>國道　<i style="background:#31322a"></i>山區產業道路，大型車禁入</div>
   </div>
-  <div id="shop"></div>
   <div id="roster"></div>
-  <div id="aipanel"></div>
  </section>
  <div id="right">
   <div id="scenewrap" style="display:none"><canvas id="sc"></canvas><div id="szc"><button id="sOut" aria-label="縮小現場">－</button><button id="sFit" aria-label="還原現場大小" title="還原預設大小" style="font-size:11px">1:1</button><button id="sIn" aria-label="放大現場">＋</button></div></div>
@@ -55,79 +54,92 @@
 <div id="roe"></div>
 <div id="garage"></div>
 <!-- 一般 script（非 module），雙擊 index.html 即可執行；各檔共用全域範圍，載入順序不可更動 -->
-<script src="js/config.js"></script>
-<script src="js/equipment.js"></script>
-<script src="js/veh-upgrade.js"></script>
-<script src="js/kinds.js"></script>
-<script src="js/protocols.js"></script>
-<script src="js/world.js"></script>
-<script src="js/world-rural.js"></script>
-<script src="js/world-north.js"></script>
-<script src="js/airport.js"></script>
-<script src="js/incidents.js"></script>
-<script src="js/kinds-extra.js"></script>
-<script src="js/spawn.js"></script>
-<script src="js/radio.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/dispatch.js"></script>
-<script src="js/tender.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/sim-incident.js"></script>
-<script src="js/epa.js"></script>
-<script src="js/wildfire.js"></script>
-<script src="js/mutual.js"></script>
-<script src="js/tactics.js"></script>
-<script src="js/tac-layout.js"></script>
-<script src="js/tac-fire.js"></script>
-<script src="js/tac-ai.js"></script>
-<script src="js/tac-site.js"></script>
-<script src="js/tac-ops.js"></script>
-<script src="js/tac-cmd.js"></script>
-<script src="js/tac-haz.js"></script>
-<script src="js/cbrne.js"></script>
-<script src="js/tac-yard.js"></script>
-<script src="js/tac-sc.js"></script>
-<script src="js/tac-sc2.js"></script>
-<script src="js/tac-sc3.js"></script>
-<script src="js/tac-sc4.js"></script>
-<script src="js/tac-resc.js"></script>
-<script src="js/tac-sc5.js"></script>
-<script src="js/tac-sc6.js"></script>
-<script src="js/tac-rtf-draw.js"></script>
-<script src="js/tac-sys.js"></script>
-<script src="js/tac-phys.js"></script>
-<script src="js/tac-sdb.js"></script>
-<script src="js/tac-door.js"></script>
-<script src="js/tac-task2.js"></script>
-<script src="js/tac-out.js"></script>
-<script src="js/tac-sop.js"></script>
-<script src="js/tac-dec.js"></script>
-<script src="js/tac-layer.js"></script>
-<script src="js/roe.js"></script>
-<script src="js/garage.js"></script>
-<script src="js/tac-roof.js"></script>
-<script src="js/tac-lad-civ.js"></script>
-<script src="js/strat-ai.js"></script>
-<script src="js/map.js"></script>
-<script src="js/map-sites.js"></script>
-<script src="js/scene-kit.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/scene-site.js"></script>
-<script src="js/scene-surroundings.js"></script>
-<script src="js/scene-water.js"></script>
-<script src="js/scene-vehicles.js"></script>
-<script src="js/scene-ops.js"></script>
-<script src="js/scene-transport.js"></script>
-<script src="js/scene-agencies.js"></script>
-<script src="js/scene-special.js"></script>
-<script src="js/panels.js"></script>
-<script src="js/panel-detail.js"></script>
-<script src="js/panel-detail-parts.js"></script>
-<script src="js/tac-view.js"></script>
-<script src="js/tac-draw.js"></script>
-<script src="js/tac-panel.js"></script>
-<script src="js/school.js"></script>
-<script src="js/landmarks.js"></script>
+<script src="js/data/config.js"></script>
+<script src="js/data/equipment.js"></script>
+<script src="js/data/veh-catalog.js"></script>
+<script src="js/data/veh-classes.js"></script>
+<script src="js/data/veh-upgrade.js"></script>
+<script src="js/data/kinds.js"></script>
+<script src="js/data/protocols.js"></script>
+<script src="js/world/world.js"></script>
+<script src="js/world/world-rural.js"></script>
+<script src="js/world/world-north.js"></script>
+<script src="js/world/airport.js"></script>
+<script src="js/sim/incidents.js"></script>
+<script src="js/sim/kinds-extra.js"></script>
+<script src="js/sim/spawn.js"></script>
+<script src="js/sim/radio.js"></script>
+<script src="js/sim/dispatch.js"></script>
+<script src="js/sim/tender.js"></script>
+<script src="js/sim/sim.js"></script>
+<script src="js/sim/sim-incident.js"></script>
+<script src="js/sim/epa.js"></script>
+<script src="js/sim/wildfire.js"></script>
+<script src="js/sim/mutual.js"></script>
+<script src="js/tac/tac-core.js"></script>
+<script src="js/tac/tac-orders.js"></script>
+<script src="js/tac/tac-squad.js"></script>
+<script src="js/tac/tactics.js"></script>
+<script src="js/tac/tac-layout.js"></script>
+<script src="js/tac/tac-fire.js"></script>
+<script src="js/tac/tac-ai.js"></script>
+<script src="js/tac/tac-site.js"></script>
+<script src="js/tac/tac-ops.js"></script>
+<script src="js/tac/tac-cmd.js"></script>
+<script src="js/tac/tac-haz.js"></script>
+<script src="js/tac/cbrne.js"></script>
+<script src="js/tac/scenarios/tac-yard.js"></script>
+<script src="js/tac/scenarios/tac-sc.js"></script>
+<script src="js/tac/scenarios/tac-sc2.js"></script>
+<script src="js/tac/scenarios/tac-sc3.js"></script>
+<script src="js/tac/scenarios/tac-sc4.js"></script>
+<script src="js/tac/scenarios/tac-resc.js"></script>
+<script src="js/tac/scenarios/tac-sc5.js"></script>
+<script src="js/tac/scenarios/tac-water.js"></script>
+<script src="js/tac/scenarios/tac-rtf.js"></script>
+<script src="js/tac/scenarios/tac-rtf-ai.js"></script>
+<script src="js/tac/scenarios/tac-sc6.js"></script>
+<script src="js/tac/scenarios/tac-rtf-draw.js"></script>
+<script src="js/tac/tac-sys.js"></script>
+<script src="js/tac/tac-phys.js"></script>
+<script src="js/tac/tac-sdb.js"></script>
+<script src="js/tac/tac-door.js"></script>
+<script src="js/tac/tac-task2.js"></script>
+<script src="js/tac/tac-out.js"></script>
+<script src="js/tac/tac-sop.js"></script>
+<script src="js/tac/tac-dec.js"></script>
+<script src="js/tac/tac-layer.js"></script>
+<script src="js/ui/roe.js"></script>
+<script src="js/ui/garage.js"></script>
+<script src="js/tac/tac-roof.js"></script>
+<script src="js/tac/tac-lad-civ.js"></script>
+<script src="js/sim/strat-ai.js"></script>
+<script src="js/render/map.js"></script>
+<script src="js/render/map-sites.js"></script>
+<script src="js/render/scene-kit.js"></script>
+<script src="js/render/scene.js"></script>
+<script src="js/render/scene-site.js"></script>
+<script src="js/render/scene-surroundings.js"></script>
+<script src="js/render/scene-water.js"></script>
+<script src="js/render/scene-vehicles.js"></script>
+<script src="js/render/scene-ops.js"></script>
+<script src="js/render/scene-transport.js"></script>
+<script src="js/render/scene-agencies.js"></script>
+<script src="js/render/scene-special.js"></script>
+<script src="js/ui/panels.js"></script>
+<script src="js/ui/hq-cc-view.js"></script>
+<script src="js/ui/hq.js"></script>
+<script src="js/ui/panel-detail.js"></script>
+<script src="js/ui/panel-detail-parts.js"></script>
+<script src="js/tac/tac-view.js"></script>
+<script src="js/tac/tac-draw-bld.js"></script>
+<script src="js/tac/tac-draw-veh.js"></script>
+<script src="js/tac/tac-draw-actors.js"></script>
+<script src="js/tac/tac-draw-floor.js"></script>
+<script src="js/tac/tac-draw.js"></script>
+<script src="js/tac/tac-panel.js"></script>
+<script src="js/sim/school.js"></script>
+<script src="js/world/landmarks.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

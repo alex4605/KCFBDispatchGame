@@ -1,0 +1,247 @@
+// 局本部全 19 車系規格註冊表（底盤 3 階產生器與各車系器材櫃／出廠組態）
+'use strict';
+// 工具：標準 3 階底盤產生器
+function mkChassis(w1,p1,w2,p2,c2,w3,p3,c3,labelTag){
+ const t=labelTag||'';
+ return{
+  1:{n:'Lv.1 傳統機械底盤＋交流發電機',short:'Lv.1 傳統底盤',maxW:w1,maxP:p1,spd:1.00,pSave:0,cost:0,desc:'出廠標準'+t+'機械底盤（載重 '+w1+' kg｜供電 '+p1.toFixed(1)+' kW）'},
+  2:{n:'Lv.2 電控高扭力底盤＋發電機組（高功率）',short:'Lv.2 電控底盤',maxW:w2,maxP:p2,spd:1.08,pSave:0,cost:c2,desc:'電控高扭力'+t+'底盤＋高功率發電機組（載重 '+w2+' kg｜供電 '+p2.toFixed(1)+' kW｜車速 +8%）'},
+  3:{n:'Lv.3 現代高扭力底盤＋發電機組＋智慧配電盤',short:'Lv.3 智慧底盤',maxW:w3,maxP:p3,spd:1.15,pSave:.15,cost:c3,desc:'現代高頂'+t+'底盤＋智慧配電盤（載重 '+w3+' kg｜供電 '+p3.toFixed(1)+' kW｜全車省電 15%｜車速 +15%）'}
+ }}
+
+// ===== 全 19 車系規格註冊表 =====
+const VEH_CLASSES={
+ // --- 滅火主力 ---
+ '11':{
+  code:'11',cat:'fire',name:'11 車系 · 標準幫浦車',short:'11 幫浦車',
+  desc:'主力水箱幫浦車：24 格大器材櫃（6×4），標配排煙機、鏈鋸與雙節梯；升級電腦穩壓幫浦後可裝 CAFS 與 F3 環保泡沫。',
+  gridW:6,gridH:4,baseWeight:620,
+  chassis:mkChassis(1450,3.2,2050,5.8,3800,2600,8.0,7800,'主力'),
+  bodyKeys:['pump','foam','foamliq_cafs','subpump','ladder11','radio','light'],
+  itemKeys:['cutter','saw','chainsaw','portfan','scba','tic','auxgen'],
+  factory:{
+   body:{chassis:1,pump:'mech',foam:'none',foamliq_cafs:'afff',subpump:'none',ladder11:'alum2',radio:'analog',light:'std'},
+   items:[{slot:'cutter',tier:'hyd',x:0,y:0,rot:0},{slot:'saw',tier:'gas',x:3,y:0,rot:0},{slot:'tic',tier:'hand',x:5,y:0,rot:0},{slot:'scba',tier:'trad',x:0,y:2,rot:0},{slot:'portfan',tier:'gas',x:2,y:2,rot:0},{slot:'chainsaw',tier:'gas',x:2,y:3,rot:0}]
+  }
+ },
+ '16':{
+  code:'16',cat:'fire',name:'16 車系 · 小型幫浦車',short:'16 小幫浦車',
+  desc:'巷弄機動快攻車：12 格緊湊器材櫃（4×3），可選配電池排煙機、無刷鏈鋸、絕緣雙節梯與 CAFS＋F3 無氟泡沫。',
+  gridW:4,gridH:3,baseWeight:420,
+  chassis:mkChassis(920,2.4,1320,4.5,3000,1650,6.2,6200,'小型'),
+  bodyKeys:['pump','foam','foamliq_cafs','ladder16','radio','light'],
+  itemKeys:['cutter','saw','chainsaw','portfan','scba','tic','auxgen'],
+  optReq:{chainsaw:false,portfan:false},
+  factory:{
+   body:{chassis:1,pump:'mech',foam:'none',foamliq_cafs:'afff',ladder16:'alum2',radio:'analog',light:'std'},
+   items:[{slot:'scba',tier:'trad',x:0,y:0,rot:0},{slot:'saw',tier:'gas',x:2,y:0,rot:0},{slot:'tic',tier:'hand',x:0,y:2,rot:0}]
+  }
+ },
+ '57':{
+  code:'57',cat:'fire',name:'57 車系 · 泡沫 CAFS 車',short:'57 泡沫車',
+  desc:'油料／化工火災主力：標配電腦穩壓幫浦與 CAFS 系統，支援高倍率 CAFS 與 AFFF→AR-AFFF→F3 泡沫原液升級。',
+  gridW:6,gridH:4,baseWeight:720,
+  chassis:mkChassis(1650,3.8,2250,6.2,4000,2800,8.5,8200,'泡沫'),
+  bodyKeys:['pump','foam57','foamliq_chem','radio','light'],
+  itemKeys:['saw','scba','tic','auxgen'],
+  factory:{
+   body:{chassis:1,pump:'elec_ctrl',foam57:'cafs',foamliq_chem:'afff',radio:'analog',light:'std'},
+   items:[{slot:'scba',tier:'trad',x:0,y:0,rot:0},{slot:'saw',tier:'gas',x:2,y:0,rot:0},{slot:'tic',tier:'hand',x:4,y:0,rot:0}]
+  }
+ },
+ '61':{
+  code:'61',cat:'fire',name:'61 車系 · 12 噸水庫車',short:'61 水庫車',
+  desc:'戰場供水命脈：升級電腦穩壓幫浦、電動抽水幫浦與快展移動水槽可大幅強化大流量中繼供水效率。',
+  gridW:5,gridH:3,baseWeight:860,
+  chassis:mkChassis(1550,3.2,2150,5.6,3800,2650,7.6,7600,'重型水庫'),
+  bodyKeys:['pump','subpump61','radio','light'],
+  itemKeys:['watertank_kit','auxgen'],
+  factory:{
+   body:{chassis:1,pump:'mech',subpump61:'mech',radio:'analog',light:'std'},
+   items:[{slot:'watertank_kit',tier:'std',x:0,y:0,rot:0}]
+  }
+ },
+ '機':{
+  code:'機',cat:'fire',name:'ARFF · 機場／特殊化學消防車',short:'ARFF 機化車',
+  desc:'合併航機與特殊化學火災重型主力：可升級 HRET 伸縮臂穿刺噴嘴、F3 無氟泡沫、輕量近火銀衣、PID 偵測器與破拆器材。',
+  gridW:6,gridH:4,baseWeight:980,
+  chassis:mkChassis(2000,4.2,2650,6.8,4800,3300,9.2,9200,'機場重載'),
+  bodyKeys:['pump','arff_turret','foamliq_cafs','radio','light'],
+  itemKeys:['proxsuit','scba','tic','cutter','saw','saber','detector','auxgen'],
+  optReq:{detector:false},
+  factory:{
+   body:{chassis:1,pump:'elec_ctrl',arff_turret:'std',foamliq_cafs:'afff',radio:'dual',light:'std'},
+   items:[{slot:'proxsuit',tier:'std',x:0,y:0,rot:0},{slot:'scba',tier:'trad',x:2,y:0,rot:0},{slot:'tic',tier:'hand',x:4,y:0,rot:0}]
+  }
+ },
+ // --- 高空雲梯 ---
+ '21':{
+  code:'21',cat:'aerial',name:'21 車系 · 直線雲梯車',short:'21 直線雲梯',
+  desc:'直線高空舉升與射水：可在 18m／30m／50m 車體間抉擇可達樓層、車長與機動性，並升級氣墊、水廉瞄子與高空破拆器材。',
+  gridW:4,gridH:3,baseWeight:820,
+  chassis:mkChassis(1650,3.4,2250,5.8,4200,2850,8.0,8400,'雲梯'),
+  bodyKeys:['lad21','ladnozzle','radio','light'],
+  itemKeys:['cushion','scba','tic','saw','saber','auxgen'],
+  factory:{
+   body:{chassis:1,lad21:'30',ladnozzle:'std',radio:'analog',light:'std'},
+   items:[{slot:'cushion',tier:'std',x:0,y:0,rot:0},{slot:'scba',tier:'trad',x:2,y:0,rot:0}]
+  }
+ },
+ '31':{
+  code:'31',cat:'aerial',name:'31 車系 · 曲折雲梯車',short:'31 曲折雲梯',
+  desc:'高層大樓與障礙跨越雲梯：可在 30m／50m／70m 車體間取捨超高樓涵蓋範圍、重載軸距與高空破拆支援。',
+  gridW:4,gridH:3,baseWeight:920,
+  chassis:mkChassis(1850,3.8,2500,6.2,4600,3150,8.5,9000,'重型曲折梯'),
+  bodyKeys:['lad31','ladnozzle','radio','light'],
+  itemKeys:['cushion','scba','tic','saw','saber','auxgen'],
+  factory:{
+   body:{chassis:1,lad31:'50',ladnozzle:'std',radio:'analog',light:'std'},
+   items:[{slot:'cushion',tier:'std',x:0,y:0,rot:0},{slot:'scba',tier:'trad',x:2,y:0,rot:0}]
+  }
+ },
+ // --- 救助特搜 ---
+ '71':{
+  code:'71',cat:'rescue',name:'71 車系 · 救助器材車',short:'71 救助車',
+  desc:'重型救助與氣瓶充填主力：升級電池破拆組騰出空間後，可共用加裝氣壓 Shoring、雷達生探器、無刷鏈鋸與 RTF 防彈組。',
+  gridW:6,gridH:4,baseWeight:720,
+  chassis:mkChassis(1720,3.4,2320,6.2,4200,2900,8.6,8400,'救助'),
+  bodyKeys:['comp','winch','radio','light'],
+  itemKeys:['cutter','spreader','saber','chainsaw','ritpack','shoring','lifedet','tic','rtfkit','auxgen'],
+  optReq:{shoring:false,lifedet:false,chainsaw:false},
+  factory:{
+   body:{chassis:1,comp:'mech',winch:'mech',radio:'analog',light:'std'},
+   items:[{slot:'cutter',tier:'hyd',x:0,y:0,rot:0},{slot:'spreader',tier:'hyd',x:3,y:0,rot:0},{slot:'ritpack',tier:'std',x:0,y:2,rot:0},{slot:'saber',tier:'std',x:2,y:2,rot:0}]
+  }
+ },
+ '搜':{
+  code:'搜',cat:'rescue',name:'USAR · 都市搜救車',short:'USAR 搜救車',
+  desc:'國家級特搜編組主力：整合無人機雙分支、搜救犬認證、生探器與 Shoring，縮減體積後亦可共用裝配電壓破壞剪／撐開器與 RTF 組。',
+  gridW:6,gridH:4,baseWeight:840,
+  chassis:mkChassis(1850,3.8,2450,6.5,4600,3050,8.8,8800,'特搜重載'),
+  bodyKeys:['comp','winch','radio','light'],
+  itemKeys:['drone','k9','lifedet','shoring','ritpack','cutter','spreader','saber','rtfkit','auxgen'],
+  factory:{
+   body:{chassis:1,comp:'mech',winch:'mech',radio:'dual',light:'std'},
+   items:[{slot:'shoring',tier:'std',x:0,y:0,rot:0},{slot:'k9',tier:'iro_a',x:3,y:0,rot:0},{slot:'ritpack',tier:'std',x:0,y:2,rot:0},{slot:'lifedet',tier:'opt',x:2,y:2,rot:0},{slot:'drone',tier:'visual',x:4,y:2,rot:0}]
+  }
+ },
+ // --- 化災排煙 ---
+ '51':{
+  code:'51',cat:'hazvent',name:'51 車系 · 化學災害車',short:'51 化災車',
+  desc:'毒化災應變主力：涵蓋 ABC 防護衣防火輕量化、PID 精密偵測器、快充加溫除污帳與 AR-AFFF／F3 泡沫配方升級。',
+  gridW:6,gridH:4,baseWeight:760,
+  chassis:mkChassis(1650,3.5,2250,6.0,4200,2800,8.2,8400,'化災'),
+  bodyKeys:['decon_sys','foamliq_chem','radio','light'],
+  itemKeys:['hazsuit','detector','scba','auxgen'],
+  factory:{
+   body:{chassis:1,decon_sys:'corridor',foamliq_chem:'afff',radio:'analog',light:'std'},
+   items:[{slot:'hazsuit',tier:'comp',x:0,y:0,rot:0},{slot:'scba',tier:'trad',x:2,y:0,rot:0},{slot:'detector',tier:'fivegas',x:4,y:0,rot:0}]
+  }
+ },
+ '75':{
+  code:'75',cat:'hazvent',name:'75 車系 · 排煙車',short:'75 排煙車',
+  desc:'大型濃煙排除與降溫專車（純升級免網格）：支援排煙主力升級（高風量／水霧排煙砲，俯視圖同步變化）與隨車 PID 氣體偵檢儀。',
+  noGrid:true,gridW:0,gridH:0,baseWeight:640,
+  chassis:mkChassis(1300,3.0,1750,5.2,3400,2250,7.2,6800,'排煙'),
+  bodyKeys:['fan75','det75','radio','light'],
+  itemKeys:[],
+  factory:{body:{chassis:1,fan75:'std',det75:'fivegas',radio:'analog',light:'std'},items:[]}
+ },
+ // --- 指揮救護 ---
+ '41':{
+  code:'41',cat:'cmdems',name:'41 車系 · 指揮車',short:'41 指揮車',
+  desc:'前線現場指揮車：可升級戰術電子白板／遙測管制站、高功率中繼與衛星通訊，車廂可裝載無人機系與電子檢傷系統。',
+  gridW:4,gridH:3,baseWeight:480,
+  chassis:mkChassis(920,2.8,1320,4.8,3200,1680,6.8,6400,'指揮'),
+  bodyKeys:['cmd41','cmdradio','satcom','light'],
+  itemKeys:['drone','triage','tic','rtfkit','auxgen'],
+  optReq:{triage:false},
+  factory:{
+   body:{chassis:1,cmd41:'board',cmdradio:'repeater',satcom:'none',light:'std'},
+   items:[{slot:'drone',tier:'visual',x:0,y:0,rot:0}]
+  }
+ },
+ '指':{
+  code:'指',cat:'cmdems',name:'MCV · 行動指揮車',short:'MCV 行動指揮車',
+  desc:'大隊／局級大型行動指揮車：可直上「行動指揮螢幕牆」、數位雙頻高功率中繼台與衛星通訊，並支援無人機偵查中繼。',
+  gridW:6,gridH:4,baseWeight:880,
+  chassis:mkChassis(1750,4.2,2350,6.8,4400,2950,9.4,8800,'大型指揮'),
+  bodyKeys:['cmdmcv','cmdradio','satcom','light'],
+  itemKeys:['drone','rtfkit','auxgen'],
+  factory:{
+   body:{chassis:1,cmdmcv:'board',cmdradio:'repeater',satcom:'none',light:'std'},
+   items:[{slot:'drone',tier:'visual',x:0,y:0,rot:0}]
+  }
+ },
+ '91':{
+  code:'91',cat:'cmdems',name:'91 車系 · 救護車',short:'91 救護車',
+  desc:'緊急醫療救護主力：涵蓋電動擔架舉升器、電動履帶爬梯機、影像喉頭鏡＋電動抽吸器、自動 CPR 機（LUCAS）及選配超音波／呼吸機。',
+  gridW:4,gridH:3,baseWeight:480,
+  chassis:mkChassis(920,2.4,1280,4.2,3200,1600,5.8,6600,'救護'),
+  bodyKeys:['stretcher','stairchair','radio','light'],
+  itemKeys:['monitor','ivkit','airway','lucas','ultrasound','vent','auxgen'],
+  factory:{
+   body:{chassis:1,stretcher:'std',stairchair:'manual',radio:'analog',light:'std'},
+   items:[{slot:'monitor',tier:'aed12',x:0,y:0,rot:0},{slot:'ivkit',tier:'iv',x:2,y:0,rot:0},{slot:'airway',tier:'trad',x:2,y:1,rot:0}]
+  }
+ },
+ '99':{
+  code:'99',cat:'cmdems',name:'99 車系 · 特搜醫療組',short:'99 特搜醫療',
+  desc:'現場重型創傷醫療站：整合速充式負壓帳、超音波、呼吸機、電子檢傷、影像氣道組、LUCAS 自動 CPR、i-STAT 血氣儀與全血加溫輸血。',
+  gridW:5,gridH:4,baseWeight:580,
+  chassis:mkChassis(1150,3.0,1580,5.2,3600,1980,7.2,7200,'特搜醫療'),
+  bodyKeys:['medtent','radio','light'],
+  itemKeys:['ultrasound','vent','triage','monitor','ivkit','airway','lucas','istat','bloodwarmer','auxgen'],
+  factory:{
+   body:{chassis:1,medtent:'tent',radio:'analog',light:'std'},
+   items:[{slot:'triage',tier:'paper',x:0,y:0,rot:0},{slot:'monitor',tier:'aed12',x:1,y:0,rot:0},{slot:'ivkit',tier:'iv',x:3,y:0,rot:0},{slot:'airway',tier:'trad',x:3,y:1,rot:0}]
+  }
+ },
+ // --- 勤務特種 ---
+ '43':{
+  code:'43',cat:'spec',name:'43 車系 · 越野警備車',short:'43 越野警備車',
+  desc:'山林與偏遠勤務四驅車：可升級電動絞盤、細水霧背負滅火組與無刷鏈鋸，後車廂 12 格空間可自由裝載 RTF、TIC、無人機等支援器材。',
+  gridW:4,gridH:3,baseWeight:460,
+  chassis:mkChassis(920,2.4,1300,4.4,3000,1650,6.0,6000,'四驅越野'),
+  bodyKeys:['winch','radio','light'],
+  itemKeys:['mistpack','chainsaw','rtfkit','tic','drone','monitor','saber','auxgen'],
+  optReq:{monitor:false,chainsaw:false},
+  factory:{
+   body:{chassis:1,winch:'mech',radio:'analog',light:'std'},
+   items:[]
+  }
+ },
+ '警':{
+  code:'警',cat:'spec',name:'警備車 · 勤務支援車',short:'警備車',
+  desc:'機動勤務與人員支援車：後車廂 12 格可依轄區需求彈性裝載 RTF 防彈裝備、熱顯像儀、無人機、生理監視器、軍刀鋸與外掛發電機。',
+  gridW:4,gridH:3,baseWeight:420,
+  chassis:mkChassis(860,2.2,1220,4.0,2800,1540,5.6,5600,'勤務'),
+  bodyKeys:['radio','light'],
+  itemKeys:['rtfkit','tic','drone','monitor','saber','auxgen'],
+  optReq:{monitor:false},
+  factory:{
+   body:{chassis:1,radio:'analog',light:'std'},
+   items:[{slot:'rtfkit',tier:'iiia',x:0,y:0,rot:0}]
+  }
+ },
+ '艇':{
+  code:'艇',cat:'spec',name:'艇 · 急流救生艇',short:'救生艇',
+  desc:'水域與急流救助載具（純升級免網格、無底盤外觀差異）：於「螺旋槳推進」與「噴流推進」間抉擇急流防纏繞機動性。',
+  noGrid:true,noChassis:true,noLvVisual:true,gridW:0,gridH:0,baseWeight:180,
+  chassis:{1:{n:'充氣救生艇體',short:'標準艇體',maxW:500,maxP:2.0,spd:1.0,pSave:0,cost:0,desc:'高強度抗刺穿橡皮救生艇體'}},
+  bodyKeys:['boatprop','boatgear'],
+  itemKeys:[],
+  factory:{body:{chassis:1,boatprop:'prop',boatgear:'std'},items:[]}
+ },
+ '履':{
+  code:'履',cat:'spec',name:'履 · 遙控消防機器人',short:'消防機器人',
+  desc:'高危熱區無人履帶砲台（純升級免網格、無底盤外觀差異）：涵蓋核心模組、砲塔系統、液壓清障推鏟、光達自主避障中繼與微型水霧排煙扇。',
+  noGrid:true,noChassis:true,noLvVisual:true,gridW:0,gridH:0,baseWeight:320,
+  chassis:{1:{n:'履帶機器人本體',short:'履帶本體',maxW:600,maxP:3.0,spd:1.0,pSave:0,cost:0,desc:'耐高溫全地形遙控履帶平台'}},
+  bodyKeys:['robomod','robonoz','robofront','robocomm','robovent'],
+  itemKeys:[],
+  factory:{body:{chassis:1,robomod:'endure',robonoz:'turbo25',robofront:'none',robocomm:'rc',robovent:'none'},items:[]}
+ }
+};
+
+const VEH_CLASS_CODES=Object.keys(VEH_CLASSES);

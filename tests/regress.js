@@ -16,16 +16,31 @@ const TAC_RUN=`(k)=>{S.spawn=999;for(const z in POOL)for(const lv in POOL[z])POO
  if(!S.inc.includes(inc))return{k,early:1};
  tacInit(inc);let t=0;for(;t<24000&&S.inc.includes(inc);t++){step(.05);if(inc.req&&t%20===0)answer(inc,true,false)}
  return{k,closed:!S.inc.includes(inc),t:Math.round(t*.05)}}`;
-// 靜態檢查：程式裡產生的每個按鈕 data-* 屬性，都要在某個點擊處理的清單或選擇器裡（避免新按鈕按了沒反應）
-function lint(){const fs=require('fs'),dir=path.resolve(__dirname,'..','js'),src={};
- for(const f of fs.readdirSync(dir))if(f.endsWith('.js'))src[f]=fs.readFileSync(path.join(dir,f),'utf8');
+// 靜態檢查：遞迴掃描 js/，檢查語法、index.html 載入清單一致性，以及每個按鈕 data-* 屬性都有點擊處理
+function walkJs(dir,rel=''){const fs=require('fs'),out=[];
+ for(const ent of fs.readdirSync(dir,{withFileTypes:true})){
+  const r=rel?rel+'/'+ent.name:ent.name;
+  if(ent.isDirectory())out.push(...walkJs(path.join(dir,ent.name),r));
+  else if(ent.name.endsWith('.js'))out.push('js/'+r)}
+ return out}
+function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirname,'..'),dir=path.join(root,'js'),src={},synErr=[];
+ const diskFiles=walkJs(dir);
+ for(const rel of diskFiles){
+  const code=fs.readFileSync(path.join(root,rel),'utf8');
+  src[rel]=code;
+  try{new vm.Script(code,{filename:rel})}catch(e){synErr.push(rel+': '+e.message)}}
+ ok('所有 JS 檔語法正確',!synErr.length,synErr.slice(0,5));
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const loaded=[...html.matchAll(/<script\s+src="(js\/[^"]+)"><\/script>/g)].map(m=>m[1]);
+ const missDisk=loaded.filter(f=>!fs.existsSync(path.join(root,f)));
+ const orphan=diskFiles.filter(f=>!loaded.includes(f));
+ ok('index.html 腳本清單與檔案一致',!missDisk.length&&!orphan.length,{missDisk,orphan});
  const all=Object.values(src).join('\n'),used=new Set([...all.matchAll(/data-([a-z0-9]+)=/g)].map(m=>m[1]));
  const handled=new Set();
  for(const m of all.matchAll(/(?:MAIN_CLICK|TAC_CLICK)=\[([^\]]*)\]/g))for(const k of m[1].matchAll(/'([a-z0-9]+)'/g))handled.add(k[1]);
  for(const m of all.matchAll(/closest\('([^']*)'\)/g))for(const k of m[1].matchAll(/\[data-([a-z0-9]+)\]/g))handled.add(k[1]);
- const SECONDARY=['mode','wfs','wft','keep'];   // 搭配主要屬性一起使用，或不是按鈕
- // AI 通話設定面板（#aipanel）以 closest('button') 處理所有按鈕，屬性皆以 ai 開頭
- const miss=[...used].filter(k=>!handled.has(k)&&!SECONDARY.includes(k)&&!/^ai/.test(k));
+ const SECONDARY=['mode','wfs','wft'];   // 搭配主要屬性一起使用，或不是按鈕
+ const miss=[...used].filter(k=>!handled.has(k)&&!SECONDARY.includes(k));
  ok('按鈕屬性都有點擊處理',!miss.length,miss)}
 (async()=>{if(which==='all'||which==='lint')lint();
  if(which==='lint'){console.log(fail?fail+' 項失敗':'全部通過');process.exit(fail?1:0)}

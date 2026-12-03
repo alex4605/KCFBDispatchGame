@@ -12,8 +12,9 @@ function patchEl(a,b){
  const an=a.attributes,bn=b.attributes;
  for(let i=an.length-1;i>=0;i--)if(!b.hasAttribute(an[i].name))a.removeAttribute(an[i].name);
  for(let i=0;i<bn.length;i++){const t=bn[i];if(a.getAttribute(t.name)!==t.value)a.setAttribute(t.name,t.value)}
- if(a.tagName==='INPUT'&&!a.dataset.keep){const v=b.getAttribute('value')||'';if(a.value!==v)a.value=v} // data-keep：保留使用者正在輸入的內容
- patchKids(a,b)}
+ if(a.tagName==='INPUT'){const v=b.getAttribute('value')||'';if(a.value!==v)a.value=v}
+ patchKids(a,b);
+ if(a.tagName==='SELECT'){const opt=b.querySelector('option[selected]');if(opt&&a.value!==opt.value)a.value=opt.value}}
 function patchKids(a,b){
  let x=a.firstChild,y=b.firstChild;
  while(y){
@@ -27,7 +28,7 @@ function patchKids(a,b){
   y=ny}
  while(x){const nx=x.nextSibling;a.removeChild(x);x=nx}}
 function morph(el,html){_tpl.innerHTML=html;patchKids(el,_tpl.content)}
-let rh='',dh='',sh='',hud='';
+let rh='',dh='',hud='';
 function ui(){
  reindex();
  const hs=S.day+'|'+Math.floor(S.t)+'|'+S.money+'|'+Math.round(S.rep)+'|'+S.score;
@@ -44,15 +45,13 @@ function ui(){
    const lb=$('logbox');
    const follow=!lb||lb.scrollTop+lb.clientHeight>=lb.scrollHeight-6;
    dh=c;morph($('detail'),c);
+   if(typeof HQ_ID!=='undefined'&&sel===HQ_ID&&hqTab==='cc'&&typeof drawCCView==='function')drawCCView();
    const nb=$('logbox');
    if(nb&&follow)nb.scrollTop=nb.scrollHeight}}
- {const rp=$('roster');if(rosterOn){const e=rosterHTML();if(e!==rsh){rsh=e;morph(rp,e)}rp.classList.add('open')}else{if(rp.classList.contains('open'))rp.classList.remove('open');rsh=''}}
- const sp=$('shop');
- if(shopOn){const e=shopHTML();if(e!==sh){sh=e;morph(sp,e)}sp.classList.add('open')}
- else if(sh){sp.classList.remove('open');sh=''}}
+ {const rp=$('roster');if(rosterOn){const e=rosterHTML();if(e!==rsh){rsh=e;morph(rp,e)}rp.classList.add('open')}else{if(rp.classList.contains('open'))rp.classList.remove('open');rsh=''}}}
 function center(o){cam.x=(o.x+.5)*cell()-cw/2;cam.y=(o.y+.5)*cell()-ch/2;clamp()}
 
-function dirty(){rh=dh=sh=rsh=''}
+function dirty(){rh=dh=rsh=''}
 document.body.addEventListener('click',e=>{
  const f=e.target.closest('[data-fold]');
  if(f){const k=f.dataset.fold;FOLD[k]=!FOLD[k];dirty();ui();return}
@@ -82,7 +81,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();const i=ids.indexOf(sel);
  selInc(ids[i<0?0:(i+(e.key==='ArrowDown'?1:ids.length-1))%ids.length])});
 // 指揮中心面板的按鈕：點擊時依 data-* 屬性分派。新增按鈕屬性時要加進 MAIN_CLICK（tests/regress.js lint 會檢查）
-const MAIN_CLICK=['mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs','sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext','dai','defl','stand','tac','buy','hire','newst','cc','cctog','shopclose','rosterclose','gosch','train','trainstop','trainskip','dtab','rf','ru','ruc','ucenter','garage'];
+const MAIN_CLICK=['mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs','sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear','rosterclose','gosch','train','trainstop','trainskip','dtab','rf','ru','ruc','ucenter','garage'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
  const b=e.target.closest(MAIN_CLICK_SEL);
@@ -90,6 +89,8 @@ document.body.addEventListener('click',e=>{
  msg='';
  const D=b.dataset;
  if(D.dtab){dTab=D.dtab;dirty();ui();return}
+ if(D.hqtab){hqTab=D.hqtab;dirty();ui();return}
+ if(D.hqgear){const [gk,ik]=String(D.hqgear).split(':');hqBuyGear(gk,ik);dirty();ui();return}
  if(D.rf){rosterFilter=D.rf;rsh='';ui();return}
  if(D.ru){const id=+D.ru;rosterSelU=(rosterSelU===id?null:id);rsh='';ui();return}
  if(D.ruc){rosterSelU=null;rsh='';ui();return}
@@ -99,17 +100,16 @@ document.body.addEventListener('click',e=>{
  {const wi=S.inc.find(x=>x.id===sel);if(wi&&wfClick(wi,D)){dirty();return}}
  if(b.id==='rs'){reset();bgScale=0;dirty();return}
  if(D.rosterclose){rosterOn=false;rsh='';return}
- if(D.shopclose){shopOn=false;$('shop').classList.remove('open');sh='';return}
  if(D.cc){
-  const cc=S.cc||(S.cc={disp:0,nurse:0,dispOn:1,nurseOn:1,t:0});
-  if(D.cc==='disp'&&cc.disp<3&&S.money>=5000){S.money-=5000;cc.disp++;cc.dispOn=1;msg='已增聘派遣員（Lv '+cc.disp+'，維護費 $400/日）'}
-  if(D.cc==='nurse'&&cc.nurse<2&&S.money>=4500){S.money-=4500;cc.nurse++;cc.nurseOn=1;msg='已增聘分流護理師（Lv '+cc.nurse+'，維護費 $350/日）'}
-  dirty();return}
+  const cc=S.cc||(S.cc={disp:1,nurse:0,dispOn:1,nurseOn:1,t:0});
+  if(D.cc==='disp'&&cc.disp<4&&S.money>=5000){S.money-=5000;cc.disp++;cc.dispOn=1;msg='已增聘派遣員（在席 '+cc.disp+'/4，維護費 $400/日）'}
+  if(D.cc==='nurse'&&cc.nurse<2&&S.money>=4500){S.money-=4500;cc.nurse++;cc.nurseOn=1;msg='已增聘分流護理師（在席 '+cc.nurse+'/2，維護費 $350/日）'}
+  dirty();ui();return}
  if(D.cctog){
   const cc=S.cc;if(cc){
    if(D.cctog==='disp')cc.dispOn=cc.dispOn?0:1;
    if(D.cctog==='nurse')cc.nurseOn=cc.nurseOn?0:1}
-  dirty();return}
+  dirty();ui();return}
  if(D.garage){
   if(typeof garageOpen==='function'){
    const [k,v]=String(D.garage).split(':');
@@ -117,18 +117,18 @@ document.body.addEventListener('click',e=>{
    else if(k==='tpl')garageOpen({mode:'tpl',cls:v||'11'});
    else garageOpen()}
   return}
- if(D.hire){if(S.money>=2500){S.money-=2500;S.tp[shopSt]++}dirty();return}
+ if(D.hire){if(S.money>=2500){S.money-=2500;S.tp[shopSt]++;msg='已為 '+(ST_FULL[SPOT[shopSt].n]||SPOT[shopSt].n+'分隊')+' 招募 1 名 EMT-P'}dirty();ui();return}
  if(D.buy){const c=D.buy;
   const tplExtra=(typeof vehSupports==='function'&&vehSupports(c)&&VEH_STORE.autoApply[c])?vehDiffCost(c,vehFactoryCfg(c,false),vehGetTemplate(c)):0;
   const totP=CODE[c].c+tplExtra;
-  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;addU(shopSt,c,true)}dirty();return}
+  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;addU(shopSt,c,true)}dirty();ui();return}
  if(D.newst){if(S.money>=12000&&S.nst<SPOT.length){S.money-=12000;
   const i=S.nst++;addU(i,'11');addU(i,'11');addU(i,'11');addU(i,'91');addU(i,'41');
   // 鄉間分隊另配越野警備車；新設分隊的第一輛幫浦車為新式 CAFS
   if(SABS[SPOT[i].n]||SABSN[SPOT[i].n])addU(i,'43');
   const nu=S.units.find(u=>u.si===i&&u.code==='11');if(nu){nu.cafs=1;if(typeof vehInitUnit==='function')vehInitUnit(nu,false,true)}
   const nb=mcvBrigades();
-  msg='已增設 '+SPOT[i].n+'分隊'+(nb&&nb.length?'，並新成立 '+nb.join('、')+'！':'，各救災救護大隊轄區已自動平均重編。')}dirty();return}
+  msg='已增設 '+SPOT[i].n+'分隊'+(nb&&nb.length?'，並新成立 '+nb.join('、')+'！':'，各救災救護大隊轄區已自動平均重編。')}dirty();ui();return}
  if(D.u){selU=+D.u;const u=S.units.find(x=>x.id===selU);if(u&&u.st!=='idle')center(u);dirty();return}
  if(D.uc){selU=null;dirty();return}
  if(D.oos){const u=S.units.find(x=>x.id===+D.oos);if(u&&u.st==='idle'){u.st='oos';u.oosT=60}dirty();return}
@@ -218,9 +218,9 @@ document.body.addEventListener('click',e=>{
   if(u&&u.st==='idle')send(inc,u,D.mode||null);dirty()}});
 document.body.addEventListener('input',e=>{
  if(e.target.id==='note'){const er=$('nerr');if(er)er.textContent=''}});
-document.body.addEventListener('change',e=>{if(e.target.id==='selSt'){shopSt=+e.target.value;sh=''}});
+document.body.addEventListener('change',e=>{if(e.target.id==='selSt'){shopSt=+e.target.value;dh='';ui()}});
 $('btnPause').onclick=e=>{paused=!paused;e.target.textContent=paused?'繼續':'暫停'};
-$('btnShop').onclick=()=>{shopOn=!shopOn;sh=''};
+$('btnHQ').onclick=()=>{if(typeof hqFocus==='function')hqFocus()};
 $('btnGarage').onclick=()=>{if(typeof garageOpen==='function')garageOpen()};
 $('btnRoster').onclick=()=>{rosterOn=!rosterOn;rsh=''};
 $('btnRoe').onclick=()=>{if(typeof roeOpen==='function')roeOpen('global')};
@@ -243,7 +243,7 @@ $('zMax').onclick=()=>setMapMin(false);
 const SCM_LB={map:['◎','現場顯示：直接在大地圖放大（點按切換為現場面板放大）'],big:['⇄','現場顯示：現場面板放大到中央（點按切換為右欄小窗）'],small:['▭','現場顯示：右欄小窗（點按切換為大地圖放大）']};
 function scModeBtn(){const b=$('zSwap');b.textContent=SCM_LB[scMode][0];b.title=SCM_LB[scMode][1];b.setAttribute('aria-label',SCM_LB[scMode][1]);b.style.background=scMode==='small'?'':'#2a4a6a'}
 $('zSwap').onclick=()=>{scMode=scMode==='map'?'big':scMode==='big'?'small':'map';wantSwap=scMode==='big';
- try{localStorage.setItem('kcfb.scMode',scMode)}catch(e){}
+ try{localStorage.setItem('kcfb.scMode',scMode)}catch{}
  scModeBtn();drawScene();applySwap();size();
  const inc=S.inc.find(x=>x.id===sel);if(inc&&scMode==='map'&&!inc.wf)flyTo(inc);
  msg=SCM_LB[scMode][1].split('（')[0];dirty()};
@@ -275,6 +275,11 @@ cv.addEventListener('pointerup',e=>{
  for(const i of S.duties){const d=Math.hypot(i.x+.5-x,i.y+.5-y);if(d<bd){bd=d;best=i.id}}
  // 地圖現場模式：點到車輛時選取車輛（案件選取不變）
  if(c>=SC_MAP){const uh=mapUnitHit(x,y);if(uh){selU=uh;dirty();return}}
+ // 點到局本部（成功分隊／局本部辦公大樓）於右欄開啟各局處選單
+ if(best===null&&typeof HQ_ID!=='undefined'){
+  const hq=SPOT.find(s=>s.n==='成功'),cs=hq&&(hq.cells||(hq.p?[hq.p]:null));
+  if(cs&&cs.some(q=>(x>=q[0]&&x<=q[0]+1&&y>=q[1]&&y<=q[1]+1)||Math.hypot(q[0]+.5-x,q[1]+.5-y)<Math.max(1,16/c))){
+   sel=HQ_ID;selU=null;dirty();ui();return}}
  // 點到消防學校或緊鄰之警察局訓練中心
  if(SCHOOL&&best===null&&x>=SCHOOL.x0&&x<=SCHOOL.x0+SCHOOL.w&&y>=SCHOOL.y0&&y<=SCHOOL.y0+SCHOOL.h){sel=SCHOOL_ID;selU=null;dirty();return}
  if(typeof POL_TC!=='undefined'&&POL_TC&&best===null&&x>=POL_TC.x0&&x<=POL_TC.x0+POL_TC.w&&y>=POL_TC.y0&&y<=POL_TC.y0+POL_TC.h){sel=POL_TC_ID;selU=null;dirty();return}
@@ -303,7 +308,7 @@ function loop(ts){
   if(!paused)step(dt*(TAC.open?TAC.spd:1));
   trainStep();
   if(TAC.open)drawTac();
-  else{flyStep(ts);draw();if((++frameN&1)===0)drawScene()}
+  else{flyStep(ts);draw();if((++frameN&1)===0){drawScene();if(typeof HQ_ID!=='undefined'&&sel===HQ_ID&&hqTab==='cc'&&typeof drawCCView==='function')drawCCView()}}
   uiT+=dt;if(uiT>.28){uiT=0;ui();if(TAC.open)tacUI()}
   if(msg){mt+=dt;if(mt>5){msg='';mt=0;dh=''}}else mt=0;
  }catch(err){

@@ -185,6 +185,13 @@ function draw(){
  if(c<34)for(let i=0;i<S.nst;i++)
   {const s=SPOT[i];if(s.cells&&s.cells[1])box(s.cells[1][0],s.cells[1][1],1,1,'#4d5d72','局','局本部',1);
    box(s.p[0],s.p[1],1,1,s.n==='機場'?'#b8902a':'#a8431f',s.n,(s.cells?'局本部 · ':'')+'待 '+(S.ix?S.ix.idle[i]:0),1)}
+ if(typeof HQ_ID!=='undefined'&&sel===HQ_ID){
+  const hq=SPOT.find(s=>s.n==='成功'),cs=hq&&(hq.cells||(hq.p?[hq.p]:null));
+  if(cs&&cs.length){
+   const hx0=Math.min(...cs.map(q=>q[0])),hy0=Math.min(...cs.map(q=>q[1]));
+   const hx1=Math.max(...cs.map(q=>q[0]))+1,hy1=Math.max(...cs.map(q=>q[1]))+1;
+   ctx.strokeStyle='#e9a13b';ctx.lineWidth=1.8;ctx.setLineDash([4,4]);
+   rr(hx0*c-2,hy0*c-2,(hx1-hx0)*c+4,(hy1-hy0)*c+4,Math.max(3,m*.2));ctx.stroke();ctx.setLineDash([])}}
  for(const d of S.duties){
   const x=(d.x+.5)*c,y=(d.y+.5)*c;
   ctx.fillStyle=d.unit?'#7f77dd':'#46443f';

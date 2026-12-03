@@ -12,11 +12,12 @@ function detailHTML(){
  if(selU){const u=S.units.find(x=>x.id===selU);if(u)return mm+unitHTML(u)}
  if(sel===SCHOOL_ID)return mm+schoolHTML();
  if(typeof POL_TC_ID!=='undefined'&&sel===POL_TC_ID)return mm+polTcHTML();
+ if(typeof HQ_ID!=='undefined'&&sel===HQ_ID)return mm+hqHTML();
  const mr=(S.mr||[]).find(x=>x.id===sel);if(mr)return mrHTML(mr,mm);
  const dy=S.duties.find(x=>x.id===sel);
  if(dy)return dutyDetailHTML(dy,mm);
  const inc=S.inc.find(x=>x.id===sel);
- if(!inc)return mm+'<div class="hd">案件詳情</div><div class="sub">在左側進線列表點選案件，或按上方「名冊」查看各分隊車輛燈號與 EMT-P 狀態。'+
+ if(!inc)return mm+'<div class="hd">案件詳情</div><div class="sub">在左側進線列表點選案件，點選地圖上的「局本部」開啟各局處選單，或按上方「名冊」查看各分隊車輛燈號與 EMT-P 狀態。'+
   '地圖上灰色「？」代表尚未到場、災情不明。</div>';
  const d=KIND[inc.k],fw=fill(inc,1),fa=fill(inc,0);
  const got=fa.reduce((a,b)=>a+b,0),tot=inc.need.reduce((a,g)=>a+g.n,0);
