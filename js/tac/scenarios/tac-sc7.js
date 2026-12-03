@@ -337,7 +337,7 @@ function tacSc7Task(inc,B,q,k,cl,dt){
 // ===== SOP / AI =====
 function tacSc7AI(inc,B,free,take,M){
  if(B.water&&B.water.mode==='flood'){
-  if(B.pwOn&&!inc.pow&&typeof tacPower==='function'){tacPower(inc,B)}
+  if(B.pwOn&&!inc.pow&&typeof tacPowReq==='function'){tacPowReq(inc,B,1)}
   if(B.water.floodLv>.05&&!B.sq.some(q=>q.task==='drain')){
    const p=free.find(q=>q.ty==='pump'&&!tacIn(q));
    if(p&&tacOrder(inc,p,'drain',-1,0,1))take(p)}
@@ -376,7 +376,7 @@ function tacSc7AI(inc,B,free,take,M){
    if(!r)break;
    if(tacOrder(inc,r,'search',0,x.c,1))take(r)}
   return}
- if(B.bess&&B.pwOn&&!inc.pow&&typeof tacPower==='function')tacPower(inc,B)}
+ if(B.bess&&B.pwOn&&!inc.pow&&typeof tacPowReq==='function')tacPowReq(inc,B,1)}
 
 // ===== 結案條件、進度、提示、民眾問答 =====
 function tacSc7ReadyDone(B){

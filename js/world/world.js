@@ -18,8 +18,12 @@ const SUBX=74,SUBY=86;
 const isSub=(x,y)=>(x>=0&&y>=0&&x<N&&y<N&&HILL[K(x,y)]>0)||(inCity(x,y)?(x-OX>=SUBX||y-OY>=SUBY):(Math.max(OX-x,(x-OX-CITY+1)*.8,(OY-y)*.75,(y-OY-CITY+1)*.8)<=9));
 const K=(x,y)=>x*N+y;
 const RC=[],RR=[];
-let FX=0,FY=0,FYE=0,SPOT=[],HOSP=[],AP=null;   // AP：機場範圍
-let S,cw=900,ch=700,base=14,zoom=2,cam={x:0,y:0},uid=1,sel=null,selU=null,paused=false,
+/** @type {Station[]} */
+let SPOT=[];
+let FX=0,FY=0,FYE=0,HOSP=[],AP=null;   // AP：機場範圍
+/** @type {GameState} */
+let S;
+let cw=900,ch=700,base=14,zoom=2,cam={x:0,y:0},uid=1,sel=null,selU=null,paused=false,
  last=0,uiT=0,msg='',mt=0,shopSt=0,rosterOn=false,rsh='',dpr=1;
 const cell=()=>base*zoom;
 const pick=a=>a[Math.floor(Math.random()*a.length)];

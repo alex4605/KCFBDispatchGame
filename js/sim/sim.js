@@ -1,5 +1,7 @@
+// @ts-check
 // 每幀模擬更新 step()：時間、進線、車輛移動與狀態、公務勤務
 'use strict';
+/** @param {number} dt */
 function step(dt){
  if(S.over)return;
  reindex();
@@ -24,6 +26,7 @@ function step(dt){
  else stepCC(dt);
  for(let i=S.inc.length-1;i>=0;i--)stepIncident(i,dt)}
 // 指揮中心增聘人力（派遣員自動派遣、分流護理師線上急救分流）
+/** @param {number} dt */
 function stepCC(dt){
  const cc=S.cc;if(!cc||(!cc.disp&&!cc.nurse))return;
  cc.t=(cc.t||0)-dt;if(cc.t>0)return;
@@ -51,6 +54,7 @@ function stepCC(dt){
     const fw=fill(inc,0);
     if(inc.need.some((g,idx)=>fw[idx]<g.n)){auto(inc);reindex();break}}}}}
 // 單一車輛：報停計時、整裝、補水、公務、沿路徑移動與抵達後的狀態轉換
+/** @param {Unit} u @param {number} dt */
 function stepUnit(u,dt){
   // 支援外縣市：派出期間不在轄區，時間到返回分隊待命
   if(u.st==='away'){u.awayT-=dt;if(u.awayT<=0){u.st='idle';u.awayTo=null;crewDown(u)}return}

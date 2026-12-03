@@ -1,3 +1,4 @@
+// @ts-check
 // 右下案件詳情面板 detailHTML()
 'use strict';
 const FOLD={};
@@ -33,8 +34,17 @@ function detailHTML(){
   ' · '+(inc.z==='hiway'?'國道（須由交流道）':inc.z==='forest'?'山區產業道路（大型車禁入）':
    inc.z==='water'?'水岸邊':inc.z==='rural'?'鄉間道路':'市區道路')+
   ' · '+(inc.bigOK?'大型車可進':'僅小型車')+'</div>';
- if(tacHas(inc))h+='<div class="row" style="padding:5px 0 1px;flex-wrap:wrap;gap:6px">'+(!tacUnlocked()&&!inc.train?'<button class="tacbtn" disabled title="通過消防學校三關訓練後，才能接管現場指揮權">🔒 進入戰術指揮（需完成訓練）</button><button data-gosch="1">🎓 消防學校</button><button data-trainskip="1" title="不經訓練直接取得現場指揮權">⏭ 跳過教學</button>':'')+'<button data-tac="1" class="tacbtn"'+(tacOK(inc)&&(tacUnlocked()||inc.train)?'':' disabled')+(!tacUnlocked()&&!inc.train?' hidden':'')+'>'+(inc.k==='forest'?'⚔ 建物防護戰術':'⚔ 進入戰術指揮')+'</button>'+
-  '<span class="sub">'+(inc.tac?(TAC.open?'':'現場由 AI 指揮官處置'):tacOK(inc)?'親自指揮各小組；期間戰略 AI 代理派遣':'首車到場後可進入')+'</span></div>';
+ if(tacHas(inc)){
+  const locked=!tacUnlocked()&&!inc.train;
+  h+='<div class="row" style="padding:5px 0 1px;flex-wrap:wrap;gap:6px">'+
+   (locked
+    ?'<button class="tacbtn" disabled title="通過消防學校三關訓練後，才能接管現場指揮權">🔒 進入戰術指揮（需完成訓練）</button>'+
+     '<button data-gosch="1">🎓 消防學校</button>'+
+     '<button data-trainskip="1" title="不經訓練直接取得現場指揮權">⏭ 跳過教學</button>'
+    :'')+
+   '<button data-tac="1" class="tacbtn"'+(tacOK(inc)&&!locked?'':' disabled')+(locked?' hidden':'')+'>'+
+   (inc.k==='forest'?'⚔ 建物防護戰術':'⚔ 進入戰術指揮')+'</button>'+
+   '<span class="sub">'+(inc.tac?(TAC.open?'':'現場由 AI 指揮官處置'):tacOK(inc)?'親自指揮各小組；期間戰略 AI 代理派遣':'首車到場後可進入')+'</span></div>'}
  h+='<div class="dtabs">'+
   '<button class="dtab'+(dTab==='ov'?' on':'')+'" data-dtab="ov">災情總覽'+(ovAlert?'<span class="dwarn">!'+ovAlert+'</span>':'')+'</button>'+
   '<button class="dtab'+(dTab==='disp'?' on':'')+'" data-dtab="disp">派遣編組<span class="dbdg" style="color:'+(inc.rev&&got>=tot?'var(--grn)':'')+'">'+got+'/'+(inc.rev?tot:'?')+'</span></button>'+
@@ -51,7 +61,8 @@ function detailHTML(){
    '</div><div class="err" id="nerr"></div>';
  }else if(dTab==='disp'){
   if(inc.req)h+=dRequest(inc);
-  h+='<div class="row" style="padding:0 0 6px;gap:6px;flex-wrap:wrap">'+(inc.rev?'<button data-auto="1" class="on">依回報補足缺口</button>':'<span class="sub">尚未到場，可先依報案內容派遣初期編組</span>')+
+  h+='<div class="row" style="padding:0 0 6px;gap:6px;flex-wrap:wrap">'+
+   (inc.rev?'<button data-auto="1" class="on">依回報補足缺口</button>':'<span class="sub">尚未到場，可先依報案內容派遣初期編組</span>')+
    '<button data-stand="1">解除多餘車輛</button></div>';
   h+=dPackages(inc,d);
   h+=dIndividual(inc);
@@ -61,6 +72,7 @@ function detailHTML(){
  }
  return h}
 // 公務勤務的詳情
+/** @param {Duty} dy @param {string} mm */
 function dutyDetailHTML(dy,mm){
   let h=mm+'<div class="hd">公務勤務</div><div style="font-size:15px">'+dy.n+
    ' <span class="sub">'+esc(dy.addr)+'</span></div>';
@@ -76,6 +88,7 @@ function dutyDetailHTML(dy,mm){
     ' <span class="sub">'+SPOT[u.si].n+'</span></span><button data-duty="'+u.id+'">指派</button></div>'})}
   return h}
 // 已到場案件：進度、請求、災情、水情、生命徵象、器材需求
+/** @param {Incident} inc @param {any} d @param {number[]} fw */
 function detailRevealed(inc,d,fw){
  let h='';
   // 階段進度條
