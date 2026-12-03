@@ -201,7 +201,7 @@ function tacPath(B,f0,c0,tf,tc,opt){
 // 換瓶前的任務已經沒有意義（射水目標火已熄）
 const tacStale=(B,p)=>!!TAC_WET[p.task]&&p.task!=='cover'&&p.tf>=0&&tacCel(B,p.tf,p.tc).h<.05;
 function tacNext(B,q){
- if(B.water){const s6=tacSc6Next(B,q);if(s6!==undefined)return s6}
+ {const sn=tacScNext(B,q);if(sn!==undefined)return sn}
  if(typeof tacRetreatNext==='function'){const rn=tacRetreatNext(B,q);if(rn!==undefined)return rn}
  if(q.f===q.tf&&q.c===q.tc)return null;
  if(q.f<0){if(!q.ent)q.ent=tacBestEnt(B,q.side,q.tf,q.tc,false,q);return q.ent?[tacEF(B,q.ent),q.ent.c]:null}
@@ -271,11 +271,8 @@ function tacRefuse(B,q,k,f,c){
 const tacCanFoam=q=>!!(q&&(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys)));
 function tacCan(B,q,k,f,c){
  if(q.down)return'該組已倒地，等待 RIT 救援';
- if(typeof tacSc7Can==='function'){const s7=tacSc7Can(B,q,k,f,c);if(s7!==null)return s7}
- {const s6=tacSc6Can(B,q,k,f,c);if(s6!==null)return s6}
+ {const sco=tacScCanOverride(B,q,k,f,c);if(sco!==null)return sco}
  {const cb=tacCbCan(B,q,k,f,c);if(cb!==null)return cb}
- {const s3=tacSc3Can(B,q,k,f,c);if(s3!==null)return s3}
- {const s4=tacSc4Can(B,q,k,f,c);if(s4!==null)return s4}
  {const rs=tacRescCan(B,q,k,f,c);if(rs!==null)return rs}
  if(typeof tacLadCan==='function'){const lc=tacLadCan(B,q,k,f,c);if(lc!==null)return lc}
  {const w=tacOutCan(B,q,k,f,c)||tacHazCan(B,q,k)||tacScCan(B,q,k,f,c)||tacSdbCan(q,k);if(w)return w}
@@ -395,7 +392,7 @@ function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
   if(ts!==q.tside)tacTruck(inc,B,q,ts,1);
   if(!quiet)radio(inc,q.cs,'收到，於'+TAC_SDN[ts]+'側對'+TAC_SDN[side]+'側鄰棟外牆周界防護。');
   return true}
- if(k==='rope')return tacSc4RopeOrder(inc,B,q,f,c,quiet);
+ {const po=tacScPreOrder(inc,B,q,k,f,c,quiet);if(po!==null)return po}
  if(k==='dcool')return tacDcoolOrder(inc,B,q,f,c,quiet);
  if(k==='veis')return tacVeisOrder(inc,B,q,f,c,quiet);
  const why=tacCan(B,q,k,f,c)||tacRefuse(B,q,k,f,c);
@@ -403,8 +400,7 @@ function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
  q._clnSay=0;q.ladCut=0;q.cutSide=null;
  if(q.ty==='ladder'&&k!=='aeriallad'&&typeof tacClearAerialBy==='function')tacClearAerialBy(B,q.u);
  if(typeof tacLadOrder==='function'){const lo=tacLadOrder(inc,B,q,k,f,c,quiet);if(lo!==null)return lo}
- if(typeof tacSc7Order==='function'){const s7o=tacSc7Order(inc,B,q,k,f,c,quiet);if(s7o!==null)return s7o}
- {const s6o=tacSc6Order(inc,B,q,k,f,c,quiet);if(s6o!==null)return s6o}
+ {const so=tacScOrder(inc,B,q,k,f,c,quiet);if(so!==null)return so}
  // AI 下令（quiet）：路線或目標經過超過本組防護等級的化學品區域就不派
  if(quiet&&B.chem&&f>=0&&k!=='exit'&&k!=='trans'&&k!=='sky'&&q.ty!=='ladder'&&q.ty!=='robot'){const p=tacPPEx(q,k)+(k==='attack'&&B.st.decon&&B.chem.fl&&!B.chem.tox?1:0),st=q.f>=0?[q.f,q.c]:null;
   const e=st?null:tacBestEnt(B,q.side,f,c,false,q),path=st?tacPath(B,st[0],st[1],f,c):e?[[tacEF(B,e),e.c]].concat(tacPath(B,tacEF(B,e),e.c,f,c)):[];

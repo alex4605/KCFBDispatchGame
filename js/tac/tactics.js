@@ -135,16 +135,16 @@ function tacIncident0(inc,dt,first,flow){
  if(B.peak>0&&out&&!B.once?.out)tacOnce(inc,B,'out','火勢撲滅');
  let left=B.roofV+(typeof tacMobCivLeft==='function'?tacMobCivLeft(B):0);for(const x of B.cells)left+=x.vic+x.hid;for(const q of B.sq)left+=q.carry+(q.bCarry?q.bCarry.length:0);
  const vd=B.vtot?(B.vtot-left)/B.vtot:1;
- const p6=tacSc6Prog(B);
+ const p6=tacScProg(B);
  B.p=p6!==null?p6:.6*(1-sumH/Math.max(.001,B.peak))+.4*vd;
  if(B.hoax){const hs=B.cells.filter(x=>x.f===B.hint&&x.ty==='room');const ck=hs.filter(x=>x.sl>=1).length;B.p=ck/Math.max(1,hs.length);
   if(ck<hs.length)out=false}
  // 結案條件：火全滅、受困者都已處置、傷患都已後送（或不治）
  const evac=B.pts.length+onScene(inc).filter(u=>u.load>0).length;
  // 主要目標達成（火已撲滅、受困者與現場傷患都已處置、沒有洩漏）：可交給轄區分隊善後
- B.hOK=!B.hoax&&!B.wui&&B.peak>0&&out&&!left&&!B.pts.length&&!tacLeakOn(B)&&!tacVapLeft(B)&&tacSc6ReadyDone(B);
+ B.hOK=!B.hoax&&!B.wui&&B.peak>0&&out&&!left&&!B.pts.length&&!tacLeakOn(B)&&!tacVapLeft(B)&&tacScReadyDone(B);
  const trWait=inc.train&&typeof TRAIN_LV!=='undefined'&&TRAIN_LV[inc.train-1]&&!TRAIN_LV[inc.train-1].goals.every(g=>g[1](inc,B));
- if(!trWait&&out&&!left&&!evac&&!B.cells.some(x=>x.emb)&&!rfs.emb&&!(tacCbOn(B)&&B.sq.some(q=>q.cont&&q.task!=='station'))&&!tacLeakOn(B)&&!tacVapLeft(B)&&tacSc6ReadyDone(B)){B.doneT+=dt;
+ if(!trWait&&out&&!left&&!evac&&!B.cells.some(x=>x.emb)&&!rfs.emb&&!(tacCbOn(B)&&B.sq.some(q=>q.cont&&q.task!=='station'))&&!tacLeakOn(B)&&!tacVapLeft(B)&&tacScReadyDone(B)){B.doneT+=dt;
   if(B.doneT>=3&&!B.done){B.done=1;
    B.burnt=B.cells.filter(x=>x.ty==='room'&&x.fu<.3).length;
    const half=B.burnt>B.R*B.F*.5;

@@ -548,7 +548,7 @@ function tacDrawHoverCard(g,inc,B,G,L,vf){
     if(B.gasK&&!B.gasX&&!B.gasOut&&h0.f===B.gasF&&h0.c===B.gas){const hot=x.h>=.25||(x.gh||0)>=.3||(x.h>=.12&&!x.wet);
      rows.push([hot?'🛢️ 桶裝瓦斯（過熱！須先射水降溫再搬離）':'🛢️ 桶裝瓦斯（已降溫，可執行「搬離瓦斯桶」）',hot?'#ff6a5a':'#e9a13b'])}
     for(const rr of tacRescRows(B,x))rows.push(rr);
-    for(const rr of tacSc6Rows(B,x))rows.push(rr);
+    for(const rr of tacScRows(B,x))rows.push(rr);
     if(n.ty==='room')rows.push([x.sl>=2?'已次級搜索':x.sl===1?'已初期搜索':'未搜索','#7db3e8']);
     if(!nf){
      if(x.o2<13&&x.h>.35&&!x.v)rows.push(['⚠ 缺氧悶燒：開口可能爆燃','#ff6a5a']);

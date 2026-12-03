@@ -73,7 +73,7 @@ function tacSideHTML(inc){
    :'<div class="sub" style="color:var(--fg3)">未開設指揮站，沒有幕僚提供建議。</div>');
  // 受困者（被夾、被壓）與水域／高危態勢：放在最前面
  h+=tacRescHTML(B);
- h+=tacSc6HTML(inc,B);
+ h+=tacScSideHTML(inc,B);
  // 化學災害：化學品、洩漏、防護衣套數、除污站、化災應變隊
  const cap=tacPPECap(inc);
  if((B.chem&&!B.chem.nochem)||cap.A||B.sq.some(q=>q.epa)){const rw=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
@@ -128,7 +128,7 @@ function tacSideHTML(inc){
   sh+='<div class="row"><span>消防專用升降機</span><span>'+elSt+'</span></div>'}
  sh+=tacSysHTML(B);
  sh+=tacSdbHTML(B);
- sh+=tacSc4HTML(inc,B);
+ sh+=tacScStructHTML(inc,B);
  if(B.lift)sh+='<div class="row"><span>電梯</span><span>'+(B.leak.on?'<b style="color:var(--red)">未斷電</b>（機房 '+tacNm(B,B.leak.f,B.leak.c)+'）':'已斷電、煞車鎖定')+'</span></div>';
  if(B.bv){
   const bvCol=B.bv.p>.75?'var(--red)':B.bv.p>.5?'var(--amb)':'var(--grn)';

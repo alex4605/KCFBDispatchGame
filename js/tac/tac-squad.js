@@ -278,9 +278,8 @@ function tacSquadOutTask(inc,B,q,k,dt,eff){
  if(k==='stand'){if(!B.sp.on){q.wk+=dt;if(q.wk>=8){q.wk=0;B.sp.on=1;B.sp.u=q.u;
    radio(inc,q.cs,'已接妥'+TAC_SDN[B.sp.side]+'側送水口，連結送水管加壓完成，各樓層出水口可接線。')}}return}
  if(typeof tacLadStep==='function'&&tacLadStep(inc,B,q,dt))return;
- if(k==='drain'&&typeof tacSc7Task==='function'&&tacSc7Task(inc,B,q,k,null,dt))return;
  if(k==='veis'){tacVeisStep(inc,B,q,dt);return}
- if(k==='cush'){tacSc4Cush(inc,B,q,dt);return}
+ if(tacScOutTask(inc,B,q,k,dt))return;
  if(q.ty==='ladder'&&(k==='ladder'||k==='master'||k==='vent'||k==='roof'||k==='roofres')){
   if(q.ext<1){q.ext=Math.min(1,q.ext+dt/(k==='roofres'?10:7));return}
   if(k==='roofres'){
@@ -361,12 +360,9 @@ function tacSquadInTask(inc,B,q,k,cl,dt,eff,cmd){
    if(p)tacResume(inc,B,q,p,'於前進指揮所');else{const kv=tacKnownVic(B,q);if(kv){q.task='search';q.tf=kv.f;q.tc=kv.c}else q.task='idle'}}
   return}
  if(k==='beat'||k==='brk'){tacWildTask(inc,B,q,k,cl,dt,cmd);return}
- if(typeof tacSc7Task==='function'&&tacSc7Task(inc,B,q,k,cl,dt))return;
+ if(tacScTask(inc,B,q,k,cl,dt))return;
  if(k==='ident'){tacIdent(inc,B,q,dt);return}
  if(k==='dike'||k==='neut'||k==='snatch'){tacCbTask(inc,B,q,k,cl,dt);return}
- if(k==='stab'||k==='extr'){tacSc3Task(inc,B,q,k,cl,dt);return}
- if(k==='rope'||k==='extg'||k==='clear'){tacSc4Task(inc,B,q,k,cl,dt);return}
- if(k==='bsrch'||k==='throw'||k==='trv'||k==='rtf'){tacSc6Task(inc,B,q,k,cl,dt);return}
  if(k==='care'||k==='locate'){tacRescTask(inc,B,q,k,cl,dt);return}
  if(k==='plug'){tacPlug(inc,B,q,dt);return}
  if(k==='shore'){
@@ -596,4 +592,4 @@ function tacOutside(inc,B,q){
  if(q.inj&&!q.down){const u=S.units.find(x=>x.id===q.u);
   radio(inc,q.cs,'受傷隊員已撤出送醫，本車人力不足，報停返隊。');tacEvt(inc,B,'warn',q.cs+' 隊員受傷送醫，報停');
   if(u){u.inc=null;crewDown(u);home(u);u.oosAfter=180}q.gone=1}
- tacSc6Outside(inc,B,q)}
+ tacScOutside(inc,B,q)}

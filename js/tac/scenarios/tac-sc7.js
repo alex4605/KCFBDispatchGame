@@ -546,3 +546,13 @@ function tacSc7Overlay(g,G,B,vf,t){
     const r=G.r(n.c);
     g.fillStyle='rgba(14,116,144,'+(0.12+lv*0.48).toFixed(2)+')';
     g.fillRect(r[0],r[1],r[2],r[3])}}}}
+
+registerTacScenario({
+ id:'sc7',priority:70,
+ lay:tacSc7Lay,init:tacSc7Init,post:tacSc7Post,step:tacSc7Step,
+ can:tacSc7Can,refuse:tacSc7Refuse,order:tacSc7Order,
+ outTask:(inc,B,q,k,dt)=>k==='drain'&&tacSc7Task(inc,B,q,k,null,dt),
+ task:tacSc7Task,ai:tacSc7AI,
+ readyDone:tacSc7ReadyDone,prog:tacSc7Prog,done:tacSc7Done,
+ hints:tacSc7Hints,civ:tacSc7Civ,sideHTML:tacSc7HTML,
+ rows:tacSc7Rows,draw:tacSc7Draw,overlay:tacSc7Overlay});

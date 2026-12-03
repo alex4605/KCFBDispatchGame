@@ -87,7 +87,6 @@ function tacSc3Sides(B,m){const sd={};for(const s of TAC_SIDES)sd[s]=m[s];B.sd=s
  if(!sd[B.arr]||!sd[B.arr].road)B.arr=B.ents[0].side;if(B.hyd&&!sd[B.hyd.side].road)B.hyd.side=B.arr}
 const TAC_CHEMS3=['氨氣','氯氣','鹽酸','硫酸','氫氟酸','氫氧化鈉（液鹼）','甲苯','丙酮','甲醇','金屬鈉'];
 function tacSc3Init(inc,B,T,put,seed){
- if(tacSc4Init(inc,B,T,put,seed))return true;
  const sc=T.sc,t=tacTxt(inc),R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  const chemOf=nm=>Object.assign({},TAC_CHEM.find(c=>c.n===nm)||{n:nm,lv:2},{vap:1});
  if(sc==='chem'){
@@ -213,3 +212,11 @@ function tacSc3Pin(g,B,x,r){
  if(x.pin>0){g.fillStyle='rgba(226,86,79,.92)';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='bottom';
   const tx='夾住 '+x.pin+(x.rub?(x.shore?'・已支撐':'・未支撐'):(x.stab?'・已穩固':'・未穩固')),w=g.measureText(tx).width+8,cx=r[0]+r[2]/2,cy=r[1]+16;
   g.fillStyle='rgba(20,18,16,.85)';g.fillRect(cx-w/2,cy,w,14);g.fillStyle=x.stab||x.shore?'#e9a13b':'#ff6a5a';g.textBaseline='top';g.fillText(tx,cx,cy+1)}}
+
+registerTacScenario({
+ id:'sc3',priority:30,
+ lay:tacSc3Lay,init:tacSc3Init,post:tacSc3Post,
+ can:tacSc3Can,
+ task:(inc,B,q,k,cl,dt)=>{if(k==='stab'||k==='extr'){tacSc3Task(inc,B,q,k,cl,dt);return true}return false},
+ ai:tacSc3AI,civ:tacSc3Civ,done:tacSc3Done,
+ draw:tacSc3Draw,postDraw:tacSc3Pin});
