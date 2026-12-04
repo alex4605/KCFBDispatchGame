@@ -116,7 +116,7 @@ function tacSc1Init(inc,B,T,put,seed){
    B.sc.cargo=/紙箱/.test(t)?'紙箱':pk(['紙箱','塑膠原料','輪胎']);if(B.sc.cargo!=='紙箱')cel(0,cg.c).fk=1.4;
    B.sc.brief='國道火燒車：聯結車'+(o===cab?'車頭':'貨斗')+'起火（載運'+B.sc.cargo+'），內側車道有受阻車輛；國道沒有消防栓，用水靠車上水箱與水庫車。貨物深層悶燒，要殘火處理翻開。'}
   else{const cab=rooms.find(n=>n.kind==='cab'),tk=rooms.find(n=>n.kind==='tankr');o=tk;
-   const chem=/化學|白煙|菱形/.test(t),lpg=!chem&&(/液化|LPG|瓦斯槽/.test(t)||R()<.35);
+   const chem=/化學|白煙|菱形|溶劑|刺鼻/.test(t),lpg=!chem&&(/液化|LPG|瓦斯槽/.test(t)||R()<.35);
    if(lpg){B.chem={n:'液化石油氣（LPG）',zone:'可燃氣體',ppeN:'消防衣＋空氣呼吸器，禁止火源',lv:1,fl:1,lelk:160,util:1,plug:'已關閉槽車緊急遮斷閥，LPG 停止外洩。'};B.chemK=1;
     const fire=R()<.5;if(fire){const x=cel(0,tk.c);x.h=.5;x.s=.5}B.bv={c:tk.c,f:0,p:fire?.15:.05,k:1,n:'LPG 槽體',r:2.6,big:1}}
    else if(chem){B.chem=Object.assign({},pk(TAC_CHEM.filter(c=>!c.h2s&&tacCP(c).ph!=='s')));B.chemK=0}else{B.chem=Object.assign({},TAC_FUEL);B.chemK=1;cel(0,tk.c).fuel=1}

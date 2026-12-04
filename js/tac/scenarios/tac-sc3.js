@@ -36,7 +36,7 @@ function tacSc3Lay(T,K,L,add,room,cuts,R){
  const{lanes,row}=tacLayKit(L,add,room,cuts,/home|proc|yoff/);
  const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  if(T.yard==='plant'){ // 化工廠區：上排廠外民宅、廠內車道、儲槽與管架、車道、裝卸區與辦公室、製程廠房
-  L.GW=3.8+K*.4;const y1=.7,y2=y1+.5,y3=y2+1.1,y4=y3+.5;L.GH=y4+1.05;L.var=R()<.38?'tank':R()<.6?'drum':'wharf';L.varN={tank:'儲槽區外洩',drum:'桶裝倉儲外洩',wharf:'碼頭儲槽區外洩'}[L.var];
+  L.GW=3.8+K*.4;const y1=.7,y2=y1+.5,y3=y2+1.1,y4=y3+.5;L.GH=y4+1.05;L.var=T.cvar||(R()<.38?'tank':R()<.6?'drum':'wharf');L.varN={tank:'儲槽區外洩',drum:'桶裝倉儲外洩',wharf:'碼頭儲槽區外洩'}[L.var];
   if(L.var==='wharf'){ // 臨港化學品儲槽：上排製程廠房與辦公室、儲槽區、碼頭（化學品船卸料）
    row(0,y1,(i,n)=>i===0?'yoff':'proc',.9,1.3);lanes(0,L.GW,y1,y2);{const pool=sh(['tankc','tankc','tankc','rackp']);row(y2,y3,i=>pool[i%pool.length])}
    lanes(0,L.GW,y3,y4);row(y4,L.GH,(i,n)=>i===1?'dock':'wharf',1,1.5);return true}
@@ -47,7 +47,7 @@ function tacSc3Lay(T,K,L,add,room,cuts,R){
   return true}
  if(T.yard==='hwy'){ // 國道：路肩、2～3 車道散落多輛事故車（汽車、聯結車、遊覽車）、邊坡或高架
   L.GW=4.2+K*.45;const rd=T.city?'city':T.bus?(R()<.4?'mtn':R()<.5?'city':'hwy'):'hwy'; // 遊覽車車禍可能在山區道路或市區道路，其餘是國道
-  const n3=rd==='hwy'&&R()<.45,via=rd==='hwy'&&R()<.3;L.var=rd==='hwy'?(n3?'3':'2')+(via?'v':''):rd;L.varN=rd==='mtn'?'山區道路':rd==='city'?'市區道路':(n3?'三車道':'雙車道')+(via?'高架路段':'平面路段');
+  const n3=rd==='hwy'&&R()<.45,via=rd==='hwy'&&(T.via||R()<.3);L.var=rd==='hwy'?(n3?'3':'2')+(via?'v':''):rd;L.varN=rd==='mtn'?'山區道路':rd==='city'?'市區道路':(n3?'三車道':'雙車道')+(via?'高架路段':'平面路段');
   const y1=rd==='city'?.7:.5,rows=[[y1,y1+.8],[y1+.8,y1+1.6]];if(n3)rows.push([y1+1.6,y1+2.4]);const yE=rows[rows.length-1][1];L.GH=yE+(via?.5:.7);
   if(rd==='city'){const xs=cuts(0,L.GW,.9,1.3);for(let i=0;i<xs.length-1;i++)room(xs[i],0,xs[i+1]-xs[i],y1,'shopf').walled=1}
   else if(rd==='mtn'){const xs=cuts(0,L.GW,.9,1.4);for(let i=0;i<xs.length-1;i++)room(xs[i],0,xs[i+1]-xs[i],y1,'slope')}

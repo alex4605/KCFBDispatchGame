@@ -41,7 +41,7 @@ function tacSc5Post(inc,B,T){
   if(cr){const y=cel(cr.c);add(y,R()<.5?2:1,.9);y.inCar=1}
   B.sc.brief='電線掉落：颱風吹斷的電線垂到路面，還在冒火花'+(cr?'，壓在旁邊'+tacNm(B,0,cr.c)+'上，車上的人被困在車內':'')+'。電線還帶電：請車上的人留在車內不要下車，所有人遠離電線，通知台電斷電；斷電前不能接近電線與車輛，斷電後再救出。';
   B.sc.done='台電已斷電、車上民眾已救出';return d}
- if(k==='foodpois'){const pl=pk(['學校午餐','婚宴','員工餐廳','宮廟流水席']),tot=B.cells.reduce((s,x)=>s+(x.vic||0),0);
+ if(k==='foodpois'){const pl=T.fpN||pk(['宮廟流水席','婚宴辦桌','運動會便當']),tot=B.cells.reduce((s,x)=>s+(x.vic||0),0);
   B.sc.brief='集體食物中毒：'+pl+'後多人嘔吐、腹瀉、虛弱，傷患約 '+tot+' 名散在會場各區（有人脫水嚴重）。開設檢傷站、醫療站，依紅黃綠分類後送，加派救護車；通報衛生局採檢。';
   B.sc.done='傷患都已檢傷、後送完畢';return d}
  return d}
