@@ -35,7 +35,9 @@ const TACK={mfire:{f:[2,4],lay:'house',k:[1,1],b:0},hifire:{f:[7,10],lay:'corrid
  // 雜草火：空地或河堤草地，燒得快、順風擴大，可撲打、開設防火線
  grassfire:{f:[1,1],lay:'yard',yard:'grass',k:[3,4],b:0,out:1,wild:1,vic:[0,0]},
  // 山林火警的建物防護：作戰圖上火線逼近民宅時，就地守住聚落（林地邊緣、防禦空間、民宅、道路）
- forest:{f:[1,1],lay:'yard',yard:'wui',k:[3,4],b:0,out:1,wild:1,wui:1,vic:[0,2]}};
+ forest:{f:[1,1],lay:'yard',yard:'wui',k:[3,4],b:0,out:1,wild:1,wui:1,vic:[0,2]},
+ // 精神急症：室內住家或街頭現場（情緒溫度／認知功能／暴力傾向、家屬互動、自主警力與 CIT 降階／評估／引導／約束）
+ psych:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]}};
 // 依報案內容調整建物：地下室層數、起火樓層與空間、建物型態
 /** @type {Record<string, Array<[RegExp, Record<string, any>]>>} */
 const TAC_VAR={
@@ -62,7 +64,8 @@ const TAC_VAR={
  crowd:[[/演唱會|散場|樓梯口/,{pvar:'stadium'}],[/跨年|晚會/,{pvar:'crowd'}]],
  lonewolf:[[/車站|捷運/,{kinds:['lobby','lobby','shop','food','store']}],[/百貨/,{kinds:['shop','shelf','food','lobby','office']}],[/市集|市場/,{kinds:['stall','stall','food','store','lobby']}]],
  mci:[[/遊覽車/,{yard:'hwy',sc:'mvc',mci:0,nv:[2,3],bus:1}],[/對撞|追撞/,{yard:'hwy',sc:'mvc',mci:0,nv:[3,5],city:1}]],
- ship:[[/漁船/,{f:[2,2],k:[2,2]}],[/貨船|貨輪/,{f:[4,5],k:[3,4]}]]};
+ ship:[[/漁船/,{f:[2,2],k:[2,2]}],[/貨船|貨輪/,{f:[4,5],k:[3,4]}]],
+ psych:[[/路口|車道|街頭/,{f:[1,1],lay:'yard',yard:'road',k:[3,3],out:1,nofire:1,sc:'psych',vic:[0,0]}]]};
 /** @param {Incident} inc */
 const tacTxt=inc=>{const sc=inc.pm&&inc.pm.sc;return Array.isArray(sc)?sc.slice(0,2).join(' '):''};
 /** @param {Incident} inc */
@@ -166,7 +169,11 @@ const TAC_SAY={
  pitchlad:['雙節梯架穩，確認仰角！','梯腳固定，鐵窗剪除開通！'],
  aeriallad:['雲梯靠抵窗沿，注意穩定！','剪除鐵窗，高空固定出入口就位！'],
  escort:['民眾跟緊我們，往無煙方向下樓！','別慌，扶好扶手跟著我們走！','跟著我走安全路線出去！'],
- buddy:['共生面罩戴穩，跟著我通過濃煙！','深呼吸別慌，共用氣瓶快出去！','氣瓶耗很快，加快腳步離開濃煙區！']};
+ buddy:['共生面罩戴穩，跟著我通過濃煙！','深呼吸別慌，共用氣瓶快出去！','氣瓶耗很快，加快腳步離開濃煙區！'],
+ deesc:['慢慢深呼吸，我們是救護人員，不是來抓你的。','你現在很安全，慢慢說，我在聽。','我們先坐下來聊一下，不會勉強你。','語氣放緩，保持兩公尺安全距離。'],
+ assess:['量一下血氧和血糖，排除身體不適。','檢查瞳孔與意識定向感，確認強制就醫要件。','評估完畢，確認生命徵象與認知狀態。'],
+ guide:['麻煩先移步到旁邊空間，避免刺激現場。','請跟我到這邊來，我們保持一點距離。','慢慢走沒關係，我陪你往外面走。'],
+ restrain:['保護性約束準備，注意關節與呼吸道！','固定四肢，保護頭部，不要壓迫胸口！','約束完成，確認末梢循環與呼吸通暢！']};
 /** @param {Squad} q @param {string} k */
 function tacSay(q,k){if(q.sayT&&S.t-q.sayT<12)return;q.sayT=S.t;const a=TAC_SAY[k];q.say={s:a[Math.floor(rng()*a.length)],t:performance.now()}}
 /** @param {Squad} q */
@@ -189,7 +196,7 @@ const TAC_VOLNO={attack:1,search2:1,carrygas:1,pitchlad:1,rit:1,ritgo:1,vvent:1,
 /** @type {Record<string, SquadType>} */
 const TAC_SQ={'機':'pump','43':'resc','99':'med','51':'hazmat','11':'pump','16':'pump','57':'pump','21':'ladder','31':'ladder','71':'resc','搜':'resc','75':'vent','履':'robot','艇':'boat'};
 /** @type {Record<string, string>} */
-const TAC_TYN={crew:'人力組',med:'特搜醫療組',hazmat:'化災組',epa:'毒化災應變隊',pump:'幫浦組',ladder:'雲梯組',resc:'救助組',vent:'排煙組',robot:'機器人',boat:'救生艇'};
+const TAC_TYN={crew:'人力組',med:'特搜醫療組',ems:'救護組',hazmat:'化災組',epa:'毒化災應變隊',pump:'幫浦組',ladder:'雲梯組',resc:'救助組',vent:'排煙組',robot:'機器人',boat:'救生艇'};
 /** @type {Record<string, string>} */
 const TAC_TASK={
  relay:'中繼送水',drain:'抽水排水',sky:'車頂砲塔射水',hyd:'佔據水源',beat:'撲打',brk:'開設防火線',
@@ -201,6 +208,7 @@ const TAC_TASK={
  vent:'經窗排煙',hydro:'水霧排煙',roof:'屋頂排煙',ppv:'正壓排煙',npv:'負壓排煙',vvent:'垂直排煙',
  force:'破壞進入',dctrl:'門控進入',dcool:'門控冷卻',veis:'VEIS',overhaul:'殘火處理',
  ladder:'雲梯救援',master:'雲梯射水',roofres:'屋頂救援',rit:'RIT 待命',ritgo:'RIT 救援',
+ deesc:'言語降階',assess:'身體評估',guide:'引導移動',restrain:'強制約束',
  exit:'撤出',station:'駐守站點'};
 // 需要水線的任務
 // 室外（工廠廠區、資源回收場、鐵皮屋、山林等）不叫「入室」：任務名稱改用戶外說法

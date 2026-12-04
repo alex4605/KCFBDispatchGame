@@ -370,16 +370,18 @@ function tacRtfHurtFire(inc,B,R,t,q){
  q.hotLagT=0;q.hotLagMax=0;
  let armor=q.vcfg&&q.vcfg.rtfArmor?q.vcfg.rtfArmor:0;
  for(const u of onScene(inc))if(u.st==='work'&&u.vstats&&u.vstats.rtfArmor>armor)armor=u.vstats.rtfArmor;
- const prob=(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55);
+ const emsG=q.ty==='ems'&&typeof hqGearStats==='function'?hqGearStats().ems:null;
+ const stabOn=!!(emsG&&emsG.stabVest);
+ const prob=(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55)*(stabOn?emsG.stabHitMult:1);
  if(rng()<prob){
   R.ffWounded=(R.ffWounded||0)+1;
-  const dmg=(inc.train===6?(.24+rng()*.12):(.34+rng()*.22))*(1-armor*.5);
-  q.hp=Math.max(inc.train===6?.34:.22,q.hp-dmg);q.inj=1;
-  const mel=R.mode==='brawl'||t.knife,who=t.knife?'持刀攻擊者':'滋事者',wp=t.wpn||(t.knife?'刀':'器械');
-  R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:armor>0?'🦺防護衣緩衝負傷':mel?'🩸消防員遭砍傷':'🩸消防員中彈負傷',t:7,maxT:7});
-  radio(inc,q.cs,(wasShift?(mel?'熱區突變撤退途中遭'+who+'持'+wp+'攻擊！':'熱區突變撤退途中遭武裝嫌犯開火擊中！'):mel?'遭'+who+'持'+wp+'攻擊！':'遭武裝嫌犯攻擊！')+tacNm(B,q.f,q.c)+(armor>0?'防彈背心吸收部分衝擊，隊員輕傷急撤回冷區！':'隊員負傷，緊急撤回冷區！'));
-  tacEvt(inc,B,'danger','消防人員遭攻擊負傷（'+q.cs+'）');
-  if(q.hp<.3){if(q.rtfLock)tacRtfUnlock(inc,B,q,'',true);tacDown(inc,B,q,mel?'遭'+who+'持'+wp+'擊傷倒地':'遭武裝嫌犯攻擊倒地')}
+  const dmg=(inc.train===6||inc.train===7?(.22+rng()*.10):(.34+rng()*.22))*(1-armor*.5)*(stabOn?emsG.stabDmgMult:1);
+  q.hp=Math.max(inc.train===6||inc.train===7?.38:.22,q.hp-dmg);q.inj=1;
+  const mel=R.mode==='brawl'||R.mode==='psych'||t.knife,who=R.mode==='psych'?'失控患者':t.knife?'持刀攻擊者':'滋事者',wp=R.mode==='psych'?'拳腳／抓扯':t.wpn||(t.knife?'刀':'器械');
+  R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:stabOn?'🦺防刺背心緩衝':armor>0?'🦺防護衣緩衝負傷':mel?'🩸人員遭攻擊負傷':'🩸消防員中彈負傷',t:7,maxT:7});
+  radio(inc,q.cs,(wasShift?(mel?'撤退途中遭'+who+'以'+wp+'攻擊！':'熱區突變撤退途中遭武裝嫌犯開火擊中！'):mel?'遭'+who+'以'+wp+'攻擊！':'遭武裝嫌犯攻擊！')+tacNm(B,q.f,q.c)+(stabOn?'防刺背心成功吸收主要衝擊，救護員僅輕微擦挫傷，立即退回安全區！':armor>0?'防彈背心吸收部分衝擊，隊員輕傷急撤回冷區！':'隊員負傷，緊急撤回冷區！'));
+  tacEvt(inc,B,'danger','現場人員遭攻擊負傷（'+q.cs+'）');
+  if(q.hp<.3){if(q.rtfLock)tacRtfUnlock(inc,B,q,'',true);tacDown(inc,B,q,mel?'遭'+who+'擊傷倒地':'遭武裝嫌犯攻擊倒地')}
   else{if(q.rtfLock)q.rtfPh='retreat';else q.task='exit';q.tf=-1;q.tc=0}
   return true}
  if(!(q._rtfMissW>S.t)){q._rtfMissW=S.t+10;radio(inc,q.cs,(wasShift?'熱區突變急撤途中遭嫌犯開火！幸未擊中，全速撤回冷區！':'遭嫌犯開火威脅，幸未擊中！立即撤回冷區掩蔽！'))}

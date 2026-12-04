@@ -34,6 +34,7 @@ function tacMan(g,x,y,r,col,a,opt){
   else{g.fillStyle='#f0c53a';g.fillRect(-r*.18,-r*1.02,r*.22,r*2.04)}
  }else if(role==='ems'&&!isHaz){
   const vTier=gs?gs.ems.vest:'std';
+  const hasStab=!!(opt.stabVest||(gs&&gs.ems.stabVest));
   g.fillStyle='#e5e7eb';g.beginPath();g.ellipse(0,0,r*.84,r*1.18,0,0,TAU);g.fill();
   g.fillStyle=vTier==='hiviz'?'#bef264':vTier==='molle'?'#1e3a5f':'#2563eb';
   g.beginPath();g.ellipse(0,0,r*.72,r*1.02,0,0,TAU);g.fill();
@@ -41,6 +42,18 @@ function tacMan(g,x,y,r,col,a,opt){
    g.fillStyle='#a3e635';g.fillRect(-r*.14,-r*.92,r*.24,r*1.84);
    g.fillStyle='#0f172a';g.fillRect(r*.18,-r*.62,r*.26,r*.4);g.fillRect(r*.18,r*.22,r*.26,r*.4)}
   else if(vTier==='hiviz'){g.fillStyle='#f8fafc';g.fillRect(-r*.1,-r*.9,r*.18,r*1.8)}
+  if(hasStab){
+   // 防刺背心（外穿深藍戰術防刺護板＋雙肩護帶＋反光銀條與護盾標示，俯視圖一目了然）
+   g.fillStyle='#0f172a';
+   scRR(g,-r*.62,-r*.92,r*1.24,r*1.84,r*.28);g.fill();
+   g.strokeStyle='#38bdf8';g.lineWidth=Math.max(.9,r*.12);g.stroke();
+   g.fillStyle='#1e293b';
+   scRR(g,-r*.46,-r*.66,r*.92,r*1.32,r*.16);g.fill();
+   g.fillStyle='#e2e8f0';
+   g.fillRect(-r*.16,-r*.86,r*.22,r*1.72);
+   g.fillStyle='#38bdf8';
+   g.fillRect(-r*.48,-r*.24,r*.16,r*.48);
+   g.fillRect(r*.32,-r*.24,r*.16,r*.48)}
  }else{
   g.fillStyle=opt.coat||'#1e2c52';g.beginPath();g.ellipse(0,0,r*.85,r*1.2,0,0,TAU);g.fill()}
  // SCBA 背架與輕量化肺力閥外觀

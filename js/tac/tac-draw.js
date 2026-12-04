@@ -91,7 +91,8 @@ function tacDrawRoutesAndHoses(g,inc,B,G,TP,vf,t,T){
  // 預計路線與指定空間：小組往目標走的路線（虛點線），目標空間外框閃動；選取中的小組最明顯
  const TCOL={attack:'125,179,232',trans:'125,179,232',guard:'125,179,232',hydro:'125,179,232',hold:'125,179,232',
   search:'93,202,165',search2:'93,202,165',pitchlad:'93,202,165',aeriallad:'250,204,21',bsrch:'56,189,248',throw:'56,189,248',trv:'250,204,21',rtf:'96,165,250',roofres:'226,86,79',ritgo:'226,86,79',carry:'226,86,79',
-  confine:'233,161,59',force:'233,161,59',dctrl:'233,161,59',carrygas:'233,161,59',overhaul:'240,120,60',vent:'175,169,236',npv:'175,169,236',vvent:'175,169,236',move:'236,234,227'};
+  confine:'233,161,59',force:'233,161,59',dctrl:'233,161,59',carrygas:'233,161,59',overhaul:'240,120,60',vent:'175,169,236',npv:'175,169,236',vvent:'175,169,236',move:'236,234,227',
+  deesc:'56,189,248',assess:'167,139,250',guide:'52,211,153',restrain:'249,115,22'};
  if(vf<=B.F)for(const q of B.sq){
   const cc=q.escort&&q.carry?'56,189,248':TCOL[q.task];if(!cc||q.down)continue;
   const sel=TAC.sq===q.u,al=sel?.85:.35;

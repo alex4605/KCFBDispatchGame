@@ -138,6 +138,10 @@ function tacTaskProg(inc,B,q){
  if(k==='brk')return{p:clamp((q.wk||0)/(q.ty==='resc'?15:25)),l:'開防火線',col:'#fbbf24'};
  if(k==='dctrl')return q.dcd?{pulse:1,l:'門控守門',col:'#60a5fa'}:{p:clamp((q.wk||0)/3),l:'關門控煙',col:'#60a5fa'};
  if(k==='force')return{p:clamp((q.wk||0)/6),l:'破壞門鎖',col:'#f59e0b'};
+ if(k==='deesc')return{p:clamp((q.wk||0)/(q.psychNeed||6.5)),l:'言語降階',col:'#38bdf8'};
+ if(k==='assess')return{p:clamp((q.wk||0)/(q.psychNeed||5.5)),l:'身體評估',col:'#a78bfa'};
+ if(k==='guide')return{p:clamp((q.wk||0)/(q.psychNeed||3.5)),l:'引導移動',col:'#34d399'};
+ if(k==='restrain')return{p:clamp((q.wk||0)/(q.psychNeed||6)),l:'強制約束',col:'#f97316'};
  return null}
 
 // 戰術畫布繪製單一作業進度條或阻塞標籤
@@ -201,9 +205,11 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
    // 行進時成縱隊、步伐擺動；靜止時散開成小圈
    const gait=moving?Math.sin(T*11+i*1.7):0,sp2=moving?1.9:1.5,lat=moving?((i%2)-.5)*fr*1.1:Math.sin(i*2.1+qun)*fr*1.3;
    const ox=Math.cos(a)*(-i*fr*sp2)+Math.cos(a+Math.PI/2)*lat+Math.cos(a)*gait*fr*.15,oy=Math.sin(a)*(-i*fr*sp2)+Math.sin(a+Math.PI/2)*lat+Math.sin(a)*gait*fr*.15;
-   const role=q.ty==='resc'?'rescue':q.ty==='med'?'ems':'fire';
-   const col=q.ty==='resc'?'#f6f6f2':q.ty==='med'?'#f8fafc':'#f3c43b',coat=q.ty==='resc'?'#c8332c':q.ty==='med'?'#2563eb':'#1e2c52';
-   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:q.f>=0||q.task==='rit',coat,step:gait,role,haz:!!(q.ppe&&q.ppe!=='F'),down:!!q.down})}
+   const role=q.ty==='resc'?'rescue':(q.ty==='med'||q.ty==='ems')?'ems':'fire';
+   const col=q.ty==='resc'?'#f6f6f2':(q.ty==='med'||q.ty==='ems')?'#f8fafc':'#f3c43b',coat=q.ty==='resc'?'#c8332c':(q.ty==='med'||q.ty==='ems')?'#2563eb':'#1e2c52';
+   const isEms=q.ty==='ems'||q.ty==='med';
+   const gsD=typeof hqGearStats==='function'?hqGearStats():null;
+   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'),coat,step:gait,role,stabVest:q.ty==='ems'&&!!(gsD&&gsD.ems.stabVest),haz:!!(q.ppe&&q.ppe!=='F'),down:!!q.down})}
   if(q.task==='sky'&&q.line&&q.pf>0&&q.lf===vf){const tp2=TAC.tp&&TAC.tp[q.u],c2=G.ctr(q.lc);
    if(tp2){g.fillStyle='rgba(170,210,245,.6)';for(let k=0;k<12;k++){const ph=(T*2.8+k/12)%1,sp=(k%3-1)*.1;
     const ex=tp2[0]+(c2[0]-tp2[0])*ph,ey=tp2[1]+(c2[1]-tp2[1])*ph-Math.sin(ph*Math.PI)*22;g.beginPath();g.arc(ex+sp*24,ey,2.5+ph*7,0,TAU);g.fill()}}}
@@ -245,7 +251,7 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
   if(shown){LBL.push([lx,ly-11,lw,11]);
   g.fillStyle=q.down?'#ff5a4a':q.escort&&q.escWait?'#fca5a5':q.escort&&q.buddyMask?'#7dd3fc':q.escort?'#86efac':q.rtfLock?'#93c5fd':q.task==='decon'?'#7dd3fc':sel?'#e9a13b':'rgba(236,234,227,.9)';
   g.fillText(lt,lx,ly);
-  if(q.ty!=='robot'&&q.ty!=='boat'&&(tacAcc(B)||(q.vcfg&&q.vcfg.scbaTele)||(typeof hqGearStats==='function'&&hqGearStats().fire.telePass))){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(lx,ly+1,26,3);
+  if(q.ty!=='robot'&&q.ty!=='boat'&&q.ty!=='ems'&&(tacAcc(B)||(q.vcfg&&q.vcfg.scbaTele)||(typeof hqGearStats==='function'&&hqGearStats().fire.telePass))){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(lx,ly+1,26,3);
    g.fillStyle=tacIn(q)&&!q.mk&&!B.wild?'#7a7870':q.air<.25?'#e2564f':q.air<.5?'#e9a13b':'#5dcaa5';g.fillRect(lx,ly+1,26*q.air,3)}}
   TAC.hits.unshift({t:'sq',id:q.u,x:p[0]-fr*3.5,y:p[1]-fr*4,w:fr*7,h:fr*7})}
  // 對話泡泡：入室小組喊話（約 3 秒）
@@ -255,9 +261,9 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
   const a=Math.min(1,(3000-(now-q.say.t))/400);
   g.globalAlpha=a;g.fillStyle='rgba(250,248,240,.95)';scRR(g,bx,by,w,18,6);g.fill();g.beginPath();g.moveTo(p[0]-4,by+18);g.lineTo(p[0]+4,by+18);g.lineTo(p[0],by+24);g.fill();
   g.fillStyle='#1a1a18';g.textAlign='center';g.textBaseline='middle';g.fillText(q.say.s,p[0],by+9.5);g.globalAlpha=1}}
- // 雲梯組與幫浦組也可以點車輛選取
- for(const q of B.sq){const p=TP[q.u];if(p&&(q.ty==='ladder'||q.ty==='pump'||q.ty==='boat'))TAC.hits.push({t:'sq',id:q.u,x:p[0]-14,y:p[1]-14,w:28,h:28});
-  if(p&&(q.ty==='ladder'||q.ty==='pump'||q.ty==='boat')&&!TAC.sqp[q.u])TAC.sqp[q.u]=p;
+ // 雲梯組、幫浦組、救生艇與救護組也可以點車輛選取
+ for(const q of B.sq){const p=TP[q.u];if(p&&(q.ty==='ladder'||q.ty==='pump'||q.ty==='boat'||q.ty==='ems'))TAC.hits.push({t:'sq',id:q.u,x:p[0]-14,y:p[1]-14,w:28,h:28});
+  if(p&&(q.ty==='ladder'||q.ty==='pump'||q.ty==='boat'||q.ty==='ems')&&!TAC.sqp[q.u])TAC.sqp[q.u]=p;
   if(p&&(TAC.sq===q.u||TAC.ms.indexOf(q.u)>=0)){g.strokeStyle='#e9a13b';g.lineWidth=2;g.strokeRect(p[0]-28,p[1]-14,56,28)}}}
 
 function tacDrawFloorSidebar(g,B,G,vf,T){

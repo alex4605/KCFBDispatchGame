@@ -7,7 +7,7 @@ function tacCat(q){
  if(q.task==='station'||q.task==='fwdgo')return'stn';
  if(q.down||tacIn(q))return'in';
  if(q.task==='rit'||q.task==='ritgo')return'rit';
- if(q.ty!=='ladder'&&q.ty!=='robot'&&q.ty!=='boat'&&(q.refill||q.prev||q.air<1||(q.fat>.5&&q.task==='idle')))return'rest';
+ if(q.ty!=='ladder'&&q.ty!=='robot'&&q.ty!=='boat'&&q.ty!=='ems'&&(q.refill||q.prev||q.air<1||(q.fat>.5&&q.task==='idle')))return'rest';
  if(q.task==='idle'&&!q.tmv)return'idle';
  return'out'}
 const TAC_COLS=[['in','入室作業'],['out','屋外勤務'],['rit','RIT'],['rest','換瓶・休息'],['idle','待命'],['stn','站點・後勤']];
@@ -36,6 +36,11 @@ const TAC_PORT=[
 /** @param {TacticalState} B @param {Squad} q */
 function tacGear(B,q){
  if(q.ty==='ladder'||q.ty==='robot'||q.ty==='boat')return'';
+ if(q.ty==='ems'){
+  const gs=typeof hqGearStats==='function'?hqGearStats().ems:null;
+  const eg=[q.als?'ALS 進階急救包':'BLS 基礎救護包','血糖血氧機','保護性約束帶'];
+  if(gs&&gs.stabVest)eg.unshift('防刺背心');
+  return eg.join('、')}
  const uObj=typeof S!=='undefined'&&S.units?S.units.find(x=>x.id===q.u):null;
  const eq=uObj&&typeof carries==='function'?carries(uObj):(EQ[q.code]||[]),g=[];
  for(const [k,n] of TAC_PORT){if(!eq.includes(k))continue;
@@ -83,7 +88,8 @@ function tacDoing(B,q){
  const D={attack:q.line&&q.pf>0?'射水中':'等待出水',hold:'守線中',confine:q.line&&q.pf>0?'射水降溫中':'等待出水',guard:'射水中',
   search:'搜索中',search2:'搜索中',carrygas:'關閉瓦斯閥、準備搬離',overhaul:'翻搜中',force:'破壞中',dctrl:q.dcd?'控門中':'關門中',vent:q.f>=0&&typeof tacWinBreakNeed==='function'&&tacWinBreakNeed(B,tacCel(B,q.f,q.c),0)?'破窗排煙中':'開窗排煙中',npv:'排煙中',hydro:'排煙中',
   gas:'偵測中',shore:'支撐中',relay:'中繼送水中',rit:'待命中',ritgo:'救援中',vvent:'開孔中',stand:'加壓中',fwdgo:'設置中',fwdref:'換瓶休息中',station:'駐守中',roofres:'救援中',ident:B.eod?'爆裂物偵檢中':'偵檢中',plug:'止漏中',drain:B.pwOn?'等待台電斷電':'抽水排水中',
-  bsrch:q.bCarry&&q.bCarry.length?'載回 '+q.bCarry.length+' 人返岸':'水面搜救中',throw:'拋繩救援中',trv:'架設橫渡繩中',rtf:q.hotLagT>0?'察覺熱區異狀…':q.rtfPh==='retreat'?'熱區突變・緊急撤退':q.rtfPh==='treat'?'暖區止血處置中':q.rtfPh==='out'?'隨警撤回冷區':'隨警進入暖區'};
+  bsrch:q.bCarry&&q.bCarry.length?'載回 '+q.bCarry.length+' 人返岸':'水面搜救中',throw:'拋繩救援中',trv:'架設橫渡繩中',rtf:q.hotLagT>0?'察覺熱區異狀…':q.rtfPh==='retreat'?'熱區突變・緊急撤退':q.rtfPh==='treat'?'暖區止血處置中':q.rtfPh==='out'?'隨警撤回冷區':'隨警進入暖區',
+  deesc:'言語降階中',assess:'身體評估與要件判定中',guide:q.psychTgt?'引導【'+q.psychTgt.label+'】移動中':'引導移動中',restrain:'保護性約束處置中'};
  return D[q.task]||'作業中'}
 /** @param {Incident} inc @param {TacticalState} B @param {Squad} q @param {number} i */
 function tacTagHTML(inc,B,q,i){
@@ -100,7 +106,7 @@ function tacTagHTML(inc,B,q,i){
     ?tacNm(B,q.f,q.c)
     :(q.ty==='pump'||q.ty==='ladder'?(q.tmv?'移車往'+TAC_SDN[q.tgt]+'側':TAC_SDN[q.tside]+'側'):'屋外');
  let air='';
- const hasAir=q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat';
+ const hasAir=q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&q.ty!=='ems';
  if(hasAir&&tacIn(q)&&!q.mk&&!B.wild&&!B.water&&!B.rtf){
   air='<span class="sub" title="在安全區，尚未接上肺力閥，不耗氣">面罩未接</span>'}
  else if(hasAir){
@@ -117,7 +123,10 @@ function tacTagHTML(inc,B,q,i){
    ?'<div class="mprog"><span class="mwait'+(pr.col==='#ef4444'?' err':pr.hold?' hold':'')+'">'+(pr.hold?'⏸ ':'⏳ ')+esc(pr.wait)+'</span></div>'
    :'<div class="mprog"><span class="mpbar'+(pr.pulse?' pulse':'')+'"><i style="width:'+(pr.p!==undefined?Math.max(4,Math.round(pr.p*100)):100)+'%;background:'+(pr.col||'#34d399')+'"></i></span>'+
     '<span class="sub">'+esc(pr.l)+(pr.p!==undefined&&!pr.pulse?' '+Math.round(pr.p*100)+'%':'・進行中')+(pr.warn?' ⚠'+esc(pr.warn):'')+'</span></div>';
+ const emsStab=q.ty==='ems'&&typeof hqGearStats==='function'&&hqGearStats().ems.stabVest;
  const badges=[
+  q.ty==='ems'?'<i class="ppe" style="background:'+(q.als?'#0284c7':'#2563eb')+'" title="'+(q.als?'高級救護技術員（ALS 3人編制）':'中級／基礎救護組（BLS 2人編制）')+'">'+(q.als?'ALS':'BLS')+'</i>':'',
+  emsStab?'<i class="ppe" style="background:#0f172a;border:1px solid #38bdf8" title="已配發全市防刺背心：暴力與約束受傷機率 -70%、傷害 -60%">🦺防刺背心</i>':'',
   q.rtfLock?'<i class="ppe" style="background:'+(q.rtfPh==='retreat'?'#b91c1c':'#2563eb')+'" title="正由警方護衛執行 RTF 任務，返抵冷區或威脅排除後恢復消防控制">'+(q.rtfPh==='retreat'?'⚡RTF急撤':'🔒RTF隨警')+'</i>':'',
   q.escort&&q.carry
    ?(q.escWait?'<i class="ppe" style="background:#b91c1c" title="撤離路線皆為高溫區，帶民眾就地避難待援">🔥避熱待援</i>'
@@ -185,7 +194,8 @@ function tacCmdHTML(inc,B){
   return'<button data-tord="'+k+'" class="'+cls+'"><i class="emo">'+(TAC_EMO[k]||'')+'</i>'+(on2?on2[0]:o[1])+
    (qs.length>1&&ok&&ok<qs.length?' <i class="cnt">'+ok+'/'+qs.length+'</i>':'')+(o[2]?' <span class="key">'+o[2]+'</span>':'')+'</button>'};
  let h='<div class="tgrps">',hid=0;
- for(const gp of TAC_GRP){if((gp[0]==='化災'&&!hzOn)||(gp[0]==='野火'&&!B.wild))continue;
+ for(const gp of TAC_GRP){
+  if((gp[0]==='化災'&&!hzOn)||(gp[0]==='野火'&&!B.wild)||(gp[0]==='RTF'&&!(B.rtf&&!B.rtf.cleared)&&!TAC.allCmd)||(gp[0]==='精神急症'&&!B.psych&&!TAC.allCmd))continue;
   const os=gp[1].filter(o=>TAC.allCmd||TAC.ord===o[0]||tacCmdRel(B,o[0]));hid+=gp[1].length-os.length;if(!os.length)continue;
   h+='<div class="tgrp"><span class="tgl">'+gp[0]+'</span>'+os.map(btn).join('')+'</div>'}
  if(hid||TAC.allCmd)h+='<div class="tgrp"><button data-tall="1" class="tmore" title="本案用不到的指令（例如建物案件的化災、救助指令）預設隱藏">'+(TAC.allCmd?'▴ 只顯示本案指令':'▾ 全部指令（另有 '+hid+' 個）')+'</button></div>';
@@ -196,6 +206,7 @@ function tacCmdRel(B,k){
  if(B.sq.some(q=>q.task===k))return true;
  const sc=B.sc&&B.sc.k,has=f=>B.cells.some(f),bld=!B.out,nf=tacNoFire(B);
  switch(k){
+  case'deesc':case'assess':case'guide':case'restrain':return!!B.psych;
   case'cush':return sc==='ledge';
   case'rope':return sc==='ledge'||has(x=>!!x.ledge&&x.vic>0);
   case'bsrch':case'throw':case'trv':return!!B.water;
@@ -253,7 +264,10 @@ function tacCmdInfo(B,qs,why){
   let sg='';if(qs.length===1&&qs[0].task==='idle'){const ic=S.inc.find(i=>i.id===TAC.id),s=ic&&tacSuggest(ic,B,qs[0]);if(s)sg=' <button data-tsug="1" class="sugb">💡 建議：'+esc(s[3])+'</button>'}
   return sel+'<div class="tidesc"><span class="sub">'+tip+'</span>'+sg+'</div>'}
  const on2=B.out&&TAC_OUTN[k],d=tacDescF(on2?on2[1]:o[3]),f=(l,v)=>v?'<span><i>'+l+'</i>'+esc(v)+'</span>':'';
- const head=(TAC.ord===k&&!TAC.hord?'<b class="go">▶ 請點畫面上的目標（Esc 取消）</b>':'')+'<b>'+(TAC_EMO[k]||'')+' '+(on2?on2[0]:o[1])+'</b>'+(o[2]?' <span class="key">'+o[2]+'</span>':'')+
+ const goTxt=k==='guide'
+  ?(TAC.guideTgt?'▶ ② 已選定【'+esc(TAC.guideTgt.label)+'】，請點選目標房間或屋外安全區（Esc 取消）':'▶ ① 請先點選畫布或右側欄之引導對象：患者／家屬／員警（Esc 取消）')
+  :'▶ 請點畫面上的目標（Esc 取消）';
+ const head=(TAC.ord===k&&!TAC.hord?'<b class="go">'+goTxt+'</b>':'')+'<b>'+(TAC_EMO[k]||'')+' '+(on2?on2[0]:o[1])+'</b>'+(o[2]?' <span class="key">'+o[2]+'</span>':'')+
   ' <span class="sub">'+(TAC_NEEDT[k]?'◎ 需點目標':'⚡ 立即執行')+'</span>';
  return sel+'<div class="tidesc"><div class="tih">'+head+(why[k]?'<span class="no">✕ '+esc(why[k])+'</span>':'')+'</div><div class="tif">'+f('可執行',d.who)+f('目標',d.tgt)+f('效果',d.fx)+f('注意',d.note)+'</div></div>'}
 /** @param {Incident} inc */

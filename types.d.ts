@@ -31,7 +31,8 @@ type SquadType =
   | 'crew'
   | 'epa'
   | 'robot'
-  | 'boat';
+  | 'boat'
+  | 'ems';
 
 /** 空間類型 */
 type CellType = 'stair' | 'hall' | 'room';
@@ -507,6 +508,10 @@ interface Squad {
   rtfPh?: string;
   hotLagT?: number;
   rT?: any;
+  als?: number;
+  psychTgt?: any;
+  psychNeed?: number;
+  psychAct?: string;
 }
 
 /** 特殊戰術場景元資料（B.sc） */
@@ -632,6 +637,7 @@ interface TacticalState {
   sc?: ScenarioMeta;
   water?: any;
   rtf?: any;
+  psych?: any;
   eod?: any;
   sar?: any;
   bess?: number;
@@ -662,6 +668,7 @@ interface TacticalUIState {
   off?: Array<{ u: Unit; [key: string]: any }>;
   wc?: Record<string, { t: number; w: string }>;
   cwhy?: Record<string, string>;
+  guideTgt?: { kind: string; id: string | number; label: string } | null;
 }
 
 /** 戰術場景模組註冊介面（sc1～sc7 透過 registerTacScenario 註冊） */

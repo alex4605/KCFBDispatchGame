@@ -145,10 +145,12 @@ function tacInit(inc){
 function tacSync(inc){
  const B=inc.tac;
  for(const u of onScene(inc)){
-  if(u.st!=='work'||!TAC_SQ[u.code])continue;
+  const isPsychEms=!!((B.psych||inc.k==='psych')&&(u.code==='91'||u.code==='95'));
+  if(u.st!=='work'||(!TAC_SQ[u.code]&&!isPsychEms))continue;
   if(B.sq.some(q=>q.u===u.id))continue;
-  const ty=TAC_SQ[u.code];
-  const sq={rookie:u.trainee?1:0,cafs:u.cafs||u.code==='機'?1:0,foam:0,vcfg:u.vstats?Object.assign({},u.vstats):null,usar:u.usar?1:0,ma:u.ma||null,u:u.id,cs:u.cs,code:u.code,ty,n:ty==='robot'?1:crewOf(u),f:-1,c:0,nf:-1,nc:0,mt:0,tf:-1,tc:0,
+  const ty=isPsychEms?'ems':TAC_SQ[u.code];
+  const isAls=isPsychEms?!!(u.mode==='ALS'||u.als||(u.mode!=='BLS'&&u.tp)):false;
+  const sq={rookie:u.trainee?1:0,cafs:u.cafs||u.code==='機'?1:0,foam:0,vcfg:u.vstats?Object.assign({},u.vstats):null,usar:u.usar?1:0,ma:u.ma||null,als:isAls?1:0,u:u.id,cs:u.cs,code:u.code,ty,n:ty==='robot'?1:isPsychEms?(isAls?3:2):crewOf(u),f:-1,c:0,nf:-1,nc:0,mt:0,tf:-1,tc:0,
    task:'idle',air:1,hp:1,down:0,carry:0,line:0,lt:0,prev:null,resc:null,low:0,ext:0,wk:0,
    tside:B.arr,side:B.arr,tmv:0,pf:0,len:0,src:null,burst:0,ent:null,ws:null,fat:0,cyl:2};
   sq.foam=(typeof tacFoamUse==='function'&&tacFoamUse(B,sq,null))?1:0;

@@ -139,6 +139,9 @@ function tacRtfReinforce(inc,B,R,dt){
  if(R.mode==='brawl'){
   tacRtfSpawnPol(inc,B,w<=5?'patrol':'swat',false);
   R.nextPolT=w<=4?16:w===5?34:22;return}
+ if(R.mode==='psych'){
+  tacRtfSpawnPol(inc,B,'patrol',false);
+  R.nextPolT=14;return}
  tacRtfSpawnPol(inc,B,w<=3?'patrol':w===4?'swat':w===5?(R.mode==='active'?'swat':'patrol'):w===6?'swat':'npasog',false);
  R.nextPolT=w<=4?16:w<=6?18:20}
 
@@ -155,7 +158,8 @@ function tacRtfThreatAI(inc,B,R,activeT,dt){
    continue}
   if(tacRtfThreatMove(inc,B,R,t,dt))dirty=true;
   if(R.mode==='brawl'){if(tacRtfBrawlFight(inc,B,R,t,activeT,dt))dirty=true}
-  else tacRtfThreatDisrupt(inc,B,R,t,dt);
+  else if(R.mode!=='psych')tacRtfThreatDisrupt(inc,B,R,t,dt);
+  if(R.mode==='psych'&&B.psych&&B.psych.pat){B.psych.pat.f=t.f;B.psych.pat.c=t.c;if(t.vgx!==undefined){B.psych.pat.vgx=t.vgx;B.psych.pat.vgy=t.vgy}}
   // 與無警力戒護的傷患同格：持續傷害
   t.atkT-=dt;
   if(t.atkT<=0){t.atkT=12;const cx=tacCel(B,t.f,t.c);if(cx&&cx.vic>0&&t.state!=='pinned')cx.vh=Math.max(.18,cx.vh-.06)}
@@ -177,14 +181,15 @@ function tacRtfThreatAI(inc,B,R,activeT,dt){
      tacRtfHurtCiv(inc,B,R,t,tgtCiv,tgtCiv.state==='hiding'?'hiding':tgtCiv.role==='fight'?'fight':'exposed')}}
    else t.atkCivT=1.4}
   // 對正在對峙／交火的警組開槍還擊（非常低機率造成警員負傷）
-  const opp=R.pol.find(p=>p.f===t.f&&(p.state==='engage'||p.state==='standoff')&&p.tgtC===t.c&&(R.mode!=='brawl'&&!t.knife||p.c===t.c||B.L.N[t.c].nb.includes(p.c)));
+  const opp=R.pol.find(p=>p.f===t.f&&(p.state==='engage'||p.state==='standoff')&&p.tgtC===t.c&&(R.mode!=='brawl'&&R.mode!=='psych'&&!t.knife||p.c===t.c||B.L.N[t.c].nb.includes(p.c)));
   if(opp){
    t.fireT=(t.fireT||1.2)-dt;
    if(t.fireT<=0){
     t.fireT=t.state==='pinned'?(1.05+rng()*1.15):(.65+rng()*.75);
     const tp=tacRtfPos(B,t),pp=tacRtfPos(B,opp);
-    R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(rng()-.5)*.16,y1:pp[1]+(rng()-.5)*.16,fromPol:0,tier:'threat',melee:t.knife?1:0,t:t.knife?.35:.28,maxT:t.knife?.35:.28});
-    if(t.knife){t.ang=Math.atan2(pp[1]-tp[1],pp[0]-tp[0]);t.swT=.35}
+    const isMel=R.mode==='psych'||R.mode==='brawl'||t.knife?1:0;
+    R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(rng()-.5)*.16,y1:pp[1]+(rng()-.5)*.16,fromPol:0,tier:'threat',melee:isMel,t:isMel?.35:.28,maxT:isMel?.35:.28});
+    if(t.knife||R.mode==='psych'){t.ang=Math.atan2(pp[1]-tp[1],pp[0]-tp[0]);t.swT=.35}
     tacRtfHurtPol(inc,B,R,opp,false,t)}}}
  return dirty}
 
@@ -354,11 +359,11 @@ function tacRtfHunt(inc,B,R,p,cfg,activeT,hasSpec,dmg,dt){
    const pp=tacRtfPos(B,p),tp=tacRtfPos(B,bestT),bursts=p.tier==='patrol'?1:2;
    let mi=Math.floor(rng()*Math.min(p.n,p.tier==='swat'?3:2));if(p.tier==='swat'&&mi===0&&p.n>1)mi=1;   // 霹靂盾牌手不開槍
    for(let bi=0;bi<bursts;bi++)R.shots.push({f:p.f,pid:p.id,mi,x0:pp[0],y0:pp[1],
-    x1:tp[0]+(rng()-.5)*.14,y1:tp[1]+(rng()-.5)*.14,fromPol:1,tier:p.tier,t:.24+bi*.08,maxT:.24+bi*.08});
+    x1:tp[0]+(rng()-.5)*.14,y1:tp[1]+(rng()-.5)*.14,fromPol:1,tier:p.tier,melee:R.mode==='psych'?1:0,t:.24+bi*.08,maxT:.24+bi*.08});
    p.recT=.12;p.recI=mi;
    if(S.t-(R.lastComT||0)>=14){
     R.lastComT=S.t;
-    radio(inc,p.cs,standoff?'與'+bestT.nm+'於'+tacNm(B,bestT.f,bestT.c)+'外持槍對峙警戒中，已封鎖通道待特勤到場！':bestT.knife?'於'+tacNm(B,bestT.f,bestT.c)+'持槍喝令'+bestT.nm+'放下刀械，保持安全距離，必要時開槍制止！':R.mode==='brawl'?'於'+tacNm(B,bestT.f,bestT.c)+'以盾牌隔開雙方，警棍、電擊槍壓制'+bestT.nm+'中！':'於'+tacNm(B,bestT.f,bestT.c)+'與'+bestT.nm+'駁火壓制中，持續火力牽制！')}}
+    radio(inc,p.cs,R.mode==='psych'?'於'+tacNm(B,bestT.f,bestT.c)+'以警棍、電擊槍與優勢警力壓制失控患者準備上銬！':standoff?'與'+bestT.nm+'於'+tacNm(B,bestT.f,bestT.c)+'外持槍對峙警戒中，已封鎖通道待特勤到場！':bestT.knife?'於'+tacNm(B,bestT.f,bestT.c)+'持槍喝令'+bestT.nm+'放下刀械，保持安全距離，必要時開槍制止！':R.mode==='brawl'?'於'+tacNm(B,bestT.f,bestT.c)+'以盾牌隔開雙方，警棍、電擊槍壓制'+bestT.nm+'中！':'於'+tacNm(B,bestT.f,bestT.c)+'與'+bestT.nm+'駁火壓制中，持續火力牽制！')}}
   return}
  p.brT=0;p.state='advance';
  if(bestP&&bestP.length){p.mt-=dt;if(p.mt<=0){p.f=bestP[0][0];p.c=bestP[0][1];p.mt=cfg.spd}}}
@@ -410,19 +415,34 @@ function tacRtfResolve(inc,B,R,activeT,dmg,dt){
    const surr=R.mode==='brawl'&&t.hp<.45&&rng()<dt*.12;
    if(t.hp<=0||surr){
     t.state='down';t.hide=0;down=true;t.surr=surr?1:0;
-    radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）'+(R.mode!=='brawl'?'已遭警方開火壓制制伏！':surr?'棄械投降，已上銬控制！':'已遭警方以警棍、電擊槍壓制上銬！'));
-    tacEvt(inc,B,'milestone',t.nm+'已遭制伏')}}
+    if(R.mode==='psych'){
+     t.cuffed=1;
+     if(B.psych){
+      B.psych.cuffed=1;B.psych.handedOver=1;B.psych.phase='handover';
+      B.psych.pat.state='cuffed';B.psych.pat.f=t.f;B.psych.pat.c=t.c;
+      if(t.vgx!==undefined){B.psych.pat.vgx=t.vgx;B.psych.pat.vgy=t.vgy}
+      B.psych.emo=Math.min(B.psych.emo,55);B.psych.viol=Math.min(B.psych.viol,25)}
+     radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）已遭警方壓制上銬控制！現移交救護人員進場執行「強制約束」送醫。');
+     tacEvt(inc,B,'milestone','警方制伏上銬完成，移交救護人員強制約束')}
+    else{
+     radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）'+(R.mode!=='brawl'?'已遭警方開火壓制制伏！':surr?'棄械投降，已上銬控制！':'已遭警方以警棍、電擊槍壓制上銬！'));
+     tacEvt(inc,B,'milestone',t.nm+'已遭制伏')}}}
   else if(t.state==='pinned'&&!(t.stunT>0))t.state='active'}
  if(down)tacRtfZones(B,true)}
 
 // 威脅全數排除後：員警急救搬運，霹靂／NPASOG 逐室清場
 function tacRtfClearPhase(inc,B,R,ex,dt){
  if(!R.cleared){
-  R.cleared=1;tacRtfZones(B,true);
-  radio(inc,'警方指揮',R.mode==='brawl'?'互毆雙方已全數控制、器械已扣押！員警協助現場傷患急救與搬運，消防救護全面進場！':'所有武裝威脅已排除！霹靂／NPASOG 持續逐室清場排除殘餘威脅，員警協助現場傷患急救與搬運，消防救護全面進場！');
-  tacEvt(inc,B,'milestone','警方排除威脅，進入逐室清場與救援階段');
+  R.cleared=1;if(R.mode==='psych')R.sweepDone=1;tacRtfZones(B,true);
+  if(R.mode==='psych'){
+   radio(inc,'警方指揮','失控患者已上銬控制並警戒中，請救護組立即進入對患者執行「強制約束」並後送就醫！');
+   tacEvt(inc,B,'milestone','警方控場完成，開放救護組強制約束送醫')}
+  else{
+   radio(inc,'警方指揮',R.mode==='brawl'?'互毆雙方已全數控制、器械已扣押！員警協助現場傷患急救與搬運，消防救護全面進場！':'所有武裝威脅已排除！霹靂／NPASOG 持續逐室清場排除殘餘威脅，員警協助現場傷患急救與搬運，消防救護全面進場！');
+   tacEvt(inc,B,'milestone','警方排除威脅，進入逐室清場與救援階段')}
   for(const q of B.sq)if(q.rtfLock)tacRtfUnlock(inc,B,q,'威脅已排除，解除 RTF 隨警鎖控，恢復由消防指揮。',false);
   for(const p of R.pol){p.rtfQ=null;p.tgtF=-1;p.tgtC=-1;p.tgtK=null;p.swT=0;p.srT=0;if(!p.carry)p.state='clear'}}
+ if(R.mode==='psych')return;
  for(const p of R.pol){
   tacRtfNotify(inc,B,R,p);
   if(p.carry>0){tacRtfCarryOut(inc,B,p,ex,dt,'clear','已將民眾搬運出建物交由現場救護人員接手！');continue}

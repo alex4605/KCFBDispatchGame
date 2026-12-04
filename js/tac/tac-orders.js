@@ -23,7 +23,7 @@ const tacVolClean=x=>!!x&&!x.rub&&x.h<.03&&x.s<.15&&(x.gh||0)<.12&&!(x.hz>0)&&x.
 const tacHiR=B=>B.F-B.bf>=5;
 // 接上肺力閥的時機：要進入不安全的空間（低樓層在燃燒門外、高樓在起火層直下層）
 function tacMaskNeed(B,q,ns){
- if(q.mk||q.ty==='robot'||q.ty==='ladder'||q.ty==='boat'||B.wild||B.water||B.rtf||(q.ppe||'F')==='C')return false;
+ if(q.mk||q.ty==='robot'||q.ty==='ladder'||q.ty==='boat'||q.ty==='ems'||B.wild||B.water||B.rtf||B.psych||(q.ppe||'F')==='C')return false;
  if(!tacSafe(tacCel(B,ns[0],ns[1])))return true;
  return tacHiR(B)&&ns[0]>=B.of&&B.cells.some(x=>x.f===B.of&&(x.h>.05||x.s>.2))}
 // 小組拒絕命令：回傳以「拒絕：」開頭的原因（'' 表示接受）。機器人不會拒絕
@@ -55,6 +55,7 @@ function tacCan(B,q,k,f,c){
  if(q.vol&&k==='sky')return'義消徒步到場，沒有車頂砲塔';
  if(q.vol&&(k==='attack'||k==='confine'||k==='trans'||k==='cover'||k==='hydro'||k==='guard')&&!tacVolPump(B)&&!(q.sk==='volp'&&(k==='attack'||k==='confine'||k==='hydro'||k==='guard')&&B.sp&&B.sp.on&&f!==undefined&&f>B.bf))return'現場無停妥之警消幫浦車可供拉水線';
  if(q.ty==='med'&&k!=='move'&&k!=='exit')return'特搜醫療組在屋外支援傷患處置，不進入建物';
+ if(q.ty==='ems'&&k!=='move'&&k!=='exit'&&k!=='deesc'&&k!=='assess'&&k!=='guide'&&k!=='restrain'&&k!=='rtf'&&k!=='care'&&k!=='search')return'救護組專責救護與精神急症處置，不執行此項消防任務';
  if(k==='beat'||k==='brk')return tacWildCan(B,q,k,c);
  if(q.task==='station')return'駐守'+tacStnDef(q.stn).n+'，請先撤除站點';
  if(B.cz&&f!==undefined&&B.cz.has(f)&&k!=='exit')return'該樓層已坍塌，禁止進入';
@@ -68,7 +69,7 @@ function tacCan(B,q,k,f,c){
  if(k==='hyd')return q.ty!=='pump'?'只有幫浦車能佔水':!B.hyd?'附近沒有消防栓或可吸水的水域（水庫車循環送水）':tacIn(q)?'人員在室內':q.tside===B.hyd.side&&!q.tmv?'已在'+tacHydN(B)+'那一側':tacCanSide(B,q,B.hyd.side);
  if(k==='rit')return(lad||q.ty==='robot')?'此組無法編為 RIT':'';
  if(k==='cover')return(q.ty!=='pump'&&!q.vol)?'只有幫浦組或義消（自現場幫浦車拉線）能做周界防護':Object.keys(B.exp).length?'':'四周沒有鄰棟';
- if(q.air<.3&&!lad&&q.ty!=='robot'&&k!=='exit'&&k!=='force'&&k!=='dctrl')return'空氣瓶不足，需先撤出換瓶';
+ if(q.air<.3&&!lad&&q.ty!=='robot'&&q.ty!=='ems'&&k!=='exit'&&k!=='force'&&k!=='dctrl')return'空氣瓶不足，需先撤出換瓶';
  if((k==='force'||k==='dctrl')&&(f===undefined||f<0))return q.ty==='robot'?'機器人無法執行':tacIn(q)?'人員在室內':'';
  if(f===undefined||f<0)return'請點選建物內的位置';
  if(f===B.F){

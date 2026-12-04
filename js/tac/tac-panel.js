@@ -46,6 +46,12 @@ function tacSideHTML(inc){
  if(!nf)c12=chip(B.hoax?'報案樓層':'起火',tacFlr(B,B.of))+chip('火勢',B.hoax?'無':Math.round(sumH/Math.max(.001,B.peak)*100)+'%');
  else if(B.water){const W=B.water,subN=B.cells.filter(x=>x.sub).length;
   c12=chip('水流',(W.flow>=.75?'急流':W.flow>=.5?'中強流':'緩流')+(W.dir>0?' →':' ←'))+chip('水下失聯',subN+' 名',subN?'var(--amb)':'')}
+ else if(B.psych){const P=B.psych;
+  const eC=P.emo>=75?'var(--red)':P.emo>=46?'var(--amb)':'var(--grn)';
+  const cC=P.cog>=45?'#38bdf8':'#c084fc';
+  const vC=P.viol>=75?'var(--red)':P.viol>=45?'var(--amb)':'';
+  const st=P.transported?'已送醫':P.phase==='rtf'?'RTF控場':P.phase==='handover'?'待約束':P.assessed?'已評估':'處置中';
+  c12=chip('情緒',Math.round(P.emo),eC)+chip('認知',Math.round(P.cog),cC)+chip('暴力',Math.round(P.viol),vC)+chip('狀態',st,P.phase==='rtf'?'var(--red)':P.transported?'var(--grn)':'')}
  else if(B.rtf){const act=B.rtf.threats.filter(t=>t.state!=='down').length;
   c12=chip('威脅',act?act+' 名活動':'已排除',act?'var(--red)':'var(--grn)')+chip('警力',B.rtf.pol.length+'/'+B.rtf.maxPol+' 組')}
  else if(B.chem&&!B.chem.nochem){c12=chip('洩漏',B.leak&&B.leak.on?'外洩中':'已止漏',B.leak&&B.leak.on?'var(--red)':'var(--grn)')+
@@ -55,7 +61,7 @@ function tacSideHTML(inc){
   c12=chip('現場',B.out?'室外場區':tacFlr(B,B.of))+chip('夾困',pn+' 處','var(--amb)')}
  else c12=chip('位置',B.out?'室外場區':tacFlr(B,B.of))+chip('狀態','處置中');
  let h='<div class="tstat">'+c12+
-  chip('受困',B.vtot)+chip('救出',B.resc+(B.lost?' · 罹難 '+B.lost:''),B.lost?'var(--red)':'')+chip('未搜',unk+(B.out?' 區':' 室'))+
+  (B.psych?'':chip('受困',B.vtot)+chip('救出',B.resc+(B.lost?' · 罹難 '+B.lost:''),B.lost?'var(--red)':'')+chip('未搜',unk+(B.out?' 區':' 室')))+
   (needAir||hasRub||rit.length?chip('RIT',rit.length?rit.join('、'):'未編成',rit.length?'':'var(--amb)'):'')+'</div>';
  h+=tacDecHTML(B);
  h+=trainGoalsHTML(inc);

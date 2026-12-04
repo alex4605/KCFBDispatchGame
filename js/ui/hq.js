@@ -86,6 +86,10 @@ const HQ_GEAR_LINES={
    {k:'boots',label:'勤務靴',tiers:[
     {id:'steel',n:'鋼頭短筒勤務靴',short:'鋼頭勤務靴',c:0,desc:'預設標配傳統鋼頭短筒皮靴'},
     {id:'comp',n:'複合材質多重防護救護靴',short:'複合多防救護靴',c:900,desc:'全市 1,200 雙輕量非金屬複合防穿刺鞋頭＋減震止滑底：傷患裝載快 8%、搬運爬梯快 6% 並減緩執勤疲勞'}
+   ]},
+   {k:'stabVest',label:'防刺背心',tiers:[
+    {id:'none',n:'未配發防刺背心',short:'未配發',c:0,desc:'預設未配發：面對精神急症暴力突發或強制約束掙扎時，救護員較易受傷'},
+    {id:'stab',n:'全市救護防刺背心',short:'防刺背心',c:1350,desc:'全市 1,200 件抗穿刺防割戰術護甲背心：精神急症暴力爆發與強制約束過程中，隊員受傷機率 -70%、傷害 -60%，約束作業更穩定安全（俯視圖救護員胸背加裝深藍防刺護板與白銀反光條）'}
    ]}
   ]
  },
@@ -109,7 +113,7 @@ const HQ_GEAR_LINES={
 function hqGearDefaults(){
  return{
   fire:{helmet:'en443',suit:'en469',boots:'f2a',pass:'std',ldv:'vol_none'},
-  ems:{helmet:'cap',vest:'std',pants:'cargo',boots:'steel'},
+  ems:{helmet:'cap',vest:'std',pants:'cargo',boots:'steel',stabVest:'none'},
   rescue:{helmet:'abs',suit:'nomex'}
  }}
 
@@ -141,11 +145,13 @@ function hqGearStats(){
    airMult:f.ldv==='lite_ldv'?1.10:1.0
   },
   ems:{
-   helmet:e.helmet,vest:e.vest,pants:e.pants,boots:e.boots,
+   helmet:e.helmet,vest:e.vest,pants:e.pants,boots:e.boots,stabVest:e.stabVest==='stab'?1:0,
    spdMult:emsSpd,
    stabMult:e.vest==='molle'?.92:1.0,
    loadMult:e.boots==='comp'?.92:1.0,
-   stairMult:e.boots==='comp'?.94:1.0
+   stairMult:e.boots==='comp'?.94:1.0,
+   stabHitMult:e.stabVest==='stab'?.30:1.0,
+   stabDmgMult:e.stabVest==='stab'?.40:1.0
   },
   rescue:{
    helmet:r.helmet,suit:r.suit,

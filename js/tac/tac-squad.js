@@ -3,6 +3,10 @@
 
 // 室內人員維生狀態：面罩、共生面罩、耗氣、疲勞、低壓／過熱自動撤退與倒地判定；回傳 true 表示小組已倒地／結束本幀
 function tacSquadVitals(inc,B,q,cl,dt,eff){
+ if(q.ty==='ems'||B.psych){
+  q.fat=Math.min(1,q.fat+dt/450*(q.task==='restrain'?1.6:1));
+  if(q.hp<.3){tacDown(inc,B,q,'現場受創倒地');return true}
+  return false}
  // 面罩：在安全區不接肺力閥、不耗氣；煙熱突然進到所在空間時緊急戴上（吸到一點煙）
  if(!q.mk&&!tacSafe(cl)&&!B.wild&&(q.ppe||'F')!=='C'){q.mk=1;q.mkF=q.f;q.mkT=0;q.hp=Math.max(.3,q.hp-.04);radio(inc,q.cs,tacNm(B,q.f,q.c)+'煙進來了，緊急戴上面罩、接上肺力閥。')}
  // 可行動民眾徒步引導：遇濃煙時配戴共生面罩共用 SCBA（氣瓶消耗加快）；回無煙空間自動卸除
