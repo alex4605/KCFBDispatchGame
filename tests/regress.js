@@ -16,7 +16,7 @@ async function page(b,seed=SEED){const p=await b.newPage({viewport:{width:1440,h
 // 戰術案類：原有 44 種，加上 sc7 的 11 種
 const TAC_KINDS=['mfire','hifire','fact','tinfire','nursing','skyscraper','wastefire','mfire','carfire','truckfire','tanker','gas','co','sewer','confined','tunnel','ship','cargo','collapse','forced','odor','lift',
  'chem','schoollab','pileup','buscrash','crane','drainfall','train','sinkhole','height','balcony','airlanding','elec','crowd','rtc','kidcar','machine','fall','powerline','foodpois','tentfire','lonewolf','tactical',
- 'flood','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','scaffold','nightmkt','subchem'];
+ 'flood','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','scaffold','nightmkt','subchem','nh3leak','dustexp'];
 // 已知戰術 AI 還無法自行結案的案類（場景本身可玩，缺的是 AI 指揮邏輯）：只警告不算失敗；修好後從清單移除
 const TAC_KNOWN_OPEN={
  hazmat:'爆裂物：AI 不會請求機器人／化災車做化物辨識，停在「等待專業小組」',

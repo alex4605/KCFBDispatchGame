@@ -119,7 +119,7 @@ function tacSc2Refuse(B,q,k,f,c,rt){
 function tacShoreCan(B,q,f,c){if(q.ty!=='resc'&&!q.usar)return'架設支撐需要救助組或特搜的支撐器材';if(!tacCel(B,f,c).rub)return'只有瓦礫空間需要架設支撐';return''}
 // 戰術 AI：倒塌先支撐再搜救
 function tacSc2AI(inc,B,free,take){
- if(B.sc.k==='collapse'){const tg=B.cells.filter(x=>x.rub&&!x.shore&&(x.vic>0||x.rep)&&!B.sq.some(q=>q.task==='shore'&&q.tf===x.f&&q.tc===x.c))[0];
+ if(B.sc.k==='collapse'||B.sc.k==='dust'){const tg=B.cells.filter(x=>x.rub&&!x.shore&&(x.vic>0||x.rep)&&!B.sq.some(q=>q.task==='shore'&&q.tf===x.f&&q.tc===x.c))[0];
   const r=tg&&free.find(q=>(q.ty==='resc'||q.usar)&&q.air>.6);if(r&&tacOrder(inc,r,'shore',tg.f,tg.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,tg.f,tg.c)+'架設支撐。')}}}
 // 現場民眾（回傳 undefined 表示交給一般情境處理）
 function tacSc2Civ(inc,B,k){

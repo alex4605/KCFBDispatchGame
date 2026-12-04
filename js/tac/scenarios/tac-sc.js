@@ -253,7 +253,7 @@ function tacSc1AI(inc,B,free,take){
  if(B.chem&&B.chem.fuel&&B.leak&&!B.cells.some(x=>x.h>.05)&&B.cells.some(x=>(x.pool||x.fuel)&&x.fu>0&&!(x.foam>S.t))&&!B.sq.some(q=>q.task==='guard')){
   const r=free.find(q=>(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys))&&!q.line)||null;
   if(r&&tacOrder(inc,r,'guard',0,B.leak.c,1)){take(r);radio(inc,r.cs,'以泡沫覆蓋油池，防止引燃。')}}
- if(sc==='pool'&&B.chemK&&B.cells.some(x=>x.vic>0&&(x.hz||0)>=2)){
+ if((sc==='pool'||sc==='nh3')&&B.chemK&&B.cells.some(x=>x.vic>0&&(x.hz||0)>=2)){
   const r=free.find(q=>(q.ty==='resc'||q.ty==='pump')&&!tacIn(q)&&(q.ppe||'F')==='F'&&!q.line);if(r&&tacPPE(inc,B,r,'B',1))take(r)}}
 // 現場民眾的說法（非火災情境）
 function tacSc1Civ(inc,B,k){

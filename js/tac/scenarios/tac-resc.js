@@ -22,7 +22,7 @@ function tacRescCan(B,q,k,f,c){
  const x=tacCel(B,f,c);
  if(k==='care'){if(!(x.vic>0))return'這裡沒有受困者';if(q.ty==='med'&&!B.out)return'特搜醫療組在屋外支援，不進入建物';return''}
  if(q.ty!=='resc'&&!q.usar)return'生命探測需要救助組（音響生命探測器）或特搜（搜救犬）';
- if(!x.rub)return'生命探測用在瓦礫、倒塌結構、土石中';if(x.loc)return'這裡已經探測過';return''}
+ if(!x.rub)return'生命探測用在瓦礫、倒塌結構、土石中';if(x.loc&&!(x.hid>0))return'這裡已經探測過';return''}
 function tacRescTask(inc,B,q,k,cl,dt){
  if(k==='care'){if(!(cl.vic>0)){q.task='idle';q.cwS=0;radio(inc,q.cs,tacNm(B,q.f,q.c)+'受困者已救出，醫療處置結束。');return}
   if(!q.pc&&cl.pin>0&&(!B.mach||!B.pwOn)&&(!cl.rub||cl.shore)&&q.ty!=='med'&&!B.sq.some(y=>y!==q&&y.tf===q.f&&y.tc===q.c&&/stab|extr|shore/.test(y.task)&&!y.down)){q.task='idle';q.cwS=0;return}
@@ -70,7 +70,7 @@ function tacExtrStep(inc,B,q,cl,dt){
  if(cl.pin<=0){q.task='search';q.tf=q.f;q.tc=q.c}}
 // ===== 戰術 AI：生命探測、醫療處置、第二組協同破壞 =====
 function tacRescAI(inc,B,free,take){
- for(const x of B.cells){if(!x.rub||x.loc||B.sq.some(q=>q.task==='locate'&&q.tf===x.f&&q.tc===x.c))continue;
+ for(const x of B.cells){if(!x.rub||(x.loc&&!(x.hid>0))||B.sq.some(q=>q.task==='locate'&&q.tf===x.f&&q.tc===x.c))continue;
   const r=free.find(q=>q.usar)||free.find(q=>q.ty==='resc'&&q.air>.5);if(r&&tacOrder(inc,r,'locate',x.f,x.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,x.f,x.c)+'生命探測。')}}
  for(const x of B.cells){if(!(x.pin>0)||!(x.vic>0)||(x.pT||0)<15||B.sq.some(q=>q.task==='care'&&q.tf===x.f&&q.tc===x.c)||(x.careQ&&x.careQ.task==='care'&&!x.careQ.down)||S.t-(x.careO||-99)<40)continue;
   const hasEx=B.sq.some(q=>q.tf===x.f&&q.tc===x.c&&/stab|extr|shore/.test(q.task)&&!q.down);

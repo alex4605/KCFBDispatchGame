@@ -237,7 +237,7 @@ function tacSquadInTask(inc,B,q,k,cl,dt,eff,cmd){
   if(k==='search'&&cl.srch<1){cl.srch=Math.min(1,cl.srch+rate/.6);if(cl.srch>=1){if(!cl.sl)tacPrim(B,cl,0);
    if(B.gas!==undefined&&!B.gasK&&!B.gasX&&!B.gasOut&&q.f===B.gasF&&q.c===B.gas){B.gasK=1;radio(inc,q.cs,'搜索時在'+tacNm(B,B.gasF,B.gas)+'發現桶裝瓦斯！高溫下有爆炸風險，建議降溫後執行「搬離瓦斯桶」。');tacEvt(inc,B,'warn','發現桶裝瓦斯（'+tacNm(B,B.gasF,B.gas)+'）')}}return}
   if(k==='search2'&&cl.sl<2){cl.s2=Math.min(1,cl.s2+rate/1.4);
-   if(cl.s2>=1){cl.sl=2;cl.srch=1;if(cl.hid&&cl.rub&&!cl.loc){if(!cl.hidW){cl.hidW=1;radio(inc,q.cs,tacNm(B,q.f,q.c)+'瓦礫深處目視、呼叫都找不到人，建議以生命探測（搜救犬、音響生命探測器）確認。')}}else if(cl.hid){radio(inc,q.cs,tacNm(B,q.f,q.c)+'次級搜索發現初搜遺漏的受困者 '+cl.hid+' 名！');cl.vic+=cl.hid;cl.hid=0}}
+   if(cl.s2>=1){cl.sl=2;cl.srch=1;if(cl.hid&&cl.rub&&!cl.loc&&B.sq.some(y=>(y.ty==='resc'||y.usar)&&y.task!=='rit'&&!y.down)){if(!cl.hidW){cl.hidW=1;radio(inc,q.cs,tacNm(B,q.f,q.c)+'瓦礫深處目視、呼叫都找不到人，建議以生命探測（搜救犬、音響生命探測器）確認。')}}else if(cl.hid){radio(inc,q.cs,tacNm(B,q.f,q.c)+(cl.rub?'以敲擊呼叫法在瓦礫中':'次級搜索')+'發現初搜遺漏的受困者 '+cl.hid+' 名！');cl.vic+=cl.hid;cl.hid=0}}
    return}
   if(cl.vic>0){
    const isAmb=typeof tacVicAmbulatory==='function'&&tacVicAmbulatory(cl);

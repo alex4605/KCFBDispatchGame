@@ -1,6 +1,6 @@
 // 外部支援：毒化災應變隊（環境部毒化災應變隊；所有案件皆可主動呼叫，到場後精通化物辨識、氣體偵檢、止漏與除污）
 'use strict';
-const EPA_KS=['wastefire','gasstn','schoollab','sewer','chemfire','tanker','chem','poolgas','subchem'];
+const EPA_KS=['wastefire','gasstn','schoollab','sewer','chemfire','tanker','chem','poolgas','subchem','nh3leak'];
 const EPA_K=k=>!!(KIND[k]&&(KIND[k].hz||EPA_KS.includes(k)));
 // 應變隊駐地：林園（工業區附近），找不到就用大寮或第一個分隊
 function epaBase(){const s=SPOT.find(x=>x.n==='林園')||SPOT.find(x=>x.n==='大寮')||SPOT[0];return s?s.p.slice():[N-2,N-2]}

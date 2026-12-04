@@ -97,13 +97,21 @@ Object.assign(KIND,{
   base:[GB('water',2),GB('rescue',1),GB('ems',2),GB('cmd',1)],dur:20,pay:3500,pen:18,q:'現場有幾攤起火？有沒有很多民眾被波及？',
   close:'請立刻往外圍疏散遠離瓦斯桶，消防車和救護車馬上到。',
   dlg:[['夜市攤販的桶裝瓦斯突然爆炸，整排攤位都燒起來了','好幾個人被炸飛跟壓傷，現場人潮亂成一團'],['觀光夜市傳出連續兩聲巨響，攤架倒一片','火焰很大，旁邊還擺著好幾桶瓦斯鋼瓶']]},
+ nh3leak:{n:'冷凍廠液氨外洩',ch:'氨',t:220,col:'#c88fd0',lv:3,w:1,big:1,hz:1,carry:1,mci:1,z:'city',cls:'其他',
+  base:[G(['51','機'],1,'化災車'),GB('water',1),GB('decon',1),GB('detect',1),GB('ems',2,1),GB('cmd',1)],dur:24,pay:4600,pen:22,q:'漏的是什麼？凍庫裡面還有幾個人？',
+  close:'請所有人往上風處撤離、不要進去救人，關閉廠內電源開關以外的火源，消防與化災車馬上抵達。',
+  dlg:[['前鎮漁港的水產冷凍廠氨氣外洩，白煙一直噴','凍庫裡面還有工人在搬魚，好幾個人倒在裡面'],['冷鏈物流倉的冷凍機房管線破掉，氨味很重','員工眼睛跟喉嚨都在痛，有人跑不出來']]},
+ dustexp:{n:'工廠粉塵爆炸',ch:'塵',t:250,col:C.red,lv:3,w:1,big:1,carry:1,mci:1,z:'city',cls:'火警',
+  base:[GB('water',3),GB('rescue',1),GB('usar',1),GB('ems',2,1),GB('cmd',1)],dur:28,pay:6200,pen:24,q:'廠裡是什麼粉塵？有幾個人沒出來？',
+  close:'請所有人撤到廠外，不要回去救人，也不要自行用水管灑水，消防與救護車大量出動中。',
+  dlg:[['麵粉廠突然很大一聲爆炸，屋頂都被炸開了','裡面在燒，好幾個工人被壓在機台旁邊'],['木材加工廠集塵設備爆炸，整間都是火','有人全身著火跑出來，還有人沒出來'],['金屬拋光廠爆炸起火，粉塵到處都是','老闆說裡面是鋁粉，有兩個員工失聯']]},
  subchem:{n:'地下捷運毒化縱火',ch:'捷',t:230,col:'#c88fd0',lv:3,w:1,big:1,hz:1,carry:1,z:'city',cls:'其他',
   base:[G(['51','機'],1,'化災車'),GB('water',2),GB('rescue',1),GB('ems',3),GB('cmd',1)],dur:24,pay:4800,pen:22,q:'車廂內有沒有人昏倒？現場有沒有起火或刺鼻氣味？',
   close:'請所有旅客立即沿月台往地面疏散，通知捷運斷電，消防與化災車馬上抵達。',
   dlg:[['地下捷運車廂有人潑灑不明液體又點火，大家都在咳嗽昏倒','月台煙很大又有刺鼻味，列車停在月台邊'],['捷運站地下月台傳出毒氣與火警，好多人倒在車廂裡','站務員正在疏散旅客並通知切斷第三軌電源']]}
 });
 PHX.acfire=PHX.evfire;PHX.tinfire=PH.fire;PHX.tentfire=PHX.grassfire;PHX.schoollab=PH.chem;
-PHX.bessfire=PH.fire;PHX.scaffold=PH.rescue;PHX.nightmkt=PH.fire;PHX.subchem=PH.chem;
+PHX.bessfire=PH.fire;PHX.nh3leak=PH.chem;PHX.dustexp=PH.col;PHX.scaffold=PH.rescue;PHX.nightmkt=PH.fire;PHX.subchem=PH.chem;
 // 階段表修正：保留「車內照護」與「到院交接」以維持後送醫院流程
 PHX.snake=PH.animal;PHX.diveacc=PH.water;PHX.kayak=PH.water;PHX.fishing=PH.mount;
 PHX.psych=['接觸評估','建立溝通','安全確保','約束保護','車內照護','到院交接'];
@@ -127,7 +135,7 @@ const ZN=['city','forest','water','hiway','port','airport'],POOL={},POOLB={};
  // 鄉間：沿用市區案類，但去掉高樓、百貨、捷運等都會型案件，加入雜草火與鐵皮屋
  const NORURAL=['hifire','skyscraper','deptfire','hospfire','transit','subchem','scaffold','nightmkt','crowd','lonewolf','sinkhole','chemfire','majorind','poolgas','polsta','tactical','armedfight','schoollab'];
  // 工業區：化工、工廠、工安、儲槽與管線相關案件
- const IND=['chemfire','fact','majorind','warehouse','bessfire','tanker','gas','gasblast','confined','fall','machine','electro','burn','hazmat','fact','chemfire','ems','ems'];
+ const IND=['chemfire','fact','majorind','dustexp','nh3leak','warehouse','bessfire','tanker','gas','gasblast','confined','fall','machine','electro','burn','hazmat','fact','chemfire','ems','ems'];
  POOL.industry=[];POOLB.industry=[];
  for(let lv=0;lv<=3;lv++){const ok=k=>KIND[k]&&KIND[k].lv<=lv;POOL.industry[lv]=IND.filter(ok);POOLB.industry[lv]=IND.filter(k=>ok(k)&&!KIND[k].big);
   if(!POOL.industry[lv].length)POOL.industry[lv]=['ems'];if(!POOLB.industry[lv].length)POOLB.industry[lv]=['ems']}

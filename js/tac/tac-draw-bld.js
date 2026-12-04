@@ -160,6 +160,15 @@ function tacFurn(g,r,kind,seed,dark,ch){
  else if(kind==='engine'){tacFurn(g,r,'machine',seed,dark,ch);g.fillStyle=dark||sc?fc:'#5a4a3a';g.fillRect(x+w*.62,y+h*.2,w*.25,h*.6)}
  else if(kind==='lift'){box(x+p,y+p,w-2*p,h-2*p,dark?fc:'#5a6068');g.fillStyle='rgba(236,234,227,.7)';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('▲▼',x+w/2,y+h/2)}
  else if(kind==='pool'){g.fillStyle=dark?fc:'#2f6a8a';g.fillRect(x+p,y+p,w-2*p,h-2*p);g.strokeStyle=dark?lc:'#9ad0e8';g.lineWidth=1;for(let i=1;i<5;i++){g.beginPath();g.moveTo(x+p+(w-2*p)*i/5,y+p);g.lineTo(x+p+(w-2*p)*i/5,y+h-p);g.stroke()}}
+ else if(kind==='cold'){ // 凍庫：棧板貨架、霜白地面
+  if(!dark&&!sc){g.fillStyle='rgba(190,220,240,.08)';g.fillRect(x,y,w,h)}
+  const n2=Math.max(2,Math.floor(h/(u*.3)));for(let i=0;i<n2;i++)box(x+p,y+p+i*(h-2*p)/n2,w*.7,u*.12,dark||sc?fc:'#56606a')}
+ else if(kind==='nh3m'){ // 氨壓縮機房：壓縮機、儲液器、管線
+  box(x+p,y+p,w*.4,h*.35,dark||sc?fc:'#4f5c66');g.fillStyle=dark||sc?fc:'#6a7a84';g.beginPath();g.ellipse(x+w*.72,y+h*.35,w*.14,h*.2,0,0,TAU);g.fill();
+  g.strokeStyle=dark||sc?lc:'#c9b458';g.lineWidth=2;g.beginPath();g.moveTo(x+p,y+h*.7);g.lineTo(x+w-p,y+h*.7);g.moveTo(x+w*.72,y+h*.55);g.lineTo(x+w*.72,y+h*.7);g.stroke()}
+ else if(kind==='silo'){ // 集塵室：集塵筒與風管
+  for(let k=0;k<2;k++){g.fillStyle=dark||sc?fc:'#6a6458';g.beginPath();g.arc(x+w*(.3+k*.38),y+h*.42,u*.18,0,TAU);g.fill();g.strokeStyle=lc;g.lineWidth=1;g.stroke()}
+  g.strokeStyle=dark||sc?lc:'#8a8476';g.lineWidth=3;g.beginPath();g.moveTo(x+p,y+h*.82);g.lineTo(x+w-p,y+h*.82);g.stroke()}
  else if(kind==='machine'){box(x+w*.12,y+h*.2,w*.45,h*.4,dark||sc?fc:'#4f555c');g.strokeStyle=lc;g.lineWidth=2;
   for(let k=0;k<2;k++){g.beginPath();g.arc(x+w*.25+k*w*.2,y+h*.4,u*.07,0,TAU);g.stroke()}
   g.lineWidth=1;g.beginPath();g.moveTo(x+w*.1,y+h*.78);g.lineTo(x+w*.9,y+h*.78);g.moveTo(x+w*.1,y+h*.84);g.lineTo(x+w*.9,y+h*.84);g.stroke()}}
