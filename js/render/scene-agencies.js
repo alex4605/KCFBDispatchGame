@@ -108,7 +108,7 @@ function scPolice(inc,g,d,c,X,Y,cx,cy){
      g.fillStyle=bl?'#4da3ff':'#ff4d4d';g.fillRect(-c*.02,0,c*.07,W*.5)}}
    g.restore()};
   if(d.tac){
-   if(['armedfight','tactical','lonewolf'].indexOf(inc.k)>=0){polVeh('car');polVeh('car');polVeh('car');polVeh('car');polVeh('van')}
+   if(['armedfight','tactical','lonewolf','terror'].indexOf(inc.k)>=0){polVeh('car');polVeh('car');polVeh('car');polVeh('car');polVeh('van')}
    else{for(let v2=0;v2<4;v2++)polVeh('car');if(inc.id%2===0)for(let m2=0;m2<4+2*(inc.id%3);m2++)polVeh('moto')}}
   else if(PSY.indexOf(inc.k)>=0)polVeh('car');
   else{polVeh('moto');polVeh('moto')}
@@ -121,7 +121,7 @@ function scPolice(inc,g,d,c,X,Y,cx,cy){
     figure(g,px,py,r4,RIOT,{ph:i});
     if(i%2===0)shield(px,py,face);else gun(px,py,face)}
    // SWAT 四人縱隊：淨空前朝建物推進，淨空後於側翼警戒
-   if(['armedfight','tactical','lonewolf'].indexOf(inc.k)>=0){
+   if(['armedfight','tactical','lonewolf','terror'].indexOf(inc.k)>=0){
     const cleared=!(inc.clr>0);
     const base=Math.atan2(Y(inc.ay)+c/2-cy,X(inc.ax)+c/2-cx)-Math.PI/2;
     const adv=cleared?1.6:(1.9-((S.t*.12)%1)*1.0);

@@ -48,7 +48,8 @@ function tacRtfStep(inc,B,dt){
     if(lg.target==='hot'&&old!=='hot')R.justHot.set(+k,5)}}}
  const activeT=R.threats.filter(t=>t.state!=='down');
  const e0=B.ents[0]||{c:0},ex={f:tacEF(B,e0),c:e0.c};
- if(!activeT.length){tacRtfClearPhase(inc,B,R,ex,dt);tacRtfCivStep(inc,B,R,activeT,ex,dt);tacRtfSyncVis(B,R,dt);return}
+ if(!activeT.length){if(R.terror)tacRtfReinforce(inc,B,R,dt);   // 恐攻：威脅排除後仍持續動員，後續警力與陸戰隊投入清搜第二枚爆裂物與化學威脅
+  tacRtfClearPhase(inc,B,R,ex,dt);tacRtfCivStep(inc,B,R,activeT,ex,dt);tacRtfSyncVis(B,R,dt);return}
  const hasSpec=R.pol.some(x=>x.tier!=='patrol');
  tacRtfSight(inc,B,R,activeT,hasSpec);
  tacRtfPhase(inc,B,R,activeT,hasSpec,dt);
@@ -130,7 +131,8 @@ function tacRtfPhase(inc,B,R,activeT,hasSpec,dt){
   R.phase='assault';
   radio(inc,'警方指揮',R.mode==='brawl'||R.mode==='psych'?'霹靂小組就位，切換為強制壓制階段！':'特勤編組與屋外狙擊觀測組就位，切換為破門攻堅階段！')}}
 
-// 警力逐步自主增援（最多 12 組：員警 2~4／霹靂小組 4~6／NPASOG 4~6；第 12 組為陸戰隊特勤隊 4~6 人＋悍馬車；同步增加外圍車輛）
+// 警力逐步自主增援（孤狼攻擊／高危戒護最多 8 組，戰力上限 NPASOG：員警 2~4／霹靂小組 4~6／NPASOG 4~6；
+// 複合式恐怖攻擊最多 12 組，第 12 組為陸戰隊特勤隊（ROCMCSSC）4~6 人＋悍馬車，是唯一會動用陸戰隊的情境；同步增加外圍車輛）
 function tacRtfReinforce(inc,B,R,dt){
  if(R.pol.length>=R.maxPol)return;
  R.nextPolT-=dt;if(R.nextPolT>0)return;
@@ -144,8 +146,9 @@ function tacRtfReinforce(inc,B,R,dt){
   tacRtfSpawnPol(inc,B,'patrol',false);
   R.nextPolT=14;return}
  const k=R.pol.length+1;   // 即將到場的是第幾組
- tacRtfSpawnPol(inc,B,k>=R.maxPol&&R.maxPol>=12?'marine':w<=3?'patrol':w===4?'swat':w===5?(R.mode==='active'?'swat':'patrol'):w===6?'swat':w===7?'npasog':w%2?'swat':'npasog',false);
- R.nextPolT=w<=4?16:w<=6?18:w<=8?20:24}
+ tacRtfSpawnPol(inc,B,R.terror&&k>=R.maxPol?'marine':w<=3?'patrol':w===4?'swat':w===5?(R.mode==='active'?'swat':'patrol'):w===6?'swat':w===7?'npasog':w%2?'swat':'npasog',false);
+ // 恐怖攻擊：國安層級全面動員，增援間隔較短
+ R.nextPolT=(w<=4?16:w<=6?18:w<=8?20:24)*(R.terror?.5:1)}
 
 // 嫌犯 AI：躲藏、位移／撤退／繞背、反鎖房門、干擾（觸發警鈴、取用滅火器噴乾粉、極少數煙霧彈）、攻擊民眾／消防員與還擊警力
 function tacRtfThreatAI(inc,B,R,activeT,dt){

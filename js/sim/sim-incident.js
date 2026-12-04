@@ -163,7 +163,7 @@ function stepProgress(inc,dt,first,got,tot,cmd,bon,flow,wo,held,atH){
    let vMul=1;
    const kCls=KIND[inc.k].cls,gsP=typeof hqGearStats==='function'?hqGearStats():null;
    const warmKind=/hypo|drown|swift|mob|mrescue|boat|fall|water/.test(inc.k);
-   const tacTraumaKind=/trauma|rtc|brawl|armed|lone|stab|shoot|crash|roll/.test(inc.k);
+   const tacTraumaKind=/trauma|rtc|brawl|armed|lone|terror|stab|shoot|crash|roll/.test(inc.k);
    const spineKind=/trauma|rtc|fall|moto|stair|bath|bike|sport|crash|collapse|crane/.test(inc.k);
    const airKind=/smoke|co|choke|asthma|resp|cardiac|ohca/.test(inc.k);
    for(const u of onScene(inc)){

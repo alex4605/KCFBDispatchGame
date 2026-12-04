@@ -42,7 +42,11 @@ function tacRtfOfficer(g,tier,ur,o){
   g.fillStyle=pouch;for(let j=-1;j<=1;j++)scRR(g,r*.2,j*r*.5-r*.17,r*.32,r*.34,r*.06),g.fill();   // 胸前彈匣袋
   g.fillStyle=tier==='swat'?'#e5e7eb':tier==='npasog'?'#6b7280':'#3d4a2a';g.fillRect(-r*.5,-r*.5*bs,r*.36,r*1.0*bs);   // 背後識別片／水袋
   if(tier==='npasog'){g.fillStyle='#9ca3af';g.fillRect(-r*.44,-r*.2,r*.22,r*.4)}                                          // 紅外線識別章
-  if(mil){g.fillStyle='#1f2a14';g.fillRect(-r*.46,-r*.86*bs,r*.18,r*.18);g.fillStyle='#e5e7eb';g.fillRect(-r*.44,-r*.84*bs,r*.06,r*.14)}}   // 國旗臂章（低視度）
+  if(mil){g.fillStyle='#1f2a14';g.fillRect(-r*.46,-r*.86*bs,r*.18,r*.18);g.fillStyle='#e5e7eb';g.fillRect(-r*.44,-r*.84*bs,r*.06,r*.14);
+   // 化防裝備：後腰防毒面具袋（含備用濾罐）、左後腰化學偵檢紙／解毒針袋（沙色、紅條）
+   g.fillStyle='#3b4a24';scRR(g,-r*.92,r*.18*bs,r*.46,r*.66*bs,r*.14);g.fill();g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=Math.max(.5,r*.07);g.stroke();
+   g.fillStyle='#1b1f17';g.beginPath();g.arc(-r*.69,r*.51*bs,r*.16,0,TAU);g.fill();g.fillStyle='#4b5a2e';g.beginPath();g.arc(-r*.69,r*.51*bs,r*.08,0,TAU);g.fill();
+   g.fillStyle='#d6c38a';scRR(g,-r*.9,-r*.72*bs,r*.4,r*.4*bs,r*.08);g.fill();g.fillStyle='#b91c1c';g.fillRect(-r*.86,-r*.56*bs,r*.32,r*.08)}}
  // 手臂與裝備
  const arm=(x0,y0,x1,y1)=>tacPArm(g,r,x0,y0,x1,y1,mil?'#4f5d33':L.body,L.glove,.38);
  if(o.gun==='shield'){
@@ -79,9 +83,12 @@ function tacRtfOfficer(g,tier,ur,o){
   if(mil)tacPClip2(g,r*.04,0,r*.56,()=>tacPCamo(g,-r*.6,-r*.6,r*1.3,r*1.2,TAC_MARINE_CAMO,Math.max(.7,r*.22)));
   g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=.8;g.beginPath();g.arc(r*.04,0,r*.56,0,TAU);g.stroke();
   g.fillStyle='#0b0f17';g.beginPath();g.arc(0,-r*.58,r*.18,0,TAU);g.arc(0,r*.58,r*.18,0,TAU);g.fill();   // 耳罩通訊
-  if(tier==='npasog'){g.fillStyle='#0b0b0d';g.fillRect(r*.36,-r*.36,r*.3,r*.72);g.fillStyle='#22c55e';
-   for(const y of [-.28,-.08,.08,.28])g.fillRect(r*.6,y*r-r*.07,r*.1,r*.14)}                                 // 四眼夜視鏡
-  else if(mil){g.fillStyle='#1f2a14';g.fillRect(r*.4,-r*.14,r*.3,r*.28);g.fillStyle='#22c55e';g.fillRect(r*.66,-r*.08,r*.08,r*.16)}   // 單筒夜視鏡
+  if(tier==='npasog'){g.fillStyle='#0b0b0d';scRR(g,r*.34,-r*.3,r*.2,r*.6,r*.06);g.fill();                    // 雙眼夜視鏡：橋接座＋左右兩支鏡筒
+   for(const y of [-.19,.19]){g.fillStyle='#151518';g.fillRect(r*.5,y*r-r*.12,r*.3,r*.24);g.fillStyle='#22c55e';g.fillRect(r*.78,y*r-r*.08,r*.07,r*.16)}}
+  else if(mil){
+   if(o.cbrn){g.fillStyle='#16181a';g.beginPath();g.ellipse(r*.58,0,r*.2,r*.4,0,0,TAU);g.fill();                // 防毒面具（面罩＋雙側濾罐）
+    for(const y of [-1,1]){g.fillStyle='#2b2f2a';g.beginPath();g.arc(r*.6,y*r*.46,r*.17,0,TAU);g.fill();g.fillStyle='#55604a';g.beginPath();g.arc(r*.6,y*r*.46,r*.08,0,TAU);g.fill()}}
+   g.fillStyle='#1f2a14';g.fillRect(r*.36,-r*.14,r*.3,r*.28);g.fillStyle='#22c55e';g.fillRect(r*.62,-r*.08,r*.08,r*.16)}   // 單筒夜視鏡
   else{g.fillStyle='#0f172a';g.fillRect(r*.38,-r*.34,r*.22,r*.68)}}}                                         // 護目鏡
 // 圓形 clip（頭盔迷彩）
 function tacPClip2(g,x,y,rad,fn){g.save();g.beginPath();g.arc(x,y,rad,0,TAU);g.clip();fn();g.restore()}

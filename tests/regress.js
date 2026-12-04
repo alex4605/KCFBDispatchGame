@@ -13,10 +13,10 @@ const SEED=Number(process.env.SEED||1);
 async function page(b,seed=SEED){const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];
  p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
  await p.goto(URL+'?seed='+seed+'&pause=1');await p.waitForTimeout(300);return{p,errs}}
-// 戰術案類：涵蓋火警、救助、化災、軌道、水域、RTF、CIT 與複合大傷代表場景（去重後 68 種）
+// 戰術案類：涵蓋火警、救助、化災、軌道、水域、RTF、CIT 與複合大傷代表場景（去重後 69 種）
 const TAC_KINDS=['mfire','hifire','fact','tinfire','nursing','skyscraper','wastefire','carfire','truckfire','tanker','gas','co','sewer','confined','tunnel','ship','cargo','collapse','forced','odor','lift',
  'chem','schoollab','pileup','hiway','buscrash','crane','drainfall','train','transit','sinkhole','slide','height','balcony','airlanding','elec','crowd','rtc','kidcar','machine','fall','powerline','foodpois','tentfire','lonewolf','tactical',
- 'derail','flood','drown','swift','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','evfire','solarfire','forest','majorind','scaffold','nightmkt','subchem','nh3leak','dustexp','psych','crisis'];
+ 'derail','flood','drown','swift','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','evfire','solarfire','forest','majorind','scaffold','nightmkt','subchem','nh3leak','dustexp','psych','crisis','terror'];
 // 已知戰術 AI 還無法自行結案的案類（場景本身可玩，缺的是 AI 指揮邏輯）：只警告不算失敗；修好後從清單移除
 const TAC_KNOWN_OPEN={
  hazmat:'爆裂物：AI 不會請求機器人／化災車做化物辨識，停在「等待專業小組」',

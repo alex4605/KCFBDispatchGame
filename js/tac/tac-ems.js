@@ -6,7 +6,7 @@
 // - 救護車開始裝載傷患送醫時，該車的救護組自動移出現場小組清單（人員回車上），避免同一輛車同時在場內作業又在後送
 'use strict';
 const TAC_EMS_FULL=new Set(['foodpois','mci','crowd','hypothermia','mrescue','search']);
-const TAC_EMS_COND=new Set(['rtc','pileup','buscrash','fall','armedfight','lonewolf','tactical','hiway','train','transit','derail','forced','lift','kidcar','machine','stuck','airlanding','crane','majorind']);
+const TAC_EMS_COND=new Set(['rtc','pileup','buscrash','fall','armedfight','lonewolf','terror','tactical','hiway','train','transit','derail','forced','lift','kidcar','machine','stuck','airlanding','crane','majorind']);
 /** @param {string} k @returns {'full'|'cond'|null} */
 const tacEmsKind=k=>TAC_EMS_FULL.has(k)?'full':TAC_EMS_COND.has(k)?'cond':null;
 // 這件案件的 91／95 是否下車編成救護組

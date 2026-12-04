@@ -125,7 +125,7 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
   if(d.hoax||d.quiet)return 1;
   let n=1;
   if(d.fire)n=1+Math.round((o.pm.area||60)/80)+(o.pm.lvl||1);
-  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='derail'||k==='nursing')n=4+Math.floor(rng()*6);
+  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='derail'||k==='terror'||k==='nursing')n=4+Math.floor(rng()*6);
   else if(d.police)n=1;
   else if(d.cls==='救護')n=1+(rng()<.3?1:0);
   else n=1+Math.floor(rng()*3);

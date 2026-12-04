@@ -215,7 +215,7 @@ function tacRtfDrawPol(g,B,R,p,px,py,ur,T){
   const light=!busy&&gun!=='shield'&&(srch||(st==='advance'&&i<2)||(st==='breach'&&i<2));
   g.save();g.translate(ox,oy);g.rotate(a+(busy&&aid?(i?0:Math.PI):m.a));
   tacRtfOfficer(g,p.tier,ur,{step:busy&&aid?0:step,kneel:m.k,gun,hands:busy,light,bv:R.mode==='brawl'&&p.tier==='swat',
-   laser:(p.tier==='npasog'||p.tier==='marine')&&aiming&&i<3,rec:p.recT>0&&(p.recI||0)===i?p.recT/.12:0});
+   laser:(p.tier==='npasog'||p.tier==='marine')&&aiming&&i<3,cbrn:!!R.terror,rec:p.recT>0&&(p.recI||0)===i?p.recT/.12:0});
   g.restore()}
  // 進度環：急救／清場／搜索／破門
  const prog=aid&&p.aidT>0?p.aidT/3.2:st==='sweep'&&p.swT>0?p.swT/(p.swMax||3):st==='search'&&p.srT>0?p.srT/(TAC_POL_SRCH[p.tier]||4):st==='breach'&&p.brT>0?p.brT/(p.tier==='npasog'||p.tier==='marine'?1.8:2.5):0;
@@ -398,7 +398,7 @@ function tacRtfDrawPerimeter(g,G,B,R,T){
   const dx=van?-len*.05:len*.02,dy=bSide*(wid*.5+(van?ur*1.8:wid*.32));   // 員警蹲在開啟車門與車身之間
   const gx=cx+dx*Math.cos(rot)-dy*Math.sin(rot),gy=cy+dx*Math.sin(rot)+dy*Math.cos(rot);
   g.save();g.translate(gx,gy);g.rotate(ga);
-  tacRtfOfficer(g,van?p.tier:'patrol',ur,{kneel:van?0:1,gun:van?(R.mode==='brawl'?'baton':'rifle'):'pistol',light:false,bv:van&&R.mode==='brawl'});
+  tacRtfOfficer(g,van?p.tier:'patrol',ur,{kneel:van?0:1,gun:van?(R.mode==='brawl'?'baton':'rifle'):'pistol',light:false,bv:van&&R.mode==='brawl',cbrn:!!R.terror});
   g.restore()}
  // 5) 冷區消防／救護集結點（消防車輛停於畫面外）
  if(typeof tacCorners==='function'){
