@@ -1,4 +1,4 @@
-// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|tac|handoff|school|save|soak]
+// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|tac|handoff|school|wall|sday|save|soak]
 // 需要可 require('playwright') 的環境；直接開啟 index.html，不需要伺服器
 // 亂數固定種子（預設 1，可用 SEED=123 指定），同一種子每次結果相同；失敗時會印出重現指令
 // soak：每個戰術案類跑多個種子（SEEDS=5），統計各案類結案率，用來找出「看運氣」的案類
@@ -165,4 +165,23 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
     res[m]=Math.round(t*.05*TAC_RT/60)}
    return{res,prof:B.wprof,fin:src.fin}});
   ok('牆體防火時效：木作約 10 分、輕隔間約 20 分燒穿，RC 75 分鐘內不燒穿',r.res&&r.res.wood>=8&&r.res.wood<=13&&r.res.gyp>=17&&r.res.gyp<=24&&r.res.rc>=75&&!errs.length,r);await p.close()}
+ if(which==='all'||which==='sday'){const {p,errs}=await page(b);
+  // 特殊日：四種災害（重大等級）都能預警→發生→額外進線→結算；停電疑似火警有誤判與真火警；義消車不存檔
+  const r=await p.evaluate(()=>{const out={};S.day=21;S.money=99999;S.rep=300;
+   for(const k of['typhoon','rain','quake','outage']){
+    const er=sdaySchedule(k,1,true);sdayPrep('vol');sdayPrep('eoc');let tmp=S.units.filter(u=>u.temp).length,saveTmp=-1,seen=0,slow=1;
+    const run=()=>{step(.05);if(!TAC.open)stratAI(.05)};let n=0;while((S.sday.sched||S.sday.cur||S.sday.wrap)&&n<30000){run();n++;if(S.sday.cur&&!seen){seen=1;saveTmp=saveSnapshot().units.filter(u=>u.temp).length;
+      slow=Math.min(...SDS)}}
+    for(let i=0;i<2000&&S.units.some(u=>u.temp);i++)run();
+    const L=S.sday.log[0];out[k]={er,tmp,qk:k==='quake',saveTmp,slow,L,left:S.units.filter(u=>u.temp).length,sev:S.inc.filter(i=>i.sd).length}}
+   let fake=0,real=0;S.sday.cur={id:999,k:'outage',lv:0,t0:S.t,t1:S.t+1e9,sp:1e9,prep:{},st:{n:0,ok:0,fail:0,sF:0,sR:0},area:null};
+   for(let i=0;i<40;i++){const inc=sdaySpawn(S.sday.cur);if(!inc)continue;if(inc.k!=='smokerep'){S.inc.splice(S.inc.indexOf(inc),1);continue}
+    const n0=inc.need.reduce((a,g)=>a+g.n,0);reveal(inc,{cs:'測試'});const n1=inc.need.reduce((a,g)=>a+g.n,0);
+    if(inc.pm.real){if(n1>n0)real++}else if(inc.dur<=6)fake++;S.inc.splice(S.inc.indexOf(inc),1)}
+   S.sday.cur=null;SDS=null;
+   return{out,fake,real}});
+  const ev=Object.values(r.out);
+  ok('特殊日：颱風／豪雨／地震／停電皆完成並結算',ev.every(e=>!e.er&&e.L&&e.L.n>=5&&e.L.ok>=e.L.n*.6&&e.tmp===(e.qk?0:4)&&e.saveTmp===0&&e.left===0)&&!errs.length,{out:r.out,errs:errs.slice(0,3)});
+  ok('特殊日：道路減速（淹水、橋梁檢查、號誌停擺）',ev.every(e=>e.slow<1),ev.map(e=>e.slow));
+  ok('停電疑似火警：多數為發電機白煙、少數真火警增派',r.fake>=10&&r.real>=1&&r.fake>r.real*2,{fake:r.fake,real:r.real});await p.close()}
  await b.close();console.log(fail?fail+' 項失敗':'全部通過');process.exit(fail?1:0)})();

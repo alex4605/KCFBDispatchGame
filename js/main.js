@@ -41,6 +41,7 @@ function ui(){
   $('hIdle').textContent=fr+'/'+S.units.length;
   const bh=$('btnHQ');if(bh){bh.textContent=donN?'局本部 ('+donN+')':'局本部';bh.classList.toggle('has-don',donN>0)}}
  {const hh=$('hHold'),hv=!mgmtHeld();if(hh&&hh.hidden!==hv)hh.hidden=hv}
+ {const sb=$('btnSday'),t=typeof sdayHud==='function'?sdayHud():'';if(sb){if(sb.textContent!==t)sb.textContent=t;if(sb.hidden!==!t)sb.hidden=!t}}
  const b=callsHTML();if(b!==rh){rh=b;morph($('calls'),b)}
  if(!(document.activeElement&&document.activeElement.id==='note')){
   const c=detailHTML();
@@ -89,7 +90,7 @@ const MAIN_CLICK=[
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
  'dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
  'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip','trbrief',
- 'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun'];
+ 'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun','sdprep','sdgo'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
  const b=e.target.closest(MAIN_CLICK_SEL);
@@ -99,6 +100,8 @@ document.body.addEventListener('click',e=>{
  if(D.dtab){dTab=D.dtab;dirty();ui();return}
  if(D.hqtab){hqTab=D.hqtab;hqLastBuy=null;dirty();ui();return}
  if(D.save){saveAction(D.save);dirty();ui();return}
+ if(D.sdprep){sdayPrep(D.sdprep);dirty();ui();return}
+ if(D.sdgo){const[k2,l2]=String(D.sdgo).split(':');const er=sdaySchedule(k2,+l2,true);if(er)msg=er;dirty();ui();return}
  if(D.hqgear){const [gk,ik,tk]=String(D.hqgear).split(':');hqBuyGear(gk,ik,tk);dirty();ui();return}
  if(D.donopen){const id=+D.donopen;hqSecOpenId=(hqSecOpenId===id?null:id);dirty();ui();return}
  if(D.doncfg){if(typeof garageOpen==='function')garageOpen({mode:'donate',donId:+D.doncfg});return}
@@ -234,6 +237,7 @@ document.body.addEventListener('input',e=>{
 document.body.addEventListener('change',e=>{if(e.target.id==='selSt'){shopSt=+e.target.value;dh='';ui()}});
 $('btnPause').onclick=e=>{paused=!paused;e.target.textContent=paused?'繼續':'暫停'};
 $('btnHQ').onclick=()=>{if(typeof hqFocus==='function')hqFocus()};
+$('btnSday').onclick=()=>{if(typeof hqFocus==='function')hqFocus('mgmt')};
 $('btnRoster').onclick=()=>{rosterOn=!rosterOn;rsh=''};
 $('btnRoe').onclick=()=>{if(typeof roeOpen==='function')roeOpen('global')};
 $('btnFs').onclick=()=>{

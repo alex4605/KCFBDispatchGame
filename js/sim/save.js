@@ -8,7 +8,7 @@ const SAVE_S_SKIP=new Set(['units','inc','duties','ix','tick','mr','mrT','repLas
 const SAVE_U_SKIP=new Set(['x','y','path','st','inc','duty','off','wait','turn','oosT','oosReason','oosAfter','mode','tp','crew','res',
  'slot','arm','parked','ox','oy','hd','tank','back','_eq','_eqTp','lead','at','rtn','txT','clean','say','sayT']);
 // 不屬於本市常備車隊的車輛：跨縣市支援、訓練車、已報廢
-const saveKeepUnit=u=>!u.ma&&!u.trainee&&!u.gone;
+const saveKeepUnit=u=>!u.ma&&!u.trainee&&!u.gone&&!u.temp;
 
 /** 目前遊戲狀態 → 可 JSON 化的存檔物件 */
 function saveSnapshot(){
@@ -43,6 +43,7 @@ function saveApply(snap){
  S.t=200*(S.day-1);S.over=S.rep<=0;
  uid=Math.max(uid,snap.uid||0,maxId+1);
  S.ix=null;reindex();
+ if(typeof sdayAfterLoad==='function')sdayAfterLoad();
  return''}
 
 function saveWrite(snap){try{localStorage.setItem(SAVE_KEY,JSON.stringify(snap));return true}catch{return false}}

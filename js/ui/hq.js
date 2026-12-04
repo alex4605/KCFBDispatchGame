@@ -393,6 +393,8 @@ function hqMgmtHTML(){
   const nm=SPOT[i].n,open=i<S.nst,next=i===S.nst;
   h+='<span class="hqst'+(open?' on':next?' next':'')+'">'+nm+'分隊 <i>'+(open?'已成立':next?'下一順位':'待設立')+'</i></span>'}
  h+='</div>';
+ // 特殊日：預警、進行中或收尾時置頂，平時放在最下方
+ if(typeof sdayHQHTML==='function'){const sd=sdayHQHTML();h=S.sday&&(S.sday.cur||S.sday.wrap||(S.sday.sched&&!S.sday.sched.hide))?sd+h:h+sd}
  return h}
 
 function hqHTML(){

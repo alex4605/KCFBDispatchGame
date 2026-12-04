@@ -130,6 +130,7 @@ function pmText(inc){
  if(p.trap!==undefined)return[['受困人數',p.trap+' 人']];
  return[]}
 function reveal(inc,u){
+ if(typeof sdayReveal==='function'&&sdayReveal(inc,u))return;
  if(inc.pm.fake){inc.rev=1;radio(inc,u.cs,'到達現場，當事人表示手錶掉落誤觸，無人受傷，任務取消。');return}
  const d=KIND[inc.k];inc.rev=1;
  if(d.fake){radio(inc,u.cs,'到達現場，患者可自行對答與行走，生命徵象正常，'+

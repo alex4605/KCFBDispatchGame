@@ -9,6 +9,7 @@ function step(dt){
  if(S.t>200*S.day){
   S.day++;
   if(typeof econDailyTick==='function')econDailyTick();
+  if(typeof sdayDaily==='function')sdayDaily();
   if(typeof saveAuto==='function')saveAuto();
  }
  if(!TRAIN.inc){
@@ -18,6 +19,7 @@ function step(dt){
  }
  if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=Math.max(19,42-S.day*3)+rng()*12}
  if(!TRAIN.inc)S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+rng()*80}
+ if(typeof sdayStep==='function')sdayStep(dt);
  for(const u of S.units)stepUnit(u,dt);
  if(S.units.some(u=>u.gone)){S.units=S.units.filter(u=>!u.gone);if(selU&&!S.units.some(u=>u.id===selU))selU=null;reindex()}
  stepDuties(dt);
@@ -98,7 +100,7 @@ function stepUnit(u,dt){
   if(u.path.length){
    if(typeof econStepCrash==='function'&&econStepCrash(u,dt))return;
    const t=u.path[0],tk=K(t[0],t[1]),tc=t[2]?4:(kcls(tk,modeOf(u.code))||(HWL[tk]?4:2));
-   const sp=CODE[u.code].s*MULT[tc]*(u.vstats?u.vstats.speedMult:1)*dt;
+   const sp=CODE[u.code].s*MULT[tc]*(u.vstats?u.vstats.speedMult:1)*(SDS&&modeOf(u.code)!==2?SDS[tk]:1)*dt;
    const dx=t[0]-u.x,dy=t[1]-u.y,d=Math.hypot(dx,dy);
    if(d<=sp){u.x=t[0];u.y=t[1];u.path.shift()}
    else{u.x+=dx/d*sp;u.y+=dy/d*sp}
