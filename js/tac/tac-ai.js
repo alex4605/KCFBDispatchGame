@@ -22,8 +22,10 @@ function tacAI(inc,B,dt,M){
   for(const q of free.slice())if(q.task==='station')take(q)}
  // 救護：檢傷站、醫療站、請求救護車
  if(M.ems){
-  if(!B.st.triage&&B.pts.length>=2&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'triage',1);
-  if(!B.st.treat&&B.pts.some(p=>p.sev==='red')&&B.pts.length>=2)tacStnOpen(inc,B,'treat',1);
+  // 醫療大傷場（傷患 4 名以上）：救護組長一到就先開設檢傷站、醫療站，不等傷患堆積
+  const mciF=tacEmsKind(inc.k)==='full'&&B.vtot>=4;
+  if(!B.st.triage&&(B.pts.length>=2||mciF)&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'triage',1);
+  if(!B.st.treat&&((B.pts.some(p=>p.sev==='red')&&B.pts.length>=2)||(mciF&&B.vtot>=6)))tacStnOpen(inc,B,'treat',1);
   if(B.pts.length>tacAmbFree(inc,B)&&B.ambT<=0&&!inc.req)tacAmbReq(inc,B,1)}
  // 高樓（AI）：前進指揮所、消防專用升降機
  // 屋頂光電板起火：通報台電斷電（斷電前雲梯只能水霧遠距射水）

@@ -1,12 +1,13 @@
 // 消防學校（楠梓分隊旁）與緊鄰之高雄市政府警察局訓練中心（2 格）：
-// 前三關為基礎教學，通過後解鎖現場指揮權；第四～七關為進階專精（化災／SWR 水域急流／高危情境 RTF／CIT 警消衛聯合訓練）
+// 前三關為基礎教學，通過後解鎖現場指揮權；第四～九關為進階專精（化災／SWR 水域急流／高危情境 RTF／CIT 警消衛聯合訓練／車禍破壞救援／大量傷病患檢傷）
 'use strict';
 const SCHOOL_ID=-7,POL_TC_ID=-8;
 // SCHOOL：{x0,y0,w,h,cells,set, p:園區中心, burn:火災模擬屋格, x:模擬屋臨路格, side:臨路側}（園區 2×2 格）
 // POL_TC：{x0,y0,w,h,cells,set, p:園區中心, bldg:戰術模擬大樓格, x:臨路格, side:臨路側}（緊鄰 2 格）
 let SCHOOL=null,POL_TC=null;
 // 園區設施（CROP 代碼）：13 訓練塔、15 操場、16 報廢消防車停車場、17 火災模擬屋、18 警訓主大樓／室內靶場、19 警訓戰術模擬場
-const TRAIN={pass:[0,0,0,0,0,0,0],inc:null,lv:0,open:{},gFold:0};
+const TRAIN_N=9;
+const TRAIN={pass:Array(TRAIN_N).fill(0),inc:null,lv:0,open:{},gFold:0};
 // 關卡說明收放：列表預設收合只顯示第一句摘要；戰術側欄預設展開（gFold=1 收合），狀態跨重繪保留
 function trainFold(k){if(k==='g')TRAIN.gFold=TRAIN.gFold?0:1;else TRAIN.open[k]=!TRAIN.open[k];dirty()}
 const trainSum=b=>{const i=b.indexOf('。');return i>0&&i<b.length-1?b.slice(0,i+1):b};
@@ -18,10 +19,10 @@ function trainCard(i,btn){const L=TRAIN_LV[i],ok=TRAIN.pass[i],lock=i<3?(i>0&&!T
   '<div class="sub">'+(op?trainSteps(full):esc(sum))+'</div>'+
   (sum!==full?'<button class="trfold" data-trbrief="'+i+'">'+(op?'▴ 收合說明':'▾ 展開完整說明')+'</button>':'')+
   '<div class="sub trgoal">過關條件：'+L.goals.map(g=>g[0]).join('・')+'</div></div>'}
-try{const v=JSON.parse(localStorage.getItem('kcfb.train')||'null');if(v&&Array.isArray(v.pass))TRAIN.pass=[0,1,2,3,4,5,6].map(i=>v.pass[i]?1:0)}catch{}
+try{const v=JSON.parse(localStorage.getItem('kcfb.train')||'null');if(v&&Array.isArray(v.pass))TRAIN.pass=Array.from({length:TRAIN_N},(_,i)=>v.pass[i]?1:0)}catch{}
 const tacUnlocked=()=>TRAIN.pass.slice(0,3).every(Boolean);
 // 跳過教學：前三關視為通過
-function trainSkip(){TRAIN.pass=[1,1,1,TRAIN.pass[3]?1:0,TRAIN.pass[4]?1:0,TRAIN.pass[5]?1:0,TRAIN.pass[6]?1:0];trainSave();msg='已跳過教學，取得現場指揮權；之後仍可回消防學校練習。';dirty()}
+function trainSkip(){TRAIN.pass=TRAIN.pass.map((v,i)=>i<3||v?1:0);trainSave();msg='已跳過教學，取得現場指揮權；之後仍可回消防學校練習。';dirty()}
 function trainSave(){try{localStorage.setItem('kcfb.train',JSON.stringify({pass:TRAIN.pass}))}catch{}}
 // 關卡：車輛、受困人數、說明與目標（每個目標回傳是否達成）
 const TRAIN_LV=[
@@ -52,7 +53,15 @@ const TRAIN_LV=[
   goals:[['引導隔離干擾家屬或昇階員警',(inc,B)=>!!(B.psych&&B.psych.guidedAny)],
    ['穩定情緒（情緒 ≤ 45）或警方上銬交接',(inc,B)=>!!(B.psych&&(B.psych.emo<=45||B.psych.handedOver))],
    ['完成身體評估（醫療鑑別＋強制就醫要件）',(inc,B)=>!!(B.psych&&B.psych.assessed)],
-   ['安全送醫（自願配合或強制約束）',(inc,B)=>!!(B.psych&&B.psych.transported)]]}];
+   ['安全送醫（自願配合或強制約束）',(inc,B)=>!!(B.psych&&B.psych.transported)]]},
+ {n:'第八關：車禍破壞救援與救護協同',k:'rtc',units:['11','71','71','41','91','91'],trap:1,
+  brief:'模擬路口車禍，轎車撞擊變形、車門打不開，駕駛與乘客受困車內，車上可能還有未爆氣囊與油料外洩。操作重點：① 開設「指揮站」，並可派幫浦組在車旁警戒預防油料起火；② 派救助組（訓中71、訓中72）對受困車輛執行「車輛穩固」（墊木、支撐、拔鑰匙斷電），車輛未穩固前任何人都不進入車內；③ 穩固後派救護編組（訓中91、訓中92）進入「醫療處置」：頸椎保護、給氧、監測生命徵象，延緩受困者惡化；④ 救助組執行「破壞救援」（油壓剪、擴張器），兩組救助組協同可加快脫困；⑤ 脫困傷患上長背板搬出，送傷患集結處由救護車後送。救護編組只做醫療處置與搬運，不執行穩固、破拆與滅火。',
+  goals:[['開設指揮站',(inc,B)=>!!B.st.icp],['完成車輛穩固',(inc,B)=>!!B.trStab],['救護編組醫療處置受困者',(inc,B)=>!!B.trCare],
+   ['破壞救援救出所有受困者',(inc,B)=>B.vtot>0&&B.resc>=B.vtot],['所有傷患送醫',(inc,B)=>B.vtot>0&&(B.tx+(B.noTx||0))>=B.vtot]]},
+ {n:'第九關：大量傷病患檢傷與後送',k:'mci',units:['11','71','指','91','91','91','95'],trap:0,vicCap:10,sc:['活動會場很多人突然倒地，有人呼吸困難','有人昏倒、有人一直吐，現場很亂'],
+  brief:'模擬活動會場發生大量傷病患，多名民眾倒地，分散在會場各區，人數超過現場救護車一次能載運的量。操作重點：① 開設「指揮站」（行動指揮車訓中指有 4 名幕僚），在 ICS 分頁指派「救護組長」；② 開設「檢傷站」：傷患依紅（危急）、黃（嚴重）、綠（輕傷）分類，救護車優先後送紅色；③ 開設「醫療站」：等待後送的傷患在醫療站處置，大幅延緩惡化；④ 派救護編組（訓中91、訓中92…）與救助組進入會場搬運傷患到傷患集結處；救護車開始裝載送醫時，該車救護編組會自動收隊上車；⑤ 大傷巴士（訓中95）一次可載運 6 名傷患，善用它減少往返。全程不可有傷患在現場死亡。',
+  goals:[['開設指揮站',(inc,B)=>!!B.st.icp],['指派救護組長',(inc,B)=>!!B.role.ems],['開設檢傷站',(inc,B)=>!!B.st.triage],['開設醫療站',(inc,B)=>!!B.st.treat],
+   ['救出所有傷患',(inc,B)=>B.vtot>0&&B.resc>=B.vtot],['所有傷患送醫',(inc,B)=>B.vtot>0&&(B.tx+(B.noTx||0))>=B.vtot]]}];
 const tacFireOut=B=>B.peak>0&&!B.cells.some(x=>x.h>.05);
 // 地圖生成後：在楠梓分隊附近找一塊沒有道路、一側臨一般道路或幹道的 2×2 陸地設消防訓練中心，並緊鄰配置 2 格高雄市政府警察局訓練中心
 // 前排（臨路）：除役消防車停車場、火災模擬屋；後排：操場、訓練塔；緊鄰 2 格：警訓主大樓／靶場＋戰術模擬場
@@ -120,11 +129,11 @@ function placeSchool(){
   POL_TC=P}}
 function schoolHTML(){
  const advDone=TRAIN.pass.slice(3).filter(Boolean).length;
- let h='<div class="dh"><b>🎓 消防學校（楠梓教育訓練中心）</b></div><div class="sub" style="margin:4px 0 10px">通過第 1～3 關基礎訓練即可取得現場指揮權，並同步解鎖第 4～7 關進階專精（化災機器人／SWR 水域急流／警消聯合高危 RTF／CIT 警消衛精神急症）。訓練期間暫停新案派發與案件倒數，不影響評鑑與經費。</div>';
+ let h='<div class="dh"><b>🎓 消防學校（楠梓教育訓練中心）</b></div><div class="sub" style="margin:4px 0 10px">通過第 1～3 關基礎訓練即可取得現場指揮權，並同步解鎖第 4～9 關進階專精（化災機器人／SWR 水域急流／警消聯合高危 RTF／CIT 警消衛精神急症／車禍破壞救援／大量傷病患檢傷）。訓練期間暫停新案派發與案件倒數，不影響評鑑與經費。</div>';
  TRAIN_LV.forEach((L,i)=>{h+=trainCard(i)});
  h+=tacUnlocked()?'<div class="note" style="background:#24463a;color:#d9f3e8">✅ 已取得現場指揮權：各案件均可進入「⚔ 戰術指揮」。</div>':
   '<div class="sub" style="margin-top:6px">基礎認證進度：'+TRAIN.pass.slice(0,3).filter(Boolean).length+' / 3</div>';
- if(tacUnlocked())h+='<div class="sub" style="margin-top:4px">進階專精進度：'+advDone+' / 4（化災／SWR／高危 RTF／CIT 精神急症）</div>';
+ if(tacUnlocked())h+='<div class="sub" style="margin-top:4px">進階專精進度：'+advDone+' / '+(TRAIN_N-3)+'（化災／SWR／高危 RTF／CIT 精神急症／車禍破壞救援／大量傷病患）</div>';
  if(TRAIN.inc)h+='<button data-trainstop="1" style="margin-top:6px">放棄目前的訓練</button>';
  if(!tacUnlocked()&&!TRAIN.inc)h+='<button data-trainskip="1" style="margin-top:6px" title="不經訓練直接取得現場指揮權（之後仍可隨時回來練習）">⏭ 跳過基礎教學，直接取得指揮權</button>';
  return h}
@@ -132,7 +141,7 @@ function polTcHTML(){
  let h='<div class="dh"><b>🛡️ 高雄市政府警察局訓練中心（楠梓）</b></div>'+
   '<div class="sub" style="margin:4px 0 10px">緊鄰消防局教育訓練中心，設有室內射擊靶場、CQB 戰術模擬場與警車演練區，提供員警、霹靂小組與保一總隊維安特勤隊（NPASOG）常訓，並與消防局、衛生局共同辦理高危情境 RTF 與 CIT 警消衛聯合演訓。</div>'+
   trainCard(5,'開始演訓')+trainCard(6,'開始演訓')+
-  '<button data-gosch="1" style="margin-top:6px">🎓 前往消防學校（全部 7 關訓練）</button>';
+  '<button data-gosch="1" style="margin-top:6px">🎓 前往消防學校（全部 '+TRAIN_N+' 關訓練）</button>';
  if(TRAIN.inc)h+='<button data-trainstop="1" style="margin-top:6px">放棄目前的訓練</button>';
  return h}
 // 開始訓練：在訓練場建立模擬案件，由訓練隊出動並直接進入戰術指揮
@@ -147,10 +156,11 @@ function trainStart(lv){
  inc.addr=usePol?'高雄市政府警察局訓練中心（警消聯合演訓場）':'楠梓消防學校訓練場';
  inc.pay=0;inc.pen=0;inc.left=inc.max=99999;
  inc.pm.trap=L.trap;inc.pm.special=false;inc.calls=1;
+ if(L.sc)inc.pm.sc=L.sc.slice(); // 固定報案內容，讓場景變體一致（例：大量傷病患固定為活動會場，不抽到遊覽車事故）
  // 教學用的火勢較小：燃燒面積、火載量與火警分級壓低，基礎三關固定於 2 層火災模擬屋
  inc.pm.area=Math.min(inc.pm.area||40,40+lv*15);inc.pm.lvl=1;inc.pm.load='中';
  if(lv<=3)inc.tfl=[2,2];
- const extraTag=L.units.includes('履')?'與消防機器人訓中履':L.units.includes('艇')?'與救生艇訓中艇':'';
+ const extraTag=L.units.includes('履')?'與消防機器人訓中履':L.units.includes('艇')?'與救生艇訓中艇':L.units.includes('95')?'與大傷巴士訓中95':'';
  inc.log=[{w:'台',s:(L.cit?'CIT 警消衛聯合演訓 ':usePol?'警消聯合演訓 ':'消防學校')+L.n+'：'+L.brief,t:0},
   {w:'台',s:L.cit
    ?'本關由訓中91（ALS 高救 3 人）與訓中92（BLS 救護 2 人）會同警訓中心巡邏警網與衛生局公衛護理師聯合演訓。'
@@ -183,11 +193,18 @@ function trainStep(){
  if(B.sq.some(q=>q.task==='rit'||q.task==='ritgo'))B.trRit=1;
  if(B.water&&(B.water.ropes.length>0||B.sq.some(q=>q.task==='bsrch'||q.task==='trv'||q.task==='throw')))B.trSwr=1;
  if(B.rtf&&B.sq.some(q=>q.rtfLock||q.task==='rtf'))B.trRtf=1;
+ // 大量傷病患教學：傷患人數上限、傷勢不低於黃色，避免一開場就有人來不及處置
+ if(L.vicCap&&!B.trCap){B.trCap=1;let n=0,cut=0;for(const x of B.cells){if(!(x.vic>0))continue;const keep=Math.max(0,Math.min(x.vic,L.vicCap-n));cut+=x.vic-keep;x.vic=keep;n+=keep;if(keep)x.vh=Math.max(x.vh||0,.5);else x.pin=0}
+  B.vtot=Math.max(0,B.vtot-cut)}
+ // 車禍破壞救援：記錄開場時已穩固的位置，之後新完成穩固才算；救護編組開始醫療處置
+ if(!B.trStab0)B.trStab0=new Set(B.cells.filter(x=>x.stab).map(x=>x.f+':'+x.c));
+ if(B.cells.some(x=>x.stab&&!B.trStab0.has(x.f+':'+x.c)))B.trStab=1;
+ if(B.sq.some(q=>q.ty==='ems'&&q.task==='care'&&q.cwS))B.trCare=1;
  if(!TAC.open){trainEnd('已離開訓練場，訓練中止。');return}
  if(B.lost||B.lodd||B.sq.some(q=>q.down)){trainEnd('訓練未通過：'+(B.lost?'受困者罹難':'有隊員倒地（MAYDAY）')+'。請再試一次。');return}
  if(L.goals.every(g=>g[1](inc,B))){TRAIN.pass[TRAIN.lv-1]=1;trainSave();
-  const tail=TRAIN.lv===4?'完成進階化災訓練。':TRAIN.lv===5?'完成水域與急流救助（SWR）訓練。':TRAIN.lv===6?'完成警消聯合高危情境 RTF 演訓。':TRAIN.lv===7?'完成 CIT 警消衛聯合精神急症演訓。':
-   tacUnlocked()?'已取得現場指揮權，可挑戰第四～七關進階訓練（化災／SWR／高危 RTF／CIT 精神急症）。':'繼續下一關。';
+  const tail=TRAIN.lv===4?'完成進階化災訓練。':TRAIN.lv===5?'完成水域與急流救助（SWR）訓練。':TRAIN.lv===6?'完成警消聯合高危情境 RTF 演訓。':TRAIN.lv===7?'完成 CIT 警消衛聯合精神急症演訓。':TRAIN.lv===8?'完成車禍破壞救援與救護協同訓練。':TRAIN.lv===9?'完成大量傷病患檢傷與後送訓練。':
+   tacUnlocked()?'已取得現場指揮權，可挑戰第四～九關進階訓練（化災／SWR／高危 RTF／CIT 精神急症／車禍破壞救援／大量傷病患）。':'繼續下一關。';
   trainEnd('🎉 '+L.n+' 通過！'+tail)}}
 // 戰術側欄上方：訓練目標清單
 function trainGoalsHTML(inc){

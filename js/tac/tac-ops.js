@@ -128,7 +128,10 @@ function tacStnStep(inc,B,dt){
   const roe=tacRoe(B);
   if(roe.autoIcp&&!B.st.icp&&!B.icpOff&&onScene(inc).some(u=>(u.code==='41'||u.code==='指')&&u.st==='work'))tacStnOpen(inc,B,'icp',1);
   if(B.st.icp&&tacStaffUsed(B)<tacRoleSlots(inc,B)){
-   for(const k of roe.staffOrder){
+   // 無火煙的場景不需要水源組長；醫療大傷場把救護組長排第一
+   const noW=tacNoFire(B)&&!B.chem,medF=tacEmsKind(inc.k)==='full';
+   const ord=roe.staffOrder.filter(k=>!(noW&&k==='water')).sort((a,b)=>medF?(b==='ems')-(a==='ems'):0);
+   for(const k of ord){
     if(tacStaffUsed(B)>=tacRoleSlots(inc,B))break;
     if(roe.staffEn&&roe.staffEn[k]===false)continue;
     if(B.staffOff&&B.staffOff[k])continue;
