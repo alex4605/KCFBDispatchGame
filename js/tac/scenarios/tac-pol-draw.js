@@ -69,8 +69,16 @@ function tacRtfOfficer(g,tier,ur,o){
  else if(o.gun==='pistol'){
   arm(r*.1,-r*.62,r*1.0-rc,-r*.05);arm(r*.1,r*.62,r*1.0-rc,r*.05);
   g.fillStyle='#0b0f17';g.fillRect(r*1.0-rc,-r*.1,r*.5,r*.2)}
+ else if(o.hands&&o.cpr){const k=Math.abs(Math.sin(o.cpr*9))*.18;arm(0,-r*.62,r*(1.2-k),-r*.08);arm(0,r*.62,r*(1.2-k),r*.08)}   // 胸外按壓
  else if(o.hands){arm(0,-r*.62,r*.95,-r*.4);arm(0,r*.62,r*.95,r*.4)}
  else{const sw=(o.step||0)*r*.45;arm(0,-r*.66,sw,-r*.95);arm(0,r*.66,-sw,r*.95)}
+ // 開火槍口焰（後座力期間）
+ if(o.flash&&(o.gun==='rifle'||o.gun==='pistol')){const mx=o.gun==='rifle'?r*(tier==='npasog'?2.66:mil?2.2:1.95)-rc:r*1.5-rc,my=o.gun==='rifle'?r*.12:0;
+  g.fillStyle='rgba(253,224,71,.9)';g.beginPath();for(let k=0;k<8;k++){const an=k*Math.PI/4,rr=k%2?r*.18:r*.5;g.lineTo(mx+r*.25+Math.cos(an)*rr,my+Math.sin(an)*rr)}g.closePath();g.fill();
+  g.fillStyle='#fff7ed';g.beginPath();g.arc(mx+r*.22,my,r*.14,0,TAU);g.fill()}
+ // 隊長回報：肩上無線電訊號
+ if(o.radio&&Math.floor(o.radio*2.5)%3!==2){g.strokeStyle='rgba(125,211,252,.75)';g.lineWidth=Math.max(.5,r*.08);
+  for(const k of [1,1.6]){g.beginPath();g.arc(-r*.05,-r*.95,r*.3*k,-2.4,-.7);g.stroke()}}
  // 頭部：警帽／戰術盔／夜視鏡
  if(tier==='patrol'){
   g.fillStyle='#172554';g.beginPath();g.arc(r*.04,0,r*.5,0,TAU);g.fill();

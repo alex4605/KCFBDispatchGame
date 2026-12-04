@@ -13,15 +13,94 @@ function tacPFeet(g,r,step,col,toe){
  if(!step)return;const s=step*r*.5;
  g.fillStyle=col;g.beginPath();g.ellipse(s,-r*.46,r*.32,r*.2,0,0,TAU);g.ellipse(-s,r*.46,r*.32,r*.2,0,0,TAU);g.fill();
  if(toe){g.fillStyle=toe;g.beginPath();g.arc(s+r*.2,-r*.46,r*.1,0,TAU);g.arc(-s+r*.2,r*.46,r*.1,0,TAU);g.fill()}}
-// 手臂姿勢：''（擺臂）、deesc 攤掌、assess 蹲檢、restrain 壓制、carry 搬運、hands 雙手前伸
-function tacPArms(g,r,pose,step,sleeve,hand,w){
- const sw=step?step*.3:0,A=(x1,y1,s)=>tacPArm(g,r,0,s*r*.8,x1,y1,sleeve,hand,w);
+// 手臂姿勢：''（擺臂）、deesc 攤掌、assess 蹲檢、restrain 壓制、carry 搬運、hands 雙手前伸；
+// 作業動作（t 為動畫時間）：mask 雙手扶面罩接肺力閥、nozzle 雙手握瞄子、hose 腰側拖水帶、force 揮擊破壞器材、
+// tool 持油壓／工具作業、search 單手前探搜索、aid 雙手按壓急救、detect 持偵測器、door 扶門、decon 張臂受洗、radio 手持無線電、dress 整理背架
+function tacPArms(g,r,pose,step,sleeve,hand,w,t){
+ const sw=step?step*.3:0,A=(x1,y1,s)=>tacPArm(g,r,0,s*r*.8,x1,y1,sleeve,hand,w);t=t||0;
  if(pose==='deesc'){A(r*1.05,-r*.62,-1);A(r*1.05,r*.62,1)}
  else if(pose==='assess'){A(r*1.25,-r*.22,-1);A(r*1.25,r*.22,1)}
  else if(pose==='restrain'){A(r*1.45,-r*.1,-1);A(r*1.45,r*.1,1)}
  else if(pose==='carry'){A(r*1.2,-r*.85,-1);A(r*1.2,r*.85,1)}
  else if(pose==='hands'){A(r*.95,-r*.4,-1);A(r*.95,r*.4,1)}
+ else if(pose==='mask'){const k=Math.sin(t*6)*.06;A(r*(.62+k),-r*.3,-1);A(r*(.62-k),r*.3,1)}
+ else if(pose==='nozzle'){A(r*1.25,-r*.06,-1);A(r*.75,r*.22,1)}
+ else if(pose==='hose'){A(r*.85,-r*.1,-1);A(r*.35,r*.75,1)}
+ else if(pose==='force'){const k=Math.max(0,Math.sin(t*7));A(r*(.75+k*.6),-r*(.32-k*.22),-1);A(r*(.55+k*.55),r*(.18-k*.1),1)}
+ else if(pose==='tool'){const j=Math.sin(t*38)*r*.05;A(r*1.15+j,-r*.28,-1);A(r*1.1-j,r*.28,1)}
+ else if(pose==='search'){const k=Math.sin(t*2.6);A(r*1.25,-r*(.25+k*.55),-1);A(r*.45,r*.95,1)}
+ else if(pose==='aid'){const k=Math.abs(Math.sin(t*9))*.16;A(r*(1.15-k),-r*.1,-1);A(r*(1.15-k),r*.1,1)}
+ else if(pose==='detect'){A(r*1.15,-r*.12,-1);A(r*.4,r*.95,1)}
+ else if(pose==='door'){A(r*1.3,-r*.55,-1);A(r*.75,r*.5,1)}
+ else if(pose==='decon'){const k=Math.sin(t*3)*.15;A(r*(.2+k),-r*1.45,-1);A(r*(.2-k),r*1.45,1)}
+ else if(pose==='radio'){A(r*.55,-r*.55,-1);A(r*(.4-sw),r*.98,1)}
+ else if(pose==='dress'){const k=Math.sin(t*4)*.12;A(r*(.3+k),-r*.6,-1);A(r*(.3-k),r*.6,1)}
  else{A(r*(.4+sw),-r*.98,-1);A(r*(.4-sw),r*.98,1)}}
+// 作業進度標籤（tacTaskProg 的 l）→ 小組成員動作
+const TAC_ACT_L=(()=>{const m={},D={
+ mask:'接肺力閥',
+ nozzle:'射水滅火 過渡射水 周界防護 門控冷卻 水霧排煙 掃射天花板 遠距水霧 殘火處理 守線警戒 門控脈衝 滅火器滅火 車頂砲塔',
+ force:'破門中 破窗排煙 剪鎖開門 破壞入口 破壞門鎖 VEIS破窗 屋頂開孔 剪除鐵窗 開窗排煙 垂直排煙 開防火線 撲打山火',
+ tool:'破壞脫困 架設支撐 車輛穩固 止漏作業 中和覆蓋 圍堵作業 關閥搬離 架負壓機 負壓排煙 正壓排煙 開關屋頂 架設氣墊 架橫渡繩 架設雙節梯 接送水口 水帶搶修 拋繩救援 繩索垂降 抽水排水',
+ search:'初期搜索 次級搜索 生命探測 山域探測 屋頂搜索 窗口搜索 VEIS搜索 水面搜救 屋頂搜救',
+ aid:'RIT急救 RTF救護 現場救護 回溫救護 屋頂救人 雲梯救人 VEIS救人',
+ detect:'氣體偵測 化災偵檢 爆裂物偵檢 劃設管制區 檢傷標記 集結處分類',
+ door:'入口控門 門控守門 關門控煙 敲門確認 通道維持 VEIS隔離',
+ decon:'除污中',radio:'擴音呼叫 疏導人潮 引導移動',dress:'著裝中 停車整裝 充填換瓶 更換氣瓶'};
+ for(const k in D)for(const l of D[k].split(' '))m[l]=k;return m})();
+// 依小組作業與成員序號決定動作：射水時隊長握瞄子、其餘拖水帶；破壞時前兩名揮擊、其餘扶門待命
+function tacSqAct(pr,i,moving){
+ const a=pr&&pr.l?TAC_ACT_L[pr.l]||'':'';
+ if(!a||(moving&&a!=='mask'))return'';
+ if(a==='nozzle')return i===0?'nozzle':'hose';
+ if(a==='force')return i<2?'force':'door';
+ if(a==='search')return i%2?'radio':'search';
+ return a}
+// 作業動作的手持器材／特效（畫在頭部之後，面向 +x）
+function tacPProp(g,r,act,t){
+ if(!act)return;t=t||0;const lw=v=>Math.max(.5,r*v);
+ if(act==='mask'){
+  // 接上肺力閥：面罩前方藍色密合閃光＋第一口吸氣的氣流
+  const pu=.5+.5*Math.sin(t*12);
+  g.strokeStyle='rgba(56,189,248,'+(.4+.5*pu).toFixed(2)+')';g.lineWidth=lw(.12);g.beginPath();g.arc(r*.6,0,r*(.3+pu*.12),0,TAU);g.stroke();
+  g.fillStyle='rgba(226,232,240,.55)';for(let k=0;k<3;k++){const u=(t*1.6+k/3)%1;g.beginPath();g.arc(r*(.9+u*.9),(k-1)*r*.35*u,r*(.1+u*.18),0,TAU);g.fill()}}
+ else if(act==='nozzle'){
+  g.strokeStyle='#7f1d1d';g.lineWidth=lw(.26);g.lineCap='round';g.beginPath();g.moveTo(r*.85,r*.2);g.quadraticCurveTo(-r*.2,r*.7,-r*1.5,r*.55);g.stroke();
+  g.fillStyle='#b45309';scRR(g,r*.85,-r*.14,r*.7,r*.28,r*.08);g.fill();g.fillStyle='#111827';g.fillRect(r*1.5,-r*.1,r*.2,r*.2);   // 瞄子＋水量環
+  g.lineCap='butt'}
+ else if(act==='hose'){
+  g.strokeStyle='#7f1d1d';g.lineWidth=lw(.26);g.lineCap='round';g.beginPath();g.moveTo(r*1.6,-r*.15);g.quadraticCurveTo(r*.6,-r*.1,r*.35,r*.75);g.quadraticCurveTo(0,r*1.0,-r*1.5,r*.9);g.stroke();g.lineCap='butt'}
+ else if(act==='force'){
+  // 破壞器材（Halligan／斧頭）隨揮擊前後擺動，撞擊瞬間火花
+  const k=Math.max(0,Math.sin(t*7)),x=r*(.6+k*.6);
+  g.save();g.translate(x,0);g.rotate(-.5+k*.5);
+  g.strokeStyle='#4b5563';g.lineWidth=lw(.2);g.beginPath();g.moveTo(-r*.3,0);g.lineTo(r*1.1,0);g.stroke();
+  g.fillStyle='#1f2937';g.fillRect(r*1.0,-r*.3,r*.16,r*.6);g.restore();
+  if(k>.92){g.fillStyle='#fde047';for(let i=0;i<4;i++){const an=i*1.6+t;g.beginPath();g.arc(r*1.95+Math.cos(an)*r*.3,Math.sin(an)*r*.3,r*.08,0,TAU);g.fill()}}}
+ else if(act==='tool'){
+  const j=Math.sin(t*38)*r*.05;
+  g.fillStyle='#facc15';scRR(g,r*1.05+j,-r*.32,r*.6,r*.64,r*.1);g.fill();g.strokeStyle='#1f2937';g.lineWidth=lw(.08);g.stroke();
+  g.strokeStyle='#9ca3af';g.lineWidth=lw(.12);g.beginPath();g.moveTo(r*1.65+j,-r*.2);g.lineTo(r*2.05+j,-r*.32);g.moveTo(r*1.65+j,r*.2);g.lineTo(r*2.05+j,r*.32);g.stroke();
+  g.strokeStyle='#111827';g.lineWidth=lw(.1);g.beginPath();g.moveTo(r*1.05,r*.2);g.quadraticCurveTo(r*.2,r*1.1,-r*1.3,r*1.0);g.stroke()}   // 油壓管
+ else if(act==='search'){
+  // 熱顯像儀＋掃描光錐
+  const k=Math.sin(t*2.6),hx=r*1.25,hy=-r*(.25+k*.55);
+  const gr=g.createRadialGradient(hx,hy,r*.2,hx,hy,r*4);gr.addColorStop(0,'rgba(253,224,71,.22)');gr.addColorStop(1,'rgba(253,224,71,0)');
+  g.fillStyle=gr;g.beginPath();g.moveTo(hx,hy);g.arc(hx,hy,r*4,k*.5-.35,k*.5+.35);g.closePath();g.fill();
+  g.fillStyle='#f59e0b';scRR(g,hx-r*.1,hy-r*.18,r*.42,r*.36,r*.08);g.fill();g.fillStyle='#0f172a';g.fillRect(hx+r*.22,hy-r*.1,r*.1,r*.2)}
+ else if(act==='aid'){
+  // 胸外按壓節奏：綠色脈動環
+  const k=Math.abs(Math.sin(t*9));g.strokeStyle='rgba(34,197,94,'+(.3+.5*k).toFixed(2)+')';g.lineWidth=lw(.1);g.beginPath();g.arc(r*1.3,0,r*(.25+k*.25),0,TAU);g.stroke()}
+ else if(act==='detect'){
+  g.fillStyle='#1f2937';scRR(g,r*1.05,-r*.32,r*.46,r*.4,r*.08);g.fill();g.strokeStyle='#facc15';g.lineWidth=lw(.06);g.stroke();
+  g.fillStyle=Math.floor(t*4)%2?'#ef4444':'#22c55e';g.beginPath();g.arc(r*1.4,-r*.12,r*.08,0,TAU);g.fill();
+  g.strokeStyle='#94a3b8';g.lineWidth=lw(.06);g.beginPath();g.moveTo(r*1.5,-r*.2);g.lineTo(r*1.8,-r*.4);g.stroke()}   // 採樣探棒
+ else if(act==='radio'){
+  g.fillStyle='#0b0f17';scRR(g,r*.45,-r*.72,r*.22,r*.32,r*.05);g.fill();g.strokeStyle='#0b0f17';g.lineWidth=lw(.06);g.beginPath();g.moveTo(r*.56,-r*.72);g.lineTo(r*.56,-r*1.0);g.stroke();
+  if(Math.floor(t*3)%3===0){g.strokeStyle='rgba(125,211,252,.7)';g.lineWidth=lw(.06);g.beginPath();g.arc(r*.56,-r*1.0,r*.25,-2.2,-.9);g.stroke()}}
+ else if(act==='decon'){
+  // 除污噴淋水霧
+  g.fillStyle='rgba(125,211,252,.4)';for(let k=0;k<6;k++){const u=(t*2+k/6)%1,an=k*1.05;g.beginPath();g.arc(Math.cos(an)*r*(.4+u),Math.sin(an)*r*(.4+u),r*(.1+u*.12),0,TAU);g.fill()}}}
 // 數位迷彩（依座標雜湊固定色塊，不閃爍）；須先 clip
 function tacPCamo(g,x,y,w,h,cols,cell){
  for(let i=0,px=x;px<x+w;px+=cell,i++)for(let j=0,py=y;py<y+h;py+=cell,j++){
@@ -63,7 +142,7 @@ function tacPHaz(g,r,lv,o){
  const suit=lv==='A'?'#c9d63c':lv==='B'?'#ea7a1e':'#eef2f6',dark=lv==='A'?'#8f9c22':lv==='B'?'#a8530f':'#b6bfcc';
  const glove=lv==='C'?'#22c55e':lv==='B'?'#1f2937':'#14532d';
  tacPFeet(g,r,o.step,lv==='C'?'#facc15':'#111827');
- tacPArms(g,r,o.pose,o.step,suit,glove,lv==='A'?.46:.4);
+ tacPArms(g,r,o.pose,o.step,suit,glove,lv==='A'?.46:.4,o.t);
  if(lv==='A'){
   // 氣密衣把 SCBA 包在衣內：背後明顯隆起
   g.fillStyle=dark;g.beginPath();g.ellipse(-r*.5,0,r*.5,r*.72,0,0,TAU);g.fill();
@@ -93,11 +172,11 @@ function tacMan(g,x,y,r,col,a,opt){
  const rookie=!!opt.rookie,gs=rookie||typeof hqGearStats!=='function'?null:hqGearStats();
  const role=opt.role||'fire',haz=opt.haz==='A'||opt.haz==='B'||opt.haz==='C'?opt.haz:'';
  const armor=opt.hiRisk?(opt.armor||''):'',stab=!!(opt.hiRisk&&role==='ems'&&opt.stab);
- const pose=opt.pose||'',step=opt.step||0;
+ const act=opt.act||'',pose=act||opt.pose||'',step=act?0:opt.step||0,t=opt.t||0;
  g.save();g.translate(x,y);g.rotate(a);
  tacPShadow(g,r);
- if(haz){tacPHaz(g,r,haz,{step,pose});if(armor)tacPArmor(g,r,armor,'#facc15');g.restore();return}
- if(role==='ems'){tacManEms(g,r,gs,{pose,step,kit:opt.kit,armor,stab,rookie});g.restore();return}
+ if(haz){tacPHaz(g,r,haz,{step,pose,t});if(armor)tacPArmor(g,r,armor,'#facc15');tacPProp(g,r,act,t);g.restore();return}
+ if(role==='ems'){tacManEms(g,r,gs,{pose,step,t,kit:act?undefined:opt.kit,armor,stab,rookie});tacPProp(g,r,act,t);g.restore();return}
  // ---- 滅火編組（消防衣帽鞋）／救助編組（救助服＋救助盔）／菜鳥（固定訓練裝） ----
  const resc=role==='rescue'&&!rookie,lead=!!opt.lead&&!rookie;
  const blend=!!(gs&&gs.fire.suit==='blend_drd'),gtx=!!(gs&&gs.rescue.suit==='goretex');
@@ -105,7 +184,7 @@ function tacMan(g,x,y,r,col,a,opt){
  const trimA=rookie?'#cbd5e1':resc?'#e5e7eb':blend?'#d9f99d':lead?'#e5e7eb':'#facc15',trimB=blend||resc?'#f1f5f9':'#cbd5e1';
  const hi3=!!(gs&&gs.fire.boots==='hi3')&&!resc;
  tacPFeet(g,r,step,'#14141a',hi3?'#f59e0b':null);
- tacPArms(g,r,pose,step,coat,resc?'#111827':'#2a1d14');
+ tacPArms(g,r,pose,step,coat,resc?'#111827':'#2a1d14',undefined,t);
  // SCBA 背架（標準鋼瓶／輕量化碳纖瓶）
  const lite=!!(gs&&gs.fire.ldv==='lite_ldv');
  tacPTorso(g,r,coat,'rgba(0,0,0,.4)');
@@ -147,13 +226,14 @@ function tacMan(g,x,y,r,col,a,opt){
    g.fillStyle='#64748b';g.beginPath();g.arc(r*.62,0,r*(lite?.08:.12),0,TAU);g.fill()}   // 面罩與肺力閥
   else{g.fillStyle='rgba(15,23,42,.55)';g.fillRect(r*.4,-r*.3,r*.18,r*.6)}                // 面罩護目鏡
   if(gs&&gs.fire.helmet==='bone'){g.fillStyle='#38bdf8';g.beginPath();g.arc(r*.04,-r*.6,r*.14,0,TAU);g.arc(r*.04,r*.6,r*.14,0,TAU);g.fill()}}
+ tacPProp(g,r,act,t);
  g.restore()}
 
 // 救護人員：只依救護裝備線變化；RTF／精神急症高危現場另顯示防刺背心或防彈衣
 function tacManEms(g,r,gs,o){
  const e=gs?gs.ems:{helmet:'cap',vest:'std',pants:'cargo',boots:'steel',stabVest:0};
  tacPFeet(g,r,o.step,e.boots==='comp'?'#334155':'#14141a',e.boots==='comp'?'#94a3b8':null);
- tacPArms(g,r,o.pose,o.step,'#1e3a5f','#60a5fa');
+ tacPArms(g,r,o.pose,o.step,'#1e3a5f','#60a5fa',undefined,o.t);
  tacPTorso(g,r,'#1f2a44','rgba(0,0,0,.4)');
  const vT=e.vest;
  g.fillStyle=vT==='hiviz'?'#bef264':vT==='molle'?'#1e3a5f':'#2563eb';g.beginPath();g.ellipse(0,0,r*.68,r*1.0,0,0,TAU);g.fill();

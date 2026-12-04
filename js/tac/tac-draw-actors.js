@@ -19,6 +19,8 @@ function tacCivFig(g,r,o){
  else if(ar==='headhold'){A(r*.35,-r*.42,-1);A(r*.35,r*.42,1)}
  else if(ar==='crouch'){A(r*.72,-r*.48,-1);A(r*.72,r*.48,1)}
  else if(ar==='hands'){A(r*.95,-r*.4,-1);A(r*.95,r*.4,1)}
+ else if(ar==='punch'){const k=Math.max(0,Math.sin(T*9+sd));A(r*(.7+k*.9),-r*(.35-k*.2),-1);A(r*(1.3-k*.6),r*.32,1)}
+ else if(o.run&&wk){const sw=wk*.7;A(r*(.55+sw),-r*.7,-1);A(r*(.55-sw),r*.7,1)}   // 奔跑：手肘彎曲大幅擺臂
  else{const sw=(o.pace?Math.sin(ph)*.35:0)+wk*.35;A(r*(.45+sw),-r*.98,-1);A(r*(.45-sw),r*.98,1)}
  tacPTorso(g,r,coat,'rgba(0,0,0,.3)',cr?1.04:1);
  if(cr){g.fillStyle=pant;g.beginPath();g.ellipse(r*.86,-r*.36,r*.36,r*.24,0,0,TAU);g.ellipse(r*.86,r*.36,r*.36,r*.24,0,0,TAU);g.fill();   // 蹲坐時膝蓋露在前方
@@ -57,7 +59,7 @@ function tacVicDraw(g,x,y,sc,ang,opt){
  const shirt=opt.coat||TAC_VSHIRT[sd%TAC_VSHIRT.length],pant=TAC_VPANT[sd%TAC_VPANT.length],hair=TAC_VHAIR[sd%TAC_VHAIR.length],skin='#e8c6ad';
  g.save();g.translate(x,y);g.rotate(ang||0);
  if(pose==='stand'||pose==='crouch'||pose==='sit'){
-  tacCivFig(g,sc,{coat:shirt,pant,hair,skin,seed:sd,T,walk:opt.walk||0,arms:opt.wave?'wave':pose==='stand'?'':'crouch',crouch:pose!=='stand',buddyMask:opt.buddyMask});
+  tacCivFig(g,sc,{coat:shirt,pant,hair,skin,seed:sd,T,walk:opt.walk||0,arms:opt.arms||(opt.wave?'wave':pose==='stand'?'':'crouch'),run:opt.run,crouch:pose!=='stand',buddyMask:opt.buddyMask});
   g.restore();return}
  // 倒地（lie）／臥床（bed）／擔架搬運（carry）：人朝 +x（頭在右、腳在左）
  const L=sc;

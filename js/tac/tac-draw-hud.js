@@ -209,15 +209,16 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
    g.fillStyle='#1e293b';scRR(g,-fr*1.4,-fr*.7,fr*2.6,fr*1.4,fr*.4);g.fill();
    if(q.bCarry&&q.bCarry.length){g.fillStyle='#fde047';g.beginPath();g.arc(fr*.4,0,fr*.55,0,TAU);g.fill()}
    g.restore()}
-  else for(let i=0;i<n;i++){
+  else{const pr0=tacTaskProg(inc,B,q);for(let i=0;i<n;i++){
    // 行進時成縱隊、步伐擺動；靜止時散開成小圈
    const gait=moving?Math.sin(T*11+i*1.7):0,sp2=moving?1.9:1.5,lat=moving?((i%2)-.5)*fr*1.1:Math.sin(i*2.1+qun)*fr*1.3;
    const ox=Math.cos(a)*(-i*fr*sp2)+Math.cos(a+Math.PI/2)*lat+Math.cos(a)*gait*fr*.15,oy=Math.sin(a)*(-i*fr*sp2)+Math.sin(a+Math.PI/2)*lat+Math.sin(a)*gait*fr*.15;
    const role=q.ty==='resc'?'rescue':(q.ty==='med'||q.ty==='ems')?'ems':'fire';
    const isEms=q.ty==='ems'||q.ty==='med';
-   tacMan(g,p[0]+ox,p[1]+oy,fr,'#f3c43b',q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'),step:gait,role,lead:i===0&&!isEms,rookie:!!q.rookie,
-    hiRisk,armor:armKind,stab:!!(gsD&&gsD.ems.stabVest),kit:isEms?i%4:undefined,
-    pose:(q.carry||q.psychCarry)?'carry':!moving&&(q.task==='deesc'||q.task==='assess'||q.task==='restrain')?q.task:'',haz:q.ppe||'',down:!!q.down})}
+   const act=q.down||q.carry||q.psychCarry?'':tacSqAct(pr0,i,moving)||(!moving&&i===0&&(q.task==='idle'||q.task==='station')?'radio':'');
+   tacMan(g,p[0]+ox,p[1]+oy,fr,'#f3c43b',q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'||act==='mask'),step:gait,role,lead:i===0&&!isEms,rookie:!!q.rookie,
+    hiRisk,armor:armKind,stab:!!(gsD&&gsD.ems.stabVest),kit:isEms?i%4:undefined,act,t:T+i*.37+qun*.11,
+    pose:(q.carry||q.psychCarry)?'carry':!moving&&(q.task==='deesc'||q.task==='assess'||q.task==='restrain')?q.task:'',haz:q.ppe||'',down:!!q.down})}}
   if(q.task==='sky'&&q.line&&q.pf>0&&q.lf===vf){const tp2=TAC.tp&&TAC.tp[q.u],c2=G.ctr(q.lc);
    if(tp2){g.fillStyle='rgba(170,210,245,.6)';for(let k=0;k<12;k++){const ph=(T*2.8+k/12)%1,sp=(k%3-1)*.1;
     const ex=tp2[0]+(c2[0]-tp2[0])*ph,ey=tp2[1]+(c2[1]-tp2[1])*ph-Math.sin(ph*Math.PI)*22;g.beginPath();g.arc(ex+sp*24,ey,2.5+ph*7,0,TAU);g.fill()}}}
