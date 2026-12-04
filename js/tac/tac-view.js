@@ -252,7 +252,7 @@ tcv.addEventListener('pointerdown',e=>{
  const hit=TAC.hits.find(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h);
  if(e.pointerType==='touch'){TAC.hov={x,y,pin:1}}
  if(hit&&hit.t==='flr'){TAC.vf=hit.f;TAC.pin=null;TAC.hov=null;return}
- if(hit&&hit.t==='psychAct'&&TAC.ord==='guide'&&e.button!==2){
+ if(hit&&hit.t==='psychAct'&&TAC.ord==='guide'&&e.button!==2&&!(TAC.guideTgt&&TAC.guideTgt.kind==='pol'&&hit.kind==='fam')){
   TAC.guideTgt={kind:hit.kind,id:hit.id,label:hit.label};
   msg='已選定引導對象【'+hit.label+'】，請點選目標房間或屋外安全區';tBotH=tSideH='';tacUI();return}
  if(hit&&hit.t==='sq'&&e.button!==2){if(e.shiftKey||e.ctrlKey||e.metaKey)tacToggle(B,hit.id);else tacSel(B,hit.id);tBotH='';tacUI();return}
@@ -280,7 +280,8 @@ function tacClick(inc,B,hit,e,x,y){
  if(!q){if(hit&&hit.t==='cell'){TAC.pin={f:hit.f,c:hit.c,x,y};TAC.hov={x,y,pin:1}}return}
  // 精神急症「引導移動」兩步驟流程：先選對象（患者／家屬／員警），再點目的地（房間或屋外安全區）
  if(TAC.ord==='guide'&&e.button!==2){
-  if(hit&&hit.t==='psychAct'){
+  if(hit&&hit.t==='psychAct'&&TAC.guideTgt&&TAC.guideTgt.kind==='pol'&&hit.kind==='fam'){TAC.guideTgt.holdFam=hit.id}
+  else if(hit&&hit.t==='psychAct'){
    TAC.guideTgt={kind:hit.kind,id:hit.id,label:hit.label};
    msg='已選定引導對象【'+hit.label+'】，請點選目標房間或屋外安全區';tBotH=tSideH='';tacUI();return}
   if(!TAC.guideTgt){

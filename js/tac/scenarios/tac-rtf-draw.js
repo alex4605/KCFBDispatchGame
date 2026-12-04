@@ -3,7 +3,8 @@
 'use strict';
 // 三層警力外觀：員警（藏青制服＋螢光反光背心＋警帽）、霹靂小組（深藍戰術背心＋頭盔）、NPASOG（黑色裝備＋夜視鏡）
 const TAC_POL_LOOK={
- patrol:{body:'#1e3a8a',vest:'#c3e23a',vest2:'#e5e7eb',head:'#172554',visor:'#0b1226',tag:'#2563eb',nm:'警'},
+ // 高危現場（RTF／暴力／精神急症）的巡邏員警：制服外罩深色防彈背心（非交通勤務的螢光反光背心）
+ patrol:{body:'#1e3a8a',vest:'#252c38',vest2:'#cbd5e1',head:'#172554',visor:'#0b1226',tag:'#2563eb',nm:'警'},
  swat:{body:'#1e293b',vest:'#2b3a52',vest2:'#111827',head:'#1d4ed8',visor:'#0f172a',tag:'#1e40af',nm:'霹靂'},
  npasog:{body:'#101114',vest:'#3a3a40',vest2:'#17171b',head:'#1c1c20',visor:'#0a0a0c',tag:'#4338ca',nm:'NPASOG'}};
 const TAC_POL_TAG={standoff:'對峙',engage:'交火',escort:'護衛',sweep:'清場',search:'搜索',breach:'破門',aid:'急救',carry:'搬運',advance:'推進',intel:'情蒐',cordon:'警戒',clear:'淨空'};
@@ -205,10 +206,11 @@ function tacRtfOfficer(g,tier,ur,o){
  g.fillStyle=L.vest;scRR(g,-ur*.62,-ur*1.0*bs,ur*1.12,ur*2.0*bs,ur*.36);g.fill();
  g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.7;g.stroke();
  if(tier==='patrol'){
-  g.fillStyle=L.vest2;g.fillRect(-ur*.5,-ur*1.0*bs,ur*.14,ur*2.0*bs);                 // 背後反光條
-  g.fillStyle='#111827';g.fillRect(-ur*.2,-ur*1.05*bs,ur*.32,ur*.24);                // 肩上無線電
-  if(o.bv){g.fillStyle='#1f2937';scRR(g,-ur*.55,-ur*.82*bs,ur*1.05,ur*1.64*bs,ur*.25);g.fill();        // 外罩防彈背心
-   g.fillStyle='#e5e7eb';g.fillRect(-ur*.38,-ur*.32,ur*.2,ur*.64);g.fillStyle='#facc15';g.fillRect(ur*.2,-ur*.4,ur*.18,ur*.8)}}
+  // 防彈背心：背後銀灰「警察 POLICE」識別條、胸前金色警徽、側邊魔鬼氈護片、肩上無線電
+  g.fillStyle=L.vest2;g.fillRect(-ur*.52,-ur*.78*bs,ur*.2,ur*1.56*bs);
+  g.fillStyle='#3b4556';g.fillRect(-ur*.1,-ur*.96*bs,ur*.5,ur*.2);g.fillRect(-ur*.1,ur*.76*bs,ur*.5,ur*.2);
+  g.fillStyle='#facc15';g.beginPath();g.arc(ur*.3,-ur*.32,ur*.13,0,TAU);g.fill();
+  g.fillStyle='#111827';g.fillRect(-ur*.2,-ur*1.05*bs,ur*.32,ur*.24)}
  else{g.fillStyle=L.vest2;for(let j=-1;j<=1;j++)g.fillRect(ur*.24,j*ur*.5-ur*.16,ur*.26,ur*.32)}  // 彈匣袋
  // 手臂與裝備
  g.lineCap='round';

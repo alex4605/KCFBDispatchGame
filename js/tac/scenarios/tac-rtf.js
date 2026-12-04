@@ -384,7 +384,8 @@ function tacRtfHurtFire(inc,B,R,t,q){
   if(q.hp<.3){if(q.rtfLock)tacRtfUnlock(inc,B,q,'',true);tacDown(inc,B,q,mel?'遭'+who+'擊傷倒地':'遭武裝嫌犯攻擊倒地')}
   else{if(q.rtfLock)q.rtfPh='retreat';else q.task='exit';q.tf=-1;q.tc=0}
   return true}
- if(!(q._rtfMissW>S.t)){q._rtfMissW=S.t+10;radio(inc,q.cs,(wasShift?'熱區突變急撤途中遭嫌犯開火！幸未擊中，全速撤回冷區！':'遭嫌犯開火威脅，幸未擊中！立即撤回冷區掩蔽！'))}
+ if(!(q._rtfMissW>S.t)){q._rtfMissW=S.t+10;const melM=R.mode==='brawl'||R.mode==='psych'||t.knife,whoM=R.mode==='psych'?'失控患者':t.knife?'持刀攻擊者':'滋事者';
+  radio(inc,q.cs,melM?(wasShift?'撤退途中遭'+whoM+'撲抓，幸及時閃開，全速撤回冷區！':'遭'+whoM+'揮打撲抓，幸及時閃開！立即拉開距離撤回冷區！'):(wasShift?'熱區突變急撤途中遭嫌犯開火！幸未擊中，全速撤回冷區！':'遭嫌犯開火威脅，幸未擊中！立即撤回冷區掩蔽！'))}
  if(q.rtfLock&&q.rtfPh!=='out'){q.rtfPh='retreat';q.tf=-1;q.tc=0}
  else if(!q.rtfLock){q.task='exit';q.tf=-1;q.tc=0}
  return false}
