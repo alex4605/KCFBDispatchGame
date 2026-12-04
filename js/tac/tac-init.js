@@ -145,7 +145,7 @@ function tacInit(inc){
 function tacSync(inc){
  const B=inc.tac;
  for(const u of onScene(inc)){
-  const isPsychEms=!!((B.psych||inc.k==='psych')&&(u.code==='91'||u.code==='95'));
+  const isPsychEms=!!((B.psych||(typeof tacIsCitKind==='function'&&tacIsCitKind(inc.k)))&&(u.code==='91'||u.code==='95'));
   if(u.st!=='work'||(!TAC_SQ[u.code]&&!isPsychEms))continue;
   if(B.sq.some(q=>q.u===u.id))continue;
   const ty=isPsychEms?'ems':TAC_SQ[u.code];

@@ -104,6 +104,12 @@ function tacSquadMove(inc,B,q,inside,dt,eff){
  const hotHandle=!!(roe.hotAutoDctrl&&farCel&&q.task!=='exit'&&q.ty!=='robot'&&q.sk!=='vol'&&(farCel.h>=.2||(farCel.gh||0)>=.3));
  if(lockE||lockD){
   if(lockE)lockE.known=1;else(B.lkK||(B.lkK=new Set())).add(lockDk);
+  // CIT 反鎖房門：執行言語降階時停在門外隔門勸導（不直接破門）；救護組無破門器材遇鎖亦停門外提示
+  if(lockD&&B.psych&&B.psych.doorLocked&&(q.ty==='ems'||q.task==='deesc')){
+   q.frc=0;q.knk=0;q.mt=0;q.nf=q.f;q.nc=q.c;
+   if(q.task==='deesc'){q.tf=q.f;q.tc=q.c;return false}
+   if(!q._lkWarn||S.t-q._lkWarn>10){q._lkWarn=S.t;radio(inc,q.cs,tacNm(B,q.f,ns[1])+'房門反鎖！救護組無破門器材，請於門外執行「言語降階」隔門勸導開門，或派救助／幫浦組執行「破壞進入」。')}
+   q.task='idle';q.tf=q.f;q.tc=q.c;return true}
   // 遇室內房門上鎖策略（明確下達破壞進入／門控進入、撤出、RIT 救援或機器人時直接破門，不因待機或敲門卡住）
   const lkPol=lockD&&q.task!=='force'&&q.task!=='dctrl'&&q.task!=='exit'&&q.task!=='ritgo'&&q.ty!=='robot'?(roe.doorLock||'lock'):'lock';
   if(lkPol==='hold'){
@@ -155,7 +161,8 @@ function tacSquadMove(inc,B,q,inside,dt,eff){
      else{
       B.cd.delete(lockDk);
       radio(inc,q.cs,tacNm(B,q.f,ns[1])+(isPanel?'門板破開完成，進入。':effMode==='dctrl'?'門鎖破壞完成，門控開門。':'門鎖破壞完成。'));
-      tacDoorIn(inc,B,q,farCel,effMode)}}}
+      tacDoorIn(inc,B,q,farCel,effMode);
+      if(typeof tacPsychOnDoorBreak==='function')tacPsychOnDoorBreak(inc,B,lockDk,q)}}}
    return true}}
  q.knk=0;
  // 門控進入／門把發燙自動門控／煙層極低且有爆燃或閃燃前兆（即便門是開的，只要門還在仍先關門控門降溫至無風險）

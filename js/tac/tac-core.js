@@ -36,8 +36,21 @@ const TACK={mfire:{f:[2,4],lay:'house',k:[1,1],b:0},hifire:{f:[7,10],lay:'corrid
  grassfire:{f:[1,1],lay:'yard',yard:'grass',k:[3,4],b:0,out:1,wild:1,vic:[0,0]},
  // 山林火警的建物防護：作戰圖上火線逼近民宅時，就地守住聚落（林地邊緣、防禦空間、民宅、道路）
  forest:{f:[1,1],lay:'yard',yard:'wui',k:[3,4],b:0,out:1,wild:1,wui:1,vic:[0,2]},
- // 精神急症：室內住家或街頭現場（情緒溫度／認知功能／暴力傾向、家屬互動、自主警力與 CIT 降階／評估／引導／約束）
- psych:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]}};
+ // 精神急症與 CIT 危機處置（含既有 8 類中高度契合案件＋家暴／親密關係衝突＋校園情緒危機）
+ psych:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ crisis:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ suicall:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ selfharm:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ overdose:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ hypervent:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ drunk:{f:[1,1],lay:'yard',yard:'road',k:[3,3],out:1,nofire:1,sc:'psych',vic:[0,0]},
+ polfake:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ polesc:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ dv:{f:[1,1],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]},
+ campus:{f:[2,3],lay:'corridor',k:[2,3],b:0,nofire:1,sc:'psych',vic:[0,0]}};
+const TAC_CIT_KINDS=new Set(['psych','crisis','suicall','selfharm','overdose','hypervent','drunk','polfake','polesc','dv','campus']);
+/** @param {string} k */
+const tacIsCitKind=k=>TAC_CIT_KINDS.has(k);
 // 依報案內容調整建物：地下室層數、起火樓層與空間、建物型態
 /** @type {Record<string, Array<[RegExp, Record<string, any>]>>} */
 const TAC_VAR={
@@ -66,7 +79,10 @@ const TAC_VAR={
  mci:[[/遊覽車/,{yard:'hwy',sc:'mvc',mci:0,nv:[2,3],bus:1}],[/對撞|追撞/,{yard:'hwy',sc:'mvc',mci:0,nv:[3,5],city:1}]],
  ship:[[/漁船/,{f:[2,2],k:[2,2]}],[/貨船|貨輪/,{f:[4,5],k:[3,4]}]],
  psych:[[/路口|車道|街頭/,{f:[1,1],lay:'yard',yard:'road',k:[3,3],out:1,nofire:1,sc:'psych',vic:[0,0]}],
-  [/頂樓|欄杆/,{f:[4,6],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]}]]};
+  [/頂樓|欄杆/,{f:[4,6],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]}]],
+ crisis:[[/頂樓|欄杆/,{f:[4,6],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]}]],
+ campus:[[/頂樓/,{f:[3,4],lay:'corridor',k:[2,3],b:0,nofire:1,sc:'psych',vic:[0,0]}],
+  [/宿舍/,{f:[2,3],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]}]]};
 /** @param {Incident} inc */
 const tacTxt=inc=>{const sc=inc.pm&&inc.pm.sc;return Array.isArray(sc)?sc.slice(0,2).join(' '):''};
 /** @param {Incident} inc */
@@ -187,9 +203,9 @@ const TAC_SAY={
  throw:['拋繩袋準備，抓住浮繩別放手！','抓緊救生圈，我們慢慢把你拉回來！'],
  trv:['架設繩索系統，確認主副確保！','橫渡架設穩固，注意邊坡碎石！'],
  rtf:['跟隨警方掩護推進暖區！','快速檢傷止血，立即打包後送！','警方控場中，注意周邊動態！'],
- deesc:['慢慢深呼吸，我們是救護人員，不是來抓你的。','你現在很安全，慢慢說，我在聽。','我們先坐下來聊一下，不會勉強你。','語氣放緩，保持兩公尺安全距離。','我看到你現在很難受，不急，我們一起想辦法。','沒人會強迫你，先告訴我你最擔心什麼？','聲音放輕，給他一點空間喘口氣。'],
+ deesc:['慢慢深呼吸，我們是消防救護人員，不是來抓你的。','你現在很安全，慢慢說，我在聽。','我們先坐下來聊一下，不會勉強你。','語氣放緩，保持兩公尺安全距離。','我看到你現在很難受，不急，我們一起想辦法。','沒人會強迫你，先告訴我你最擔心什麼？','聲音放輕，給他一點空間喘口氣。'],
  assess:['量一下血氧和血糖，排除身體不適。','檢查瞳孔與意識定向感，確認強制就醫要件。','評估完畢，確認生命徵象與認知狀態。','我們會同衛生局公衛師一起評估是否需要送醫。','先幫你量個血壓跟血糖，確認身體有沒有不舒服。'],
- guide:['麻煩先移步到旁邊空間，避免刺激現場。','請跟我到這邊來，我們保持一點距離。','慢慢走沒關係，我陪你往外面走。','先到旁邊安靜一點的地方談，好不好？','辛苦了，這邊先交給我們救護組一對一溝通。'],
+ guide:['麻煩先移步到旁邊空間，避免刺激現場。','請跟我到這邊來，我們保持一點距離。','慢慢走沒關係，我陪你往外面走。','先到旁邊安靜一點的地方談，好不好？','辛苦了，這邊先交給現場人員一對一溝通。'],
  restrain:['保護性約束準備，注意關節與呼吸道！','固定四肢，保護頭部，不要壓迫胸口！','約束完成，確認末梢循環與呼吸通暢！','這是保護你的安全，不會傷害你，放輕鬆！']};
 /** @param {Squad} q @param {string} k */
 function tacSay(q,k){if(q.sayT&&S.t-q.sayT<12)return;const a=TAC_SAY[k];if(!a||!a.length)return;q.sayT=S.t;q.say={s:a[Math.floor(rng()*a.length)],t:performance.now()}}
@@ -274,7 +290,9 @@ const TAC_RK={
  drum:{n:'化學桶區',fk:1.2,sr:1},cylz:{n:'鋼瓶區',fk:.6,sr:.8},yoff:{n:'辦公室',fk:.9,sr:.9},island:{n:'加油島',fk:1.5,sr:.6},
  tank:{n:'油槽區',fk:1,sr:.6},mart:{n:'便利商店',fk:1.1,sr:1},grass:{n:'雜草',fk:2,sr:.5},reed:{n:'芒草',fk:2.2,sr:.5},
  shrub:{n:'灌木',fk:1.6,sr:.6},shack:{n:'鐵皮屋',fk:1.3,sr:1},cars:{n:'停放汽車',fk:1.2,sr:.6},forest:{n:'林地',fk:1.8,sr:.6},
- home:{n:'民宅',fk:1.1,sr:1},wash:{n:'洗車區',fk:.3,sr:.6},ktv:{n:'KTV 包廂',fk:1.35,sr:1}};
+ home:{n:'民宅',fk:1.1,sr:1},wash:{n:'洗車區',fk:.3,sr:.6},ktv:{n:'KTV 包廂',fk:1.35,sr:1},
+ clsrm:{n:'教室',fk:.9,sr:.9},counsel:{n:'輔導室',fk:.85,sr:.8},infirm:{n:'保健室',fk:.75,sr:.7},
+ dutyrm:{n:'值班／偵訊室',fk:.8,sr:.7},cellrm:{n:'留置室',fk:.5,sr:.6}};
 // 空間用途：同一格局的各樓層可有不同用途（地下停車場、1F 店面或大廳）；屋頂分區回傳 rfKind
 /** @param {TacticalState} B @param {number} f @param {number} c */
 const tacK=(B,f,c)=>{if(f===B.F&&B.rfCells&&B.rfCells[c])return B.rfCells[c].rfKind;const x=B.cells[f*B.W+c];return x&&x.k||B.L.N[c].kind};
@@ -287,7 +305,9 @@ const TAC_KINDS={
  skyscraper:['office','office','living'],hospfire:['ward','ward','ward','office'],deptfire:['shelf','shelf','shelf'],
  fact:['machine','machine','store'],mfire:['bed'],warehouse:['rack','rack','store'],farmfire:['machine','store'],
  tinfire:['store','machine'],chemfire:['machine','store','machine'],market:['stall','stall','store'],
- nursing:['care','care','care','living'],dorm:['bunk','bunk','bunk','kitchen'],smoke:['bed','living','bed','kitchen']};
+ nursing:['care','care','care','living'],dorm:['bunk','bunk','bunk','kitchen'],smoke:['bed','living','bed','kitchen'],
+ dv:['living','bed','kitchen','bath'],campus:['clsrm','counsel','infirm','office'],
+ polfake:['dutyrm','office','cellrm','lobby'],polesc:['dutyrm','office','cellrm','lobby']};
 // 樓層平面（隨機不規則）：gx/gy/gw/gh 為平面格座標；nb 為門、wl 為共用牆；
 // door[side] 為該側入口在平面上的位置、ent[side] 為入口通往的節點；房間貼著外牆的方向就有對外窗（wins）
 // 走廊式型態的機率（依案類）：端部梯、中央梯廳、單邊外廊、分租隔間套房、回字中庭、十字／T型、L型

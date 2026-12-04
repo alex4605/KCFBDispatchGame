@@ -50,8 +50,8 @@ function tacSideHTML(inc){
   const eC=P.emo>=75?'var(--red)':P.emo>=46?'var(--amb)':'var(--grn)';
   const cC=P.cog>=45?'#38bdf8':'#c084fc';
   const vC=P.viol>=75?'var(--red)':P.viol>=45?'var(--amb)':'';
-  const st=P.transported?'已送醫':P.phase==='rtf'?'RTF控場':P.phase==='handover'?'待約束':P.assessed?'已評估':'處置中';
-  c12=chip('情緒',Math.round(P.emo),eC)+chip('認知',Math.round(P.cog),cC)+chip('暴力',Math.round(P.viol),vC)+chip('狀態',st,P.phase==='rtf'?'var(--red)':P.transported?'var(--grn)':'')}
+  const st=P.declined?'已結案':P.transported?'已送醫':P.phase==='rtf'?'RTF控場':P.phase==='handover'?'待約束':P.doorLocked?'🔒反鎖':P.assessed?'已評估':'處置中';
+  c12=chip('情緒',Math.round(P.emo),eC)+chip('認知',Math.round(P.cog),cC)+chip(P.dvMode?'施暴':'暴力',Math.round(P.viol),vC)+chip('狀態',st,P.phase==='rtf'?'var(--red)':P.transported?'var(--grn)':P.doorLocked?'var(--amb)':'')}
  else if(B.rtf){const act=B.rtf.threats.filter(t=>t.state!=='down').length;
   c12=chip('威脅',act?act+' 名活動':'已排除',act?'var(--red)':'var(--grn)')+chip('警力',B.rtf.pol.length+'/'+B.rtf.maxPol+' 組')}
  else if(B.chem&&!B.chem.nochem){c12=chip('洩漏',B.leak&&B.leak.on?'外洩中':'已止漏',B.leak&&B.leak.on?'var(--red)':'var(--grn)')+

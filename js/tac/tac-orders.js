@@ -103,7 +103,7 @@ function tacCan(B,q,k,f,c){
   if(!tacSkySides(B,q,c).length)return'此室的窗戶不面向幫浦車可停靠的道路';return''}
  if(k==='guard'&&!B.out)return'周界防護只針對鄰接的建築物，請點選鄰棟那一側';
  if(k==='attack'||k==='guard'||k==='confine')return(q.ty==='pump'||q.ty==='robot'||q.sk==='volp'||(q.vol&&k==='guard'&&B.out))?'':'此組沒有水線';
- if(k==='force'||k==='dctrl')return q.ty==='robot'?'機器人無法執行':'';
+ if(k==='force'||k==='dctrl')return q.ty==='robot'?'機器人無法執行':q.ty==='ems'?'救護組無破門器材（可於門外「言語降階」隔門勸導開門，或派救助／幫浦組「破壞進入」）':'';
  if(k==='overhaul')return q.ty==='robot'?'機器人無法翻搜殘火':B.L.N[c].ty!=='room'?'請點選房間':'';
  if(k==='npv')return q.ty!=='vent'?'負壓排煙需要排煙組的排風機':f<B.bf?'地下室沒有對外窗':!B.L.N[c].wins?'此處沒有對外窗':'';
  if(k==='vvent')return q.ty==='robot'?'機器人無法上屋頂':f!==B.F-1||B.L.N[c].ty!=='room'?'垂直排煙請點頂樓的房間（在其正上方屋頂開孔）':'';

@@ -220,7 +220,7 @@ const AMB={
 const say=(t,u,inc)=>t.replace(/\{u\}/g,u.cs).replace(/\{s\}/g,stName(u).replace(/分隊.*$/,'')).replace(/\{L\}/g,inc?effLines(inc):1);
 // 通聯文字與現場狀態對照：句子提到的事實在遊戲狀態中不成立時，就不播這一句
 const OUTK={carfire:1,truckfire:1,grassfire:1,tentfire:1,ship:1,aircraft:1,airlanding:1,elec:1,forest:1,cargo:1,evfire:1,wastefire:1,tunnel:1};
-const BEHAVK={psych:1,crisis:1,selfharm:1,suicall:1,hypervent:1};
+const BEHAVK={psych:1,crisis:1,selfharm:1,suicall:1,hypervent:1,dv:1,campus:1};
 const FITS=[
  [/警方已|由警方|警力|警方全程|警方陪同|警方會合|警方掩護/,s=>s.pol],
  [/已通報台電|已聯繫台電|已請電力公司/,s=>s.inc.pow>=1],

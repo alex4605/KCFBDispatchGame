@@ -94,13 +94,13 @@ function tacPsychDrawCiv(g,x,y,r,ang,o){
   else if(o.mark==='sweat'){g.fillStyle='#7dd3fc';g.fillText('💧',mx,my)}
   g.restore()}}
 
-function tacPsychDrawNurse(g,x,y,r,ang){
+function tacPsychDrawNurse(g,x,y,r,ang,col){
  g.save();g.translate(x,y);g.rotate(ang||0);
  g.fillStyle='rgba(0,0,0,.32)';g.beginPath();g.ellipse(1,1.3,r*1.1,r*.88,0,0,TAU);g.fill();
- // 白色醫療袍＋水藍背心
+ // 白色醫療／專業袍＋角色識別背心
  g.fillStyle='#f8fafc';g.beginPath();g.ellipse(0,0,r*.82,r*1.14,0,0,TAU);g.fill();
- g.fillStyle='#0d9488';g.fillRect(-r*.28,-r*.85,r*.36,r*1.7);
- // 醫療十字標記
+ g.fillStyle=col||'#0d9488';g.fillRect(-r*.28,-r*.85,r*.36,r*1.7);
+ // 十字標記
  g.fillStyle='#ffffff';g.fillRect(-r*.16,-r*.28,r*.12,r*.56);g.fillRect(-r*.38,-r*.06,r*.56,r*.12);
  // 頭部
  g.fillStyle='#334155';g.beginPath();g.arc(r*.12,0,r*.54,0,TAU);g.fill();
@@ -307,16 +307,52 @@ function tacPsychOverlay(g,G,B,vf,T){
    g.fillStyle='#a7f3d0';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,cx,cy);
    g.restore()}}
 
- // 2) 家屬（1～3 人：敵意爭吵／說教激化／安撫陪伴；屋外 f<0 於所有樓層皆顯示）
+ // 1b) 反鎖房門標示（於患者所在房間與走廊之門洞中點繪製醒目鎖頭徽章）
+ if(P.doorLocked&&patOnFloor&&P.lockAdj&&P.lockAdj.length){
+  const pn=B.L.N[pat.c];
+  if(pn){
+   g.save();
+   const pul=.55+.45*Math.sin(T*6);
+   for(const ac of P.lockAdj){
+    const an=B.L.N[ac];if(!an)continue;
+    const x0=Math.max(pn.gx,an.gx),x1=Math.min(pn.gx+pn.gw,an.gx+an.gw);
+    const y0=Math.max(pn.gy,an.gy),y1=Math.min(pn.gy+pn.gh,an.gy+an.gh);
+    let dx,dy;
+    if(Math.abs(x0-x1)<.05&&y1>y0){dx=x0;dy=(y0+y1)/2}
+    else if(Math.abs(y0-y1)<.05&&x1>x0){dx=(x0+x1)/2;dy=y0}
+    else{dx=(pn.gx+pn.gw/2+an.gx+an.gw/2)/2;dy=(pn.gy+pn.gh/2+an.gy+an.gh/2)/2}
+    const [lx,ly]=toPx(dx,dy);
+    const lb=P.triedTalkUnresp?'🚨反鎖無回應':'🔒反鎖';
+    g.font='700 9px '+FONT;const tw=g.measureText(lb).width+8;
+    g.fillStyle=P.triedTalkUnresp?'rgba(153,27,27,.95)':'rgba(120,53,15,.94)';
+    scRR(g,lx-tw/2,ly-7,tw,14,4);g.fill();
+    g.strokeStyle=P.triedTalkUnresp?'rgba(248,113,113,'+pul.toFixed(2)+')':'rgba(251,191,36,'+pul.toFixed(2)+')';
+    g.lineWidth=1.4;g.stroke();
+    g.fillStyle='#fef3c7';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,lx,ly+.4)}
+   g.restore()}}
+
+ // 2) 家屬／施暴方／關係人（屋外 f<0 於所有樓層皆顯示）
  for(const f of P.fams){
   if(f.boarded||(f.f>=0&&f.f!==vf))continue;
+  if(f.type==='perpetrator'&&(P.perpCuffed||(P.phase==='rtf'&&P.rtfTarget==='perp')))continue;
   const [fx,fy]=toPx(f.vgx,f.vgy);
   const meta=TAC_PSYCH_FAM_META[f.type]||TAC_PSYCH_FAM_META.soothe;
   const near=patOnFloor&&tacPsychSameOrAdj(B,f,pat)>0&&P.phase!=='rtf';
-  // 家屬與患者互動連線（敵意鋸齒紅線／說教激化琥珀虛線／安撫柔和綠線）
+  const held=f.heldBy!=null;
+  // 與當事人互動連線（施暴方粗脈衝紅線／敵意鋸齒紅線／說教激化琥珀虛線／安撫柔和綠線）
   if(near&&patPt){
    g.save();
-   if(f.type==='hostile'){
+   if(f.type==='perpetrator'&&!held){
+    const pul=.5+.45*Math.sin(T*10);
+    g.strokeStyle='rgba(220,38,38,'+pul.toFixed(2)+')';g.lineWidth=2.2;
+    g.beginPath();
+    const segs=6;
+    for(let i=0;i<=segs;i++){
+     const u=i/segs,mx=fx+(patPt[0]-fx)*u,my=fy+(patPt[1]-fy)*u;
+     const off=(i>0&&i<segs)?((i%2?1:-1)*4*Math.sin(T*18+i)):0;
+     if(i===0)g.moveTo(mx,my);else g.lineTo(mx+off,my-off)}
+    g.stroke()}
+   else if(f.type==='hostile'){
     g.strokeStyle='rgba(239,68,68,.75)';g.lineWidth=1.6;
     g.beginPath();
     const segs=5;
@@ -326,7 +362,6 @@ function tacPsychOverlay(g,G,B,vf,T){
      if(i===0)g.moveTo(mx,my);else g.lineTo(mx+off,my-off)}
     g.stroke()}
    else if(f.type==='agitate'){
-    // 激化型家屬：不斷說教幫倒忙的琥珀壓力波紋與虛線
     const pul=.4+.4*Math.sin(T*5+f.id);
     g.strokeStyle='rgba(245,158,11,'+pul.toFixed(2)+')';g.lineWidth=1.5;g.setLineDash([3,4]);
     g.beginPath();g.moveTo(fx,fy);g.lineTo(patPt[0],patPt[1]);g.stroke();g.setLineDash([]);
@@ -336,38 +371,43 @@ function tacPsychOverlay(g,G,B,vf,T){
     g.strokeStyle='rgba(52,211,153,.65)';g.lineWidth=1.4;
     g.beginPath();g.moveTo(fx,fy);g.lineTo(patPt[0],patPt[1]);g.stroke()}
    g.restore()}
-  // 家屬圓環與人物俯視
+  // 圓環與人物俯視
   g.save();
-  g.strokeStyle=meta.col;g.lineWidth=1.6;
+  if(f.type==='perpetrator'&&!held){
+   const pul=.45+.45*Math.sin(T*9);
+   g.fillStyle='rgba(220,38,38,'+(.14+.1*pul).toFixed(2)+')';
+   g.beginPath();g.arc(fx,fy,r*(2.3+pul*.35),0,TAU);g.fill();
+   g.strokeStyle='rgba(248,113,113,'+(.6+.35*pul).toFixed(2)+')';g.lineWidth=2;g.setLineDash([4,3]);
+   g.beginPath();g.arc(fx,fy,r*2.2,0,TAU);g.stroke();g.setLineDash([])}
+  g.strokeStyle=meta.col;g.lineWidth=f.type==='perpetrator'?2.1:1.6;
   g.beginPath();g.arc(fx,fy,r*1.65,0,TAU);g.stroke();
   g.restore();
-  const coat=f.type==='hostile'?'#991b1b':f.type==='agitate'?'#92400e':'#047857';
-  const held=f.heldBy!=null;
-  tacPsychDrawCiv(g,fx,fy,r*.92,f.ang||0,{pose:f.type==='hostile'?(near&&!held?'point':'stand'):f.type==='agitate'?(near&&!held?'lecture':'stand'):'open',coat,seed:f.seed||31,T,
-   mark:f.type==='hostile'&&near&&!held?'anger':f.type==='agitate'&&near&&!held?'lecture':f.type==='soothe'&&(near||f.accompanying)?'heart':null});
+  const coat=f.type==='perpetrator'?'#7f1d1d':f.type==='hostile'?'#991b1b':f.type==='agitate'?'#92400e':'#047857';
+  const pose=f.type==='perpetrator'?(held?'stand':'point'):f.type==='hostile'?(near&&!held?'point':'stand'):f.type==='agitate'?(near&&!held?'lecture':'stand'):'open';
+  tacPsychDrawCiv(g,fx,fy,r*(f.type==='perpetrator'?1.04:.92),f.ang||0,{pose,coat,seed:f.seed||31,T,
+   mark:f.type==='perpetrator'&&!held?'anger':f.type==='hostile'&&near&&!held?'anger':f.type==='agitate'&&near&&!held?'lecture':f.type==='soothe'&&(near||f.accompanying)?'heart':null});
   // 員警牽制連線
   if(held){const hp=P.pol.find(p=>p.id===f.heldBy);
    if(hp&&hp.f===f.f){const [hx,hy]=toPx(hp.vgx,hp.vgy);g.save();g.strokeStyle='rgba(167,139,250,.8)';g.lineWidth=1.6;g.setLineDash([2,3]);g.beginPath();g.moveTo(fx,fy);g.lineTo(hx,hy);g.stroke();g.restore()}}
-  // 標籤（緊貼患者時只在引導模式或陪同就醫時顯示，避免與患者狀態列重疊）
+  // 標籤（施暴方永遠顯示，其餘緊貼患者時只在引導或陪同模式顯示）
   const crowd=patPt&&Math.hypot(fx-patPt[0],fy-patPt[1])<r*6;
-  if(!crowd||guideMode||f.accompanying){
-  g.save();
-  const lbl=(f.type==='hostile'?'敵意':f.type==='agitate'?'激化(幫倒忙)':'安撫')+'・'+f.nm+(f.accompanying?'・陪同就醫':held?'・👮牽制中':'');
-  g.font='600 9px '+FONT;const tw=g.measureText(lbl).width+8;
-  g.fillStyle='rgba(15,18,24,.84)';scRR(g,fx-tw/2,fy+r*1.8,tw,12.5,3);g.fill();
-  g.fillStyle=meta.col;g.textAlign='center';g.textBaseline='middle';g.fillText(lbl,fx,fy+r*1.8+6.3);
-  g.restore()}
+  if(f.type==='perpetrator'||!crowd||guideMode||f.accompanying){
+   g.save();
+   const lbl=(f.type==='perpetrator'?'⚠施暴方':f.type==='hostile'?'敵意':f.type==='agitate'?'激化(幫倒忙)':'安撫')+(f.type==='perpetrator'?'':'・'+f.nm)+(f.accompanying?'・陪同就醫':held?'・👮牽制中':'');
+   g.font='600 9px '+FONT;const tw=g.measureText(lbl).width+8;
+   g.fillStyle=f.type==='perpetrator'?'rgba(127,29,29,.92)':'rgba(15,18,24,.84)';scRR(g,fx-tw/2,fy+r*1.8,tw,12.5,3);g.fill();
+   g.fillStyle=f.type==='perpetrator'?'#fecaca':meta.col;g.textAlign='center';g.textBaseline='middle';g.fillText(lbl,fx,fy+r*1.8+6.3);
+   g.restore()}
   if(f.speech&&f.speechT>0){
-   const bg=f.type==='hostile'?'rgba(127,29,29,.94)':f.type==='agitate'?'rgba(146,64,14,.94)':'rgba(6,78,59,.92)';
+   const bg=f.type==='perpetrator'||f.type==='hostile'?'rgba(127,29,29,.94)':f.type==='agitate'?'rgba(146,64,14,.94)':'rgba(6,78,59,.92)';
    const fg=f.type==='agitate'?'#fef3c7':'#f8fafc';
    tacPsychBubble(g,fx,fy-r*1.6,f.speech,bg,fg,meta.col)}
-  // 引導互動圈與命中框
   if(P.phase!=='rtf'&&!P.transported){
    const sel=isSel('fam',f.id);
    if(guideMode&&(!TAC.guideTgt||sel))tacPsychDrawGuideRing(g,fx,fy,r*2.2,sel,T);
    TAC.hits.unshift({t:'psychAct',kind:'fam',id:f.id,label:f.nm+'（'+meta.nm+'）',f:f.f,c:f.c,x:fx-r*2.5,y:fy-r*2.5,w:r*5,h:r*5})}}
 
- // 3) 自主警力（在 RTF 暴力爆發期間交由 tac-rtf-draw.js 繪製，門外警戒警網 f<0 於所有樓層皆可見且可點選引導）
+ // 3) 自主警力（在 RTF 暴力爆發期間交由 tac-rtf-draw.js 繪製）
  if(P.phase!=='rtf'){
   for(const p of P.pol){
    if(p.boarded||(p.f>=0&&p.f!==vf))continue;
@@ -376,7 +416,7 @@ function tacPsychOverlay(g,G,B,vf,T){
    tacPsychDrawPatrol(g,px,py,r*.92,p.ang||0,p.behavior,T);
    if(!(patPt&&Math.hypot(px-patPt[0],py-patPt[1])<r*6)||guideMode||p.accompanying){
    g.save();
-   const plb=p.cs+'·'+(p.accompanying?'陪同護送':p.behavior==='escalate'?'⚠昇階':p.behavior==='deesc'?'CIT降階':p.behavior==='hold'?'牽制家屬':p.f<0?'門外警戒':'警戒');
+   const plb=p.cs+'·'+(p.accompanying?'陪同護送':p.behavior==='escalate'?'⚠昇階':p.behavior==='deesc'?'CIT降階':p.behavior==='hold'?'牽制隔離':p.f<0?'門外警戒':'警戒');
    g.font='600 9px '+FONT;const tw=g.measureText(plb).width+8;
    g.fillStyle='rgba(15,23,42,.88)';scRR(g,px-tw/2,py+r*1.9,tw,12.5,3);g.fill();
    g.fillStyle=pm.col;g.textAlign='center';g.textBaseline='middle';g.fillText(plb,px,py+r*1.9+6.3);
@@ -388,63 +428,58 @@ function tacPsychOverlay(g,G,B,vf,T){
     if(guideMode&&(!TAC.guideTgt||sel))tacPsychDrawGuideRing(g,px,py,r*2.5,sel,T);
     TAC.hits.unshift({t:'psychAct',kind:'pol',id:p.id,label:p.cs+'（'+pm.nm+'）',f:p.f,c:p.c,x:px-r*2.8,y:py-r*2.6,w:r*5.6,h:r*5.2})}}}
 
- // 4) 衛生局公衛護理師（在門外 f<0 或同樓層皆顯示；啟動身體評估時入室並連至患者顯示會同評估光束）
+ // 4) 協同專業人員（衛生局公衛師／自殺防治訪視員／校護輔導老師）
  if(P.health&&(P.health.f<0||P.health.f===vf)){
-  const h=P.health,[hx,hy]=toPx(h.vgx,h.vgy);
+  const h=P.health,cm=tacPsychCollabMeta(h),[hx,hy]=toPx(h.vgx,h.vgy);
   if(h.coAssess&&patPt&&h.f===pat.f){
    g.save();
-   const pul=.5+.4*Math.sin(T*6);
-   g.strokeStyle='rgba(45,212,191,'+pul.toFixed(2)+')';g.lineWidth=1.8;g.setLineDash([4,3]);
+   g.strokeStyle=cm.col;g.lineWidth=1.8;g.setLineDash([4,3]);
    g.beginPath();g.moveTo(hx,hy);g.lineTo(patPt[0],patPt[1]);g.stroke();g.setLineDash([]);
    g.restore()}
-  tacPsychDrawNurse(g,hx,hy,r*.95,h.ang||0);
+  tacPsychDrawNurse(g,hx,hy,r*.95,h.ang||0,cm.col);
   g.save();
-  const hlb=h.coAssess?'衛生局・會同評估中':h.coDone?'衛生局・已會同評估':'衛生局公衛師';
+  const hlb=cm.short+(h.coAssess?'・會同評估中':h.coDone?'・已會同評估':'');
   g.font='600 9px '+FONT;const tw=g.measureText(hlb).width+8;
-  g.fillStyle='rgba(17,94,89,.9)';scRR(g,hx-tw/2,hy+r*1.8,tw,12.5,3);g.fill();
-  g.fillStyle='#ccfbf1';g.textAlign='center';g.textBaseline='middle';g.fillText(hlb,hx,hy+r*1.8+6.3);
+  g.fillStyle=cm.bg||'rgba(17,94,89,.9)';scRR(g,hx-tw/2,hy+r*1.8,tw,12.5,3);g.fill();
+  g.fillStyle=cm.fg||'#ccfbf1';g.textAlign='center';g.textBaseline='middle';g.fillText(hlb,hx,hy+r*1.8+6.3);
   g.restore();
   if(h.speech&&h.speechT>0){
-   tacPsychBubble(g,hx,hy-r*1.8,h.speech,'rgba(17,94,89,.94)','#f0fdfa','#2dd4bf')}}
+   tacPsychBubble(g,hx,hy-r*1.8,h.speech,cm.bg||'rgba(17,94,89,.94)',cm.fg||'#f0fdfa',cm.col)}}
 
- // 5) 精神急症患者（RTF 壓制中交由 tac-rtf-draw.js 繪製武裝／暴力目標，解除或平時在此繪製）
- if(patOnFloor&&P.phase!=='rtf'){
+ // 5) 當事人（RTF 針對當事人壓制時由 tac-rtf-draw.js 繪製；家暴施暴方 RTF 時受害者仍保留顯示）
+ if(patOnFloor&&(P.phase!=='rtf'||P.rtfTarget==='perp')){
   const [px,py]=patPt;
-  const emoCol=P.emo>=75?'#ef4444':P.emo>=46?'#f59e0b':'#34d399';
+  const emoCol=P.unresponsive?'#a855f7':P.emo>=75?'#ef4444':P.emo>=46?'#f59e0b':'#34d399';
   const pul=.5+.5*Math.sin(T*(P.viol>=70?10:4.5));
   g.save();
-  // 情緒外環
-  g.fillStyle=P.emo>=75?'rgba(239,68,68,.18)':P.emo>=46?'rgba(245,158,11,.15)':'rgba(52,211,153,.14)';
+  g.fillStyle=P.unresponsive?'rgba(168,85,247,.18)':P.emo>=75?'rgba(239,68,68,.18)':P.emo>=46?'rgba(245,158,11,.15)':'rgba(52,211,153,.14)';
   g.beginPath();g.arc(px,py,r*(2.2+pul*.35),0,TAU);g.fill();
   g.strokeStyle=emoCol;g.lineWidth=2;
   g.beginPath();g.arc(px,py,r*1.9,0,TAU);g.stroke();
-  // 高暴力傾向脈衝警示
-  if(P.viol>=68&&pat.state!=='cuffed'&&pat.state!=='restrained'){
+  if(!P.dvMode&&P.viol>=68&&pat.state!=='cuffed'&&pat.state!=='restrained'){
    g.strokeStyle='rgba(248,113,113,'+(.5+.45*pul).toFixed(2)+')';g.lineWidth=1.8;g.setLineDash([4,3]);
    g.beginPath();g.arc(px,py,r*(2.65+pul*.45),0,TAU);g.stroke();g.setLineDash([])}
   g.restore();
 
-  // 人物俯視姿態
   const lk=pat.look||{};
   if(pat.state==='injured'){
-   // 自傷倒地：血泊＋側臥
    g.save();g.fillStyle='rgba(153,27,27,.55)';g.beginPath();g.ellipse(px+r*.5,py+r*.6,r*1.8,r*1.2,.3,0,TAU);g.fill();g.restore();
    tacVicDraw(g,px,py,r*1.1,pat.ang||0,{pose:'lie',coat:lk.coat||'#7c3aed',seed:pat.seed||13,vh:.4,T})}
+  else if(P.unresponsive||pat.state==='unresponsive'){
+   tacVicDraw(g,px,py,r*1.1,pat.ang||0,{pose:'lie',coat:lk.coat||'#6366f1',seed:pat.seed||13,vh:.55,T})}
   else if(pat.state==='restrained'||pat.state==='cuffed'){
    tacVicDraw(g,px,py,r*1.1,pat.ang||0,{pose:pat.state==='restrained'?'carry':'crouch',coat:lk.coat||'#7c3aed',seed:pat.seed||13,T})}
   else{
    const pose=pat.state==='walking'?'pace':P.emo>=75?'headhold':pat.state==='calm'?'sit':'pace';
-   tacPsychDrawCiv(g,px,py,r*1.1,pat.ang||0,{pose,coat:lk.coat||'#7c3aed',hair:lk.hair,old:lk.old,prop:P.emo>=45||lk.prop==='baby'?(lk.prop||(P.wpn&&P.wpn!=='fists'&&P.wpn!=='cane'&&P.viol>=55?P.wpn:null)):null,seed:pat.seed||13,T,
+   tacPsychDrawCiv(g,px,py,r*1.1,pat.ang||0,{pose,coat:lk.coat||'#7c3aed',hair:lk.hair,old:lk.old,prop:P.emo>=45||lk.prop==='baby'?(lk.prop||(!P.dvMode&&P.wpn&&P.wpn!=='fists'&&P.wpn!=='cane'&&P.viol>=55?P.wpn:null)):null,seed:pat.seed||13,T,
     mark:P.emo>=75?'anger':P.emo>=45?'sweat':null})}
 
-  // 上銬標記（警方交接後）
   if(pat.state==='cuffed'){
    g.save();
    g.strokeStyle='#e2e8f0';g.lineWidth=1.8;
    g.beginPath();g.arc(px-3.5,py+1,3,0,TAU);g.arc(px+3.5,py+1,3,0,TAU);g.stroke();
    g.restore()}
-  // 低認知混淆標記
-  if(P.cog<45&&pat.state!=='restrained'&&pat.state!=='cuffed'){
+  if(P.cog<45&&!P.unresponsive&&pat.state!=='restrained'&&pat.state!=='cuffed'){
    g.save();g.fillStyle='#c084fc';g.font='700 11px '+FONT;g.textAlign='center';g.textBaseline='middle';
    g.fillText('?',px+r*1.7,py-r*1.6);g.restore()}
 
@@ -456,7 +491,7 @@ function tacPsychOverlay(g,G,B,vf,T){
   const bars=[
    ['情',P.emo,P.emo>=75?'#ef4444':P.emo>=46?'#f59e0b':'#34d399'],
    ['認',P.cog,P.cog>=45?'#38bdf8':'#c084fc'],
-   ['暴',P.viol,P.viol>=75?'#ef4444':P.viol>=45?'#f97316':'#94a3b8']
+   [P.dvMode?'危':'暴',P.viol,P.viol>=75?'#ef4444':P.viol>=45?'#f97316':'#94a3b8']
   ];
   g.font='600 7.5px '+FONT;g.textAlign='left';g.textBaseline='middle';
   for(let i=0;i<3;i++){
@@ -466,9 +501,18 @@ function tacPsychOverlay(g,G,B,vf,T){
    g.fillStyle=bars[i][2];g.fillRect(bx+11,y0-2,Math.max(1,(bw-12)*Math.max(0,Math.min(1,bars[i][1]/100))),3.6)}
   g.restore();
 
-  // 患者狀態標籤
+  // 狀態標籤
   g.save();
-  const stTxt=pat.state==='injured'?(P.bleedCtl?'止血完成・擔架後送':'🩸自傷出血・待止血'):(P.imp||0)>=60?'⚠ 衝動高危':pat.state==='cuffed'?'🔒警方已上銬・待約束':pat.state==='restrained'?'擔架保護約束中':pat.state==='walking'?'自願步出就醫':P.assessed?(P.cog>=45&&!P.legalMet?'患者(可自願)':'患者(需約束)'):'精神急症患者';
+  const patName=(P.prof&&P.prof.patLbl)||'精神急症患者';
+  const stTxt=P.declined?'✅ 已結案'
+   :pat.state==='injured'?(P.bleedCtl?'止血完成・擔架後送':'🩸自傷出血・待止血')
+   :P.unresponsive?'⚠ 意識不清・急需救治'
+   :(P.imp||0)>=60?'⚠ 衝動高危'
+   :pat.state==='cuffed'?'🔒警方已上銬・待約束'
+   :pat.state==='restrained'?'擔架保護約束中'
+   :pat.state==='walking'?'自願步出就醫'
+   :P.doorLocked?'🔒 '+patName+'（反鎖）'
+   :P.assessed?(P.canDeclineNow?patName+'(可結案／送醫)':P.cog>=45&&!P.legalMet?patName+'(可自願)':patName+'(需約束)'):patName;
   g.font='700 9.5px '+FONT;const tw=g.measureText(stTxt).width+10;
   g.fillStyle=pat.state==='cuffed'?'rgba(30,58,138,.94)':'rgba(15,18,24,.88)';
   scRR(g,px-tw/2,py+r*2.1,tw,13.5,3);g.fill();
@@ -479,7 +523,7 @@ function tacPsychOverlay(g,G,B,vf,T){
   if(pat.speech&&pat.speechT>0){
    tacPsychBubble(g,px,by-2,pat.speech,'rgba(30,27,75,.94)','#f8fafc',emoCol)}
 
-  if(!P.transported){
+  if(!P.transported&&!P.doorLocked&&P.phase!=='rtf'){
    const sel=isSel('pat','0');
    if(guideMode&&(!TAC.guideTgt||sel))tacPsychDrawGuideRing(g,px,py,r*2.6,sel,T);
-   TAC.hits.unshift({t:'psychAct',kind:'pat',id:'0',label:'精神急症患者',f:pat.f,c:pat.c,x:px-r*2.8,y:py-r*2.8,w:r*5.6,h:r*5.6})}}}
+   TAC.hits.unshift({t:'psychAct',kind:'pat',id:'0',label:patName,f:pat.f,c:pat.c,x:px-r*2.8,y:py-r*2.8,w:r*5.6,h:r*5.6})}}}

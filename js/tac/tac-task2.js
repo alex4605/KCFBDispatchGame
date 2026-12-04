@@ -148,7 +148,8 @@ function tacTgtOK(B,q,k,f,c){
   case'trv':return!!B.water&&!!(n.bar||n.tetra)&&!x.rope;
   case'rtf':return!!B.rtf&&!B.rtf.cleared&&tacRtfZone(B,f,c)==='warm';
   case'gas':return true;
-  case'deesc':case'assess':case'restrain':return!!B.psych&&B.psych.pat.f===f&&B.psych.pat.c===c;
+  case'deesc':return!!B.psych&&B.psych.pat.f===f&&(B.psych.pat.c===c||(!!B.psych.doorLocked&&B.psych.lockAdj&&B.psych.lockAdj.includes(c)));
+  case'assess':case'restrain':return!!B.psych&&B.psych.pat.f===f&&B.psych.pat.c===c;
   case'guide':return!!(B.psych&&TAC.guideTgt)&&n.ty!=='stair';
   default:return false}}
 function tacTgtSet(B,qs,k,vf){

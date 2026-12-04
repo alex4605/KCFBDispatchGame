@@ -138,7 +138,7 @@ function tacTaskProg(inc,B,q){
  if(k==='brk')return{p:clamp((q.wk||0)/(q.ty==='resc'?15:25)),l:'開防火線',col:'#fbbf24'};
  if(k==='dctrl')return q.dcd?{pulse:1,l:'門控守門',col:'#60a5fa'}:{p:clamp((q.wk||0)/3),l:'關門控煙',col:'#60a5fa'};
  if(k==='force')return{p:clamp((q.wk||0)/6),l:'破壞門鎖',col:'#f59e0b'};
- if(k==='deesc')return{p:clamp((q.wk||0)/(q.psychNeed||6.5)),l:'言語降階',col:'#38bdf8'};
+ if(k==='deesc')return{p:clamp((q.wk||0)/(q.psychNeed||6.5)),l:B.psych&&B.psych.doorLocked?'隔門勸導':'言語降階',col:'#38bdf8'};
  if(k==='assess')return{p:clamp((q.wk||0)/(q.psychNeed||5.5)),l:'身體評估',col:'#a78bfa'};
  if(k==='guide')return{p:clamp((q.wk||0)/(q.psychNeed||3.5)),l:'引導移動',col:'#34d399'};
  if(k==='restrain')return{p:clamp((q.wk||0)/(q.psychNeed||6)),l:'強制約束',col:'#f97316'};
@@ -211,7 +211,7 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
    const col=q.ty==='resc'?'#f6f6f2':(q.ty==='med'||q.ty==='ems')?'#f8fafc':'#f3c43b',coat=q.ty==='resc'?'#c8332c':(q.ty==='med'||q.ty==='ems')?'#2563eb':'#1e2c52';
    const isEms=q.ty==='ems'||q.ty==='med';
    const gsD=typeof hqGearStats==='function'?hqGearStats():null;
-   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'),coat,step:gait,role,stabVest:q.ty==='ems'&&!!(gsD&&gsD.ems.stabVest),kit:isEms?i%4:undefined,pose:isEms?(q.carry||q.psychCarry?'carry':!moving&&(q.task==='deesc'||q.task==='assess'||q.task==='restrain')?q.task:''):'',haz:!!(q.ppe&&q.ppe!=='F'),down:!!q.down})}
+   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'),coat,step:gait,role,stabVest:q.ty==='ems'&&!!(gsD&&gsD.ems.stabVest),kit:isEms?i%4:undefined,pose:(q.carry||q.psychCarry)?'carry':!moving&&(q.task==='deesc'||q.task==='assess'||q.task==='restrain')?q.task:'',haz:!!(q.ppe&&q.ppe!=='F'),down:!!q.down})}
   if(q.task==='sky'&&q.line&&q.pf>0&&q.lf===vf){const tp2=TAC.tp&&TAC.tp[q.u],c2=G.ctr(q.lc);
    if(tp2){g.fillStyle='rgba(170,210,245,.6)';for(let k=0;k<12;k++){const ph=(T*2.8+k/12)%1,sp=(k%3-1)*.1;
     const ex=tp2[0]+(c2[0]-tp2[0])*ph,ey=tp2[1]+(c2[1]-tp2[1])*ph-Math.sin(ph*Math.PI)*22;g.beginPath();g.arc(ex+sp*24,ey,2.5+ph*7,0,TAU);g.fill()}}}

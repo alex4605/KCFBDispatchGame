@@ -200,8 +200,8 @@ function tacSquadInTask(inc,B,q,k,cl,dt,eff,cmd){
  if(k==='force'){ // 破壞進入：沿路的鎖都已在移動時破開；指定門則破開那扇門並打開，否則把本室其餘門鎖破開
   if(q.dto!=null){const dk=tacDK(B,q.f,q.c,q.dto);
    if(B.lk.has(dk)){const rW=typeof hqGearStats==='function'&&q.ty==='resc'?hqGearStats().rescue.workMult:1;q.wk+=dt;if(q.wk<(q.ty==='resc'?4:9)/(q.usar?1.6:1)/(q.vcfg?q.vcfg.breakMult:1)/rW*tacDoorHard(B,dk))return;q.wk=0;B.lk.delete(dk);tacDoorBrk(B,dk)}
-   B.cd.delete(dk);radio(inc,q.cs,'破壞進入，'+tacNm(B,q.f,q.dto)+'的門已打開。');tacDoorIn(inc,B,q,tacCel(B,q.f,q.dto),'force');q.dto=null;q.task='idle';return}
-  for(const o of B.L.N[q.c].nb){const k2=tacDK(B,q.f,q.c,o);if(B.lk.delete(k2))tacDoorBrk(B,k2)}
+   B.cd.delete(dk);radio(inc,q.cs,'破壞進入，'+tacNm(B,q.f,q.dto)+'的門已打開。');tacDoorIn(inc,B,q,tacCel(B,q.f,q.dto),'force');if(typeof tacPsychOnDoorBreak==='function')tacPsychOnDoorBreak(inc,B,dk,q);q.dto=null;q.task='idle';return}
+  for(const o of B.L.N[q.c].nb){const k2=tacDK(B,q.f,q.c,o);if(B.lk.delete(k2)){tacDoorBrk(B,k2);B.cd.delete(k2);if(typeof tacPsychOnDoorBreak==='function')tacPsychOnDoorBreak(inc,B,k2,q)}}
   q.task='idle';radio(inc,q.cs,tacNm(B,q.f,q.c)+'破壞進入完成。');return}
  if(k==='overhaul'){ // 殘火處理：翻開夾層、家具與天花板，徹底澆熄餘燼（支援 RF 屋頂分區）
   if(!cl.emb){

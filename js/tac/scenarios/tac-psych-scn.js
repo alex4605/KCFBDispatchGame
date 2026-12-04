@@ -104,7 +104,104 @@ const TAC_PSYCH_SCN={
    hostile:['他又在發什麼瘋，你們快把他帶走！','講都講不聽，每次都這樣無理取鬧！'],
    agitate:['你不要大驚小怪啦，頭暈躺一下就好，應該只是太累！','你就是平常不運動體力太差，喝口溫水休息一下就好了！'],
    soothe:['他有糖尿病，今天打完胰島素好像沒吃東西。','先別激動，救護人員幫你量個血糖就好。']},
-  nurse:'家屬表示個案有第一型糖尿病，請務必先量血糖，勿誤判為精神疾病。'}
+  nurse:'家屬表示個案有第一型糖尿病，請務必先量血糖，勿誤判為精神疾病。'},
+ overdose:{wpn:['fists'],bad:'impulse',nm:'疑似藥物過量處置',tag:'藥物過量・意識混亂',prof:{vol:.15,legal:.15,org:.7},orgId:'overdose_med',emo:-14,cog:-24,viol:-22,selfHarm:1,
+  look:{coat:'#4f46e5'},
+  hi:['別碰我…讓我睡就好…','我吞了一整排藥…不要救我…','頭好重…眼睛張不開…'],
+  mid:['我不知道吃了幾顆…好像是安眠藥…','胃好不舒服…想吐…','我只是想好好睡一覺…'],
+  lo:['好…我跟你們去醫院洗胃…','呼吸有點慢…幫幫我…','藥袋在桌子旁邊…'],
+  fam:{
+   hostile:['你到底吞了什麼藥！每次都用這招嚇人！','好好的日子不過，幹嘛吞安眠藥！'],
+   agitate:['你不要想那麼多啦，吐一吐喝杯水睡醒就好了吧？','大驚小怪，吃幾顆安眠藥哪有這麼嚴重，睡一下就好！'],
+   soothe:['醒醒不要睡著，救護車來了！','藥袋我幫你收好了，等等拿給醫生看。']},
+  nurse:'個案曾有憂鬱症與用藥紀錄，已同步通知自殺防治關懷系統，請優先維持呼吸道並攜帶藥袋送醫。'},
+ hypervent:{wpn:['fists'],bad:'none',nm:'急性過度換氣症候群',tag:'情緒焦慮・呼吸急促',prof:{vol:.78,legal:0,org:.22},orgId:'asthma_cardiac',emo:2,cog:16,viol:-35,
+  look:{coat:'#0ea5e9'},
+  hi:['我吸不到氣！手跟嘴巴全部麻掉了！','我覺得我快昏倒了…心臟跳好快！','不要圍著我！我喘不過氣！'],
+  mid:['吸氣…吐氣…可是我還是覺得胸口緊緊的…','剛剛吵架氣到整個手腳發麻…','救護員，我是不是心臟病發作了？'],
+  lo:['呼…慢慢吐氣好像沒那麼麻了…','好多了，呼吸順很多，謝謝你們教我調呼吸…','如果檢查沒問題，我可以不用跑急診嗎？'],
+  fam:{
+   hostile:['剛剛明明是你自己先吵的，現在喘成這樣給誰看！','不要在那邊裝可憐了！'],
+   agitate:['你不要想那麼多啦，放輕鬆深呼吸就好，大驚小怪叫什麼救護車！','拿塑膠袋套著吹氣不就好了嗎？以前網路都這樣說！','你就是太容易緊張了，冷靜點就不會喘啦！'],
+   soothe:['跟著救護人員慢慢吐氣，吸四秒、吐六秒…','沒事的，我在旁邊陪你，手給我。']}},
+ drunk_street:{wpn:['bottle','fists'],bad:'attack',nm:'街頭酒醉鬧事（警消鑑別）',tag:'酒醉躁動・排除外傷低血糖',prof:{vol:.52,legal:.08,org:.4},orgId:'trauma',emo:4,cog:-8,viol:8,
+  look:{coat:'#64748b'},
+  hi:['我沒醉啦！警察憑什麼抓我！','走開！再碰我我就告你們！','誰推我的？我只是喝兩杯而已！'],
+  mid:['頭有點暈…剛好像有摔一下…','警察大哥不要銬我啦，我自己走…','救護員你要幫我看哪裡？我沒事啦…'],
+  lo:['好啦…我配合量血壓跟血糖就是了…','對不起啦剛剛太大聲…','如果沒受傷我跟警察走就好…'],
+  fam:{
+   hostile:['喝成這樣還跟人家起衝突，活該被抓！','每次喝酒就發酒瘋，丟死人了！'],
+   agitate:['他只是喝多了啦，不要大驚小怪叫救護車，睡一覺就酒醒了！','沒事啦沒撞到頭，灌點熱茶就好幹嘛送醫院！'],
+   soothe:['哥你先坐好，讓救護人員檢查一下頭有沒有撞到。','先乖乖量個血壓血糖，沒事我們就回家。']}},
+ polfake:{wpn:['fists'],bad:'attack',nm:'拘束中身體不適（警消鑑別）',tag:'真性急症 vs 非急症訴求',prof:{vol:.62,legal:0,org:.38},orgId:'asthma_cardiac',emo:-4,cog:14,viol:-6,
+  look:{coat:'#475569'},
+  hi:['我胸口超痛快死了！警察虐待人！快叫救護車！','我要去醫院！不送我去醫院出事你們負責！','我氣喘快發作了，快把手銬打開！'],
+  mid:['真的不舒服啦…你們不是救護人員嗎，快幫我檢查！','我心跳很快欸，一定要去醫院照 X 光！','不要聽警察亂講，我真的頭很暈！'],
+  lo:['好啦…你們要量心電圖跟血氧就量吧…','檢查完真的沒事的話…好啦我配合警方…','謝謝救護人員有認真幫我檢查…'],
+  fam:{}},
+ polesc:{wpn:['fists'],bad:'attack',nm:'警方戒護送醫個案',tag:'戒護配合・情緒躁動',prof:{vol:.55,legal:.35,org:.1},emo:2,cog:2,viol:8,
+  look:{coat:'#334155'},
+  hi:['不要拉我！手銬勒得好痛！','你們到底要帶我去哪裡？！','警察不要一直在後面推我！'],
+  mid:['肚子真的很痛…拜託開快一點…','好啦我不會跑，不要抓這麼緊…','救護員，等一下警察會一起上車嗎？'],
+  lo:['好，我慢慢配合上救護車…','謝謝你們願意好好講話，我配合就醫。'],
+  fam:{}},
+ dv_conflict:{wpn:['chair','bottle','fists'],bad:'attack',nm:'家暴／親密關係衝突',tag:'隔離施暴方・保護受害方',prof:{vol:.68,legal:0,org:.32},orgId:'dv_injury',emo:10,cog:14,viol:-18,
+  look:{coat:'#be185d'},
+  hi:['不要讓他進來！我好怕他再打我！','剛剛他把杯子砸過來…我手好痛…','救命！拜託請警察把他帶走！'],
+  mid:['我沒事…只是臉跟手臂被推撞到…','如果我去醫院，他會不會報復我？','警察現在有把他隔開了嗎…？'],
+  lo:['謝謝你們保護我…我現在冷靜多了…','傷口包紮好之後，我可以先跟警方做筆錄申請保護令嗎？','如果傷勢需要，我願意去醫院驗傷檢查…'],
+  fam:{
+   perpetrator:['這是我家務事，救護車跟警察憑什麼管！','她自己愛頂嘴我才推她一下，滾出去！','敢報警妳試試看！不要拉我！','誰靠近我就打誰，這我老婆輪不到外人插手！','不要裝哭了，過來跟我講清楚！'],
+   hostile:['你們兩個人天天吵，鄰居都被吵死了！','早就叫你不要嫁給他，現在才在哭！'],
+   agitate:['夫妻床頭吵床尾和啦，不要大驚小怪叫警察跟救護車，很丟臉欸！','忍一下就過去了，報 113 鬧大對小孩不好啦！','你也少頂嘴兩句不就沒事了？幹嘛搞成這樣！'],
+   soothe:['別怕，警察已經來了，我在這裡陪著妳。','先讓救護人員看看傷口，我們會幫妳通報 113 保護安全。']}},
+ campus_crisis:{wpn:['blade','fists'],bad:'impulse',nm:'校園情緒危機',tag:'校方協同・無公衛介入',prof:{vol:.66,legal:.26,org:.08},orgId:'asthma_cardiac',emo:4,cog:8,viol:-14,selfHarm:1,
+  look:{coat:'#0284c7',hair:'#1e293b'},
+  hi:['不要開門！叫他們全部走開！','同學都在笑我，爸媽也只會罵我，我不想活了！','老師不要再叫我爸媽來了，他們根本不懂我！'],
+  mid:['我只是…在教室突然喘不過氣，覺得大家都在看我…','校護阿姨…我手上的美工刀還沒用…','如果我開門，可以不要讓爸爸衝進來罵我嗎…'],
+  lo:['呼…謝謝你們沒有硬闖進來，我把門打開了…','我現在好多了，可以先在輔導室休息嗎？','好…如果校護跟輔導老師陪我，我願意去醫院看看…'],
+  fam:{
+   hostile:['你到底在學校搞什麼鬼！丟臉丟到老師打電話來！','一天到晚逃課哭鬧，考不好就裝病是不是！'],
+   agitate:['同學開個玩笑而已大驚小怪什麼，你不要想那麼多啦！','你就是抗壓性太差，專心念書哪來這麼多情緒問題！','幹嘛叫救護車？回家睡一覺明天照常上課就好了！'],
+   soothe:['同學別怕，老師跟校護都在這裡陪你。','不急著回教室，我們先陪你慢慢深呼吸。']},
+  nurse:'校護回報：學生近期有課業與同儕壓力，輔導室已介入追蹤，無重大慢性病史。'}
+};
+
+// 各 CIT 案類之實務配置（依台灣警消衛／社政／校園實務運作）
+// collab: 'nurse' 衛生局公衛師 | 'suicide' 衛生局自殺防治訪視員 | 'school' 校護・輔導老師（已在校內無公務車） | 'none' 無公衛介入
+// polMode: 'dispatch' 110同步到場（未到前可入場） | 'present' 警方轉報已在場 | 'optional' 預設不叫警（必要時可呼叫） | 'none' 純救護無警力
+const TAC_CIT_PROFILES={
+ psych:{title:'精神急症態勢（CIT 警消衛）',patLbl:'精神急症患者',collab:'nurse',collabP:.58,polMode:'dispatch',canDecline:false},
+ crisis:{title:'自殺防治處置（CIT 警消衛）',patLbl:'危機當事人',collab:'suicide',collabP:.78,polMode:'dispatch',lockRe:/反鎖|關在房間|不開門|鎖門/,lockP:.35,canDecline:false},
+ suicall:{title:'情緒危機來電（CIT 警消衛）',patLbl:'求助當事人',collab:'suicide',collabP:.7,polMode:'dispatch',lockRe:/反鎖|鎖門|門鎖/,lockP:.32,canDecline:false},
+ selfharm:{title:'自傷處置（CIT 警消衛）',patLbl:'自傷當事人',collab:'nurse',collabP:.65,polMode:'dispatch',lockRe:/反鎖|浴室|廁所|關在/,lockP:.45,canDecline:false},
+ overdose:{title:'疑似藥物過量（救護／關懷）',patLbl:'藥物過量患者',collab:'suicide',collabP:.55,polMode:'optional',lockRe:/反鎖|叫不太醒|門鎖/,lockP:.3,canDecline:false,mustTx:true},
+ hypervent:{title:'過度換氣處置（純救護降階）',patLbl:'換氣過度患者',collab:'none',collabP:0,polMode:'none',canDecline:true,
+  declineLbl:'簽具拒送結案',declineDesc:'排除氣喘與心因性胸痛後呼吸平穩，患者簽具拒送結案'},
+ drunk:{title:'酒醉鬧事處置（警消鑑別）',patLbl:'酒醉當事人',collab:'none',collabP:0,polMode:'present',canDecline:true,
+  declineLbl:'排除急症・交警管束',declineDesc:'排除頭部外傷與低血糖，生命徵象穩定，交由警方保護管束帶回'},
+ polfake:{title:'拘束中不適鑑別（警消協同）',patLbl:'受拘束當事人',collab:'none',collabP:0,polMode:'present',canDecline:true,
+  declineLbl:'非急症・交回警方',declineDesc:'身體評估排除真性胸痛／氣喘等急症，簽結交回警方續辦'},
+ polesc:{title:'戒護送醫處置（警消協同）',patLbl:'戒護送醫個案',collab:'none',collabP:0,polMode:'present',canDecline:false,mustTx:true},
+ dv:{title:'家暴／親密關係衝突（警消＋113）',patLbl:'受害當事人',collab:'none',collabP:0,polMode:'dispatch',dvMode:true,lockRe:/躲在房間|反鎖|門沒有開/,lockP:.25,canDecline:true,
+  declineLbl:'包紮拒送・完成 113 通報',declineDesc:'已完成外傷包紮與 113 家暴責任通報，受害方意識清楚簽具拒送，交由警方進行保護令程序'},
+ campus:{title:'校園情緒危機（校方＋救護）',patLbl:'危機學生',collab:'school',collabP:1,polMode:'optional',lockRe:/反鎖|廁所|不願開門/,lockP:.4,canDecline:true,
+  declineLbl:'交由輔導室與家長接手',declineDesc:'情緒已趨穩且排除自傷與生理急症，完成衛教並交由學校輔導室與家長接手照護'}
+};
+
+const TAC_COLLAB_META={
+ nurse:{nm:'衛生局公衛護理師',short:'衛生局公衛師',col:'#0d9488',bg:'rgba(17,94,89,.9)',fg:'#ccfbf1',car:true,waitWithPol:true,
+  wait:['衛生局公衛師在場：已調閱就醫與用藥紀錄，隨時可進場會同評估。','建議先隔離爭吵家屬，讓救護人員一對一穩步降階！','救護人員啟動「身體評估」時，我會進來一起判定是否帶走就醫。','已聯繫責任醫院急診精神科待命，確認送醫需求後即可轉銜。'],
+  assess:['我進來會同救護組確認病史、認知功能與強制就醫要件！','核對過往用藥與自殺防治關懷紀錄中…','依精神衛生法與現場生命徵象，共同評估是否需要帶走就醫。','放輕鬆，我是衛生局護理師，跟救護人員一起幫你看看身體狀況。'],
+  done:['會同評估完成，已同步通報責任醫院急診準備收治。','已協調家屬與醫療端窗口，準備協助後續就醫轉銜。','送醫文件與公衛關懷紀錄已建檔完成。']},
+ suicide:{nm:'自殺防治關懷訪視員',short:'自殺防治訪視員',col:'#0284c7',bg:'rgba(7,89,133,.9)',fg:'#e0f2fe',car:true,waitWithPol:true,
+  wait:['自殺防治關懷訪視員在場：已查詢關懷列管紀錄，先由救護組一對一傾聽降階。','避免多人圍逼或刺激言語，啟動身體評估時我會入室會同評估風險。','若房門反鎖建議先隔門溫和勸導，降低當事人衝動風險！'],
+  assess:['我進來會同救護組評估自殺風險、安全計畫與送醫需求。','別害怕，我是衛生局自殺防治關懷員，我們一起找最安全的方法幫你。','核對緊急聯絡人與過往關懷紀錄中…'],
+  done:['會同評估完成，已同步通報自殺防治中心與責任醫院急診。','已建檔後續關懷訪視轉銜，請救護組安全護送就醫。']},
+ school:{nm:'校護／輔導老師',short:'校護・輔導師',col:'#16a34a',bg:'rgba(20,83,45,.9)',fg:'#dcfce7',car:false,waitWithPol:false,
+  wait:['校護與輔導老師已在現場：我們已清空圍觀同學，可隨時提供學生輔導紀錄。','請救護人員先溫和建立信任，啟動「身體評估」時我會一起協助安撫與評估。','若家長情緒過於激動說教，建議先引導家長到走廊冷靜！'],
+  assess:['同學別怕，老師跟校護在旁邊陪你，讓救護大哥幫你量一下血氧跟脈搏喔。','提供校內健康紀錄與近期輔導狀況給救護組參考。','我們一起評估看看是去醫院檢查，還是先在輔導室交由家長陪伴休息。'],
+  done:['校方聯合評估完成！已聯繫導師與家長說明後續照護與輔導計畫。','若需送醫，輔導老師可協助聯繫家長於急診會合。']}
 };
 // 攻擊器械：dmg 傷害倍率；vest 防刺背心對此器械的減傷倍率（刀刃類效果顯著、鈍器效果有限）；hit 命中倍率
 const TAC_PSYCH_WPN={
@@ -119,10 +216,20 @@ const TAC_PSYCH_WPN={
 // 街頭（路口／車道）案件與一般住家「情緒激動、摔東西」的情境候選
 const TAC_PSYCH_SCN_HOME=['psychosis','mania','ptsd','youth','psychosis'];
 const TAC_PSYCH_SCN_STREET=['psychosis','drunk','mania','diabetic'];
-// 依報案內容挑選情境
-/** @param {string} txt @param {()=>number} R */
-function tacPsychPickScn(txt,R){
+// 依報案內容與案類挑選情境
+/** @param {string} txt @param {()=>number} R @param {string} [incKind] */
+function tacPsychPickScn(txt,R,incKind){
  const pick=a=>a[Math.floor(R()*a.length)];
+ if(incKind==='dv')return'dv_conflict';
+ if(incKind==='campus')return'campus_crisis';
+ if(incKind==='hypervent')return'hypervent';
+ if(incKind==='overdose')return'overdose';
+ if(incKind==='drunk')return'drunk_street';
+ if(incKind==='polfake')return'polfake';
+ if(incKind==='polesc')return'polesc';
+ if(incKind==='selfharm')return'selfharm';
+ if(incKind==='suicall')return'selfcall';
+ if(incKind==='crisis')return/頂樓|欄杆|傳訊息|電話/.test(txt)?'selfcall':'selfharm';
  if(/本人來電|頂樓|欄杆|跳下去/.test(txt))return'selfcall';
  if(/失智|阿公|阿嬤|老人家/.test(txt))return'dementia';
  if(/玻璃|割|自殘|不想活/.test(txt))return'selfharm';

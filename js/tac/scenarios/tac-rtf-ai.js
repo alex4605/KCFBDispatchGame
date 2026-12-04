@@ -160,7 +160,9 @@ function tacRtfThreatAI(inc,B,R,activeT,dt){
   if(tacRtfThreatMove(inc,B,R,t,dt))dirty=true;
   if(R.mode==='brawl'){if(tacRtfBrawlFight(inc,B,R,t,activeT,dt))dirty=true}
   else if(R.mode!=='psych')tacRtfThreatDisrupt(inc,B,R,t,dt);
-  if(R.mode==='psych'&&B.psych&&B.psych.pat){B.psych.pat.f=t.f;B.psych.pat.c=t.c;if(t.vgx!==undefined){B.psych.pat.vgx=t.vgx;B.psych.pat.vgy=t.vgy}}
+  if(R.mode==='psych'&&B.psych){
+   const syncObj=B.psych.rtfTarget==='perp'?B.psych.fams.find(f=>f.type==='perpetrator'):B.psych.pat;
+   if(syncObj){syncObj.f=t.f;syncObj.c=t.c;if(t.vgx!==undefined){syncObj.vgx=t.vgx;syncObj.vgy=t.vgy}}}
   // 與無警力戒護的傷患同格：持續傷害
   t.atkT-=dt;
   if(t.atkT<=0){t.atkT=12;const cx=tacCel(B,t.f,t.c);if(cx&&cx.vic>0&&t.state!=='pinned')cx.vh=Math.max(.18,cx.vh-.06)}
@@ -419,12 +421,22 @@ function tacRtfResolve(inc,B,R,activeT,dmg,dt){
     if(R.mode==='psych'){
      t.cuffed=1;
      if(B.psych){
-      B.psych.cuffed=1;B.psych.handedOver=1;B.psych.phase='handover';
-      B.psych.pat.state='cuffed';B.psych.pat.f=t.f;B.psych.pat.c=t.c;
-      if(t.vgx!==undefined){B.psych.pat.vgx=t.vgx;B.psych.pat.vgy=t.vgy}
-      B.psych.emo=Math.min(B.psych.emo,55);B.psych.viol=Math.min(B.psych.viol,25)}
-     radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）已遭警方壓制上銬控制！現移交救護人員進場執行「強制約束」送醫。');
-     tacEvt(inc,B,'milestone','警方制伏上銬完成，移交救護人員強制約束')}
+      if(B.psych.rtfTarget==='perp'){
+       B.psych.perpCuffed=1;B.psych.phase='active';B.psych.escalated=0;
+       const pfam=B.psych.fams.find(f=>f.type==='perpetrator');
+       if(pfam){pfam.heldBy='cuffed';pfam.isolated=1;pfam.f=-1;pfam.c=0;pfam.speech='放開我！';pfam.speechT=3}
+       B.psych.emo=Math.min(B.psych.emo,58);B.psych.viol=Math.min(B.psych.viol,20);
+       radio(inc,'警方指揮','施暴方（'+tacNm(B,t.f,t.c)+'）已遭警方壓制上銬帶離現場！現場恢復安全，請救護組進場安撫並評估受害當事人傷勢！');
+       tacEvt(inc,B,'milestone','警方制伏上銬施暴方，開放救護評估受害者');
+      }else{
+       B.psych.cuffed=1;B.psych.handedOver=1;B.psych.phase='handover';
+       B.psych.pat.state='cuffed';B.psych.pat.f=t.f;B.psych.pat.c=t.c;
+       if(t.vgx!==undefined){B.psych.pat.vgx=t.vgx;B.psych.pat.vgy=t.vgy}
+       B.psych.emo=Math.min(B.psych.emo,55);B.psych.viol=Math.min(B.psych.viol,25);
+       radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）已遭警方壓制上銬控制！現移交救護人員進場執行「強制約束」送醫。');
+       tacEvt(inc,B,'milestone','警方制伏上銬完成，移交救護人員強制約束')}}
+     else{
+      radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）已遭警方壓制上銬控制！')}}
     else{
      radio(inc,'警方指揮',t.nm+'（'+tacNm(B,t.f,t.c)+'）'+(R.mode!=='brawl'?'已遭警方開火壓制制伏！':surr?'棄械投降，已上銬控制！':'已遭警方以警棍、電擊槍壓制上銬！'));
      tacEvt(inc,B,'milestone',t.nm+'已遭制伏')}}}
@@ -436,8 +448,12 @@ function tacRtfClearPhase(inc,B,R,ex,dt){
  if(!R.cleared){
   R.cleared=1;if(R.mode==='psych')R.sweepDone=1;tacRtfZones(B,true);
   if(R.mode==='psych'){
-   radio(inc,'警方指揮','失控患者已上銬控制並警戒中，請救護組立即進入對患者執行「強制約束」並後送就醫！');
-   tacEvt(inc,B,'milestone','警方控場完成，開放救護組強制約束送醫')}
+   if(B.psych&&B.psych.rtfTarget==='perp'){
+    radio(inc,'警方指揮','施暴方已上銬控制帶離，請救護組安全接觸受害方執行安撫與身體評估！');
+    tacEvt(inc,B,'milestone','施暴方已控制，開放受害方安全評估')}
+   else{
+    radio(inc,'警方指揮','失控患者已上銬控制並警戒中，請救護組立即進入對患者執行「強制約束」並後送就醫！');
+    tacEvt(inc,B,'milestone','警方控場完成，開放救護組強制約束送醫')}}
   else{
    radio(inc,'警方指揮',R.mode==='brawl'?'互毆雙方已全數控制、器械已扣押！員警協助現場傷患急救與搬運，消防救護全面進場！':'所有武裝威脅已排除！霹靂／NPASOG 持續逐室清場排除殘餘威脅，員警協助現場傷患急救與搬運，消防救護全面進場！');
    tacEvt(inc,B,'milestone','警方排除威脅，進入逐室清場與救援階段')}
