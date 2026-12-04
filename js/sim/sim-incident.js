@@ -50,6 +50,7 @@ function stepIncident(i,dt){
   if(inc.work>=inc.dur){closeIncident(inc,i);return}
   if(inc.left<=0){
    S.rep-=inc.pen;msg='逾時：'+(inc.nm||Kd.n)+' '+inc.addr+'（評鑑 -'+inc.pen+'）';
+   if(inc.sd&&typeof sdayDone==='function')sdayDone(inc,0);
    release(inc,0);S.inc.splice(i,1);if(sel===inc.id)sel=null;
    if(S.rep<=0){S.rep=0;S.over=true}}}
 // 水源：佔水、佈線增減、爆管、水箱收支、水庫車補水；回傳出水效率（0 表示沒水可打）
@@ -245,4 +246,5 @@ function closeIncident(inc,i){
    if(Kd.hoax&&inc.pm.mal&&inc.pol===2){S.score+=65;rg+=repGain(1.4);tail+='；惡意謊報移送警方究辦'}
    S.score+=Math.round((inc.pay||400)/10);S.solved++;rg+=repGain(1.2+(KIND[inc.k].lv||0)*.55);
    msg='結案：'+(inc.nm||Kd.n)+' '+inc.addr+'（評鑑 +'+rg.toFixed(1)+'）'+tail;
+   if(inc.sd&&typeof sdayDone==='function')sdayDone(inc,1);
    release(inc,1);S.inc.splice(i,1);if(sel===inc.id)sel=null}

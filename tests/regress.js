@@ -1,4 +1,4 @@
-// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|tac|handoff|school|save|soak]
+// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|tac|handoff|school|wall|sday|sec|mci|save|soak]
 // 需要可 require('playwright') 的環境；直接開啟 index.html，不需要伺服器
 // 亂數固定種子（預設 1，可用 SEED=123 指定），同一種子每次結果相同；失敗時會印出重現指令
 // soak：每個戰術案類跑多個種子（SEEDS=5），統計各案類結案率，用來找出「看運氣」的案類
@@ -16,7 +16,7 @@ async function page(b,seed=SEED){const p=await b.newPage({viewport:{width:1440,h
 // 戰術案類：原有 44 種，加上 sc7 的 11 種
 const TAC_KINDS=['mfire','hifire','fact','tinfire','nursing','skyscraper','wastefire','mfire','carfire','truckfire','tanker','gas','co','sewer','confined','tunnel','ship','cargo','collapse','forced','odor','lift',
  'chem','schoollab','pileup','buscrash','crane','drainfall','train','sinkhole','height','balcony','airlanding','elec','crowd','rtc','kidcar','machine','fall','powerline','foodpois','tentfire','lonewolf','tactical',
- 'flood','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','scaffold','nightmkt','subchem','nh3leak','dustexp','psych'];
+ 'derail','flood','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','scaffold','nightmkt','subchem','nh3leak','dustexp','psych'];
 // 已知戰術 AI 還無法自行結案的案類（場景本身可玩，缺的是 AI 指揮邏輯）：只警告不算失敗；修好後從清單移除
 const TAC_KNOWN_OPEN={
  hazmat:'爆裂物：AI 不會請求機器人／化災車做化物辨識，停在「等待專業小組」',
@@ -165,4 +165,57 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
     res[m]=Math.round(t*.05*TAC_RT/60)}
    return{res,prof:B.wprof,fin:src.fin}});
   ok('牆體防火時效：木作約 10 分、輕隔間約 20 分燒穿，RC 75 分鐘內不燒穿',r.res&&r.res.wood>=8&&r.res.wood<=13&&r.res.gyp>=17&&r.res.gyp<=24&&r.res.rc>=75&&!errs.length,r);await p.close()}
+ // 分區指揮：列車出軌建成兩個分區戰術板、總傷患 40～60、佔 2～4 格；轉移分區生效，AI 代理全部分區後結案
+ if(which==='all'||which==='sec'){const {p,errs}=await page(b);
+  const r=await p.evaluate(()=>{const k='derail';S.spawn=999;for(const z in POOL)for(const lv in POOL[z])POOL[z][lv]=[k];for(const z in POOLB)for(const lv in POOLB[z])POOLB[z][lv]=[k];
+   for(let i=0;i<9&&!S.inc.length;i++)spawn();const inc=S.inc[0];if(!inc)return{none:1};sendLv(inc,3);reindex();auto(inc);
+   let n=0;while(!inc.rev&&n<20000&&S.inc.includes(inc)){step(.05);n++}
+   tacInit(inc);const o={foot:inc.foot&&inc.foot.length,secs:inc.tacS&&inc.tacS.length,tot:inc.tacS?inc.tacS.reduce((a,B)=>a+B.vtot,0):0,mv:-1,split:0};
+   for(let t=0;t<60000&&S.inc.includes(inc);t++){step(.05);if(inc.req&&t%20===0)answer(inc,true,false);
+    if(t===400){const B=inc.tacS[0],q=B.sq.find(q=>!q.vol&&!q.tri&&!q.carry&&!(q.bCarry&&q.bCarry.length));if(q){TAC.ms=[q.u];tacSecMove(inc,B,1);o.mv=S.units.find(u=>u.id===q.u).tsec}}
+    if(t===800)o.split=inc.tacS.every(B=>B.sq.length>0)?1:0}
+   o.closed=!S.inc.includes(inc);return o});
+  ok('分區指揮（列車出軌）',r.secs===2&&r.tot>=40&&r.tot<=60&&r.foot>=2&&r.foot<=4&&r.mv===1&&r.split&&r.closed&&!errs.length,{...r,errs:errs.slice(0,3)});await p.close()}
+ // 大傷檢傷官：擴音呼叫可行走傷患、檢傷標記；車禍漏油：不必接肺力閥、止漏與木屑吸附（第八關種子 14 會漏油）
+ if(which==='all'||which==='mci'){const {p,errs}=await page(b);
+  const r=await p.evaluate(()=>{const k='airlanding';S.spawn=999;for(const z in POOL)for(const lv in POOL[z])POOL[z][lv]=[k];for(const z in POOLB)for(const lv in POOLB[z])POOLB[z][lv]=[k];
+   for(let i=0;i<9&&!S.inc.length;i++)spawn();const inc=S.inc[0];if(!inc)return{none:1};sendLv(inc,3);reindex();auto(inc);
+   let n=0;while(!inc.rev&&n<20000&&S.inc.includes(inc)){step(.05);n++}
+   tacInit(inc);const B=inc.tac;let vol=0;
+   for(let t=0;t<60000&&S.inc.includes(inc);t++){step(.05);if(inc.req&&t%20===0)answer(inc,true,false);vol=Math.max(vol,B.sq.filter(q=>q.civv).length)}
+   return{closed:!S.inc.includes(inc),call:B.triCall||0,walk:B.tri?B.tri.callN:0,tags:B.triTagN||0,vol,resc:B.resc,vt:B.vtot}});
+  ok('大傷檢傷官（擴音呼叫、檢傷標記、志願者、結案）',r.closed&&r.call>0&&r.walk>0&&r.tags>0&&r.resc>=r.vt&&!errs.length,{...r,errs:errs.slice(0,3)});await p.close();
+  const q=await page(b,14);
+  const v=await q.p.evaluate(()=>{TRAIN.pass=TRAIN.pass.map(()=>1);TRAIN.pass[7]=0;trainStart(8);const inc=S.inc.find(i=>i.id===TRAIN.inc);let t=0;
+   for(;t<400&&!TAC.open;t++){step(.05);trainStep()}
+   const B=inc.tac;if(!B||!B.chem)return{noLeak:1};TAC.id=-99;let mk=0;
+   for(t=0;t<30000&&TRAIN.inc;t++){step(.05);trainStep();if(inc.req&&t%20===0)answer(inc,true,false);mk=Math.max(mk,B.sq.filter(x=>x.mk).length)}
+   return{veh:!!B.chem.veh,mk,plugged:!B.leak.on,absorbed:B.cells.some(x=>x.cover),pass:TRAIN.pass[7]}});
+  ok('車禍漏油：不必接肺力閥、止漏、木屑吸附，第八關通過',v.veh&&!v.mk&&v.plugged&&v.absorbed&&v.pass&&!q.errs.length,{...v,errs:q.errs.slice(0,3)});await q.p.close()}
+ if(which==='all'||which==='sday'){const {p,errs}=await page(b);
+  // 特殊日：四種災害（重大等級）都能預警→發生→額外進線→結算；停電疑似火警有誤判與真火警；義消車不存檔
+  const r=await p.evaluate(()=>{const out={};S.day=21;S.money=99999;S.rep=300;
+   for(const k of['typhoon','rain','quake','outage']){
+    const er=sdaySchedule(k,1,true);sdayPrep('vol');sdayPrep('eoc');let vol=0,volOn=0,saveTmp=-1,seen=0,slow=1;
+    const run=()=>{step(.05);if(!TAC.open)stratAI(.05)};let n=0;while((S.sday.sched||S.sday.cur||S.sday.wrap)&&n<30000){run();n++;if(S.sday.cur&&!seen){seen=1;slow=Math.min(...SDS)}
+      if(n%200===0){const vs=S.units.filter(u=>u.vol);vol=Math.max(vol,vs.length);volOn+=vs.filter(u=>u.volOn).length;if(vs.length&&saveTmp<0)saveTmp=saveSnapshot().units.filter(u=>u.temp||u.vol).length}}
+    for(let i=0;i<8000&&S.units.some(u=>u.temp);i++)run();
+    const L=S.sday.log[0];out[k]={er,vol,volOn,tc:S.sday.log[0].tc,qk:k==='quake',saveTmp,slow,L,left:S.units.filter(u=>u.temp).length,sev:S.inc.filter(i=>i.sd).length}}
+   let fake=0,real=0;S.sday.cur={id:999,k:'outage',lv:0,t0:S.t,t1:S.t+1e9,sp:1e9,prep:{},st:{n:0,ok:0,fail:0,sF:0,sR:0},area:null};
+   for(let i=0;i<40;i++){const inc=sdaySpawn(S.sday.cur);if(!inc)continue;if(inc.k!=='smokerep'){S.inc.splice(S.inc.indexOf(inc),1);continue}
+    const n0=inc.need.reduce((a,g)=>a+g.n,0);reveal(inc,{cs:'測試'});const n1=inc.need.reduce((a,g)=>a+g.n,0);
+    if(inc.pm.real){if(n1>n0)real++}else if(inc.dur<=6)fake++;S.inc.splice(S.inc.indexOf(inc),1)}
+   S.sday.cur=null;SDS=null;
+   return{out,fake,real}});
+  const ev=Object.values(r.out);
+  ok('特殊日：颱風／豪雨／地震／停電皆完成並結算',ev.every(e=>!e.er&&e.L&&e.L.n>=5&&e.L.ok>=e.L.n*.6&&(e.qk?e.vol===0:e.vol>0&&e.volOn>0&&e.saveTmp===0)&&e.left===0)&&!errs.length,{out:r.out,errs:errs.slice(0,3)});
+  ok('特殊日：義消到場支援、T-CERT 先行處置',ev.some(e=>e.vol>0)&&ev.reduce((a,e)=>a+(e.L.tc||0),0)>0,ev.map(e=>[e.vol,e.volOn,e.L.tc]));
+  ok('特殊日：道路減速（淹水、橋梁檢查、號誌停擺）',ev.every(e=>e.slow<1),ev.map(e=>e.slow));
+  const m=await p.evaluate(()=>{const mk=k=>{const d=KIND[k];return{k,rev:1,pm:{lvl:d.fire?1:undefined},ma:{}}};
+   const ks=['forest','mci','collapse','hifire','buscrash'],r={};for(const k of ks)r[k]=Object.keys(MA_DEF).filter(x=>maOK(mk(k),x));
+   const f3=mk('hifire');f3.pm.lvl=3;r.hifire3=Object.keys(MA_DEF).filter(x=>maOK(f3,x));return r});
+  ok('跨縣市支援分類型：山林→山林火警、大傷→救護量能、倒塌→救助量能、三級火警→大型火警',
+   m.forest.includes('tnw')&&!m.forest.includes('tn')&&m.mci.includes('tne')&&m.mci.includes('pte')&&m.collapse.includes('tnr')&&m.collapse.includes('nfa')&&
+   !m.hifire.length&&m.hifire3.includes('tn')&&m.hifire3.includes('pt')&&!m.hifire3.includes('tne')&&m.buscrash.includes('tne')&&m.buscrash.includes('ptr'),m);
+  ok('停電疑似火警：多數為發電機白煙、少數真火警增派',r.fake>=10&&r.real>=1&&r.fake>r.real*2,{fake:r.fake,real:r.real});await p.close()}
  await b.close();console.log(fail?fail+' 項失敗':'全部通過');process.exit(fail?1:0)})();

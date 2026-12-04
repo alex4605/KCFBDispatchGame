@@ -76,7 +76,7 @@ const CALM={
  duty:['謝謝您的檢舉，我們會依規定處理。','如需補充資料，可以再來電告知。']};
 const K_OUTFIRE={'carfire':1,'hwfire':1,'tanker':1,'tentfire':1,'grassfire':1,'wastefire':1,'gasstn':1,'aircraft':1,'airlanding':1,'ship':1,'container':1,'tunnel':1,'acfire':1,'solarfire':1};
 const K_HIFIRE={'hifire':1,'skyscraper':1,'deptfire':1,'hospfire':1,'nursing':1,'dorm':1};
-const K_OUTEMS={'rtc':1,'hiway':1,'pileup':1,'buscrash':1,'train':1,'transit':1,'drown':1,'swift':1,'mob':1,'kayak':1,'fishing':1,'diveacc':1,'fall':1,'crowd':1,'mci':1,'sport':1,'heat':1,'burn':1};
+const K_OUTEMS={'rtc':1,'hiway':1,'pileup':1,'buscrash':1,'train':1,'derail':1,'transit':1,'drown':1,'swift':1,'mob':1,'kayak':1,'fishing':1,'diveacc':1,'fall':1,'crowd':1,'mci':1,'sport':1,'heat':1,'burn':1};
 const K_BEHAV={'psych':1,'crisis':1,'selfharm':1,'suicall':1,'dv':1,'campus':1};
 const addrKnown=inc=>!inc||inc.rev||inc.train||inc.addrAt===undefined||(S.t-inc.t0)>=inc.addrAt;
 const addrText=inc=>addrKnown(inc)?inc.addr:('📍 位置確認中（'+(inc.addrHint||'定位中')+'）');

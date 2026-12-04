@@ -130,6 +130,7 @@ function pmText(inc){
  if(p.trap!==undefined)return[['受困人數',p.trap+' 人']];
  return[]}
 function reveal(inc,u){
+ if(typeof sdayReveal==='function'&&sdayReveal(inc,u))return;
  if(inc.pm.fake){inc.rev=1;radio(inc,u.cs,'到達現場，當事人表示手錶掉落誤觸，無人受傷，任務取消。');return}
  const d=KIND[inc.k];inc.rev=1;
  if(d.fake){radio(inc,u.cs,'到達現場，患者可自行對答與行走，生命徵象正常，'+
@@ -199,7 +200,7 @@ function send(inc,u,mode){
  const p=pathTo(u,inc);
  if(!p){msg=u.cs+' 無法進場（'+(isBig(u.code)?'大型車受巷弄或山區道路限制':isBoat(u.code)?'無水域或道路可通達':'無可行路線')+'）';return false}
  if(!crewUp(u,mode))return false;
- u.path=p;u.st='go';u.turn=u.code==='搜'?Math.round((26+rng()*18)*(u.vstats?u.vstats.k9Turn||1:1)):(5+rng()*4);
+ u.path=p;u.st='go';u.tsec=undefined;u.tsecT=0;u.turn=u.code==='搜'?Math.round((26+rng()*18)*(u.vstats?u.vstats.k9Turn||1:1)):(5+rng()*4);
  u.inc=inc.id;u.duty=null;
  u.lead=LEADC[u.code]&&rng()<.22;
  if(u.code==='搜')radio(inc,u.cs,'特搜人員與搜救犬集結中，預計 '+Math.round(u.turn)+' 秒後出發。');
@@ -305,9 +306,10 @@ function toHosp(u){
  const r=hospFor(Math.round(u.x),Math.round(u.y));
  return{h:r.h,p:r.h?chase(baseF(r.h,0),u):null}}
 function home(u){
- unpark(u);u.lead=false;
+ unpark(u);u.lead=false;u.tsec=undefined;u.tsecT=0;
  // 跨縣市支援車隊：任務結束直接返回原縣市（離開轄區）
- if(u.ma){u.gone=1;u.inc=null;u.st='idle';u.path=[];return}
+ // 特殊日義消車（民車／警備車）：任務結束就地解散
+ if(u.ma||u.vol){u.gone=1;u.inc=null;u.st='idle';u.path=[];return}
  const st=SPOT[u.si],m=modeOf(u.code);
  // 已在分隊原點：直接待命，避免空路徑卡在 back
  if(Math.round(u.x)===st.x[0]&&Math.round(u.y)===st.x[1]){

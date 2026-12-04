@@ -87,15 +87,16 @@ function tacFlowShare(inc,B){
 const tacLeakOn=B=>!!(B.leak&&B.leak.on&&!B.leak.np);
 const tacVapLeft=B=>!!(B.chem&&B.chem.vap&&B.cells.some(x=>(x.cz||0)>.1))||!!(B.chk&&tacCel(B,B.chk.f,B.chk.c).sl<1);
 // 由 stepIncident 呼叫：取代原本的抽象進度
-function tacIncident(inc,dt,first,flow){tacAIRun=1;try{tacIncident0(inc,dt,first,flow)}finally{tacAIRun=0}}
+function tacIncident(inc,dt,first,flow){tacAIRun=1;try{if(inc.tacS)tacSecStep(inc,dt,first,flow);else tacIncident0(inc,dt,first,flow)}finally{tacAIRun=0}}
 function tacIncident0(inc,dt,first,flow){
- const B=inc.tac;
- if(inc.req){inc.reqT-=dt;if(inc.reqT<=0)answer(inc,false,true)}
+ const B=inc.tac,sec=B.sec;
+ // 分區指揮：案件層級的事（現場請求倒數、進度彙整）只做一次，由 tacSecStep 處理彙整
+ if(inc.req&&(!sec||sec.i===0)){inc.reqT-=dt;if(inc.reqT<=0)answer(inc,false,true)}
  tacSync(inc);
  tacParkStep(inc,B,dt);
  tacCivStep(inc,B);
  const eff=waterOK(inc)?flow:0;
- tacLines(inc,B,dt);
+ tacLines(inc,B,dt);B.nLines=inc.lines;
  for(const x of B.cells)x.wet=0;
  for(const q of B.sq)tacSquad(inc,B,q,dt,eff);
  B.sq=B.sq.filter(q=>!q.gone);
@@ -112,14 +113,15 @@ function tacIncident0(inc,dt,first,flow){
  tacElevStep(inc,B,dt);
  if(B.sq.some(q=>q.line&&q.pf>0&&!(q.burst>0)&&q.task!=='cover')&&B.tWater===undefined){B.tWater=S.t-B.t0;tacOnce(inc,B,'water','首線出水')}
  // AI 指揮時，到場就把現場民眾問一輪
- if(!(TAC.open&&TAC.id===inc.id)&&tacCivOn(B))for(const a of TAC_ASK)tacAsk(inc,B,a.k);
+ const ply=TAC.open&&TAC.id===inc.id&&(!sec||inc.tacS[inc.tacA]===B);
+ if(!ply&&tacCivOn(B))for(const a of TAC_ASK)tacAsk(inc,B,a.k);
  tacStnStep(inc,B,dt);
  tacEMS(inc,B,dt);
+ tacTriStep(inc,B,dt);
  // 屋頂避難者：頂樓樓梯間的煙會讓他們慢慢惡化
  if(B.roofV>0){let ts=0;for(const n of B.L.N)if(n.ty==='stair')ts=Math.max(ts,tacCel(B,B.F-1,n.c).s);
   B.roofH-=dt*(ts*.004+.0004);
   if(B.roofH<=0){B.lost+=B.roofV;S.rep-=3*B.roofV;radio(inc,'受理','屋頂避難民眾 '+B.roofV+' 名罹難（評鑑 -'+3*B.roofV+'）。');B.roofV=0}}
- const ply=TAC.open&&TAC.id===inc.id;
  if(ply){tacSopStep(inc,B,dt);tacDecStep(inc,B,dt)}
  tacAI(inc,B,dt,ply?tacPlayMods(inc,B):
   {safety:1,water:1,search:1,ems:1,attack:1,stn:1});
@@ -134,6 +136,7 @@ function tacIncident0(inc,dt,first,flow){
  if(B.peak>0&&sumH<B.peak*.25&&B.tCtrl===undefined&&B.tWater!==undefined){B.tCtrl=S.t-B.t0;tacOnce(inc,B,'ctrl','火勢控制（剩不到四分之一）')}
  if(B.peak>0&&out&&!B.once?.out)tacOnce(inc,B,'out','火勢撲滅');
  let left=B.roofV+(typeof tacMobCivLeft==='function'?tacMobCivLeft(B):0);for(const x of B.cells)left+=x.vic+x.hid;for(const q of B.sq)left+=q.carry+(q.bCarry?q.bCarry.length:0);
+ if(B.tri)left+=B.tri.walk.length;
  const vd=B.vtot?(B.vtot-left)/B.vtot:1;
  const p6=tacScProg(B);
  B.p=p6!==null?p6:.6*(1-sumH/Math.max(.001,B.peak))+.4*vd;
@@ -150,17 +153,18 @@ function tacIncident0(inc,dt,first,flow){
    const half=B.burnt>B.R*B.F*.5;
    if(half&&!inc.train){S.rep-=5;if(S.rep<=0){S.rep=0;S.over=true}}
    if(B.hoax)radio(inc,first?first.cs:'現場',tacFlr(B,B.hint)+' 各戶查證完畢，查無火煙與傷患，'+(inc.pm.mal?'研判為惡作劇謊報，建議轉報 110 究辦。':'研判為善意誤報。'));
-   else radio(inc,first?first.cs:'現場',(half?'建物大部分燒毀，火勢因燃料耗盡熄滅（評鑑 -5）':B.sc&&(!B.peak||B.out)?tacScDone(B):'火勢完全撲滅、殘火處理完成')+'，救出 '+B.resc+' 名、送醫 '+B.tx+' 名'+(B.noTx?'、安全疏散免送醫 '+B.noTx+' 名':'')+(B.lost?'、罹難 '+B.lost+' 名':'')+(B.burnt?'，燒毀 '+B.burnt+' 室':'')+'。');
+   else radio(inc,first?first.cs:'現場',(sec?'【'+sec.sh+'】':'')+(half?'建物大部分燒毀，火勢因燃料耗盡熄滅（評鑑 -5）':B.sc&&(!B.peak||B.out)?tacScDone(B):'火勢完全撲滅、殘火處理完成')+'，救出 '+B.resc+' 名、送醫 '+B.tx+' 名'+(B.noTx?'、安全疏散免送醫 '+B.noTx+' 名':'')+(B.lost?'、罹難 '+B.lost+' 名':'')+(B.burnt?'，燒毀 '+B.burnt+' 室':'')+'。');
    if(B.st.media)repGain(B.st.media.auto?1:2);
    // 親自指揮的戰術案件：為唯一專案獎金來源（依結案等級、案件等級與親自指揮比例核發，萬元計）
-   const pf=tacPlayF(B),gd=B.played&&!inc.train&&pf>0?(B.report0=tacReport(inc,B)).grade:'',rg=({S:7,A:5,B:2.5,C:1}[gd]||0)*pf;B.pf=pf;
-   if(rg){const g=repGain(rg),bn=Math.round(({S:160,A:110,B:60,C:25}[gd])*(1+(KIND[inc.k].lv||0)*.3)*pf);S.money+=bn;S.score+=bn*3;B.bonus=bn;
+   const pf=tacPlayF(B),gd=B.played&&!inc.train&&pf>0?(B.report0=tacReport(inc,B)).grade:'',rg=({S:7,A:5,B:2.5,C:1}[gd]||0)*pf*(sec?1/inc.tacS.length:1);B.pf=pf;
+   if(rg){const g=repGain(rg),bn=Math.round(({S:160,A:110,B:60,C:25}[gd])*(1+(KIND[inc.k].lv||0)*.3)*pf*(sec?1/inc.tacS.length:1));S.money+=bn;S.score+=bn*3;B.bonus=bn;
     radio(inc,'受理','戰術指揮成果（'+gd+' 級，親自指揮 '+Object.keys(B.pcU||{}).length+' 組，獎勵 '+Math.round(pf*100)+'%）：評鑑 +'+g.toFixed(1)+'、指揮專案獎金 '+fmtMoney(bn)+'。')}
    else if(B.played&&!inc.train&&!pf)radio(inc,'受理','本案由 SOP 自動處置，未親自下令，不計戰術指揮獎勵。');
    if(!B.paid&&!inc.train){B.paid=1;S.score+=(B.tx+(B.noTx||0))*50+(B.lodd?0:60)}
    tacEvt(inc,B,'milestone','結案');
    B.report=tacReport(inc,B);if(B.played)tacShowRep(B.report)}}
  else B.doneT=0;
+ if(sec)return;
  const w=inc.dur*(B.done?1:Math.min(.96,B.p));
  if(w>inc.work)inc.work=w;
  const np=Math.min(inc.phs.length-1,Math.floor(inc.work/inc.dur*inc.phs.length));

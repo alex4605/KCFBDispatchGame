@@ -8,13 +8,15 @@ function spawnCands(){
   if(RD[k]||TR[k]===1)continue;
   let near=false;for(let i=0;i<4;i++)if(cls(x+DIR[i][0],y+DIR[i][1])){near=true;break}
   if(near&&!inFacility(x,y))SPAWNC.push([x,y])}}
-function spawn(){
+// o（特殊日用）：{k 指定案類, where(x,y) 限定位置, ov 報案對話／參數覆寫}
+function spawn(o){
  // 候選災點（臨路的非道路陸地格）在地圖生成後快取一次，這裡只排除鄰近已有案件的格
- const cand=SPAWNC.filter(c=>!S.inc.some(i=>Math.abs(i.x-c[0])<3&&Math.abs(i.y-c[1])<3));
+ let cand=SPAWNC.filter(c=>!S.inc.some(i=>{const r=i.foot?5:3;return Math.abs(i.x-c[0])<r&&Math.abs(i.y-c[1])<r}));
+ if(o&&o.where){const c2=cand.filter(c=>o.where(c[0],c[1]));if(c2.length)cand=c2}
  if(!cand.length)return;
  // 鄉間人口稀少：候選點落在市區外時多半重抽（附近有自家分隊時機率較高）
  let c=pick(cand);
- for(let t=0;t<6&&!inCity(c[0],c[1]);t++){
+ for(let t=0;t<6&&!o&&!inCity(c[0],c[1]);t++){
   const near=SPOT.some((s,i)=>i<S.nst&&Math.abs(s.p[0]-c[0])+Math.abs(s.p[1]-c[1])<26);
   if(rng()<(near?.4:.14))break;c=pick(cand)}
  const z=zoneOf(c[0],c[1]),a=nbRoad(c[0],c[1]);
@@ -27,6 +29,7 @@ function spawn(){
  const fb=getF(probe,1);
  let bigOK=false;
  for(let i=0;i<S.nst;i++)if(fb.D[K(SPOT[i].x[0],SPOT[i].x[1])]!==INF){bigOK=true;break}
+ if(o){const k=!bigOK&&KIND[o.k].big?'ems':o.k;return makeInc(k,c,a,z,bigOK,probe,k===o.k?o.ov:null)}
  const lv=S.day<3?0:S.day<5?1:S.day<8?2:3;
  const pool=((bigOK?POOL:POOLB)[z]||POOL.city)[lv]||['ems'];
  if(!pool.length)return;
@@ -44,7 +47,7 @@ function nearWater(x,y,r){let b=null;
   const k=K(xx,yy),lm=typeof lmkAt==='function'&&lmkAt(xx,yy);
   const nm=TR[k]===6?'魚塭':TR[k]===1?(xx<12||yy>N-12?'海岸':'河道'):lm&&lm.m.k==='lake'?lm.m.n:null;if(nm)b={x:xx,y:yy,d,nm}}
  if(!b)return null;const p=[];let cx=b.x,cy=b.y;while(cx!==x||cy!==y){if(cx!==x)cx+=Math.sign(x-cx);else cy+=Math.sign(y-cy);p.push([cx,cy])}b.p=p;return b}
-function makeInc(k,c,a,z,bigOK,probe){
+function makeInc(k,c,a,z,bigOK,probe,ov){
  const d=KIND[k];
  const o=d.hoax?{need:d.base.map(g=>({c:g.c.slice(),n:g.n,l:g.l,als:g.als,k:g.k})),pm:{mal:rng()<.35},dur:d.dur,pay:d.pay,pen:d.pen}:
   d.fire?mkFire(d):d.med?mkMed():d.trap?mkTrap():
@@ -58,6 +61,8 @@ function makeInc(k,c,a,z,bigOK,probe){
   clr:d.tac?(d.clrT?d.clrT[0]+rng()*(d.clrT[1]-d.clrT[0]):40+rng()*35):0,
   lines:0,dry:0,hook:0,hooked:0,burst:0,burstT:45};
 if(d.road){inc.x=a[0];inc.y=a[1]}
+ // 分區指揮的大型現場：沿道路佔 2～4 格
+ if(TACK[k]&&TACK[k].secs&&typeof tacSecFoot==='function')inc.foot=tacSecFoot(inc);
  const baseAddr=LMK_NEXT?LMK_NEXT.n+(LMK_NEXT.sub?'（'+LMK_NEXT.sub+'）':''):
   z==='airport'?'高雄國際機場 '+({10:'航廈',11:'停機坪',12:'塔台周邊',19:'貨運站',20:'修護棚廠',21:'油庫'}[CROP[K(c[0],c[1])]]||'管制區'):
   z==='forest'?'山區產業道路 '+(1+Math.floor(rng()*30))+'K':
@@ -120,7 +125,7 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
   if(d.hoax||d.quiet)return 1;
   let n=1;
   if(d.fire)n=1+Math.round((o.pm.area||60)/80)+(o.pm.lvl||1);
-  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='nursing')n=4+Math.floor(rng()*6);
+  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='derail'||k==='nursing')n=4+Math.floor(rng()*6);
   else if(d.police)n=1;
   else if(d.cls==='救護')n=1+(rng()<.3?1:0);
   else n=1+Math.floor(rng()*3);
@@ -135,6 +140,7 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
  else if(MCMAP[k]){
   const ci2=pick(MCMAP[k]),M2=MED[ci2];
   inc.pm.cc=ci2;inc.pm.als=M2.lv>=1;inc.pm.ohca=M2.lv===2}
+ if(ov){if(ov.sc)inc.pm.sc=ov.sc;if(ov.nm)inc.nm=ov.nm;if(ov.pm)Object.assign(inc.pm,ov.pm)}
  // 戰術指揮會依報案內容調整建物，先選定這次的報案對話
  if(!inc.pm.sc&&typeof TAC_VAR!=='undefined'&&TAC_VAR[k]&&d.dlg)inc.pm.sc=pick(d.dlg);
  if(d.defl)inc.pm.special=rng()<.4;

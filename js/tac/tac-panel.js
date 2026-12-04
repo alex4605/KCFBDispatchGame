@@ -14,6 +14,7 @@ function tacTopHTML(inc){
    :'';
  return '<b class="tt">⚔ 戰術指揮</b>'+
   '<span class="tadr" title="'+esc((inc.nm||KIND[inc.k].n)+' · '+inc.addr)+'">'+esc(inc.nm||KIND[inc.k].n)+' · '+esc(inc.addr)+'</span>'+
+  tacSecTabsHTML(inc)+
   '<span class="chip" title="自進入戰術指揮起經過的現場時間（場內以約 1:10 模擬；說明、無線電與報告的時間都以現場時間表示）。勤務總時間 '+fmt(S.t)+'"><i>現場</i><b>'+fmt((S.t-(B.ti??(B.ti=S.t)))*TAC_RT)+'</b></span>'+
   '<span class="chip"><i>進度</i><b>'+Math.round(Math.min(1,inc.work/inc.dur)*100)+'%</b></span>'+
   '<span class="chip"><i>評鑑</i><b>'+Math.round(S.rep)+'</b></span>'+
@@ -55,7 +56,7 @@ function tacSideHTML(inc){
  else if(B.rtf){const act=B.rtf.threats.filter(t=>t.state!=='down').length;
   c12=chip('威脅',act?act+' 名活動':'已排除',act?'var(--red)':'var(--grn)')+chip('警力',B.rtf.pol.length+'/'+B.rtf.maxPol+' 組')}
  else if(B.chem&&!B.chem.nochem){c12=chip('洩漏',B.leak&&B.leak.on?'外洩中':'已止漏',B.leak&&B.leak.on?'var(--red)':'var(--grn)')+
-  chip('防護',B.chemK?(['','C','B','A'][B.chem.lv]+' 級'):'待辨識',B.chemK?'':'#b9a0ee')}
+  chip('防護',B.chemK?(B.chem.lv?['','C','B','A'][B.chem.lv]+' 級':'消防衣（禁火源）'):'待辨識',B.chemK?'':'#b9a0ee')}
  else if(B.lift){c12=chip('位置',tacFlr(B,B.of))+chip('電梯',B.leak&&B.leak.on?'未斷電':'已鎖定',B.leak&&B.leak.on?'var(--red)':'var(--grn)')}
  else if(B.cells.some(x=>x.pin>0||x.rub)){const pn=B.cells.filter(x=>x.pin>0||x.rub).length;
   c12=chip('現場',B.out?'室外場區':tacFlr(B,B.of))+chip('夾困',pn+' 處','var(--amb)')}
@@ -164,7 +165,7 @@ function tacSideHTML(inc){
  // 請求增援
  if(maAny(inc)){h+='<div class="hd mt">跨縣市支援</div><div class="tords">'+Object.keys(MA_DEF).filter(k=>maOK(inc,k)).map(k=>{const D=MA_DEF[k],st=inc.ma&&inc.ma[k],ec=maEffectiveCost(inc,k);
   const cLbl=ec.usesCredit?'抵互助信用':ec.cost>0?'評鑑 -'+ec.cost:'免扣評鑑';
-  return st?'<span class="sub">'+D.cs+'：'+(maStat(inc,k)||'已返隊')+'</span>':'<button data-tma="'+k+'" title="'+esc((D.fx||maName(k))+(ec.note?'｜'+ec.note:''))+'"'+(ec.cost>0&&S.rep-ec.cost<5?' disabled':'')+'>'+D.cs+'（'+cLbl+'）</button>'}).join('')+'</div>'}
+  return st?'<span class="sub">'+maTag(k)+'：'+(maStat(inc,k)||'已返隊')+'</span>':'<button data-tma="'+k+'" title="'+esc((D.fx||maName(k))+(ec.note?'｜'+ec.note:''))+'"'+(ec.cost>0&&S.rep-ec.cost<5?' disabled':'')+'>'+(D.t?maTag(k):D.cs||maName(k))+'（'+cLbl+'）</button>'}).join('')+'</div>'}
  const epaBtn=!inc.epa
   ?'<button data-tepa="1" title="環境部／高雄毒化災應變隊（集結約 5～8 分鐘，自備 A/B/C 級防護與偵檢止漏裝備）">☣️ 呼叫毒化災應變隊</button>'
   :'<span class="sub" style="padding:4px 6px">☣️ 毒化災應變隊：'+(inc.epa===1?'集結中 '+tacRF(inc.epaT):inc.epa===2?'前往中 '+tacRS(inc.epaT):'<b style="color:var(--grn)">已到場</b>')+'</span>';

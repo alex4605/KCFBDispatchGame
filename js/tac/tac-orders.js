@@ -16,7 +16,8 @@ function tacRoute(B,q,f,c){
 // 會帶水線出水的任務：靠水線掩護推進，不用耐熱上限拒絕（沒有水線時由移動中的檢查擋下）
 const TAC_HOSEK={dcool:1,attack:1,confine:1,hydro:1,guard:1};
 // 安全區：沒有煙、熱（含熱煙層）、化學品、缺氧的空間，可以不戴面罩（不接肺力閥、不耗氣）
-const tacSafe=x=>x.s<.12&&x.h<.04&&(x.gh||0)<.15&&!(x.hz>0)&&x.o2>=19.5&&!((x.cz||0)>.03);
+// czOk：車輛油箱破損的少量汽油在室外是可燃（禁火源）而非呼吸危害，不必接肺力閥（見 tac-sc3 車禍漏油）
+const tacSafe=x=>x.s<.12&&x.h<.04&&(x.gh||0)<.15&&!(x.hz>0)&&x.o2>=19.5&&!((x.cz||0)>.03&&!x.czOk);
 // 一般義消可進入做初期搜索的乾淨無煙空間（無明火、無濃煙、無熱煙層、無化災/瓦礫、氧氣正常）
 const tacVolClean=x=>!!x&&!x.rub&&x.h<.03&&x.s<.15&&(x.gh||0)<.12&&!(x.hz>0)&&x.o2>=19.5&&!((x.cz||0)>.03);
 // 高樓：起火層的直下層是安全區邊界，進入起火層（以上）前一定要先接上肺力閥
@@ -44,6 +45,7 @@ function tacRefuse(B,q,k,f,c){
 const tacCanFoam=q=>!!(q&&(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys)));
 function tacCan(B,q,k,f,c){
  if(q.down)return'該組已倒地，等待 RIT 救援';
+ {const tv=tacTriCan(B,q,k,f,c);if(tv)return tv}
  {const em=tacEmsCan(B,q,k,f,c);if(em)return em}
  {const sco=tacScCanOverride(B,q,k,f,c);if(sco!==null)return sco}
  {const cb=tacCbCan(B,q,k,f,c);if(cb!==null)return cb}
@@ -141,6 +143,7 @@ function tacOrder(inc,q,k,f,c,quiet,side,door){
  if(ok){q.wd=0;if(!tacAIRun){q.pc=1;q.pcI=0;B.pcN=(B.pcN||0)+1;(B.pcU||(B.pcU={}))[q.u]=1}}
  return ok}
 function tacOrderDo(inc,B,q,k,f,c,quiet,side,door){
+ if(q.tri){if(!quiet)msg=q.cs+'：擔任檢傷官中，撤除檢傷官後才能改派';return false}
  if(q.rtfLock){if(!quiet)tacNo(inc,q,'該組正由警方護衛執行 RTF 任務，暫時不受消防單獨控制');return false}
  if(q.carryGas&&k!=='exit'){if(!quiet)msg=q.cs+'：正在搬離瓦斯桶撤出中，待放置屋外安全區後再下令';return false}
  if(/^ppe/.test(k))return tacPPE(inc,B,q,k.slice(3),quiet);

@@ -133,6 +133,7 @@ const tacLadMax=q=>(q&&q.vcfg&&q.vcfg.ladMaxF)||TAC_LADR[q&&q.code]||7;
 const TAC_SKL={
  rookie:{n:'菜鳥',t:1.25,w:.7,fat:1.3},
  vol:{n:'義消',t:1.25,w:.7,fat:1.3},
+ civv:{n:'志願者',t:1.4,w:.6,fat:1.4},
  volp:{n:'義消+',t:1.1,w:.9,fat:1.15},
  reg:{n:'正職',t:1,w:1,fat:1},
  usar:{n:'特搜',t:.88,w:1.2,fat:.85}};
@@ -232,7 +233,7 @@ const TAC_SQ={'機':'pump','43':'resc','99':'med','51':'hazmat','11':'pump','16'
 const TAC_TYN={crew:'人力組',med:'特搜醫療組',ems:'救護組',hazmat:'化災組',epa:'毒化災應變隊',pump:'幫浦組',ladder:'雲梯組',resc:'救助組',vent:'排煙組',robot:'機器人',boat:'救生艇'};
 /** @type {Record<string, string>} */
 const TAC_TASK={
- relay:'中繼送水',drain:'抽水排水',sky:'車頂砲塔射水',hyd:'佔據水源',beat:'撲打',brk:'開設防火線',
+ tri:'檢傷標記',relay:'中繼送水',drain:'抽水排水',sky:'車頂砲塔射水',hyd:'佔據水源',beat:'撲打',brk:'開設防火線',
  gas:'氣體偵測',ident:'化物辨識',snatch:'快速救援',zone:'劃設管制區',dike:'圍堵',neut:'中和／覆蓋',
  plug:'止漏',dress:'換裝',decon:'除污',fwdref:'前進指揮所換瓶',fwdgo:'前往設置前進指揮所',
  idle:'待命',move:'移動',truck:'移車',stand:'送水口加壓',hold:'守線',attack:'入室攻擊',trans:'過渡射水',

@@ -6,7 +6,7 @@ const TAC_STN=[
  {k:'stage',n:'待命集結區',need:'指揮站已開設，由一名幕僚開設（佔用一個幕僚名額）',codes:[],staff:1,fx:'新到小組直接在集結區整裝報到，約 2～3 秒即可派用；沒有集結區時，小組要先自行整裝（要背空氣呼吸器的案件約 10～12 秒，沒有煙火的救助案件約 3～6 秒）；幫浦組不足時自動請求增援'},
  {k:'air',n:'氣瓶充填區',need:'救助器材車（氣瓶灌充機）',codes:['71'],drv:1,fx:'任一輛救助器材車到場即由司機自動開設（不佔用救助組）；換瓶 3 秒、不限數量。未開設前每組只有車上 2 支備用瓶，用完就無法再換瓶'},
  {k:'rehab',n:'後勤照護區',need:'救護車或大傷巴士一輛',codes:['91','95'],fx:'隊員休息、補水與生命徵象監測，疲勞恢復快 5 倍'},
- {k:'triage',n:'救護檢傷站',need:'救護車、大傷巴士或特搜醫療車',codes:['91','95','99'],fx:'依傷勢優先後送；裝載較快；紅色傷患惡化減緩（特搜醫療車可搭設醫療帳篷）'},
+ {k:'triage',n:'檢傷官',need:'救護車、大傷巴士或特搜醫療車（先選取一組救護組就由該組擔任）',codes:['91','95','99'],fx:'檢傷官進場以擴音器呼叫能行走的傷患集合（約 75% 配合，其中約一成留下編成志願者協助搬運），再逐一到已知傷患處貼紅黃綠標籤（打開呼吸道、止血）；傷患集結處依顏色優先後送、裝載較快；紅色傷患惡化減緩'},
  {k:'treat',n:'救護醫療站',need:'有 EMT-P 的救護車、大傷巴士或特搜醫療車',codes:['91','95','99'],tp:1,fx:'等待後送的傷患惡化減為三成（搭配升級救護器材或醫療帳篷效果更佳）'},
  {k:'fwd',n:'前進指揮所',need:'指揮站已開設，五層以上建物，且一組屋外待命的幫浦或救助組',codes:['11','16','57','71','搜'],fx:'設在起火層下兩層、備用氣瓶 8 支：低壓的小組就近換瓶休息，不必下到一樓'},
  {k:'decon',n:'除污站',need:'化災車、機場化學消防車或環保署化災應變隊',codes:['51','機'],fx:'設在上風處的暖區；可切換乾除污（快，蒸氣與粉末、遇水反應的化學品）或濕除污（液體、腐蝕性一定要）；一次一組，其餘排隊；受污染傷患要先除污才能送醫；化災車或環保署應變隊在場時，亦可由待命幫浦／支援組操作以保留化災專責人員偵檢止漏'},
@@ -16,7 +16,7 @@ const TAC_ROLE=[
  {k:'safety',n:'安全官',fx:'在入口設置人員管制板（之後才看得到各組氣量）；自動編成 RIT、MAYDAY 時派員救援、閃燃前兆時撤出小組'},
  {k:'water',n:'水源組長',fx:'自動佔水、送水口加壓、鄰棟周界防護'},
  {k:'search',n:'搜救組長',fx:'自動派閒置的救助組搜索、雲梯救援窗口與屋頂受困者'},
- {k:'ems',n:'救護組長',fx:'自動請求救護車、開設檢傷站與醫療站'}];
+ {k:'ems',n:'救護組長',fx:'自動請求救護車、指派檢傷官與開設醫療站'}];
 const tacStnDef=k=>TAC_STN.find(x=>x.k===k);
 // 某單位是否已被站點佔用
 const tacStnBusy=(B,uid)=>Object.values(B.st).some(s=>s&&s.u===uid);
@@ -52,6 +52,14 @@ function tacStnPick(inc,B,k,auto){
   if((!needHz||!auto)&&(B.sq.some(q=>q.cont)||B.pts.some(p=>p.cont)))return{u:null,selfDcn:1};
   return{why:needHz?'化災專責需留作偵檢／止漏，且無屋外待命支援組可顧除污站':'需要屋外未受污染的待命小組'}}
  if(k==='mdecon'&&!B.st.decon)return{why:'需先開設除污站'};
+ // 檢傷官：玩家選取中的救護組優先；救護組在場內待命也可以（不必回到車旁）
+ if(k==='triage'){
+  const okQ=q=>!q||(!q.down&&!q.carry&&!q.cont&&!q.tmv&&(q.task==='idle'||q.task==='hold'));
+  const sel=!auto&&typeof TAC!=='undefined'&&TAC.sq!=null?B.sq.find(x=>x.u===TAC.sq):null;
+  if(sel&&d.codes.includes(sel.code)){const u=S.units.find(x=>x.id===sel.u);if(u&&!u.load&&!tacStnBusy(B,u.id)&&okQ(sel))return{u:u.id}}
+  for(const code of d.codes)for(const u of onScene(inc)){if(u.code!==code||u.st!=='work'||tacStnBusy(B,u.id)||u.load)continue;
+   if(okQ(B.sq.find(x=>x.u===u.id)))return{u:u.id}}
+  return{why:'需要'+d.need+'，且人員沒有在作業或搬運中'}}
  for(const code of d.codes)for(const u of onScene(inc)){
   if(u.code!==code||u.st!=='work'||tacStnBusy(B,u.id)||u.load)continue;
   if(d.drv)return{u:u.id};                 // 由司機操作，不看小組狀態
@@ -74,6 +82,7 @@ function tacStnOpen(inc,B,k,quiet){
   radio(inc,u?u.cs:'現場',(u?u.cs+'司機':'司機')+'開設氣瓶充填區，'+cpNm+'運轉，各組可前來換瓶。');
   for(const q of B.sq)if(q.refill==='none')q.refill=null;
   return true}
+ if(k==='triage'&&r.u!=null){tacEvt(inc,B,'milestone','指派檢傷官');tacTriStart(inc,B,r.u);return true}
  const q=B.sq.find(x=>x.u===r.u);if(q){q.task='station';q.stn=k;q.prev=null}
  tacEvt(inc,B,'milestone','開設'+tacStnDef(k).n);
  if(k==='fwd'&&q){B.fwd={f:B.fwdF,stock:8};q.task='fwdgo';q.tf=B.fwd.f;q.tc=0;q.ent=null;
@@ -87,6 +96,7 @@ function tacStnOpen(inc,B,k,quiet){
 function tacStnClose(inc,B,k,why){
  const s=B.st[k];if(!s)return;
  delete B.st[k];
+ if(k==='triage')tacTriStop(inc,B);
  const q=B.sq.find(x=>x.u===s.u);if(q&&(q.task==='station'||q.task==='fwdgo')){q.task='idle';q.stn=null}
  if(k==='fwd')B.fwd=null;
  radio(inc,'受理',tacStnDef(k).n+(why||'撤除')+'。');
@@ -173,7 +183,7 @@ function tacPatient(inc,B,vh,who,cont,opt){
  return true}
 const TAC_SEVN={red:'紅',yellow:'黃',green:'綠'},TAC_SEVP={red:0,yellow:1,green:2};
 function tacEMS(inc,B,dt){
- // 等待中惡化：醫療站處置可大幅減緩，檢傷站也能減緩紅色；91 升級監視器／IVIO 輸液包與 99 醫療帳篷進一步穩固傷患
+ // 等待中惡化：醫療站處置可大幅減緩，檢傷官也能減緩紅色；91 升級監視器／IVIO 輸液包與 99 醫療帳篷進一步穩固傷患
  const emsG=typeof hqGearStats==='function'?hqGearStats().ems:null;
  let bestStab=emsG?emsG.stabMult:1,bestTri=1,bestTent=1,bestStair=emsG?emsG.stairMult:1,bestBed=1;
  for(const u of onScene(inc)){if(u.st==='work'&&u.vstats){
@@ -208,7 +218,7 @@ function tacEMS(inc,B,dt){
     u.carryP=null}
    continue}
   if(!B.pts.length)continue;
-  // 有檢傷站才依傷勢排序，否則照救出先後
+  // 有檢傷官才依傷勢排序，否則照救出先後
   const q=(B.st.triage?B.pts.slice().sort((a,b)=>TAC_SEVP[a.sev]-TAC_SEVP[b.sev]||a.t-b.t):B.pts.slice()).filter(p=>!(p.cont>0));
   // 沒有除污站：受污染傷患等 60 秒後由救護組就地粗除污（脫除外衣、清水沖洗）再後送
   if(!B.st.decon){let g=0;for(const p of B.pts)if(p.cont>0){p.ct=p.ct||S.t;if(S.t-p.ct>60){p.cont=0;g++}}

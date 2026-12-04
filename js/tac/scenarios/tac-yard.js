@@ -102,7 +102,7 @@ function tacYardStep(inc,B,dt){
  // 油料外洩：油池擴散到相鄰車道，可被引燃
  if(B.leak&&B.leak.on&&B.chem&&B.chem.fuel)for(const cc of B.L.N[B.leak.c].nb){const y=tacCel(B,0,cc);if(B.L.N[cc].ty==='hall'&&y.fu<.4){y.fu=.4;y.fuel=1;y.pool=1}}}
 // 場區空間名稱：塑膠堆 A、加油島 2、場內車道
-function tacYardNm(B,c){const n=B.L.N[c];if(n.ty==='hall')return tacCel(B,0,c).pool?'車道（油池）':n.levee?'堤頂道路':n.walk?'騎樓人行道':'場內車道';
+function tacYardNm(B,c){const n=B.L.N[c];if(n.carNo!==undefined)return n.carNo?'第 '+n.carNo+' 節車廂'+(n.drl?'（出軌）':''):'機車頭';if(n.ty==='hall')return tacCel(B,0,c).pool?'車道（油池）':n.levee?'堤頂道路':n.walk?'騎樓人行道':'場內車道';
  const same=B.L.N.filter(m=>m.ty==='room'&&m.kind===n.kind);
  return TAC_RK[n.kind].n+(same.length>1?' '+(n.kind==='island'?same.indexOf(n)+1:String.fromCharCode(65+same.indexOf(n))):'')}
 // 繪製：場區地面與圍籬（僅封閉場區繪製圍籬護欄與立柱，開放式露天區域不畫圍牆）

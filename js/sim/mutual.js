@@ -2,11 +2,25 @@
 // 一、我方請求：臺南市、屏東縣消防局、內政部消防署特種搜救隊，或本日輪值的 USAR Strike Force，需花費評鑑；集結與長途行駛時間長，任務結束直接返回原單位。
 // 二、外縣市請求我方：偶爾會收到其他縣市的支援請求，派出指定車種（USAR 只能由特搜分隊執行）完成後以評鑑為報酬。
 'use strict';
+// 鄰縣市（臺南、屏東）依支援類型分四種：大型火警、山林火警、救助量能、救護量能；t 為類型、cty 為縣市
+const MA_TYPE={big:'大型火警',wild:'山林火警',resc:'救助量能',ems:'救護量能'};
 const MA_DEF={
- tn:{n:'臺南市消防局',cs:'臺南',cost:5,prep:240,from:'n',fx:'幫浦車 3、水庫車 1、指揮車 1（歸仁、關廟、仁德、龍崎分隊）',
+ tn:{n:'臺南市消防局・大型火警',grp:'臺南市消防局',cs:'臺南',t:'big',cty:'tn',cost:5,prep:240,from:'n',fx:'幫浦車 3、水庫車 1、指揮車 1（歸仁、關廟、仁德、龍崎分隊）',
   us:[['11','歸仁'],['11','關廟'],['11','仁德'],['61','龍崎'],['41','歸仁']]},
- pt:{n:'屏東縣消防局',cs:'屏東',cost:4,prep:240,from:'e',fx:'幫浦車 2、救助車 1、特搜 1（新園、萬丹、里港分隊與屏東特搜）',
+ tnw:{n:'臺南市消防局・山林火警',grp:'臺南市消防局',cs:'臺南',t:'wild',cty:'tn',cost:5,prep:300,from:'n',fx:'幫浦車 2、水庫車 1、越野警備車 2（關廟、龍崎、南化分隊，攜帶背負式水袋與打火工具）',
+  us:[['11','關廟'],['11','龍崎'],['61','龍崎'],['43','南化'],['43','左鎮']]},
+ tnr:{n:'臺南市消防局・救助量能',grp:'臺南市消防局',cs:'臺南',t:'resc',cty:'tn',cost:5,prep:240,from:'n',fx:'救助器材車 2、特搜 1、指揮車 1（仁德、永康分隊與臺南特搜）',
+  us:[['71','仁德'],['71','永康'],['搜','臺南'],['41','永康']]},
+ tne:{n:'臺南市消防局・救護量能',grp:'臺南市消防局',cs:'臺南',t:'ems',cty:'tn',cost:5,prep:180,from:'n',fx:'救護車 3、大傷巴士 1（歸仁、仁德、永康分隊與臺南大量傷病患後送車）',
+  us:[['91','歸仁'],['91','仁德'],['91','永康'],['95','臺南']]},
+ pt:{n:'屏東縣消防局・大型火警',grp:'屏東縣消防局',cs:'屏東',t:'big',cty:'pt',cost:4,prep:240,from:'e',fx:'幫浦車 2、救助車 1、特搜 1（新園、萬丹、里港分隊與屏東特搜）',
   us:[['11','新園'],['11','萬丹'],['71','里港'],['搜','屏東']]},
+ ptw:{n:'屏東縣消防局・山林火警',grp:'屏東縣消防局',cs:'屏東',t:'wild',cty:'pt',cost:4,prep:300,from:'e',fx:'幫浦車 2、水庫車 1、越野警備車 1（里港、高樹、九如、三地門分隊）',
+  us:[['11','里港'],['11','高樹'],['61','九如'],['43','三地門']]},
+ ptr:{n:'屏東縣消防局・救助量能',grp:'屏東縣消防局',cs:'屏東',t:'resc',cty:'pt',cost:4,prep:240,from:'e',fx:'救助器材車 2、特搜 1（里港、萬丹分隊與屏東特搜）',
+  us:[['71','里港'],['71','萬丹'],['搜','屏東']]},
+ pte:{n:'屏東縣消防局・救護量能',grp:'屏東縣消防局',cs:'屏東',t:'ems',cty:'pt',cost:4,prep:180,from:'e',fx:'救護車 3（新園、萬丹、屏東分隊）',
+  us:[['91','新園'],['91','萬丹'],['91','屏東']]},
  nfa:{n:'內政部消防署特種搜救隊',cs:'署搜',grp:'署特搜',cost:0,prep:360,from:'n',fx:'特搜 2、救助車 1、消防機器人 1（重型破壞、倒塌搜救、侷限空間）',
   us:[['搜','署搜'],['搜','署搜'],['71','署搜'],['履','署搜']]},
  sf:{n:'輪值 USAR Strike Force',cs:'輪值特搜',cost:0,rot:1}};
@@ -23,15 +37,27 @@ const maRot=()=>MA_ROT[(maWeek()-1)%MA_ROT.length];
 // 輪值單位的呼號：一搜等本身就是特搜分隊；「特搜」冠縣市名；其餘為分隊名加「搜」
 const maRotCs=(cty,st)=>st==='特搜'?cty.slice(0,2)+'特搜':/搜$/.test(st)?st:/隊$/.test(st)?cty.slice(0,2)+st:st+'搜';
 // 署特搜另可支援的重大救助案件
-const MA_RESC=['collapse','majorind','gasblast','slide','mrescue','aircraft','train','transit','buscrash','confined'];
+const MA_RESC=['collapse','majorind','gasblast','slide','mrescue','aircraft','train','derail','transit','buscrash','confined'];
 // 三級火警才能請求（有火警分級的看分級，其他火警看案類等級）；署特搜、輪值 Strike Force 另可支援重大救助
 function maLvl3(inc){const d=KIND[inc.k];if(d.cls!=='火警')return false;return(inc.pm.lvl!==undefined?inc.pm.lvl:d.lv||0)>=3}
-const maOK=(inc,key)=>!!inc.rev&&(maLvl3(inc)||((key==='nfa'||key==='sf')&&MA_RESC.includes(inc.k)));
+// 鄰縣市支援類型的適用案件：大型火警＝三級火警；山林火警＝山林／野火；救助量能＝重大救助；救護量能＝大量傷病患
+const MA_EMS=['mci','foodpois','crowd','buscrash','pileup','lonewolf','airlanding','aircraft','train','derail','transit','gasblast','dustexp','nh3leak','majorind'];
+function maTypeOK(inc,t){const d=KIND[inc.k];
+ if(t==='big')return maLvl3(inc)&&!d.wild;
+ if(t==='wild')return !!d.wild||inc.k==='forest';
+ if(t==='resc')return MA_RESC.includes(inc.k)||(d.cls==='救助'&&(d.lv||0)>=2);
+ if(t==='ems')return !!d.mci||MA_EMS.includes(inc.k);
+ return false}
+const maOK=(inc,key)=>{if(!inc.rev)return false;const D=MA_DEF[key];if(!D)return false;
+ if(D.t)return maTypeOK(inc,D.t);
+ return maLvl3(inc)||MA_RESC.includes(inc.k)};
 // 行動指揮車（MCV）在場：才能協調跨縣市支援單位
 const maMCV=inc=>onScene(inc).some(u=>u.code==='指'&&u.st==='work');
 const maAny=inc=>Object.keys(MA_DEF).some(k=>maOK(inc,k));
 const maName=k=>k==='sf'?'輪值 USAR（'+maRot()[0]+'）':MA_DEF[k].n;
 const maGrp=k=>k==='sf'?'輪值特搜':MA_DEF[k].grp||MA_DEF[k].n;
+// 短標籤（戰術側欄與狀態）：臺南山林火警、署特搜…
+const maTag=k=>k==='sf'?'輪值特搜':MA_DEF[k].t?MA_DEF[k].cs+MA_TYPE[MA_DEF[k].t]:MA_DEF[k].cs;
 // 進入轄區的道路：北邊國道或東邊（高屏溪、南橫）的地圖邊緣
 function maEntry(side){let best=null,bv=-INF;
  for(let x=0;x<N;x++)for(let y=0;y<N;y++){const r=RD[K(x,y)];if(!r||r===5)continue;const v=side==='n'?-y:side==='e'?x:side==='s'?y:-x;if(v>bv){bv=v;best=[x,y]}}
@@ -49,8 +75,8 @@ function maEffectiveCost(inc,key){
   return{cost:0,usesCredit:true,note:'抵用跨縣市互助信用（免扣評鑑，現有 '+S.maCredit+' 點）'}}
  let cost=D.cost;const notes=[];
  const isNorth=inc.y<OY+20,isEast=inc.x>OX+CITY-16;
- if((key==='tn'&&isNorth)||(key==='pt'&&isEast)){cost-=2;notes.push('縣市交界聯防 -2')}
- const pool=S.units.filter(u=>!u.ma&&!u.trainee&&!u.gone&&['11','16','57','61','71'].includes(u.code));
+ if((D.cty==='tn'&&isNorth)||(D.cty==='pt'&&isEast)){cost-=2;notes.push('縣市交界聯防 -2')}
+ const pool=S.units.filter(u=>!u.ma&&!u.trainee&&!u.gone&&(D.t==='ems'?['91','95']:D.t==='resc'?['71','搜','43']:['11','16','57','61','71']).includes(u.code));
  const idleR=pool.length?pool.filter(u=>u.st==='idle').length/pool.length:1;
  if(idleR<.35){cost-=3;notes.push('本市戰力吃緊減免 -3')}
  else if(idleR>.60&&ownOn<5){cost+=6;notes.push('本市待命充裕卻未全力投入 +6')}
@@ -59,7 +85,7 @@ function maEffectiveCost(inc,key){
 function maCall(inc,key){
  const D=MA_DEF[key];inc.ma=inc.ma||{};
  if(inc.ma[key]){msg=maName(key)+'已在支援中';return false}
- if(!maOK(inc,key)){msg=key==='nfa'||key==='sf'?'僅支援三級火警或重大救助案件':'三級火警才能請求跨縣市支援';return false}
+ if(!maOK(inc,key)){msg=key==='nfa'||key==='sf'?'僅支援三級火警或重大救助案件':MA_TYPE[D.t]+'支援不適用此案件';return false}
  if(!maMCV(inc)){msg='需有行動指揮車（MCV）到場，才能協調跨縣市支援單位（可派「呼叫行動指揮車」）';return false}
  const ec=maEffectiveCost(inc,key);
  if(ec.cost>0&&S.rep-ec.cost<5){msg='評鑑不足（需 '+ec.cost+'，且請求後須保留 5 以上）';return false}
@@ -79,7 +105,7 @@ function maCall(inc,key){
   let cs;
   if(D.rot){const R=maRot();cs=c==='搜'?maRotCs(R[0],st):maRotCs(R[0],st).replace(/搜$/,'')+c;u.stn=st+'（'+R[0]+'）'}
   else if(key==='nfa'){cs='署搜'+(c==='搜'?cnt[tag]:c==='71'?'救助':c==='履'?'履':c);u.stn='署特搜'}
-  else{cs=st+(c==='搜'?'特搜':c)+(cnt[tag]>1?'-'+cnt[tag]:'');u.stn=st+(c==='搜'?'特搜':'')+'分隊（'+D.cs+'）'}
+  else{cs=st+(c==='搜'?'特搜':c)+(cnt[tag]>1?'-'+cnt[tag]:'');u.stn=st+(c==='搜'?'特搜':'')+(c==='95'?'':'分隊')+'（'+D.cs+'）'}
   // 同時有另一批同單位車隊在轄區：加註梯次避免呼號重複
   const dup=S.units.filter(v=>v!==u&&v.cs.replace(/-第\d梯$/,'')===cs).length;u.cs=dup?cs+'-第'+(dup+1)+'梯':cs;
   u.x=e[0];u.y=e[1];reindex();
@@ -99,8 +125,8 @@ function maHTML(inc){
   const baseTip=k==='sf'?'第 '+maWeek()+' 週輪值：'+maRot()[0]+'（'+maRot()[1].join('、')+'）；集結約 '+Math.round(maRot()[3]/60)+' 分鐘':D.fx+'；集結約 '+Math.round(D.prep/60)+' 分鐘';
   const tip=baseTip+(ec.note?'｜'+ec.note:'');
   const cLbl=ec.usesCredit?'抵互助信用':ec.cost>0?'評鑑 -'+ec.cost:'免扣評鑑';
-  h+=st?'<span class="tag" style="background:#3d5a80">'+(k==='sf'?'輪值特搜':D.cs)+'支援：'+(maStat(inc,k)||'已返隊')+'</span>':
-   '<button data-ma="'+k+'" title="'+esc(tip)+'"'+(ec.cost>0&&S.rep-ec.cost<5?' disabled':'')+'>請求'+maName(k)+'支援（'+cLbl+'）</button>'}
+  h+=st?'<span class="tag" style="background:#3d5a80">'+maTag(k)+'支援：'+(maStat(inc,k)||'已返隊')+'</span>':
+   '<button data-ma="'+k+'" title="'+esc(tip)+'"'+(ec.cost>0&&S.rep-ec.cost<5?' disabled':'')+'>請求'+(D.t?D.cs+MA_TYPE[D.t]:maName(k))+'支援（'+cLbl+'）</button>'}
  return h}
 // ===== 外縣市請求我方支援 =====
 const MR_FROM=['臺南市','屏東縣','嘉義縣','臺東縣','臺中市','花蓮縣','雲林縣'];

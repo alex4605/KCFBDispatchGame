@@ -130,9 +130,10 @@ function tacSc3Init(inc,B,T,put,seed){
    const p=bus?tacRint(1,2):R()<(inc.k==='hiway'?.6:.45)?Math.min(k,tacRint(1,2)):0;if(p){x.pin=p;pin+=p}}
   const v0=pk(vs);B.of=0;B.oc=v0.c;
   const sm=tacSmall(B); // 小案件：漏油約 15%、一開始就起火約 5%（國道、連環車禍：40%、25%）
-  if(R()<(sm?.15:.4)){B.chem=Object.assign({},TAC_FUEL);B.chemK=1;B.leak={f:0,c:pk(vs).c,on:1};cel(0,B.leak.c).fuel=1;if(R()<(sm?.05:.25)){const x=cel(0,B.leak.c);x.h=.4;x.s=.6}}
+  // 車輛油箱破損漏油：少量汽油（禁火源、止漏、木屑吸附），不需要空氣呼吸器
+  if(R()<(sm?.15:.4)){B.chem=Object.assign({},TAC_FUEL,{n:'汽油（車輛油箱破損）',veh:1,lv:0});B.chemK=1;B.leak={f:0,c:pk(vs).c,on:1};cel(0,B.leak.c).fuel=1;for(const x of B.cells)x.czOk=1;if(R()<(sm?.05:.25)){const x=cel(0,B.leak.c);x.h=.4;x.s=.6}}
   B.sc.brief=(inc.k==='buscrash'?'遊覽車車禍':inc.k==='pileup'?'連環車禍':'國道事故')+'：'+vs.length+' 輛車'+(inc.k==='pileup'?'追撞':'碰撞')+'，傷患約 '+tot+' 名，其中 '+pin+' 名被車體夾住要破壞救援。'+
-   '先在上游設置警戒（大型車阻擋後方來車），車輛穩固後再破壞救援（救助組、特搜最快）；開設檢傷站、醫療站分類後送'+(B.chem?'；有車輛油料外洩，禁止火源，先止漏、圍堵並泡沫覆蓋':'')+'。';
+   '先在上游設置警戒（大型車阻擋後方來車），車輛穩固後再破壞救援（救助組、特搜最快）；指派檢傷官、醫療站分類後送'+(B.chem?'；有車輛油料外洩，禁止火源，先止漏、圍堵並泡沫覆蓋':'')+'。';
   return true}
  if(sc==='crane'){B.lk.clear();
   const rdv=B.L.var==='road';
@@ -183,7 +184,7 @@ function tacSc3AI(inc,B,free,take){
     if(r&&tacOrder(inc,r,'shore',x.f,x.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,x.f,x.c)+'架設支撐。')}continue}
    if(!x.rub&&!x.stab){const r=free.find(q=>q.ty!=='robot'&&q.ty!=='ladder'&&!q.vol&&!q.line);if(r&&tacOrder(inc,r,'stab',x.f,x.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,x.f,x.c)+'車輛穩固。')}continue}
    const r=free.find(q=>q.usar)||free.find(q=>q.ty==='resc')||free.find(q=>q.ty==='pump'&&!q.line);if(r&&tacOrder(inc,r,'extr',x.f,x.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,x.f,x.c)+'破壞救援。')}}
-  if(B.pts.length>=3&&!B.st.triage&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'triage',1);
+  if(tacTriWant(inc,B))tacStnOpen(inc,B,'triage',1);
   tacMciAmb(inc,B,8,2)}
  if(sc==='lab'||sc==='chem'){if(EPA_K(inc.k)&&!inc.epa)epaCall(inc,1);tacMciAmb(inc,B,6,1,3)}}
 // ===== 現場民眾 =====

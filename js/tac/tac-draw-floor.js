@@ -143,10 +143,11 @@ function tacDrawFloorCells(g,inc,B,G,L,vf,t,T,burnt){
       const ang=isBed?0:((n.c*11+k*17)%5-2)*.28;
       tacVicDraw(g,vx,vy,sc,ang,{pose:isBed?'bed':'lie',vh:x.vh,seed:n.c*7+k,T})}
      if((T*2)%1<.75){
+      if(x.triT){tacTriDrawTag(g,x,r[0]+r[2]/2,r[1]+r[3]-11)}else{
       const lb='受困 '+x.vic+(x.bedv?'（臥床 '+x.bedv+'）':'');
       g.font='600 10px '+FONT;const tw=g.measureText(lb).width+8,tx=r[0]+r[2]/2,ty=r[1]+r[3]-11;
       g.fillStyle='rgba(16,12,12,.82)';scRR(g,tx-tw/2,ty-7,tw,14,3);g.fill();
-      g.fillStyle=x.vh<.5?'#ff5a4a':'#fbbf24';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,tx,ty)}}
+      g.fillStyle=x.vh<.5?'#ff5a4a':'#fbbf24';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,tx,ty)}}}
     if(!x.vic&&!B.wild&&!(B.sc&&B.out)&&!n.court){g.fillStyle=x.sl>=2?'rgba(93,202,165,.75)':'rgba(233,161,59,.75)';g.font='600 10px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText(x.sl>=2?'次搜✓':'初搜',r[0]+4,r[1]+4)}
     if(x.sl===1&&x.s2>0&&x.s2<1){g.fillStyle='rgba(93,202,165,.85)';g.fillRect(r[0]+4,r[1]+r[3]-6,(r[2]-8)*x.s2,3)}}
    else{
