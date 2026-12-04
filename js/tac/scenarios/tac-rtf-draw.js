@@ -1,16 +1,11 @@
 // 戰術指揮：高危 RTF 疊加層繪製（熱／暖／冷區、乾粉雲與煙霧、俯視警員編組動畫、武裝威脅、彈道、外圍警車與封鎖線）
 // 模擬狀態由 tac-sc6.js 更新；本檔只讀取 B.rtf 繪圖
 'use strict';
-// 三層警力外觀：員警（藏青制服＋螢光反光背心＋警帽）、霹靂小組（深藍戰術背心＋頭盔）、NPASOG（黑色裝備＋夜視鏡）
-const TAC_POL_LOOK={
- // 高危現場（RTF／暴力／精神急症）的巡邏員警：制服外罩深色防彈背心（非交通勤務的螢光反光背心）
- patrol:{body:'#1e3a8a',vest:'#252c38',vest2:'#cbd5e1',head:'#172554',visor:'#0b1226',tag:'#2563eb',nm:'警'},
- swat:{body:'#1e293b',vest:'#2b3a52',vest2:'#111827',head:'#1d4ed8',visor:'#0f172a',tag:'#1e40af',nm:'霹靂'},
- npasog:{body:'#101114',vest:'#3a3a40',vest2:'#17171b',head:'#1c1c20',visor:'#0a0a0c',tag:'#4338ca',nm:'NPASOG'}};
+// 警員／警車外觀（TAC_POL_LOOK、tacRtfOfficer、tacRtfCar、tacRtfMoto）見 tac-pol-draw.js
 const TAC_POL_TAG={standoff:'對峙',engage:'交火',escort:'護衛',sweep:'清場',search:'搜索',breach:'破門',aid:'急救',carry:'搬運',advance:'推進',intel:'情蒐',cordon:'警戒',clear:'淨空'};
 
 function tacRtfOverlay(g,G,B,vf,t){
- const R=B.rtf,ur=Math.max(3.8,Math.min(6.4,G.t*.075));
+ const R=B.rtf,ur=tacPR(G.t);
  const toPx=(gx,gy)=>[G.bx+gx*G.t,G.by+gy*G.t];
  // 0) 外圍：封鎖線、警車／特勤車、外圍戒護警力、冷區集結點（每一層都畫：樓上看的是同一條街）
  tacRtfDrawPerimeter(g,G,B,R,t);
@@ -85,7 +80,8 @@ function tacRtfOverlay(g,G,B,vf,t){
     g.save();g.strokeStyle='rgba(74,222,128,.65)';g.lineWidth=1.4;g.setLineDash([5,4]);g.beginPath();g.moveTo(sx,sy);g.lineTo(tx,ty);g.stroke();g.setLineDash([]);
     g.fillStyle='#15803d';g.beginPath();g.arc(sx,sy,5,0,TAU);g.fill();
     g.fillStyle='#86efac';g.font='700 8px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('🎯狙擊觀測',sx,sy-6);g.restore()}
-   tacRtfDrawThreat(g,th,tx,ty,ur,t,R.sprays.some(s=>s.tid===th.id))}
+   const tp=tacRtfPos(B,th),fire=R.shots.some(s=>!s.fromPol&&s.tier==='threat'&&!s.melee&&s.f===th.f&&s.t>s.maxT-.1&&Math.hypot(s.x0-tp[0],s.y0-tp[1])<.05);
+   tacRtfDrawThreat(g,th,tx,ty,ur,t,R.sprays.some(s=>s.tid===th.id),fire)}
   else{
    if(th.lkpF!==vf)continue;
    const [lx,ly]=G.ctr(th.lkpC),pulse=(t*1.4)%1;
@@ -112,7 +108,7 @@ function tacRtfOverlay(g,G,B,vf,t){
   const ang=Math.atan2(y1-y0,x1-x0),mx=x0+Math.cos(ang)*ur*1.9,my=y0+Math.sin(ang)*ur*1.9;
   g.save();
   g.strokeStyle=s.fromPol?'rgba(253,224,71,'+(frac*.95).toFixed(2)+')':'rgba(251,113,133,'+(frac*.95).toFixed(2)+')';
-  g.lineWidth=s.tier==='npasog'||s.tier==='swat'?1.9:1.5;
+  g.lineWidth=s.tier!=='patrol'&&s.tier!=='threat'?1.9:1.5;
   g.beginPath();g.moveTo(mx,my);g.lineTo(x1,y1);g.stroke();
   if(frac>.38){
    const fr=ur*(.9+frac*.8);
@@ -187,67 +183,6 @@ function tacRtfSpray(g,sp,pt,ur,T){
   g.beginPath();g.arc(d,d*spread,ur*(.35+u*1.1),0,TAU);g.fill()}
  g.restore()}
 
-// 俯視單一警員（已平移、旋轉到該員位置與朝向；+x 為面向）
-function tacRtfOfficer(g,tier,ur,o){
- if(o.bv)tier='patrol';   // 互毆的霹靂小組：穿巡邏制服外罩防彈背心
- const L=TAC_POL_LOOK[tier]||TAC_POL_LOOK.patrol,k=o.kneel||0,bs=1-k*.16,rc=(o.rec||0)*ur*.4;
- g.fillStyle='rgba(0,0,0,.34)';g.beginPath();g.ellipse(ur*.2,ur*.25,ur*1.12,ur*.95*bs,0,0,TAU);g.fill();
- // 腳：蹲姿單膝前伸；行走時左右腳交替
- g.fillStyle='#0b1020';
- if(k>.5){g.beginPath();g.ellipse(ur*.78,ur*.42,ur*.46,ur*.24,0,0,TAU);g.fill();g.beginPath();g.ellipse(-ur*.72,-ur*.3,ur*.36,ur*.22,0,0,TAU);g.fill()}
- else if(o.step){const s=o.step*ur*.55;g.beginPath();g.ellipse(s,-ur*.45,ur*.32,ur*.2,0,0,TAU);g.fill();g.beginPath();g.ellipse(-s,ur*.45,ur*.32,ur*.2,0,0,TAU);g.fill()}
- // 照明：槍燈／手電筒光錐
- if(o.light){
-  const gr=g.createRadialGradient(ur,0,ur*.3,ur,0,ur*7.5);
-  gr.addColorStop(0,'rgba(254,249,195,.3)');gr.addColorStop(1,'rgba(254,249,195,0)');
-  g.fillStyle=gr;g.beginPath();g.moveTo(ur*1.4,0);g.arc(ur*1.4,0,ur*7.5,-.3,.3);g.closePath();g.fill()}
- // 身體、背心
- g.fillStyle=L.body;g.beginPath();g.ellipse(0,0,ur*.8,ur*1.22*bs,0,0,TAU);g.fill();
- g.fillStyle=L.vest;scRR(g,-ur*.62,-ur*1.0*bs,ur*1.12,ur*2.0*bs,ur*.36);g.fill();
- g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.7;g.stroke();
- if(tier==='patrol'){
-  // 防彈背心：背後銀灰「警察 POLICE」識別條、胸前金色警徽、側邊魔鬼氈護片、肩上無線電
-  g.fillStyle=L.vest2;g.fillRect(-ur*.52,-ur*.78*bs,ur*.2,ur*1.56*bs);
-  g.fillStyle='#3b4556';g.fillRect(-ur*.1,-ur*.96*bs,ur*.5,ur*.2);g.fillRect(-ur*.1,ur*.76*bs,ur*.5,ur*.2);
-  g.fillStyle='#facc15';g.beginPath();g.arc(ur*.3,-ur*.32,ur*.13,0,TAU);g.fill();
-  g.fillStyle='#111827';g.fillRect(-ur*.2,-ur*1.05*bs,ur*.32,ur*.24)}
- else{g.fillStyle=L.vest2;for(let j=-1;j<=1;j++)g.fillRect(ur*.24,j*ur*.5-ur*.16,ur*.26,ur*.32)}  // 彈匣袋
- // 手臂與裝備
- g.lineCap='round';
- const arm=(x0,y0,x1,y1)=>{g.strokeStyle=L.body;g.lineWidth=ur*.38;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
-  g.fillStyle=tier==='patrol'?'#d6b49a':'#1f2937';g.beginPath();g.arc(x1,y1,ur*.2,0,TAU);g.fill()};
- if(o.gun==='shield'){
-  arm(ur*.1,-ur*.7,ur*.85,-ur*.35);arm(ur*.1,ur*.7,ur*.7,ur*.5);
-  g.strokeStyle='#0f172a';g.lineWidth=ur*.55;g.beginPath();g.arc(-ur*.2,0,ur*1.55,-.78,.78);g.stroke();
-  g.strokeStyle='#64748b';g.lineWidth=ur*.18;g.beginPath();g.arc(-ur*.2,0,ur*1.78,-.74,.74);g.stroke();
-  g.fillStyle='#93c5fd';g.fillRect(ur*1.2,-ur*.26,ur*.2,ur*.52)}                       // 防彈盾牌觀察窗
- else if(o.gun==='rifle'){
-  arm(ur*.05,-ur*.6,ur*1.25-rc,ur*.08);arm(ur*.1,ur*.6,ur*.5-rc,ur*.32);
-  g.strokeStyle='#0b0f17';g.lineWidth=ur*.3;g.beginPath();g.moveTo(ur*.05-rc,ur*.3);g.lineTo(ur*(tier==='npasog'?2.25:1.95)-rc,ur*.12);g.stroke();
-  g.fillStyle='#475569';g.fillRect(ur*.7-rc,ur*.03,ur*.4,ur*.2);                      // 光學瞄具
-  if(o.laser){g.strokeStyle='rgba(74,222,128,.55)';g.lineWidth=.9;g.beginPath();g.moveTo(ur*2.2-rc,ur*.12);g.lineTo(ur*8,ur*.12);g.stroke()}}
- else if(o.gun==='baton'){                                                          // 伸縮警棍＋腰間電擊槍
-  arm(ur*.1,-ur*.62,ur*.7,-ur*.75);arm(ur*.1,ur*.62,ur*.85-rc,ur*.3);
-  g.strokeStyle='#111827';g.lineWidth=ur*.2;g.beginPath();g.moveTo(ur*.85-rc,ur*.3);g.lineTo(ur*2.05-rc,ur*.05);g.stroke();
-  g.fillStyle='#facc15';g.fillRect(-ur*.35,-ur*.95,ur*.35,ur*.2)}
- else if(o.gun==='pistol'){
-  arm(ur*.1,-ur*.62,ur*1.0-rc,-ur*.05);arm(ur*.1,ur*.62,ur*1.0-rc,ur*.05);
-  g.fillStyle='#0b0f17';g.fillRect(ur*1.0-rc,-ur*.1,ur*.5,ur*.2)}
- else if(o.hands){arm(0,-ur*.62,ur*.95,-ur*.4);arm(0,ur*.62,ur*.95,ur*.4)}            // 急救／搬運：雙手前伸
- else{const sw=(o.step||0)*ur*.45;arm(0,-ur*.66,sw,-ur*.95);arm(0,ur*.66,-sw,ur*.95)}  // 步行擺臂
- // 頭部：警帽／頭盔／夜視鏡
- if(tier==='patrol'){
-  g.fillStyle=L.head;g.beginPath();g.arc(ur*.02,0,ur*.48,0,TAU);g.fill();
-  g.fillStyle=L.visor;g.beginPath();g.ellipse(ur*.44,0,ur*.18,ur*.38,0,0,TAU);g.fill();
-  g.fillStyle='#facc15';g.beginPath();g.arc(ur*.26,0,ur*.11,0,TAU);g.fill()}
- else{
-  g.fillStyle=L.head;g.beginPath();g.arc(ur*.02,0,ur*.54,0,TAU);g.fill();
-  g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=.8;g.stroke();
-  g.fillStyle='#0b0f17';g.beginPath();g.arc(0,-ur*.58,ur*.18,0,TAU);g.arc(0,ur*.58,ur*.18,0,TAU);g.fill();   // 耳罩通訊
-  if(tier==='npasog'){g.fillStyle='#22c55e';g.fillRect(ur*.42,-ur*.3,ur*.26,ur*.2);g.fillRect(ur*.42,ur*.1,ur*.26,ur*.2)}
-  else{g.fillStyle=L.visor;g.fillRect(ur*.38,-ur*.34,ur*.22,ur*.68)}}
- g.lineCap='butt'}
-
 // 俯視警員編組：每位組員依隊形槽位、步伐、蹲姿、裝備與動作繪製；回傳各組員畫面座標（供彈道起點）
 function tacRtfDrawPol(g,B,R,p,px,py,ur,T){
  const L=TAC_POL_LOOK[p.tier]||TAC_POL_LOOK.patrol,mem=p.mem||[{x:0,y:0,a:0,k:0}],n=mem.length,sp=ur*1.95;
@@ -275,16 +210,17 @@ function tacRtfDrawPol(g,B,R,p,px,py,ur,T){
  // 每位組員
  for(let i=0;i<n;i++){
   const m=mem[i],[ox,oy]=pos[i];
-  const busy=(aid&&i<2)||(carry&&i<2);
+  const busy=(aid&&i<2)||(carry&&i<2),radioL=i===0&&!busy&&(st==='intel'||st==='cordon'||st==='clear');
   const gun=busy?null:R.mode==='brawl'?((i===0&&st!=='clear')||p.tier!=='patrol'&&i<2?'shield':'baton'):p.tier==='patrol'?'pistol':(p.tier==='swat'&&i===0&&st!=='clear')?'shield':'rifle';
   const step=p.mv>.05?Math.sin(p.walk+i*1.9)*p.mv:0;
   const light=!busy&&gun!=='shield'&&(srch||(st==='advance'&&i<2)||(st==='breach'&&i<2));
   g.save();g.translate(ox,oy);g.rotate(a+(busy&&aid?(i?0:Math.PI):m.a));
   tacRtfOfficer(g,p.tier,ur,{step:busy&&aid?0:step,kneel:m.k,gun,hands:busy,light,bv:R.mode==='brawl'&&p.tier==='swat',
-   laser:p.tier==='npasog'&&aiming&&i<3,rec:p.recT>0&&(p.recI||0)===i?p.recT/.12:0});
+   laser:(p.tier==='npasog'||p.tier==='marine')&&aiming&&i<3,cbrn:!!R.terror,rec:p.recT>0&&(p.recI||0)===i?p.recT/.12:0,
+   cpr:aid&&i===0?T:0,radio:radioL?T:0,flash:p.recT>0&&(p.recI||0)===i});
   g.restore()}
  // 進度環：急救／清場／搜索／破門
- const prog=aid&&p.aidT>0?p.aidT/3.2:st==='sweep'&&p.swT>0?p.swT/(p.swMax||3):st==='search'&&p.srT>0?p.srT/(TAC_POL_SRCH[p.tier]||4):st==='breach'&&p.brT>0?p.brT/(p.tier==='npasog'?1.8:2.5):0;
+ const prog=aid&&p.aidT>0?p.aidT/3.2:st==='sweep'&&p.swT>0?p.swT/(p.swMax||3):st==='search'&&p.srT>0?p.srT/(TAC_POL_SRCH[p.tier]||4):st==='breach'&&p.brT>0?p.brT/(p.tier==='npasog'||p.tier==='marine'?1.8:2.5):0;
  if(prog>0){
   g.strokeStyle=aid?'#22c55e':st==='breach'?'#f97316':st==='search'?'#fde047':'#60a5fa';g.lineWidth=2.2;
   g.beginPath();g.arc(px,py,sp*1.9,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,prog));g.stroke();
@@ -312,7 +248,14 @@ function tacRtfDrawPol(g,B,R,p,px,py,ur,T){
  return pos}
 
 // 武裝威脅俯視圖（活動／壓制中／已制伏）；噴灑乾粉時手持紅色滅火器
-function tacRtfDrawThreat(g,th,tx,ty,ur,T,spraying){
+// 威脅移動步態（依繪製位置變化估算，不寫入存檔物件）
+const TAC_TH_VIS=new WeakMap();
+function tacRtfThGait(th,tx,ty,T){
+ let v=TAC_TH_VIS.get(th);if(!v){v={x:tx,y:ty,mv:0,ph:0,T};TAC_TH_VIS.set(th,v)}
+ const dt=Math.max(1e-3,Math.min(.2,T-v.T)),sp=Math.hypot(tx-v.x,ty-v.y)/dt;
+ v.mv+=((sp>3?1:0)-v.mv)*Math.min(1,dt*8);v.ph+=dt*11;v.x=tx;v.y=ty;v.T=T;
+ return v.mv>.05?Math.sin(v.ph)*v.mv:0}
+function tacRtfDrawThreat(g,th,tx,ty,ur,T,spraying,fire){
  if(th.wpn){tacRtfDrawBrawler(g,th,tx,ty,ur,T);return}
  g.save();
  if(th.state==='down'){
@@ -324,10 +267,15 @@ function tacRtfDrawThreat(g,th,tx,ty,ur,T,spraying){
   g.restore();return}
  const pulse=(T*1.8)%1;
  g.strokeStyle='rgba(239,68,68,'+(1-pulse)*.9+')';g.lineWidth=2;g.beginPath();g.arc(tx,ty,ur*1.6+pulse*ur*2.6,0,TAU);g.stroke();
+ const step=tacRtfThGait(th,tx,ty,T),rc=fire?ur*.22:0;
  g.save();g.translate(tx,ty);g.rotate(th.ang||0);
- g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.ellipse(1,1.5,ur*1.4,ur*1.1,0,0,TAU);g.fill();
- g.fillStyle='#3f3f46';g.beginPath();g.ellipse(0,0,ur*.95,ur*1.4,0,0,TAU);g.fill();   // 便服（深色帽T）
- g.strokeStyle='#f87171';g.lineWidth=1.1;g.stroke();
+ tacPShadow(g,ur);
+ tacPFeet(g,ur,step,'#1c1917');
+ tacPTorso(g,ur,th.armor?'#2f3328':'#3f3f46','#f87171');   // 便服（深色帽T，紅框標示威脅）／恐攻分子深色戰術服
+ if(th.armor){   // 恐怖分子：板甲背心＋胸掛彈匣
+  g.fillStyle='#4a4536';scRR(g,-ur*.62,-ur*.94,ur*1.2,ur*1.88,ur*.24);g.fill();g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=Math.max(.5,ur*.09);g.stroke();
+  g.fillStyle='#2b281f';for(let j=-1;j<=1;j++){scRR(g,ur*.2,j*ur*.46-ur*.15,ur*.3,ur*.3,ur*.05);g.fill()}}
+ else{g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(-ur*.42,0,ur*.3,ur*.48,0,0,TAU);g.fill()}   // 帽兜
  g.strokeStyle='#27272a';g.lineWidth=ur*.4;g.lineCap='round';
  if(spraying){
   g.beginPath();g.moveTo(ur*.1,-ur*.7);g.lineTo(ur*.9,-ur*.35);g.moveTo(ur*.1,ur*.7);g.lineTo(ur*.8,ur*.4);g.stroke();
@@ -339,14 +287,19 @@ function tacRtfDrawThreat(g,th,tx,ty,ur,T,spraying){
    g.beginPath();g.moveTo(ur*.2,ur*.65);g.lineTo(ur*.95,ur*.45);g.moveTo(ur*.2,-ur*.65);g.lineTo(ur*.6,-ur*.85);g.stroke();
    g.save();g.translate(ur*.6,ur*.45);g.rotate(sw-.15);tacRtfWeapon(g,'西瓜刀',ur*.9);g.restore()}
   else{
-  g.beginPath();g.moveTo(ur*.2,-ur*.65);g.lineTo(ur*1.15,0);g.moveTo(ur*.2,ur*.65);g.lineTo(ur*1.15,0);g.stroke();
-  g.strokeStyle='#fecaca';g.lineWidth=2;g.beginPath();g.moveTo(ur*.95,0);g.lineTo(ur*2.05,0);g.stroke()}}
+  const gl=th.armor?2.5:2.05;   // 步槍較長、手槍較短；開火時後座
+  g.beginPath();g.moveTo(ur*.2,-ur*.65);g.lineTo(ur*1.15-rc,0);g.moveTo(ur*.2,ur*.65);g.lineTo((th.armor?ur*.6:ur*1.15)-rc,th.armor?ur*.2:0);g.stroke();
+  g.strokeStyle=th.armor?'#1c1917':'#fecaca';g.lineWidth=th.armor?ur*.3:2;g.beginPath();g.moveTo(ur*(th.armor?.2:.95)-rc,th.armor?ur*.12:0);g.lineTo(ur*gl-rc,0);g.stroke();
+  if(th.armor){g.fillStyle='#1c1917';g.fillRect(ur*.75-rc,ur*.05,ur*.22,ur*.42)}   // 彈匣
+  if(fire){g.fillStyle='rgba(253,186,116,.95)';g.beginPath();for(let k=0;k<8;k++){const an=k*Math.PI/4,rr=k%2?ur*.2:ur*.55;g.lineTo(ur*(gl+.28)-rc+Math.cos(an)*rr,Math.sin(an)*rr)}g.closePath();g.fill();
+   g.fillStyle='#fff7ed';g.beginPath();g.arc(ur*(gl+.25)-rc,0,ur*.15,0,TAU);g.fill()}}}
  g.lineCap='butt';
- g.fillStyle='#18181b';g.beginPath();g.arc(ur*.1,0,ur*.68,0,TAU);g.fill();
+ g.fillStyle='#18181b';g.beginPath();g.arc(ur*.1,0,ur*.52,0,TAU);g.fill();   // 戴帽兜／口罩的頭部
+ g.fillStyle='#e8c6ad';g.beginPath();g.ellipse(ur*.5,0,ur*.1,ur*.24,0,0,TAU);g.fill();
  g.restore();
  const bw=ur*4.6,bh=3.5,bx=tx-bw/2,by=ty-ur*2.4-6;
  g.fillStyle='rgba(15,23,42,.85)';g.fillRect(bx-1,by-1,bw+2,bh+2);
- g.fillStyle='#ef4444';g.fillRect(bx,by,bw*Math.max(0,th.hp),bh);
+ g.fillStyle='#ef4444';g.fillRect(bx,by,bw*Math.max(0,Math.min(1,th.hp/(th.hpM||1))),bh);
  g.fillStyle='#fecaca';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';
  g.fillText(th.stunT>0?'⚡震懾中!':spraying?'噴灑滅火器!':th.state==='pinned'?(th.knife?'持刀(壓制)':'武裝威脅(壓制)'):th.knife?'持刀攻擊者!':'武裝威脅!',tx,by-2);
  g.restore()}
@@ -380,217 +333,26 @@ function tacRtfDrawBrawler(g,th,tx,ty,ur,T){
   g.restore();return}
  const fight=th.swT>0,pulse=(T*1.6)%1;
  g.strokeStyle='rgba(251,146,60,'+((1-pulse)*.75).toFixed(2)+')';g.lineWidth=1.6;g.beginPath();g.arc(tx,ty,ur*1.5+pulse*ur*1.8,0,TAU);g.stroke();
+ const step=tacRtfThGait(th,tx,ty,T);
  g.save();g.translate(tx,ty);g.rotate(th.ang||0);
- g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(1,1.5,ur*1.3,ur*1.05,0,0,TAU);g.fill();
- g.fillStyle=F.body;g.beginPath();g.ellipse(0,0,ur*.9,ur*1.3,0,0,TAU);g.fill();
- g.strokeStyle=F.edge;g.lineWidth=1;g.stroke();
+ tacPShadow(g,ur);
+ tacPFeet(g,ur,step,'#1c1917');
+ tacPTorso(g,ur,F.body,F.edge);
  // 持械手臂：揮砍時由後往前掃（0.35 秒）
  const k=fight?1-th.swT/.35:0,swing=fight?(-1.3+k*2.4):-.35+Math.sin(T*3+th.id)*.12;
  g.strokeStyle='#d6b49a';g.lineWidth=ur*.36;g.lineCap='round';
  g.beginPath();g.moveTo(ur*.1,-ur*.6);g.lineTo(ur*.55,-ur*.95);g.moveTo(ur*.1,ur*.62);g.lineTo(ur*.6,ur*.45);g.stroke();
  g.save();g.translate(ur*.55,ur*.45);g.rotate(swing);tacRtfWeapon(g,th.wpn,ur);g.restore();
- g.fillStyle='#1c1917';g.beginPath();g.arc(ur*.08,0,ur*.6,0,TAU);g.fill();
- if(th.hat){g.fillStyle='#facc15';g.beginPath();g.arc(ur*.08,0,ur*.66,0,TAU);g.fill();g.strokeStyle='#a16207';g.lineWidth=.8;g.beginPath();g.moveTo(-ur*.5,0);g.lineTo(ur*.66,0);g.stroke()}
+ g.fillStyle='#e8c6ad';g.beginPath();g.arc(ur*.12,0,ur*.5,0,TAU);g.fill();g.fillStyle='#1c1917';g.beginPath();g.arc(ur*.04,0,ur*.5,Math.PI*.52,Math.PI*1.48);g.closePath();g.fill();g.beginPath();g.ellipse(-ur*.02,0,ur*.36,ur*.47,0,0,TAU);g.fill();
+ if(th.hat){g.fillStyle='#facc15';g.beginPath();g.arc(ur*.08,0,ur*.6,0,TAU);g.fill();g.strokeStyle='#a16207';g.lineWidth=.8;g.beginPath();g.moveTo(-ur*.5,0);g.lineTo(ur*.66,0);g.stroke()}
  g.restore();
  const bw=ur*4,bh=3,bx=tx-bw/2,by=ty-ur*2.2-6;
  g.fillStyle='rgba(15,23,42,.85)';g.fillRect(bx-1,by-1,bw+2,bh+2);
- g.fillStyle=F.edge;g.fillRect(bx,by,bw*Math.max(0,th.hp),bh);
+ g.fillStyle=F.edge;g.fillRect(bx,by,bw*Math.max(0,Math.min(1,th.hp/(th.hpM||1))),bh);
  g.fillStyle=F.tag;g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';
  g.fillText(th.stunT>0?'⚡電擊制止':th.state==='pinned'?F.nm+'·遭壓制':F.nm+'·持'+th.wpn+(fight?'揮砍!':''),tx,by-2);
  g.restore()}
 
-// ===== 外圍部署：黃黑警戒膠帶封鎖線、三角錐、警車（車門開啟＋車門後掩蔽警戒）、霹靂／NPASOG 特勤車、交管員警 =====
-function tacRtfDrawPerimeter(g,G,B,R,T){
- const bd=G.band,VS=G.vs||8,ur=Math.max(3.1,Math.min(4.8,G.t*.06));
- const flash=Math.floor(T*6)%2;
- const bcx=G.bx+G.bw/2,bcy=G.by+G.bh/2;
- g.save();
- // 1) 封鎖線（黃黑警戒膠帶，柱間微垂並隨風擺動）
- const m=14,x0=G.bx-m,y0=G.by-m,x1=G.bx+G.bw+m,y1=G.by+G.bh+m;
- const posts=[[x0,y0],[(x0+x1)/2,y0],[x1,y0],[x1,(y0+y1)/2],[x1,y1],[(x0+x1)/2,y1],[x0,y1],[x0,(y0+y1)/2]];
- const tape=(dash,off,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash);g.lineDashOffset=off;g.beginPath();
-  for(let i=0;i<posts.length;i++){const a=posts[i],b=posts[(i+1)%posts.length],sag=2+Math.sin(T*1.8+i)*1.2;
-   const nx=-(b[1]-a[1]),ny=b[0]-a[0],l=Math.hypot(nx,ny)||1;
-   if(i===0)g.moveTo(a[0],a[1]);g.quadraticCurveTo((a[0]+b[0])/2+nx/l*sag,(a[1]+b[1])/2+ny/l*sag,b[0],b[1])}
-  g.stroke()};
- tape([],0,'#facc15',3.2);tape([5,7],0,'#111827',3.2);g.setLineDash([]);
- for(const [px,py] of posts){g.fillStyle='#e5e7eb';g.beginPath();g.arc(px,py,2.6,0,TAU);g.fill();g.fillStyle='#111827';g.beginPath();g.arc(px,py,1.2,0,TAU);g.fill()}
- g.fillStyle='rgba(17,24,39,.85)';g.font='700 8px '+FONT;g.textAlign='center';g.textBaseline='middle';
- const tl='警戒線　禁止進入',tw=g.measureText(tl).width+8;
- for(const [lx,ly] of [[(x0+x1)/2-60,y0],[(x0+x1)/2+60,y1]]){g.fillStyle='#facc15';g.fillRect(lx-tw/2,ly-5.5,tw,11);g.fillStyle='#111827';g.fillText(tl,lx,ly)}
- const roadSides=TAC_SIDES.filter(s=>B.sd[s]&&B.sd[s].road);
- if(!roadSides.length){g.restore();return}
- const seg={n:[bd.w[0]+bd.w[2],bd.e[0]],s:[bd.w[0]+bd.w[2],bd.e[0]],w:[bd.n[1]+bd.n[3],bd.s[1]],e:[bd.n[1]+bd.n[3],bd.s[1]]};
- // 2) 道路兩端：三角錐管制＋交管員警（揮動指揮棒）
- for(const s of roadSides){
-  const [A,Z]=seg[s],b=bd[s],hz=s==='n'||s==='s';
-  for(const [end,dir] of [[A+10,1],[Z-10,-1]]){
-   for(let j=0;j<4;j++){
-    const w=hz?b[3]:b[2],o=w*(.18+j*.2);
-    const cx=hz?end:b[0]+o,cy=hz?b[1]+o:end;
-    g.fillStyle='#f97316';g.beginPath();g.arc(cx,cy,3.2,0,TAU);g.fill();
-    g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();g.arc(cx,cy,1.8,0,TAU);g.stroke()}
-   const ox=hz?end+dir*12:b[0]+(hz?0:b[2]*.5),oy=hz?b[1]+b[3]*.5:end+dir*12;
-   const fa=hz?(dir>0?Math.PI:0):(dir>0?-Math.PI/2:Math.PI/2);
-   g.save();g.translate(ox,oy);g.rotate(fa);
-   tacRtfOfficer(g,'patrol',ur*.95,{step:0,gun:null});
-   const wv=Math.sin(T*4)*.7;g.strokeStyle='rgba(251,146,60,.95)';g.lineWidth=2.2;g.lineCap='round';
-   g.beginPath();g.moveTo(ur*.8,ur*.7);g.lineTo(ur*.8+Math.cos(wv)*ur*2.2,ur*.7+Math.sin(wv)*ur*2.2);g.stroke();g.lineCap='butt';
-   g.restore()}}
- // 3) 各警組的車輛：依到場順序沿道路停放，到場時從道路端駛入
- const sideIdx={};for(const s of roadSides)sideIdx[s]=0;
- for(let i=0;i<R.pol.length;i++){
-  const p=R.pol[i],van=p.tier!=='patrol',s=roadSides[i%roadSides.length],idx=sideIdx[s]++;
-  const [A,Z]=seg[s],hz=s==='n'||s==='s',span=Math.max(60,Z-A);
-  const len=(van?6.4:5)*VS,wid=(van?2.4:2)*VS;
-  const per=Math.max(2,Math.floor((span-50)/(len+12))),row=Math.floor(idx/per);
-  const frac=(idx%per+.5)/per,b=bd[s],offRow=(wid*.6+5)+row*(wid+6);
-  let along=A+25+(span-50)*frac;
-  // 駛入動畫（約 1.5 秒遊戲時間，減速停車）
-  const ar=Math.min(1,Math.max(0,(S.t-(p.arrT||-99))/1.5)),ease=1-Math.pow(1-ar,3);
-  const startAt=i%2?Z+len:A-len;along=startAt+(along-startAt)*ease;
-  const cx=hz?along:(s==='w'?b[0]+offRow:b[0]+b[2]-offRow);
-  const cy=hz?(s==='n'?b[1]+offRow:b[1]+b[3]-offRow):along;
-  const rot=hz?(i%2?Math.PI:0):(i%2?-Math.PI/2:Math.PI/2);
-  // 建物在車的哪一側（+1：車輛右側）
-  const toB=[bcx-cx,bcy-cy],rx=-Math.sin(rot),ry=Math.cos(rot),bSide=toB[0]*rx+toB[1]*ry>0?1:-1;
-  g.save();g.translate(cx,cy);g.rotate(rot);
-  tacRtfCar(g,p.tier,len,wid,flash,ar>=1?bSide:0,p.id,T);
-  g.restore();
-  if(ar<1)continue;
-  // 4) 車旁戒護：員警蹲在開啟的車門後持槍警戒；特勤車留一名隊員持長槍警戒
-  const ga=Math.atan2(bcy-cy,bcx-cx)+Math.sin(T*1.2+i)*.12;
-  const dx=van?-len*.05:len*.02,dy=bSide*(wid*.5+(van?ur*1.8:wid*.32));   // 員警蹲在開啟車門與車身之間
-  const gx=cx+dx*Math.cos(rot)-dy*Math.sin(rot),gy=cy+dx*Math.sin(rot)+dy*Math.cos(rot);
-  g.save();g.translate(gx,gy);g.rotate(ga);
-  tacRtfOfficer(g,van?p.tier:'patrol',ur,{kneel:van?0:1,gun:van?(R.mode==='brawl'?'baton':'rifle'):'pistol',light:false,bv:van&&R.mode==='brawl'});
-  g.restore()}
- // 5) 冷區消防／救護集結點（消防車輛停於畫面外）
- if(typeof tacCorners==='function'){
-  const cr=tacCorners(G,B.arr)[0];
-  if(cr){
-   g.fillStyle='rgba(234,179,8,.14)';g.fillRect(cr[0]+3,cr[1]+3,cr[2]-6,cr[3]-6);
-   g.strokeStyle='rgba(250,204,21,.7)';g.lineWidth=1.4;g.setLineDash([4,3]);g.strokeRect(cr[0]+3,cr[1]+3,cr[2]-6,cr[3]-6);g.setLineDash([]);
-   g.fillStyle='#fde047';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='top';g.fillText('🚒 冷區集結點',cr[0]+cr[2]/2,cr[1]+5);
-   g.fillStyle='rgba(254,240,138,.8)';g.font='500 8px '+FONT;g.fillText('消防車停畫面外',cr[0]+cr[2]/2,cr[1]+16)}}
- g.restore()}
-
-// 俯視警用車輛（車頭朝 +x）：巡邏車（白車身藍腰線、紅藍燈條、車頂「警察」）、霹靂小組廂型車、NPASOG 裝甲車
-// door：0 關門，±1 開啟該側駕駛門（作為掩體）
-function tacRtfCar(g,tier,len,wid,flash,door,id,T){
- const hl=len/2,hw=wid/2;
- g.fillStyle='rgba(0,0,0,.36)';scRR(g,-hl+1.8,-hw+2,len,wid,wid*(tier==='patrol'?.28:.18));g.fill();
- g.fillStyle='#0b0f17';for(const [x,y] of [[hl*.55,-hw],[hl*.55,hw],[-hl*.6,-hw],[-hl*.6,hw]])g.fillRect(x-len*.08,y-wid*.07,len*.16,wid*.14);   // 輪胎
- if(tier==='patrol'){
-  g.fillStyle='#f8fafc';scRR(g,-hl,-hw,len,wid,wid*.28);g.fill();
-  g.save();scRR(g,-hl,-hw,len,wid,wid*.28);g.clip();
-  g.fillStyle='#172554';g.fillRect(hl*.48,-hw,hl*.54,wid);g.fillRect(-hl,-hw,hl*.38,wid);   // 車頭（引擎蓋）與車尾深藍
-  g.fillStyle='rgba(255,255,255,.18)';g.fillRect(hl*.52,-hw*.58,hl*.34,wid*.06);g.fillRect(hl*.52,hw*.52,hl*.34,wid*.06); // 引擎蓋摺線
-  g.fillStyle='#1d4ed8';g.fillRect(-hl*.62,-hw,len*.62,wid*.08);g.fillRect(-hl*.62,hw-wid*.08,len*.62,wid*.08); // 車側警用藍飾條
-  g.restore();
-  g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.8;scRR(g,-hl,-hw,len,wid,wid*.28);g.stroke();
-  g.fillStyle='#1e293b';g.beginPath();g.moveTo(hl*.2,-hw*.78);g.lineTo(hl*.48,-hw*.64);g.lineTo(hl*.48,hw*.64);g.lineTo(hl*.2,hw*.78);g.closePath();g.fill();   // 前擋風玻璃
-  g.fillStyle='rgba(186,230,253,.28)';g.fillRect(hl*.26,-hw*.58,len*.05,wid*.32);          // 玻璃反光
-  g.fillStyle='#1e293b';g.beginPath();g.moveTo(-hl*.42,-hw*.74);g.lineTo(-hl*.62,-hw*.62);g.lineTo(-hl*.62,hw*.62);g.lineTo(-hl*.42,hw*.74);g.closePath();g.fill(); // 後擋風玻璃
-  g.fillStyle='#f1f5f9';scRR(g,-hl*.4,-hw*.72,len*.3,wid*.72,wid*.1);g.fill();             // 白色車頂
-  g.fillStyle='#172554';g.font='700 '+Math.max(5.5,wid*.3).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';
-  g.save();g.translate(-hl*.22,0);g.rotate(Math.PI/2);g.fillText('警察',0,0);g.restore();
-  g.fillStyle='#64748b';g.fillRect(hl*.18,-hw-wid*.08,len*.05,wid*.1);g.fillRect(hl*.18,hw-wid*.02,len*.05,wid*.1);   // 後照鏡
-  g.fillStyle='#fef3c7';g.fillRect(hl-1.3,-hw*.76,1.3,wid*.2);g.fillRect(hl-1.3,hw*.56,1.3,wid*.2);                   // 頭燈
-  g.fillStyle='#dc2626';g.fillRect(-hl,-hw*.76,1.3,wid*.2);g.fillRect(-hl,hw*.56,1.3,wid*.2);                         // 尾燈
- }else if(tier==='swat'){
-  g.fillStyle='#1e3a5f';scRR(g,-hl,-hw,len,wid,wid*.18);g.fill();
-  g.strokeStyle='#60a5fa';g.lineWidth=1;g.stroke();
-  g.fillStyle='#0f172a';g.fillRect(hl*.62,-hw*.8,len*.1,wid*.8);
-  g.strokeStyle='rgba(148,163,184,.45)';g.lineWidth=.8;for(let x=-hl*.7;x<hl*.4;x+=len*.08){g.beginPath();g.moveTo(x,-hw*.55);g.lineTo(x,hw*.55);g.stroke()}  // 車頂行李架
-  g.fillStyle='#bfdbfe';g.font='700 '+Math.max(6,wid*.3).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('霹靂小組',-hl*.22,0);
- }else{
-  g.fillStyle='#202024';g.beginPath();const c=wid*.22;
-  g.moveTo(-hl+c,-hw);g.lineTo(hl-c,-hw);g.lineTo(hl,-hw+c);g.lineTo(hl,hw-c);g.lineTo(hl-c,hw);g.lineTo(-hl+c,hw);g.lineTo(-hl,hw-c);g.lineTo(-hl,-hw+c);g.closePath();g.fill();   // 裝甲倒角車身
-  g.strokeStyle='#4ade80';g.lineWidth=.9;g.stroke();
-  g.fillStyle='#0a0a0c';g.fillRect(hl*.6,-hw*.75,len*.1,wid*.75);
-  g.fillStyle='#3f3f46';g.beginPath();g.arc(-hl*.68,0,wid*.2,0,TAU);g.fill();        // 車頂艙蓋
-  g.fillStyle='#a1a1aa';g.font='700 '+Math.max(5.5,wid*.26).toFixed(1)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('維安特勤',-hl*.12,0)}
- // 紅藍警示燈條＋路面反光
- const lx=tier==='patrol'?hl*.12:hl*.48,lw=len*.05,on=(flash+id)%2;
- g.fillStyle=on?'#ef4444':'#1e3a8a';g.fillRect(lx-lw/2,-hw*.72,lw,hw*.7);
- g.fillStyle=on?'#1e3a8a':'#3b82f6';g.fillRect(lx-lw/2,hw*.02,lw,hw*.7);
- const gr=g.createRadialGradient(lx,0,0,lx,0,wid*1.1);
- gr.addColorStop(0,on?'rgba(239,68,68,.32)':'rgba(59,130,246,.32)');gr.addColorStop(1,'rgba(0,0,0,0)');
- g.fillStyle=gr;g.beginPath();g.arc(lx,0,wid*1.1,0,TAU);g.fill();
- // 車側警示燈（前、後葉子板，紅藍交替）
- if(typeof tacSideLights==='function')tacSideLights(g,[hl*.72,-hl*.78],hw,wid,(T||0)*4+id*.37,'#3b82f6');
- // 開啟的駕駛門（約 55° 外開）
- if(door){
-  const hx=hl*.2,hy=door*hw;
-  g.save();g.translate(hx,hy);g.rotate(-door*.95);
-  g.fillStyle=tier==='patrol'?'#f1f5f9':tier==='swat'?'#1e3a5f':'#202024';g.fillRect(-len*.24,door>0?0:-wid*.1,len*.24,wid*.1);
-  g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=.6;g.strokeRect(-len*.24,door>0?0:-wid*.1,len*.24,wid*.1);
-  g.restore();
-  if(tier!=='patrol'){g.fillStyle='#0b0f17';g.fillRect(-hl*.5,door>0?hw-wid*.05:-hw-wid*.0,len*.35,wid*.05)}}}  // 特勤車側滑門開啟
-// 俯視警用機車（車頭朝 +x）：與 tacRtfCar 同風格，含陰影、前後輪、流線整流罩、透明風鏡、寬手把與後照鏡、藍白警用塗裝、雙側警用箱、後行李箱與前後紅藍爆閃燈
-function tacRtfMoto(g,len,wid,flash,id,T){
- const hl=len/2,hw=wid/2,on=(flash+(id||0))%2;
- // 地面陰影
- g.fillStyle='rgba(0,0,0,.35)';scRR(g,-hl*.85+1.2,-hw*.68+1.5,len*.92,wid*.74,wid*.34);g.fill();
- // 前後輪胎（黑色橡膠＋輪框中線）
- const tw=Math.max(1.8,wid*.24);
- g.fillStyle='#0b0f17';
- scRR(g,hl*.36,-tw/2,len*.32,tw,tw*.42);g.fill();
- scRR(g,-hl*.92,-tw/2,len*.34,tw,tw*.42);g.fill();
- g.strokeStyle='rgba(148,163,184,.28)';g.lineWidth=.6;
- g.beginPath();g.moveTo(hl*.44,0);g.lineTo(hl*.64,0);g.moveTo(-hl*.84,0);g.lineTo(-hl*.64,0);g.stroke();
- // 雙側警用側箱（白底深藍飾條）
- const pw=len*.34,ph=wid*.28;
- for(const sy of [-1,1]){
-  const py=sy>0?hw*.26:-hw*.26-ph;
-  g.fillStyle='#f8fafc';scRR(g,-hl*.68,py,pw,ph,wid*.08);g.fill();
-  g.fillStyle='#1d4ed8';g.fillRect(-hl*.62,sy>0?py+ph*.55:py+ph*.15,pw*.72,ph*.28);
-  g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.65;scRR(g,-hl*.68,py,pw,ph,wid*.08);g.stroke()}
- // 主車身與油箱（警用藍白塗裝）
- g.fillStyle='#f8fafc';scRR(g,-hl*.62,-hw*.38,len*.92,wid*.38*2,wid*.26);g.fill();
- g.fillStyle='#172554';scRR(g,hl*.02,-hw*.3,len*.28,wid*.3*2,wid*.16);g.fill();
- g.fillStyle='#cbd5e1';g.beginPath();g.arc(hl*.12,0,Math.max(1.1,wid*.09),0,TAU);g.fill();   // 油箱蓋
- // 黑色騎士座墊
- g.fillStyle='#1e293b';scRR(g,-hl*.48,-hw*.3,len*.44,wid*.3*2,wid*.16);g.fill();
- g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=.6;g.beginPath();g.moveTo(-hl*.42,0);g.lineTo(-hl*.08,0);g.stroke();
- // 車尾警用裝備箱（後箱＋反光條）
- g.fillStyle='#f1f5f9';scRR(g,-hl*.86,-hw*.34,len*.26,wid*.34*2,wid*.12);g.fill();
- g.fillStyle='#172554';g.fillRect(-hl*.82,-hw*.24,len*.16,wid*.24*2);
- g.strokeStyle='rgba(15,23,42,.5)';g.lineWidth=.65;scRR(g,-hl*.86,-hw*.34,len*.26,wid*.34*2,wid*.12);g.stroke();
- // 流線車頭整流罩（白色主體＋深藍中線＋前大燈）
- g.fillStyle='#f8fafc';
- g.beginPath();g.moveTo(hl*.24,-hw*.48);g.quadraticCurveTo(hl*.66,-hw*.42,hl*.82,0);
- g.quadraticCurveTo(hl*.66,hw*.42,hl*.24,hw*.48);g.closePath();g.fill();
- g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.7;g.stroke();
- g.fillStyle='#172554';g.beginPath();g.moveTo(hl*.34,-hw*.22);g.lineTo(hl*.74,0);g.lineTo(hl*.34,hw*.22);g.closePath();g.fill();
- g.fillStyle='#fef3c7';g.beginPath();g.ellipse(hl*.78,0,Math.max(1.1,len*.055),Math.max(1.2,wid*.13),0,0,TAU);g.fill();   // 前大燈
- // 透明風鏡
- g.fillStyle='rgba(147,197,253,.42)';
- g.beginPath();g.moveTo(hl*.3,-hw*.36);g.quadraticCurveTo(hl*.58,-hw*.3,hl*.64,0);
- g.quadraticCurveTo(hl*.58,hw*.3,hl*.3,hw*.36);g.closePath();g.fill();
- g.strokeStyle='rgba(224,242,254,.65)';g.lineWidth=.6;g.stroke();
- // 寬手把、橡膠握把與雙側後照鏡
- g.strokeStyle='#94a3b8';g.lineWidth=Math.max(1.1,wid*.09);g.lineCap='round';
- g.beginPath();g.moveTo(hl*.3,-hw*.84);g.lineTo(hl*.36,-hw*.28);g.lineTo(hl*.36,hw*.28);g.lineTo(hl*.3,hw*.84);g.stroke();
- g.strokeStyle='#0f172a';g.lineWidth=Math.max(1.4,wid*.12);
- g.beginPath();g.moveTo(hl*.3,-hw*.86);g.lineTo(hl*.32,-hw*.62);g.moveTo(hl*.3,hw*.86);g.lineTo(hl*.32,hw*.62);g.stroke();
- g.lineCap='butt';
- g.fillStyle='#475569';
- g.beginPath();g.ellipse(hl*.44,-hw*.72,Math.max(1,len*.05),Math.max(1.2,wid*.1),0,0,TAU);
- g.ellipse(hl*.44,hw*.72,Math.max(1,len*.05),Math.max(1.2,wid*.1),0,0,TAU);g.fill();
- // 前整流罩雙側紅藍警示燈＋尾桿爆閃燈＋路面反光暈
- const r0=Math.max(1.2,wid*.11);
- g.fillStyle=on?'#ef4444':'#1e3a8a';g.beginPath();g.arc(hl*.56,-hw*.36,r0,0,TAU);g.fill();
- g.fillStyle=on?'#1e3a8a':'#3b82f6';g.beginPath();g.arc(hl*.56,hw*.36,r0,0,TAU);g.fill();
- g.fillStyle=on?'#3b82f6':'#ef4444';g.beginPath();g.arc(-hl*.88,0,r0*1.15,0,TAU);g.fill();
- const gr=g.createRadialGradient(-hl*.88,0,0,-hl*.88,0,wid*1.25);
- gr.addColorStop(0,on?'rgba(59,130,246,.34)':'rgba(239,68,68,.34)');gr.addColorStop(1,'rgba(0,0,0,0)');
- g.fillStyle=gr;g.beginPath();g.arc(-hl*.88,0,wid*1.25,0,TAU);g.fill();
- const gf=g.createRadialGradient(hl*.56,0,0,hl*.56,0,wid*1.05);
- gf.addColorStop(0,on?'rgba(239,68,68,.28)':'rgba(59,130,246,.28)');gf.addColorStop(1,'rgba(0,0,0,0)');
- g.fillStyle=gf;g.beginPath();g.arc(hl*.56,0,wid*1.05,0,TAU);g.fill()}
-// RTF 現場可行走民眾（Run 跑離／Hide 躲藏／Fight 反擊）俯視繪製
 function tacRtfDrawCivs(g,G,B,R,vf,ur,T){
  const toPx=(gx,gy)=>[G.bx+gx*G.t,G.by+gy*G.t];
  for(const cv of R.civs){
@@ -604,7 +366,8 @@ function tacRtfDrawCivs(g,G,B,R,vf,ur,T){
    g.strokeStyle='rgba(251,146,60,'+(.55+.35*Math.sin(T*9)).toFixed(2)+')';g.lineWidth=1.8;
    g.beginPath();g.arc(cx,cy,ur*1.75,0,TAU);g.stroke()}
   if(typeof tacVicDraw==='function'){
-   tacVicDraw(g,cx,cy,ur*(hiding?.85:.95),cv.ang||0,{pose:hiding?'sit':'stand',walk:gait,seed:cv.seed||cv.id,T})}
+   // 躲藏：蹲低抱頭；逃離：大幅擺臂奔跑；反擊：出拳
+   tacVicDraw(g,cx,cy,ur,cv.ang||0,{pose:hiding?'crouch':'stand',walk:gait,run:!hiding&&!fighting,arms:hiding?'headhold':fighting?'punch':'',seed:cv.seed||cv.id,T})}
   else{
    g.fillStyle=fighting?'#fb923c':hiding?'#94a3b8':'#86efac';
    g.beginPath();g.arc(cx,cy,ur*.9,0,TAU);g.fill()}

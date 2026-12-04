@@ -92,6 +92,7 @@ function tacVar(inc){
  for(const v of TAC_VAR[inc.k]||[])if(v[0].test(t))Object.assign(T,v[1]);
  if(inc.k==='forest'&&inc.wf)T.fdir=wfFireDir(inc); // 建物防護：林地朝向作戰圖上火的來向
  if(inc.tfl)T.f=inc.tfl;                              // 地標超高層（85 大樓、50 層大樓）
+ if(typeof tacRtfScale==='function')tacRtfScale(inc,T); // 高危情境：樓層與空間隨難度複雜化（tac-rtf.js）
  return T}
 // 此案件是否適用戰術指揮（氣爆只有建物那種報案才適用）
 /** @param {Incident} inc */

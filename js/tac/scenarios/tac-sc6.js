@@ -316,7 +316,7 @@ function tacSc6HTML(inc,B){
   h+='</div>';return h}
  if(B.rtf){
   const R=B.rtf,act=R.threats.filter(t=>t.state!=='down');
-  const cnt={patrol:[0,0],swat:[0,0],npasog:[0,0]};
+  const cnt={patrol:[0,0],swat:[0,0],npasog:[0,0],marine:[0,0]};
   let nEng=0,nSt=0,nSw=0,nAid=0;
   for(const p of R.pol){
    cnt[p.tier][0]++;cnt[p.tier][1]+=p.n;
@@ -330,7 +330,7 @@ function tacSc6HTML(inc,B){
   h+='<div class="sub">威脅狀態：'+(R.cleared?'<b style="color:#86efac">全數排除（冷區開放）</b>':'<b style="color:#fb7185">'+act.length+' 名活動中</b>（'+act.map(t=>t.seen?tacNm(B,t.f,t.c)+(t.state==='pinned'?'・壓制中':''):'LKP '+tacNm(B,t.lkpF!==undefined?t.lkpF:t.f,t.lkpC!==undefined?t.lkpC:t.c)+'・未目視').join('、')+'）')+'</div>';
   if(R.cleared&&swT)h+='<div class="sub" style="color:'+(R.sweepDone?'#86efac':'#93c5fd')+';margin-top:2px">🔍 逐室清場：<b>'+(R.sweepDone?'全棟已淨空（'+swT+'/'+swT+'）':swN+' / '+swT+' 室（特勤清場中）')+'</b></div>';
   h+='<div class="sub" style="margin-top:3px">自主警力（'+R.pol.length+'/'+R.maxPol+' 組，警方自動調度）：</div>';
-  h+='<div class="sub" style="color:#93c5fd">・員警：'+cnt.patrol[0]+' 組（'+cnt.patrol[1]+'人）　霹靂：'+cnt.swat[0]+' 組（'+cnt.swat[1]+'人）　NPASOG：'+cnt.npasog[0]+' 組（'+cnt.npasog[1]+'人）</div>';
+  h+='<div class="sub" style="color:#93c5fd">・員警：'+cnt.patrol[0]+' 組（'+cnt.patrol[1]+'人）　霹靂：'+cnt.swat[0]+' 組（'+cnt.swat[1]+'人）　NPASOG：'+cnt.npasog[0]+' 組（'+cnt.npasog[1]+'人）'+(cnt.marine[0]?'　陸戰隊特勤：'+cnt.marine[0]+' 組（'+cnt.marine[1]+'人）':'')+'</div>';
   const actBits=[];
   if(nEng)actBits.push('交火 '+nEng);if(nSt)actBits.push('對峙 '+nSt);if(nSw)actBits.push('清場 '+nSw);if(nAid)actBits.push('急救搬運 '+nAid);
   if(actBits.length)h+='<div class="sub" style="color:#cbd5e1;margin-top:2px">現場動作：'+actBits.join('｜')+'</div>';

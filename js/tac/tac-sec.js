@@ -1,5 +1,5 @@
 // 戰術指揮：分區指揮（大型現場切成多個戰術板）
-// 例：列車出軌分「前段車廂（第 1～5 節）」「後段車廂（第 6～10 節）」。每個分區是一個完整的戰術板（inc.tacS），
+// 例：列車出軌分「前段車廂（第 1～5 節）」「後段車廂（第 6～10 節）」；複合式恐怖攻擊分「襲擊區」「爆炸區」「毒化區」（tac-terror.js）。每個分區是一個完整的戰術板（inc.tacS），
 // inc.tac 永遠指向玩家目前檢視的分區；模擬時輪流把 inc.tac 換成各分區跑一次 tacIncident0。
 // 車輛以 u.tsec 編入分區（到場時自動依需求分配），onScene(inc) 在處理某分區時只回傳該分區的車；
 // 小組可「轉移分區」（徒步，數十秒後到位）；玩家沒在看的分區由戰術 AI 代理；全部分區完成才結案。
@@ -20,6 +20,7 @@ function tacSecDefs(inc,T){
   inc.pm.cars=nc;
   return[{n:'前段車廂（第 1～'+h+' 節）',sh:'前段',T:{secCars:[1,h],secDr:seg(1,h)}},
    {n:'後段車廂（第 '+(h+1)+'～'+nc+' 節）',sh:'後段',T:{secCars:[h+1,nc],secDr:seg(h+1,nc)}}]}
+ if(T.secs==='terror'&&typeof tacTerrorSecDefs==='function')return tacTerrorSecDefs(inc);
  return[{n:'現場',sh:'現場',T:{}}]}
 // 分區內尚待處置的人數（受困、隱藏、待後送、搬運中）
 function tacSecLeft(B){let n=B.roofV||0;for(const x of B.cells)n+=x.vic+x.hid;for(const q of B.sq)n+=q.carry+(q.bCarry?q.bCarry.length:0);return n+B.pts.length+(B.tri?B.tri.walk.length:0)}
@@ -30,6 +31,8 @@ function tacSecAssign(inc,init,nInit){
  const Bs=inc.tacS,n=nInit||Bs.length;let rr=0;
  for(const u of tacSecRaw(inc)){if(u.st!=='work'||u.tsec!==undefined)continue;
   if(init||!Bs.length){u.tsec=rr++%n;continue}
+  // 化災車（A／B 級防護衣）優先編入有化學洩漏的分區
+  if(typeof TAC_PPEK!=='undefined'&&TAC_PPEK[u.code]){const hz=Bs.find(B=>!B.done&&B.chem);if(hz){u.tsec=hz.sec.i;continue}}
   const amb=u.code==='91'||u.code==='95';let best=-1,bv=-1;
   for(const B of Bs){if(B.done)continue;
    const sqN=B.sq.filter(q=>!q.vol&&!q.epa&&!q.sdb).length,need=amb?B.pts.length*2+tacSecLeft(B):tacSecLeft(B)+1;
@@ -48,10 +51,12 @@ function tacSecInit(inc,T){
  tacSecAssign(inc,true,defs.length);
  for(let i=0;i<defs.length;i++){tacSecCur=i;
   try{const B=tacBuild(inc,Object.assign({},T,defs[i].T));B.sec={i,n:defs[i].n,sh:defs[i].sh};inc.tacS.push(B)}finally{tacSecCur=-1}}
+ const hz=inc.tacS.find(B=>B.chem);
+ if(hz&&typeof TAC_PPEK!=='undefined')for(const u of tacSecRaw(inc))if(u.st==='work'&&TAC_PPEK[u.code])u.tsec=hz.sec.i;
  for(const B of inc.tacS){tacSecCur=B.sec.i;inc.tac=B;try{tacSync(inc)}finally{tacSecCur=-1}}
  inc.tac=inc.tacS[0];
  const tot=inc.tacS.reduce((a,B)=>a+B.vtot,0),pin=inc.tacS.reduce((a,B)=>a+B.cells.reduce((b,x)=>b+(x.pin||0),0),0);
- radio(inc,'受理','指揮中心接管現場戰術指揮（分區指揮）：'+(inc.pm.cars?'列車 '+inc.pm.cars+' 節車廂出軌，':'')+'傷患約 '+tot+' 名、'+pin+' 名被夾住。現場分為'+
+ radio(inc,'受理','指揮中心接管現場戰術指揮（分區指揮）：'+(T.secs==='terror'?'複合式恐怖攻擊，啟動國安層級應變（警力最多 12 組，國防部支援陸戰隊特勤隊），':inc.pm.cars?'列車 '+inc.pm.cars+' 節車廂出軌，':'')+'傷患約 '+tot+' 名、'+pin+' 名被夾住。現場分為'+
   inc.tacS.map(B=>'【'+B.sec.n+'】').join('、')+'，各設分區指揮官；在戰術畫面上方切換分區，小組可「轉移分區」互相支援，沒在看的分區由 AI 分區指揮官代理。');
  for(const B of inc.tacS)radio(inc,'受理','【'+B.sec.sh+'】'+(B.sc&&B.sc.brief||''))}
 // 每幀：分區分配、完成分區人車轉移、逐區模擬，最後彙整進度與結案

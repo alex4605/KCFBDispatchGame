@@ -174,7 +174,9 @@ const tacPinFree=x=>Math.max(0,x.vic-(x.pin||0));
 // ===== 戰術 AI =====
 function tacSc3AI(inc,B,free,take){
  const sc=B.sc.k;
- if(/^(mvc|crane|rail|sink|air|crowd|collapse)$/.test(sc)){
+ // 受困類情境；以及任何出現瓦礫壓住受困者的現場（氣爆、恐攻爆炸區的生命探測找到被壓住的人）
+ const resc=/^(mvc|crane|rail|sink|air|crowd|collapse)$/.test(sc);
+ if(resc||B.cells.some(x=>x.pin>0&&x.vic>0)){
   if(!B.reqR3&&!onScene(inc).concat(S.units.filter(u=>u.inc===inc.id)).some(u=>u.code==='71'||u.code==='搜')){B.reqR3=1;tacReinf(inc,B,'resc')}
   for(const x of B.cells){if(!(x.pin>0))continue;
    if(B.sq.some(q=>q.tf===x.f&&q.tc===x.c&&/stab|extr|shore/.test(q.task)))continue;

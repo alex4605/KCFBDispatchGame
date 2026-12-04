@@ -3,7 +3,7 @@
 // ===== RTF 每幀更新（拆成：特效衰減 → 目視 → 階段 → 增援 → 嫌犯 AI → 警力 → 結算 → 2D 同步） =====
 // 嫌犯多半不會有制式煙霧彈：會就地取用建物滅火器噴灑乾粉遮蔽視線、觸發火警警鈴，並躲藏在桌下、櫃內等死角
 const TAC_RTF_HIDE=['辦公桌下','儲藏櫃內','貨架後方','廁所隔間','門後死角','雜物堆後'];
-const TAC_POL_SRCH={patrol:4.2,swat:3,npasog:2.2};   // 進房搜索躲藏者所需秒數
+const TAC_POL_SRCH={patrol:4.2,swat:3,npasog:2.2,marine:2};   // 進房搜索躲藏者所需秒數
 const tacRtfEdge=(f,a,b)=>f+':'+(a<b?a+'-'+b:b+'-'+a);
 const tacRtfNear=(B,o,f,c)=>o.f===f&&(o.c===c||B.L.N[o.c].nb.includes(c));
 const tacRtfPos=(B,o)=>o.vgx!==undefined?[o.vgx,o.vgy]:tacRtfCellPt(B,o.c);
@@ -48,7 +48,8 @@ function tacRtfStep(inc,B,dt){
     if(lg.target==='hot'&&old!=='hot')R.justHot.set(+k,5)}}}
  const activeT=R.threats.filter(t=>t.state!=='down');
  const e0=B.ents[0]||{c:0},ex={f:tacEF(B,e0),c:e0.c};
- if(!activeT.length){tacRtfClearPhase(inc,B,R,ex,dt);tacRtfCivStep(inc,B,R,activeT,ex,dt);tacRtfSyncVis(B,R,dt);return}
+ if(!activeT.length){if(R.terror)tacRtfReinforce(inc,B,R,dt);   // 恐攻：威脅排除後仍持續動員，後續警力與陸戰隊投入清搜第二枚爆裂物與化學威脅
+  tacRtfClearPhase(inc,B,R,ex,dt);tacRtfCivStep(inc,B,R,activeT,ex,dt);tacRtfSyncVis(B,R,dt);return}
  const hasSpec=R.pol.some(x=>x.tier!=='patrol');
  tacRtfSight(inc,B,R,activeT,hasSpec);
  tacRtfPhase(inc,B,R,activeT,hasSpec,dt);
@@ -130,7 +131,8 @@ function tacRtfPhase(inc,B,R,activeT,hasSpec,dt){
   R.phase='assault';
   radio(inc,'警方指揮',R.mode==='brawl'||R.mode==='psych'?'霹靂小組就位，切換為強制壓制階段！':'特勤編組與屋外狙擊觀測組就位，切換為破門攻堅階段！')}}
 
-// 警力逐步自主增援（最多 8 組：員警 2~4／霹靂小組 4~6／NPASOG 4~6；同步增加外圍警車與特勤車）
+// 警力逐步自主增援（孤狼攻擊／高危戒護最多 8 組，戰力上限 NPASOG：員警 2~4／霹靂小組 4~6／NPASOG 4~6；
+// 複合式恐怖攻擊最多 12 組，第 12 組為陸戰隊特勤隊（ROCMCSSC）4~6 人＋悍馬車，是唯一會動用陸戰隊的情境；同步增加外圍車輛）
 function tacRtfReinforce(inc,B,R,dt){
  if(R.pol.length>=R.maxPol)return;
  R.nextPolT-=dt;if(R.nextPolT>0)return;
@@ -143,8 +145,10 @@ function tacRtfReinforce(inc,B,R,dt){
   if(inc.pol<2)return;
   tacRtfSpawnPol(inc,B,'patrol',false);
   R.nextPolT=14;return}
- tacRtfSpawnPol(inc,B,w<=3?'patrol':w===4?'swat':w===5?(R.mode==='active'?'swat':'patrol'):w===6?'swat':'npasog',false);
- R.nextPolT=w<=4?16:w<=6?18:20}
+ const k=R.pol.length+1;   // 即將到場的是第幾組
+ tacRtfSpawnPol(inc,B,R.terror&&k>=R.maxPol?'marine':w<=3?'patrol':w===4?'swat':w===5?(R.mode==='active'?'swat':'patrol'):w===6?'swat':w===7?'npasog':w%2?'swat':'npasog',false);
+ // 恐怖攻擊：國安層級全面動員，增援間隔較短
+ R.nextPolT=(w<=4?16:w<=6?18:w<=8?20:24)*(R.terror?.5:1)}
 
 // 嫌犯 AI：躲藏、位移／撤退／繞背、反鎖房門、干擾（觸發警鈴、取用滅火器噴乾粉、極少數煙霧彈）、攻擊民眾／消防員與還擊警力
 function tacRtfThreatAI(inc,B,R,activeT,dt){
@@ -188,7 +192,7 @@ function tacRtfThreatAI(inc,B,R,activeT,dt){
   if(opp){
    t.fireT=(t.fireT||1.2)-dt;
    if(t.fireT<=0){
-    t.fireT=t.state==='pinned'?(1.05+rng()*1.15):(.65+rng()*.75);
+    t.fireT=(t.state==='pinned'?(1.05+rng()*1.15):(.65+rng()*.75))/(t.fp||1);
     const tp=tacRtfPos(B,t),pp=tacRtfPos(B,opp);
     const isMel=R.mode==='psych'||R.mode==='brawl'||t.knife?1:0;
     R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(rng()-.5)*.16,y1:pp[1]+(rng()-.5)*.16,fromPol:0,tier:'threat',melee:isMel,t:isMel?.35:.28,maxT:isMel?.35:.28});
@@ -342,7 +346,7 @@ function tacRtfHunt(inc,B,R,p,cfg,activeT,hasSpec,dmg,dt){
   if(p.c!==bestT.c&&R.locks.has(lk)){
    if(p.tier==='patrol'){p.state='standoff';return}
    p.state='breach';p.brT=(p.brT||0)+dt;
-   if(p.brT>=(p.tier==='npasog'?1.8:2.5)){
+   if(p.brT>=(p.tier==='npasog'||p.tier==='marine'?1.8:2.5)){
     p.brT=0;R.locks.delete(lk);
     bestT.stunT=3.8;bestT.state='pinned';
     const tp=tacRtfPos(B,bestT);
@@ -358,7 +362,7 @@ function tacRtfHunt(inc,B,R,p,cfg,activeT,hasSpec,dmg,dt){
   if(bestT.state==='active'&&cfg.pin>=.55)bestT.state='pinned';
   p.fireT-=dt;
   if(p.fireT<=0){
-   p.fireT=(standoff?(1.6+rng()*1.3):p.tier==='npasog'?(.35+rng()*.35):p.tier==='swat'?(.48+rng()*.42):(.85+rng()*.7))*(p.blindT>0?1.6:1);
+   p.fireT=(standoff?(1.6+rng()*1.3):p.tier==='npasog'||p.tier==='marine'?(.35+rng()*.35):p.tier==='swat'?(.48+rng()*.42):(.85+rng()*.7))*(p.blindT>0?1.6:1);
    const pp=tacRtfPos(B,p),tp=tacRtfPos(B,bestT),bursts=p.tier==='patrol'?1:2;
    let mi=Math.floor(rng()*Math.min(p.n,p.tier==='swat'?3:2));if(p.tier==='swat'&&mi===0&&p.n>1)mi=1;   // 霹靂盾牌手不開槍
    for(let bi=0;bi<bursts;bi++)R.shots.push({f:p.f,pid:p.id,mi,x0:pp[0],y0:pp[1],
@@ -489,7 +493,7 @@ function tacRtfClearPhase(inc,B,R,ex,dt){
    if(tgt){
     p.tgtK=tgt.k;p.state='sweep';
     if(p.f===tgt.x.f&&p.c===tgt.x.c){
-     p.swMax=p.tier==='npasog'?2.1:p.tier==='swat'?2.9:3.6;
+     p.swMax=p.tier==='npasog'||p.tier==='marine'?2.1:p.tier==='swat'?2.9:3.6;
      p.swT+=dt;
      if(p.swT>=p.swMax){
       p.swT=0;R.swept.add(tgt.k);p.tgtK=null;tgt.x.srch=Math.max(tgt.x.srch,1);

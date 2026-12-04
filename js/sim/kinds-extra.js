@@ -148,10 +148,9 @@ const kindNeedsBig=k=>{const d=KIND[k];if(!d)return false;if(d.big)return true;r
    for(const k of keys){const d=KIND[k];
     if(d.lv>lv||(d.z!==z&&d.z!=='any'))continue;
     a.push(k);if(!kindNeedsBig(k))b.push(k)}
-   if(z==='city'){const ex=['ems','ems','ems','mfire','rtc','carfire'];a.push(...ex);b.push(...ex)}
    POOL[z][lv]=a;POOLB[z][lv]=b}}
  // 鄉間：沿用市區案類，但去掉高樓、百貨、捷運等都會型案件，加入雜草火與鐵皮屋
- const NORURAL=['hifire','skyscraper','deptfire','hospfire','transit','subchem','scaffold','nightmkt','crowd','lonewolf','sinkhole','chemfire','majorind','poolgas','polsta','tactical','armedfight','schoollab'];
+ const NORURAL=['hifire','skyscraper','deptfire','hospfire','transit','subchem','scaffold','nightmkt','crowd','lonewolf','terror','sinkhole','chemfire','majorind','poolgas','polsta','tactical','armedfight','schoollab'];
  // 工業區：化工、工廠、工安、儲槽與管線相關案件
  const IND=['chemfire','fact','majorind','dustexp','nh3leak','warehouse','bessfire','tanker','gas','gasblast','confined','fall','machine','electro','burn','hazmat','fact','chemfire','ems','ems'];
  POOL.industry=[];POOLB.industry=[];

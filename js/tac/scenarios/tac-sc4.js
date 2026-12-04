@@ -278,7 +278,7 @@ function tacSc4LedgeDraw(g,G,B,vf,T){
  for(const n of B.L.N){const x=tacCel(B,vf,n.c);if(!x.ledge||!(x.vic>0)||!n.wins||!n.wins.length)continue;
   const sd=n.wins.find(w=>B.sd[w]&&B.sd[w].road&&B.sd[w].big)||n.wins.find(w=>B.sd[w]&&B.sd[w].road)||n.wins[0],w=tacWinPt(G,n.c,sd),dv=TAC_SDV[sd],px=w[0]+dv[0]*14,py=w[1]+dv[1]*14,sw=Math.sin(T*3)*2;
   if(x.ledge===2){g.strokeStyle='#9a958a';g.lineWidth=1.5;g.strokeRect(px-9+dv[1]*4,py-6+dv[0]*4,18,12)}
-  tacMan(g,px+sw*dv[1],py+sw*dv[0],5,'#ff8a6a',Math.atan2(-dv[1],-dv[0]),{});
+  tacVicDraw(g,px+sw*dv[1],py+sw*dv[0],tacPR(G.t),Math.atan2(-dv[1],-dv[0]),{pose:'stand',wave:1,coat:'#ff8a6a',seed:n.c+7,T});
   g.fillStyle='#ff8a6a';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(x.ledge===2?'外牆受困':'陽台外',px+dv[0]*26,py+dv[1]*18+(dv[1]?0:-12))}}
 // 俯視火車：車頂（集電弓、冷氣機、車頂走道）、兩側色帶、車廂間連結通道；車頭在列車外側那端（斜削的車鼻與擋風玻璃）；
 // 捷運沒有機車頭，第一節是同色系的駕駛車廂；出軌車廂歪斜

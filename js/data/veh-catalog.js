@@ -312,8 +312,8 @@ const VEH_BODY={
  light:{
   label:'車頂警示燈',
   tiers:{
-   std:{n:'標準 LED 警示燈',short:'標準 LED 警燈',w:26,p:.5,cost:0,spdBonus:1.0,crashMult:1.0,desc:'標準現代 LED 警示燈條（外觀呈現標準 LED 燈條）'},
-   strobe:{n:'高亮度矩陣爆閃燈（含方向導引）',short:'矩陣爆閃燈',w:22,p:1.3,cost:30,spdBonus:1.10,crashMult:.80,desc:'高穿透矩陣 LED 爆閃警示燈含方向導引，車流避讓效率提升（行車速度 +10%、出勤車禍風險 -20%）'}
+   std:{n:'標準 LED 警示燈',short:'標準 LED 警燈',w:26,p:.5,cost:0,spdBonus:1.0,crashMult:1.0,desc:'傳統紅色警示燈具（依底盤世代為雙旋轉燈／鹵素燈條／LED 燈條，皆為紅色主視覺）'},
+   strobe:{n:'高亮度矩陣爆閃燈（含方向導引）',short:'矩陣爆閃燈',w:22,p:1.3,cost:30,spdBonus:1.10,crashMult:.80,desc:'高穿透矩陣 LED 爆閃警示燈（紅／白／藍三色）含方向導引，車流避讓效率提升（行車速度 +10%、出勤車禍風險 -20%）'}
   },
   order:['std','strobe']
  },

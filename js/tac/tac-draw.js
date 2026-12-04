@@ -190,7 +190,7 @@ function tacDrawRoutesAndHoses(g,inc,B,G,TP,vf,t,T){
   const bx=tp[0],by=tp[1],ex=bx+(w[0]-bx)*q.ext,ey=by+(w[1]-by)*q.ext,a=Math.atan2(ey-by,ex-bx),nx=-Math.sin(a)*5,ny=Math.cos(a)*5;
   g.strokeStyle=q.task==='aeriallad'?'#facc15':'#d8d4c8';g.lineWidth=2;g.beginPath();g.moveTo(bx+nx,by+ny);g.lineTo(ex+nx,ey+ny);g.moveTo(bx-nx,by-ny);g.lineTo(ex-nx,ey-ny);
   const len=Math.hypot(ex-bx,ey-by);for(let k=7;k<len;k+=7){const u=k/len;g.moveTo(bx+(ex-bx)*u+nx,by+(ey-by)*u+ny);g.lineTo(bx+(ex-bx)*u-nx,by+(ey-by)*u-ny)}g.stroke();
-  if(q.ext>=1){tacMan(g,ex,ey,5,'#f3c43b',a,{scba:1});
+  if(q.ext>=1){tacMan(g,ex,ey,tacPR(G.t),'#f3c43b',a,{scba:1,rookie:!!q.rookie});
    if(q.task==='master'&&q.line&&q.pf>0){const c=G.ctr(q.lc);g.fillStyle='rgba(170,210,245,.5)';for(let k=0;k<6;k++){const ph=(T*2+k/6)%1;
     g.beginPath();g.arc(ex+(c[0]-ex)*ph,ey+(c[1]-ey)*ph,3+ph*7,0,TAU);g.fill()}}}
   const lpr=tacTaskProg(inc,B,q);if(lpr)tacDrawTaskBar(g,ex,ey+10,lpr,T)}}

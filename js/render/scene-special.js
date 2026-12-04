@@ -7,7 +7,7 @@ function scMci(inc,g,d,c,X,Y,cx,cy){
   const ea=Math.atan2(Y(inc.ay)+c/2-cy,X(inc.ax)+c/2-cx)+Math.PI/2;
   const bx0=cx+Math.cos(ea)*c*1.75,by0=cy+Math.sin(ea)*c*1.75;
   const prog=Math.min(1,inc.work/inc.dur);
-  const sev=['buscrash','airlanding','gasblast','pileup','majorind','lonewolf'].indexOf(inc.k)>=0;
+  const sev=['buscrash','airlanding','gasblast','pileup','majorind','lonewolf','terror'].indexOf(inc.k)>=0;
   const tarps=[['#d8362f','紅',2],['#f3c43b','黃',3],['#3fae86','綠',4],['#262626','黑',sev?1:0]];
   tarps.forEach((tp,i)=>{
    if(!tp[2]&&i===3)return;

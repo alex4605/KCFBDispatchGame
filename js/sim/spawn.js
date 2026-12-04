@@ -30,12 +30,10 @@ function spawn(o){
  let bigOK=false;
  for(let i=0;i<S.nst;i++)if(fb.D[K(SPOT[i].x[0],SPOT[i].x[1])]!==INF){bigOK=true;break}
  if(o){const k=!bigOK&&kindNeedsBig(o.k)?'ems':o.k;return makeInc(k,c,a,z,bigOK,probe,k===o.k?o.ov:null)}
- const lv=S.day<3?0:S.day<5?1:S.day<8?2:3;
- const pool=((bigOK?POOL:POOLB)[z]||POOL.city)[lv]||['ems'];
+ // 案類組成不隨天數改變：一律使用完整候選池，依實際發生率權重抽選（spawn-freq.js）
+ const pool=((bigOK?POOL:POOLB)[z]||POOL.city)[3]||['ems'];
  if(!pool.length)return;
- const pickKind=()=>{for(let t2=0;t2<6;t2++){const kk=pick(pool);const r2=KIND[kk].rare;
-  if(!r2||rng()<Math.min(1,r2*4.2))return kk}return 'ems'};
- const k=pickKind();
+ const k=pickKindW(pool,z);
  {const li=lmkSpawn(k);if(li)return li}
  return makeInc(k,c,a,z,bigOK,probe)}
 // 建立一件案件並加入進線列表（spawn 與消防學校訓練共用）；c 為災點格、a 為臨路進場格
@@ -125,7 +123,7 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
   if(d.hoax||d.quiet)return 1;
   let n=1;
   if(d.fire)n=1+Math.round((o.pm.area||60)/80)+(o.pm.lvl||1);
-  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='derail'||k==='nursing')n=4+Math.floor(rng()*6);
+  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='derail'||k==='terror'||k==='nursing')n=4+Math.floor(rng()*6);
   else if(d.police)n=1;
   else if(d.cls==='救護')n=1+(rng()<.3?1:0);
   else n=1+Math.floor(rng()*3);
