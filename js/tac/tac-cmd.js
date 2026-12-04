@@ -157,7 +157,7 @@ function tacFDStep(inc,B,dt){
  B.fdT=(B.fdT||0)-dt;if(B.fdT>0)return;B.fdT=1;
  for(const[key,d]of B.fd){
   if(d.t==='mag'&&tacCel(B,d.f,d.o).s>.15){
-   if(Math.random()<.85){d.t='auto';if(!B.fdO.has(key))B.cd.add(key)}else d.t='wedge'}}
+   if(rng()<.85){d.t='auto';if(!B.fdO.has(key))B.cd.add(key)}else d.t='wedge'}}
  for(const[key,o]of B.fdO){const d=B.fd.get(key);if(!d||d.t!=='auto'){B.fdO.delete(key);continue}
   const hold=[...o.h].some(u=>{const q=B.sq.find(y=>y.u===u);return q&&q.line&&tacIn(q)&&!q.down});
   if(hold){if(!o.w){o.w=1;const q=B.sq.find(y=>o.h.has(y.u));
@@ -204,7 +204,7 @@ function tacStaff(inc,B,dt){
  if(!dst){S2.n--;radio(inc,'受理','機構人員回報同層已無安全區域，人員撤離。');return}
  src.vic--;dst.vic++;if(src.bedv>0){src.bedv--;dst.bedv=(dst.bedv||0)+1}dst.vh=Math.max(dst.vh,src.vh);dst.rep=1;
  radio(inc,'受理','機構護理人員將一名住民由'+tacNm(B,src.f,src.c)+'水平避難至'+tacNm(B,dst.f,dst.c)+'。');
- if(src.s>.5&&Math.random()<.3){S2.n--;radio(inc,'受理','一名機構人員吸入濃煙不適，退出避難作業。')}}
+ if(src.s>.5&&rng()<.3){S2.n--;radio(inc,'受理','一名機構人員吸入濃煙不適，退出避難作業。')}}
 // ===== 交給轄區分隊善後 =====
 // 主要目標達成後（B.hOK），留轄區（離現場最近的分隊）一輛幫浦車做殘火處理，其餘車輛返隊；照常結案與計分，畫面回到指揮中心
 function tacHandoff(inc,B){

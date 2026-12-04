@@ -65,7 +65,7 @@ function maCall(inc,key){
  if(ec.cost>0&&S.rep-ec.cost<5){msg='評鑑不足（需 '+ec.cost+'，且請求後須保留 5 以上）';return false}
  // 輪值 Strike Force：由本日輪值縣市的分隊組成（3 個以上分隊取 3 個；單一分隊時另加救助車）
  let us=D.us,from=D.from,prep=D.prep,fx=D.fx,nm=D.n;
- if(D.rot){const R=maRot(),pick=R[1].slice().sort(()=>Math.random()-.5).slice(0,3);
+ if(D.rot){const R=maRot(),pick=R[1].slice().sort(()=>rng()-.5).slice(0,3);
   us=pick.map(s=>['搜',s]);if(pick.length===1)us.push(['71',pick[0]]);from=R[2];prep=R[3];nm='輪值 USAR Strike Force（'+R[0]+'）';
   fx=us.map(u=>u[0]==='71'?maRotCs(R[0],u[1]).replace(/搜$/,'')+'71':maRotCs(R[0],u[1])).join('、')}
  const e=maEntry(from);if(!e){msg='找不到進入轄區的道路';return false}
@@ -83,7 +83,7 @@ function maCall(inc,key){
   // 同時有另一批同單位車隊在轄區：加註梯次避免呼號重複
   const dup=S.units.filter(v=>v!==u&&v.cs.replace(/-第\d梯$/,'')===cs).length;u.cs=dup?cs+'-第'+(dup+1)+'梯':cs;
   u.x=e[0];u.y=e[1];reindex();
-  if(send(inc,u))u.turn=prep+Math.random()*60;else u.gone=1}
+  if(send(inc,u))u.turn=prep+rng()*60;else u.gone=1}
  inc.ma[key]={t:S.t,nm};
  const costTag=ec.usesCredit?'抵用互助信用・免扣評鑑':ec.cost>0?'評鑑 -'+ec.cost:'區域聯防・免扣評鑑';
  radio(inc,'受理','已請求'+nm+'支援（'+costTag+'）：'+fx+'，集結後由'+(from==='n'?'北邊國道':'東邊高屏溪橋')+'進入轄區。');
@@ -106,10 +106,10 @@ function maHTML(inc){
 const MR_FROM=['臺南市','屏東縣','嘉義縣','臺東縣','臺中市','花蓮縣','雲林縣'];
 const MR_TYPE=[['大樓火災',[['11',2]],6],['工廠火警',[['11',1],['61',1]],5],['建物倒塌',[['usar',2]],8],['山林火警',[['11',2],['71',1]],7],['大量傷病患',[['91',2]],5]];
 function mrStep(dt){
- S.mr=S.mr||[];S.mrT=S.mrT===undefined?420+Math.random()*300:S.mrT-dt;
- if(S.mrT<=0){S.mrT=600+Math.random()*420;
+ S.mr=S.mr||[];S.mrT=S.mrT===undefined?420+rng()*300:S.mrT-dt;
+ if(S.mrT<=0){S.mrT=600+rng()*420;
   if(!S.mr.some(r=>!r.sent)){const t=pick(MR_TYPE),f=pick(MR_FROM);
-   S.mr.push({id:uid++,from:f,n:t[0],need:t[1].map(x=>({c:x[0],n:x[1]})),rep:t[2],left:120,dur:360+Math.random()*240,sent:0,us:[]});
+   S.mr.push({id:uid++,from:f,n:t[0],need:t[1].map(x=>({c:x[0],n:x[1]})),rep:t[2],left:120,dur:360+rng()*240,sent:0,us:[]});
    msg=f+'消防局請求跨縣市支援：'+t[0]+'（點進線案件查看）'}}
  for(let i=S.mr.length-1;i>=0;i--){const r=S.mr[i];
   if(!r.sent){if(!TAC.open)r.left-=dt;if(r.left<=0){S.mr.splice(i,1);if(sel===r.id)sel=null;msg=r.from+'的支援請求已由其他縣市承接。'}continue}

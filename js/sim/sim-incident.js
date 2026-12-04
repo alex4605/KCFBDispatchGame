@@ -94,9 +94,9 @@ function stepWater(inc,dt,first){
        radio(inc,boss.cs,'依現有人力調整為 '+inc.lines+' 線。')}}}}
    if(inc.burst>0){inc.burst-=dt;if(inc.burst<=0&&first)radio(inc,first.cs,'破損水帶已更換完成，恢復出水。')}
    else{inc.burstT-=dt;
-    if(inc.burstT<=0){inc.burstT=45+Math.random()*40;
-     if(inc.hooked&&effLines(inc)>=3&&Math.random()<.35&&first){
-      inc.burst=10+Math.random()*6;
+    if(inc.burstT<=0){inc.burstT=45+rng()*40;
+     if(inc.hooked&&effLines(inc)>=3&&rng()<.35&&first){
+      inc.burst=10+rng()*6;
       radio(inc,first.cs,'第 '+effLines(inc)+' 線水帶爆管，該線暫停出水，更換中。')}}}
    const eff=Math.max(0,effLines(inc)-(inc.burst>0?1:0));
    const wp=onScene(inc).filter(u=>u.st==='work'&&CODE[u.code]&&CODE[u.code].pump);
@@ -193,7 +193,7 @@ function stepProgress(inc,dt,first,got,tot,cmd,bon,flow,wo,held,atH){
     radio(inc,first?first.cs:'現場','進入「'+nm+'」階段。');
     if(first&&SC[nm]){const tx=pickFit(SC[nm],inc);if(tx)inc.log.push({w:'場',s:say(tx,first,inc),t:S.t-inc.t0})}
     medReports(inc,nm,first);
-    if(Math.random()<.22)fireEvent(inc,first)}}}
+    if(rng()<.22)fireEvent(inc,first)}}}
 // 救護案件進入各階段時的生命徵象回報與後送出發
 function medReports(inc,nm,first){
     if(inc.pm&&inc.pm.cc!==undefined&&first){
@@ -220,11 +220,11 @@ function medReports(inc,nm,first){
 // 現場與指揮官的例行無線電回報
 function stepChatter(inc,Kd,dt,first){
   if(first){inc.ambT=(inc.ambT||20)-dt;
-   if(inc.ambT<=0){inc.ambT=18+Math.random()*16;
+   if(inc.ambT<=0){inc.ambT=18+rng()*16;
     const crew=onScene(inc).filter(u=>u.st==='work'||u.st==='tx');
-    if(crew.length&&Math.random()<.82){
+    if(crew.length&&rng()<.82){
      const boss=crew.filter(u=>u.code==='41');
-     if(boss.length&&Math.random()<.4){const u2=pick(boss),tx=pickFit(CMD,inc);if(tx)radio(inc,u2.cs,say(tx,u2,inc))}
+     if(boss.length&&rng()<.4){const u2=pick(boss),tx=pickFit(CMD,inc);if(tx)radio(inc,u2.cs,say(tx,u2,inc))}
      else{const u2=pick(crew),tx=pickFit(AMB[Kd.cls]||AMB['其他'],inc);if(tx)radio(inc,u2.cs,say(tx,u2,inc))}}}}
 }
 // 結案：評鑑、分數、訊息、解除車輛（公務預算採每日撥入，一般結案不另發放現金）

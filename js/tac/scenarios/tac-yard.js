@@ -4,9 +4,9 @@
 const TAC_YFU={tent:1.6,forest:1.3,home:1.5,grass:.5,reed:.65,shrub:1,shack:1.5,cars:1,plastic:2.4,paper:2.2,metal:.5,ewaste:1.6,drum:1.4,cylz:.6,yoff:1,island:1.2,tank:1.5,mart:1,wash:.3};
 const TAC_WINDN={n:'北',e:'東',s:'南',w:'西',ne:'東北',nw:'西北',se:'東南',sw:'西南'};
 // 風向（風從哪裡吹來）與吹往的單位向量
-function tacWind(){const ks=Object.keys(TAC_WINDN),k=ks[Math.floor(Math.random()*ks.length)];
+function tacWind(){const ks=Object.keys(TAC_WINDN),k=ks[Math.floor(rng()*ks.length)];
  const v={n:[0,1],s:[0,-1],e:[-1,0],w:[1,0],ne:[-.71,.71],nw:[.71,.71],se:[-.71,-.71],sw:[.71,-.71]}[k];
- const spd=Math.round(1+Math.random()*6);return{k,d:v,v:spd/7,ms:spd,nm:TAC_WINDN[k]+'風 '+spd+' m/s'}}
+ const spd=Math.round(1+rng()*6);return{k,d:v,v:spd/7,ms:spd,nm:TAC_WINDN[k]+'風 '+spd+' m/s'}}
 // 順風延燒加快、逆風變慢
 function tacWF(B,a,b){const W=B.wind;if(!W)return 1;const x=B.L.N[a],y=B.L.N[b];
  let dx=y.gx+y.gw/2-x.gx-x.gw/2,dy=y.gy+y.gh/2-x.gy-x.gh/2;const l=Math.hypot(dx,dy)||1;
@@ -67,10 +67,10 @@ function tacYardInit(inc,B,T){
  if(T.yard==='waste'){
   // 化學桶區：約一半機率有廢液外洩；鋼瓶區有瓦斯鋼瓶
   const d=B.L.N.find(n=>n.kind==='drum');
-  if(d&&Math.random()<.55){B.chem=TAC_WASTE[Math.floor(Math.random()*TAC_WASTE.length)];B.leak={f:0,c:d.c,on:1}}
+  if(d&&rng()<.55){B.chem=TAC_WASTE[Math.floor(rng()*TAC_WASTE.length)];B.leak={f:0,c:d.c,on:1}}
   const cy=B.L.N.find(n=>n.kind==='cylz');if(cy||/鋼瓶/.test(t)){B.gas=(cy||B.L.N.find(n=>n.kind==='plastic')||d).c;B.gasF=0}
   // 悶燒好幾個小時：數區深層悶燒
-  if(/悶燒/.test(t))for(const x of B.cells)if(x.deep&&Math.random()<.5){x.h=Math.max(x.h,.2);x.s=.6}}
+  if(/悶燒/.test(t))for(const x of B.cells)if(x.deep&&rng()<.5){x.h=Math.max(x.h,.2);x.s=.6}}
  else if(T.yard==='gas'){
   const isl=B.L.N.filter(n=>n.isl),tk=B.L.N.find(n=>n.kind==='tank');
   B.chem=TAC_FUEL;
@@ -88,7 +88,7 @@ function tacYardStep(inc,B,dt){
    const d=tacGd(B,x.c,y.c);if(d>1.8)continue;const b=B.L.N[y.c];
    let dx=b.gx+b.gw/2-a.gx-a.gw/2,dy=b.gy+b.gh/2-a.gy-a.gh/2;const l=Math.hypot(dx,dy)||1;
    const al=(dx*W.d[0]+dy*W.d[1])/l;if(al<.3)continue;
-   if(Math.random()<.004*(x.h-.5)*W.v*al*(TAC_RK[b.kind]||{fk:1}).fk*8*(b.walled?.04:1)){y.h=.12;radio(inc,'安全官','飛火順'+W.nm.slice(0,W.nm.indexOf('風')+1)+'引燃'+tacNm(B,0,y.c)+'！');tacEvt(inc,B,'warn','飛火引燃'+tacNm(B,0,y.c))}}}
+   if(rng()<.004*(x.h-.5)*W.v*al*(TAC_RK[b.kind]||{fk:1}).fk*8*(b.walled?.04:1)){y.h=.12;radio(inc,'安全官','飛火順'+W.nm.slice(0,W.nm.indexOf('風')+1)+'引燃'+tacNm(B,0,y.c)+'！');tacEvt(inc,B,'warn','飛火引燃'+tacNm(B,0,y.c))}}}
  // 油料外洩：油池擴散到相鄰車道，可被引燃
  if(B.leak&&B.leak.on&&B.chem&&B.chem.fuel)for(const cc of B.L.N[B.leak.c].nb){const y=tacCel(B,0,cc);if(B.L.N[cc].ty==='hall'&&y.fu<.4){y.fu=.4;y.fuel=1;y.pool=1}}}
 // 場區空間名稱：塑膠堆 A、加油島 2、場內車道
@@ -252,8 +252,8 @@ function tacWuiStep(inc,B,dt,first){
  B.wh=heat;B.whMax=Math.max(B.whMax||0,heat);
  {let sh=0;for(const c of B.cells)sh+=c.h;B.peak=Math.max(B.peak||0,sh)}
  if(heat>.15)for(const c of B.cells){const n=B.L.N[c.c];if(c.fu<=0)continue;
-  if(n.kind==='forest'&&Math.random()<dt*.06*heat)c.h=Math.max(c.h,.2+heat*.5);
-  else if(n.ty==='room'&&n.kind!=='forest'&&!n.walled&&Math.random()<dt*.004*heat*B.wind.v)c.h=Math.max(c.h,.12)} // 飛火（建物有牆，不直接被飛火引燃）
+  if(n.kind==='forest'&&rng()<dt*.06*heat)c.h=Math.max(c.h,.2+heat*.5);
+  else if(n.ty==='room'&&n.kind!=='forest'&&!n.walled&&rng()<dt*.004*heat*B.wind.v)c.h=Math.max(c.h,.12)} // 飛火（建物有牆，不直接被飛火引燃）
  for(const c of B.cells){const n=B.L.N[c.c];if(n.kind==='home'&&c.h>.6&&!c.lostF){c.lostF=1;B.homeLost=(B.homeLost||0)+1;S.rep-=2;
   radio(inc,'受理',tacNm(B,0,c.c)+'遭山火延燒（評鑑 -2）。');tacEvt(inc,B,'danger',tacNm(B,0,c.c)+'燒毀',1);if(S.rep<=0){S.rep=0;S.over=true}}}
  // 林地殘火交回山火作戰圖處理，只看聚落與防禦空間

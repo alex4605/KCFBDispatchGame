@@ -26,8 +26,8 @@ let S;
 let cw=900,ch=700,base=14,zoom=2,cam={x:0,y:0},uid=1,sel=null,selU=null,paused=false,
  last=0,uiT=0,msg='',mt=0,shopSt=0,rosterOn=false,rsh='',dpr=1;
 const cell=()=>base*zoom;
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-const wpick=o=>{const r=Math.random();let s=0;for(const k in o){s+=o[k];if(r<s)return k}return Object.keys(o)[0]};
+const pick=a=>a[Math.floor(rng()*a.length)];
+const wpick=o=>{const r=rng();let s=0;for(const k in o){s+=o[k];if(r<s)return k}return Object.keys(o)[0]};
 const cls=(x,y)=>(x>=0&&y>=0&&x<N&&y<N)?RD[K(x,y)]:0;
 const ter=(x,y)=>(x>=0&&y>=0&&x<N&&y<N)?TR[K(x,y)]:0;
 const linkOK=(a,b)=>(!a||!b)?false:((a===4)!==(b===4)?(a===7||b===7):true);
@@ -98,7 +98,11 @@ function hillCover(){
   const e=d-4;if(b<.12+.07*e)TR[k]=2;else if(b<.3+.05*e)TR[k]=5}}
 function build(){
  OX=0;OY=0;RTOWN.forEach((t,i)=>t.c=RTOWN0[i].slice());
- grid();RD.fill(0);TR.fill(0);RUN.fill(0);HWL.fill(0);HG.fill(0);RG.fill(0);RGF.fill(0);ROUTES=[];
+ // 清掉上一局的設施位置：道路鋪設會避開設施格（inFacility），沿用舊位置會讓同一種子建出不同地圖
+ SPOT=[];HOSP=[];AP=null;
+ if(typeof SCHOOL!=='undefined'){SCHOOL=null;POL_TC=null}
+ if(typeof LMKC!=='undefined'){LMK=[];LMKC.clear()}
+ grid();RD.fill(0);TR.fill(0);SH.fill(0);RUN.fill(0);CROP.fill(0);CANAL.fill(0);HILL.fill(0);HWL.fill(0);HG.fill(0);RG.fill(0);RGF.fill(0);ROUTES=[];
  // 水域：蜿蜒河道 + 西南港灣
  for(let y=0;y<CITY;y++){const c=(9+4.5*Math.sin(y/7.5/MF)+1.5*Math.sin(y/3.1/MF))*MF;
   for(let x=0;x<CITY;x++)if(Math.abs(x-c)<1.8)TR[K(x,y)]=1}
@@ -116,7 +120,7 @@ function build(){
  ruralTerrain();
  hillBelt();
  // 南側丘陵
- for(let x=Math.round(20*MF);x<Math.round(32*MF);x++)for(let y=Math.round(58*MF);y<CITY-1;y++)if(Math.random()<.9)TR[K(x,y)]=2;
+ for(let x=Math.round(20*MF);x<Math.round(32*MF);x++)for(let y=Math.round(58*MF);y<CITY-1;y++)if(rng()<.9)TR[K(x,y)]=2;
  // 港區：南側舊港與河岸貨櫃場
  for(let x=Math.round(3*MF);x<Math.round(18*MF);x++)for(let y=Math.round(50*MF);y<Math.round(55*MF);y++)if(TR[K(x,y)]!==1)TR[K(x,y)]=3;
  for(let x=Math.round(13*MF);x<Math.round(19*MF);x++)for(let y=Math.round(28*MF);y<Math.round(33*MF);y++)if(TR[K(x,y)]!==1)TR[K(x,y)]=3;
@@ -164,22 +168,22 @@ function build(){
  // 山區道路改在 ruralRoads() 以成本路徑鋪設（少數幾條，連到聚落或幹道，不留死路）
  // 巷弄
  for(let i=0;i<150;i++){
-  const hz=Math.random()<.5,a=(hz?RC:RR)[Math.floor(Math.random()*(hz?RC:RR).length)],
-   b=1+Math.floor(Math.random()*(CITY-2)),d=Math.random()<.5?1:-1,len=2+Math.floor(Math.random()*4);
+  const hz=rng()<.5,a=(hz?RC:RR)[Math.floor(rng()*(hz?RC:RR).length)],
+   b=1+Math.floor(rng()*(CITY-2)),d=rng()<.5?1:-1,len=2+Math.floor(rng()*4);
   for(let k=1;k<=len;k++){const v=a+d*k;if(v<1||v>CITY-2)break;
    const x=hz?v:b,y=hz?b:v,kk=K(x,y);
-   if(TR[kk]===1||RD[kk]===4||RD[kk]===7||HG[kk]||isSub(x,y)&&Math.random()<.75)break;
+   if(TR[kk]===1||RD[kk]===4||RD[kk]===7||HG[kk]||isSub(x,y)&&rng()<.75)break;
    if(!RD[kk])RD[kk]=TR[kk]===2?5:1}}
  for(let i=0;i<90;i++){
-  const x=Math.round((18+Math.random()*16)*MF),y=Math.round((34+Math.random()*14)*MF);
+  const x=Math.round((18+rng()*16)*MF),y=Math.round((34+rng()*14)*MF);
   if(x<1||y<1||x>N-2||y>N-2)continue;
-  const hz=Math.random()<.5,len=1+Math.floor(Math.random()*3);
+  const hz=rng()<.5,len=1+Math.floor(rng()*3);
   for(let k2=0;k2<len;k2++){const xx=hz?x+k2:x,yy=hz?y:y+k2;
    if(xx>N-2||yy>N-2)break;const kk=K(xx,yy);
    if(TR[kk]===1||RD[kk]===4||RD[kk]===7||HG[kk])break;if(!RD[kk])RD[kk]=1}}
  // 工業區：拆掉部分巷道形成大街廓
  for(let x=Math.round(30*MF);x<Math.round(42*MF);x++)for(let y=Math.round(50*MF);y<Math.round(58*MF);y++){
-  const kk=K(x,y);if(RD[kk]===1||(RD[kk]===2&&Math.random()<.35))RD[kk]=0}
+  const kk=K(x,y);if(RD[kk]===1||(RD[kk]===2&&rng()<.35))RD[kk]=0}
  ruralRoads();
  pruneIslands();
  // 分隊與醫院
@@ -207,10 +211,10 @@ function build(){
    if(cls(x,y))prot[K(x,y)]=1}}
  // 隨機拆除路段製造繞路，保持全網連通
  for(let i=0;i<Math.round(260*MF*MF);i++){
-  const x=1+Math.floor(Math.random()*(CITY-2)),y=1+Math.floor(Math.random()*(CITY-2)),k=K(x,y),c=RD[k];
+  const x=1+Math.floor(rng()*(CITY-2)),y=1+Math.floor(rng()*(CITY-2)),k=K(x,y),c=RD[k];
   if(!c||c>=3||prot[k]||HG[k]||TR[k]===4)continue;   // 只拆巷弄與一般道路：幹道（3）不拆，大條馬路不會被截斷；機場內的滑行道與聯絡道不拆
   RD[k]=0;if(!oneComponent())RD[k]=c}
- for(let k=0;k<N*N;k++)SH[k]=Math.random();
+ for(let k=0;k<N*N;k++)SH[k]=rng();
  for(const s of places){
   let e=null;
   for(const q of (s.cells||[s.p])){e=nbRoad(q[0],q[1]);if(e)break}
@@ -379,15 +383,19 @@ function reindex(){
  S.ix={m,bySt,idle}}
 const onScene=inc=>(S.ix&&S.ix.m.get(inc.id))||[];
 const onDuty=u=>u.st==='work'||u.st==='tx'||u.st==='give'||u.st==='clean';
-function reset(){
+// 開新局：重設亂數種子後重建地圖與編制（同一種子＝同一張地圖與消防栓分布，供存檔重建使用）
+// 第一次呼叫沿用網址或載入時的種子；之後「重新開始」未指定種子時另取新種子
+let RESET_N=0;
+function reset(seed){
+ const first=!RESET_N++,sd=rngSeed(seed!==undefined?seed:first?RNG_SEED:rngFresh());
  build();
- S={day:1,t:0,money:ECON.startMoney,rep:100,score:0,solved:0,units:[],inc:[],duties:[],
+ S={seed:sd,day:1,t:0,money:ECON.startMoney,rep:100,score:0,solved:0,units:[],inc:[],duties:[],
   spawn:10,dspawn:90,nst:14,over:false,hyd:[],tp:SPOT.map(s=>s.tp),
   donations:[],donDone:[],crashLog:[],budgetLog:[],maCredit:0,crashCd:120,donT:105,
   cc:{disp:1,nurse:0,dispOn:1,nurseOn:1,t:0},
   gear:typeof hqGearDefaults==='function'?hqGearDefaults():{fire:{helmet:'en443',suit:'en469',boots:'f2a',pass:'std',ldv:'vol_none'},ems:{helmet:'cap',vest:'std',pants:'cargo',boots:'steel'},rescue:{helmet:'abs',suit:'nomex'}}};
  for(let x=0;x<N;x++)for(let y=0;y<N;y++){const k=K(x,y);
-  if(RD[k]&&RD[k]<4&&(TR[k]===7?Math.random()<.14:!TR[k]&&(inCity(x,y)?(RC.indexOf(x)>=0||RR.indexOf(y)>=0)&&Math.random()<.085:Math.random()<.05)))S.hyd.push([x,y])}
+  if(RD[k]&&RD[k]<4&&(TR[k]===7?rng()<.14:!TR[k]&&(inCity(x,y)?(RC.indexOf(x)>=0||RR.indexOf(y)>=0)&&rng()<.085:rng()<.05)))S.hyd.push([x,y])}
  // 消防訓練中心、警訓中心與機場內部消防栓
  if(SCHOOL&&!S.hyd.some(h=>h[0]===SCHOOL.x[0]&&h[1]===SCHOOL.x[1]))S.hyd.push(SCHOOL.x.slice());
  if(typeof POL_TC!=='undefined'&&POL_TC&&POL_TC.x&&!S.hyd.some(h=>h[0]===POL_TC.x[0]&&h[1]===POL_TC.x[1]))S.hyd.push(POL_TC.x.slice());

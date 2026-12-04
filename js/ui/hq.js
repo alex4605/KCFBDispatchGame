@@ -317,6 +317,7 @@ function hqSecHTML(){
     '<span class="mono" style="color:var(--grn)">+'+fmtMoney(b.net)+'</span></div>'}
   h+='</div>'}
 
+ h+=saveHTML();
  return h}
 
 // ② 民力運用科（全市義消與民力防護裝備整備：個人肺力閥升級＋現行全市消防裝備現況）

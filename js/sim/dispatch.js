@@ -141,13 +141,13 @@ function reveal(inc,u){
   ' 人、結構穩定度 '+inc.pm.stab:
   d.med?'病患'+(inc.pm.ohca?'無呼吸心跳，立即開始急救':inc.pm.als?'意識不清、呼吸窘迫，需高級救護處置':'意識清楚、生命徵象穩定'):'現場為'+(inc.nm||d.n))+
   '，需求 '+inc.need.slice(0,4).map(g=>g.l+' '+g.n).join('、')+(inc.need.length>4?' 等 '+inc.need.length+' 項器材':'')+'。');
- if(d.fire&&inc.pm.lvl<3&&Math.random()<.3){
+ if(d.fire&&inc.pm.lvl<3&&rng()<.3){
   inc.pm.lvl++;inc.pm.area+=60;
   const add=arrNeed(inc.pm.lvl,!!d.wild,inc.pm.trap);
   inc.need=add.concat(inc.need.filter(g=>!add.some(a=>a.l===g.l)));
   inc.pay=Math.round(inc.pay*1.35);inc.left=Math.min(inc.max,inc.left+25);
   radio(inc,u.cs,'火勢延燒隔棟，升級為'+['','一級','二級','三級','四級'][inc.pm.lvl]+'火警，請依編組增派。')}
- else if(Math.random()<.2){
+ else if(rng()<.2){
   const g=pick(inc.need);g.n++;inc.pay=Math.round(inc.pay*1.2);inc.left=Math.min(inc.max,inc.left+15);
   radio(inc,u.cs,'現場狀況超出預估，請求增派'+g.l+'一組。')}}
 function fireEvent(inc,u){
@@ -193,15 +193,15 @@ function crewUp(u,mode){u._eq=null;
  if(mode==='ALS'){
   if(!u.trainee&&tpFree(u.si)<=0){msg=SPOT[u.si].n+'分隊已無可派遣的高級救護技術員';return false}
   u.mode='ALS';u.crew=u.code==='95'?4:3;u.tp=true;u.res=!u.trainee;return true}
- u.mode='BLS';u.crew=u.code==='95'?3:2;u.tp=Math.random()<(u.code==='95'?.25:.2);u.res=false;return true}
+ u.mode='BLS';u.crew=u.code==='95'?3:2;u.tp=rng()<(u.code==='95'?.25:.2);u.res=false;return true}
 function crewDown(u){u._eq=null;u.mode=null;u.tp=false;u.crew=0;u.res=false}
 function send(inc,u,mode){
  const p=pathTo(u,inc);
  if(!p){msg=u.cs+' 無法進場（'+(isBig(u.code)?'大型車受巷弄或山區道路限制':isBoat(u.code)?'無水域或道路可通達':'無可行路線')+'）';return false}
  if(!crewUp(u,mode))return false;
- u.path=p;u.st='go';u.turn=u.code==='搜'?Math.round((26+Math.random()*18)*(u.vstats?u.vstats.k9Turn||1:1)):(5+Math.random()*4);
+ u.path=p;u.st='go';u.turn=u.code==='搜'?Math.round((26+rng()*18)*(u.vstats?u.vstats.k9Turn||1:1)):(5+rng()*4);
  u.inc=inc.id;u.duty=null;
- u.lead=LEADC[u.code]&&Math.random()<.22;
+ u.lead=LEADC[u.code]&&rng()<.22;
  if(u.code==='搜')radio(inc,u.cs,'特搜人員與搜救犬集結中，預計 '+Math.round(u.turn)+' 秒後出發。');
  let cnt=0;for(const v of S.units)if(v.inc===inc.id)cnt++;
  u.off=cnt-1;
@@ -231,7 +231,7 @@ function nearest(inc,codes,als,opt){
 // 轉報 110：手動按鈕與編組自動轉報共用
 function callPol(inc){
  if(inc.pol!==0)return;
- inc.pol=1;inc.polT=25+Math.random()*20;
+ inc.pol=1;inc.polT=25+rng()*20;
  radio(inc,'受理','已轉報 110，警方預估 '+Math.ceil(inc.polT)+' 秒到場。')}
 // 急救先鋒（志願 CPR／AED 人員）：依人口密度決定響應機率與到場時間
 function callPioneer(inc){
@@ -239,9 +239,9 @@ function callPioneer(inc){
  const z=inc.z,dense=z==='city'||z==='airport'||z==='port';
  const nBon=(S.cc&&S.cc.nurse>=2&&S.cc.nurseOn)?.15:0;
  const prob=Math.min(.95,(dense?.78:z==='forest'?.18:.42)+nBon);
- if(Math.random()<prob){
-  inc.pio=1;inc.pioT=(dense?14+Math.random()*18:24+Math.random()*24);
-  inc.pioAed=Math.random()<(dense?.62:.35)?1:0;
+ if(rng()<prob){
+  inc.pio=1;inc.pioT=(dense?14+rng()*18:24+rng()*24);
+  inc.pioAed=rng()<(dense?.62:.35)?1:0;
   radio(inc,'受理','已推播「急救先鋒」，附近有志願 CPR 人員接單前往（預估 '+Math.ceil(inc.pioT)+' 秒'+(inc.pioAed?'，攜帶 AED':'')+'）。');
  }else{
   inc.pio=-1;

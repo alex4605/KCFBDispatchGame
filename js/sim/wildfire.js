@@ -26,7 +26,7 @@ function wfInit(inc){
  wfIgn(W,o[0],o[1],.6);
  // 到場前已燒了一段時間：依通報面積先擴展
  const n=10+Math.round((inc.pm.area||80)/20);
- for(let i=0;i<n*3&&W.F.size<n;i++){const ks=[...W.F.keys()],k=ks[Math.floor(Math.random()*ks.length)],x=(k/N)|0,y=k%N,d=pick(WF_D8);wfIgn(W,x+d[0],y+d[1],.3+Math.random()*.4)}
+ for(let i=0;i<n*3&&W.F.size<n;i++){const ks=[...W.F.keys()],k=ks[Math.floor(rng()*ks.length)],x=(k/N)|0,y=k%N,d=pick(WF_D8);wfIgn(W,x+d[0],y+d[1],.3+rng()*.4)}
  radio(inc,'受理','山林火警啟動山火作戰圖：起火點在'+inc.addr+'附近林地，'+W.wind.nm+'，火頭往'+wfDirN(W.wind.d)+'延燒。')}
 function wfDirN(d){const a=Math.atan2(d[1],d[0])*180/Math.PI;return['東','東南','南','西南','西','西北','北','東北'][((Math.round(a/45)%8)+8)%8]}
 function wfIgn(W,x,y,h){const k=K(x,y);if(W.prot&&W.prot.has(k))return false;if(x<0||y<0||x>=N||y>=N||W.F.has(k)||W.B.has(k)||W.BK.has(k))return false;const fu=wfFu(x,y);if(fu<=0)return false;
@@ -51,10 +51,10 @@ function wfStep(inc,dt){
  const W=inc.wf;W.acc=(W.acc||0)+dt;if(W.acc<1)return;const s=W.acc;W.acc=0;
  const night=wfNight(),wd=W.wind,wOK=waterOK(inc)||onScene(inc).some(u=>u.code==='61'&&u.st==='work');
  // 陣風：每 20～60 秒一陣，風速放大 1.1～1.5 倍、風向偏擺最多約 30 度，持續 10～25 秒；陣風之間風稍弱（×0.85），平均風速大致不變
- const G=W.gust||(W.gust={g:.85,t:20+Math.random()*30,on:0,rot:0});G.t-=s;
+ const G=W.gust||(W.gust={g:.85,t:20+rng()*30,on:0,rot:0});G.t-=s;
  if(!WF_OPT.gust){G.on=0;G.g=1;G.rot=0;G.t=99}
- else if(G.t<=0){if(G.on){G.on=0;G.g=.85;G.rot=0;G.t=20+Math.random()*40}
-  else{G.on=1;G.g=1.1+Math.random()*.4;G.rot=(Math.random()-.5)*1.05;G.t=10+Math.random()*15;
+ else if(G.t<=0){if(G.on){G.on=0;G.g=.85;G.rot=0;G.t=20+rng()*40}
+  else{G.on=1;G.g=1.1+rng()*.4;G.rot=(rng()-.5)*1.05;G.t=10+rng()*15;
    if(G.g>1.3&&!(W.gwT>S.t)){W.gwT=S.t+60;radio(inc,'現場','陣風增強（約 '+Math.round(wd.ms*G.g)+' m/s），火勢加速往'+wfDirN([wd.d[0]*Math.cos(G.rot)-wd.d[1]*Math.sin(G.rot),wd.d[0]*Math.sin(G.rot)+wd.d[1]*Math.cos(G.rot)])+'延燒，注意飛火！')}}}
  const gd=[wd.d[0]*Math.cos(G.rot)-wd.d[1]*Math.sin(G.rot),wd.d[0]*Math.sin(G.rot)+wd.d[1]*Math.cos(G.rot)],gv=wd.v*G.g;W.gd=gd;
  // 燃燒與延燒
@@ -69,15 +69,15 @@ function wfStep(inc,dt){
   for(const v of WF_D8){const x=c.x+v[0],y=c.y+v[1],nk=K(x,y);if(W.F.has(nk)||W.B.has(nk)||W.BK.has(nk))continue;const f=wfFu(x,y);if(!f)continue;
    const l=Math.hypot(v[0],v[1]),dot=(v[0]*gd[0]+v[1]*gd[1])/l,wf=Math.max(.15,1+1.7*gv*dot);
    const sl=1+Math.max(-.5,Math.min(1.2,(SH[nk]-SH[k])*3)); // 往上坡燒得快
-   if(Math.random()<s*.015*c.h*f*wf*sl*(night?.5:1)*(l>1?.7:1))ign.push([x,y])}
+   if(rng()<s*.015*c.h*f*wf*sl*(night?.5:1)*(l>1?.7:1))ign.push([x,y])}
   // 民宅威脅
   if(c.h>.4)for(const v of WF_D8){const x=c.x+v[0],y=c.y+v[1],nk=K(x,y);if(wfUrban(x,y)&&!W.thr.has(nk)){W.thr.add(nk);
    if(!(W.thrT>S.t)){W.thrT=S.t+30;radio(inc,'現場','火線逼近（'+x+','+y+'）附近民宅與工寮，請派員周界防護、疏散住戶！')}}}
   if(wfUrban(c.x,c.y)&&c.h>.5&&!W.hit.has(k)){W.hit.add(k);W.lost++;S.rep-=1;radio(inc,'受理','火勢延燒至（'+c.x+','+c.y+'）民宅工寮（評鑑 -1），請加強周界防護。');if(S.rep<=0){S.rep=0;S.over=true}}}
  // 飛火：猛烈的火線把火星順風送到 2～4 格外，可以跳過道路與防火線。整個火場每秒擲一次（陣風時約 20 秒一處、平時約 70 秒一處），
  // 不隨火場面積放大，避免飛火連鎖失控
- if(WF_OPT.spot&&Math.random()<s*(G.on?.05:.014)*gv*(night?.5:1)){const hot=[...W.F.values()].filter(c=>c.h>.7&&!(c.wet>0));
-  if(hot.length){const c=hot[Math.floor(Math.random()*hot.length)],d=2+Math.random()*2,a=(Math.random()-.5)*.6,dx=gd[0]*Math.cos(a)-gd[1]*Math.sin(a),dy=gd[0]*Math.sin(a)+gd[1]*Math.cos(a);
+ if(WF_OPT.spot&&rng()<s*(G.on?.05:.014)*gv*(night?.5:1)){const hot=[...W.F.values()].filter(c=>c.h>.7&&!(c.wet>0));
+  if(hot.length){const c=hot[Math.floor(rng()*hot.length)],d=2+rng()*2,a=(rng()-.5)*.6,dx=gd[0]*Math.cos(a)-gd[1]*Math.sin(a),dy=gd[0]*Math.sin(a)+gd[1]*Math.cos(a);
    const x=Math.round(c.x+dx*d),y=Math.round(c.y+dy*d);
    if(wfFu(x,y)>.3&&wfIgn(W,x,y,.12)){let jump='';for(let t=1;t<d;t++){const k=K(Math.round(c.x+dx*t),Math.round(c.y+dy*t));if(W.BK.has(k))jump='防火線';else if(RD[k]&&!jump)jump='道路'}
     W.spotN=(W.spotN||0)+1;if(!(W.spT>S.t)){W.spT=S.t+25;radio(inc,'現場','飛火'+(jump?'跳過'+jump:'')+'，在下風處（'+x+','+y+'）引燃新火點！')}}}}
@@ -119,9 +119,9 @@ function wfAuto(inc,W,bySec){
   else W.as[u.id]={sec:bySec.head.length?'head':WF_SECK.filter(k=>bySec[k].length).sort((a,b)=>bySec[b].length-bySec[a].length)[0]||'head',task:'brk'}}
  if(W.F.size>=10&&!W.heli.st)wfHeli(inc,1);
  if(W.F.size>=16&&!W.crew.st)wfCrew(inc,1)}
-function wfHeli(inc,ai){const H=inc.wf.heli;if(H.st)return;H.st=1;H.t=280+Math.random()*120;
+function wfHeli(inc,ai){const H=inc.wf.heli;if(H.st)return;H.st=1;H.t=280+rng()*120;
  radio(inc,'受理',(ai?'（自動）':'')+'已向空勤總隊申請直升機吊桶灑水，預估 '+Math.ceil(H.t/60)+' 分鐘後抵達。')}
-function wfCrew(inc,ai){const C=inc.wf.crew;if(C.st)return;C.st=1;C.t=360+Math.random()*150;
+function wfCrew(inc,ai){const C=inc.wf.crew;if(C.st)return;C.st=1;C.t=360+rng()*150;
  radio(inc,'受理',(ai?'（自動）':'')+'已請林務署與國軍支援地面人力，集結約 '+Math.ceil(C.t/60)+' 分鐘。')}
 // 由 stepIncident 呼叫：取代原本的抽象進度
 function wfIncident(inc,dt,first){

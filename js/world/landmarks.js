@@ -172,7 +172,7 @@ const LMK_KIND={beach:['drown','heat','faint','sport','mob'],t85:['skyscraper','
  dept:['deptfire','lift','crowd','faint','smoke'],mart:['deptfire','lift','faint','choke','carfire'],edu:['sport','faint','hypervent','brawl','kidfever','poolgas']};
 function lmkFor(k){const ms=LMK.filter(m=>LMK_KIND[m.k]&&LMK_KIND[m.k].includes(k)&&!S.inc.some(i=>i.lm===m.n+m.x0));return ms.length?pick(ms):null}
 function lmkSpawn(k){
- const m=Math.random()<.35&&lmkFor(k);if(!m)return null;
+ const m=rng()<.35&&lmkFor(k);if(!m)return null;
  const cc=pick(m.cells),aa=nbRoad(cc[0],cc[1])||m.cells.map(q=>nbRoad(q[0],q[1])).find(Boolean);if(!aa)return null;
  LMK_NEXT=m;let inc=null;try{inc=makeInc(k,cc,aa,zoneOf(cc[0],cc[1]),true,{ax:aa[0],ay:aa[1]})}finally{LMK_NEXT=null}
  if(!inc)return null;

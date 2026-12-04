@@ -70,7 +70,7 @@ jobs:
         run: npm run test:fast
 
   playwright-tac:
-    name: Playwright Tactical AI (44 scenarios)
+    name: Playwright Tactical AI (55 scenarios, fixed seed)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

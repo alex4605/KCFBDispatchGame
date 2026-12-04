@@ -118,7 +118,7 @@ function tacSquadOutTask(inc,B,q,k,dt,eff){
 // 室內小組作業：攻擊、搜索、門控、破門、排煙、殘火、搬運瓦斯桶、屋頂作業、RIT 救援與各場景任務
 function tacSquadInTask(inc,B,q,k,cl,dt,eff,cmd){
  if(k==='attack'){
-  if(q.line&&eff>0&&q.pf>0&&Math.random()<dt*.1)tacSay(q,'attack');
+  if(q.line&&eff>0&&q.pf>0&&rng()<dt*.1)tacSay(q,'attack');
   if(q.line&&eff>0&&q.pf>0){
    // 泡沫瞄由 ROE 統一決定（自動依火種／全程泡沫／禁用泡沫）
    const foam=typeof tacFoamUse==='function'?tacFoamUse(B,q,cl):false;
@@ -233,7 +233,7 @@ function tacSquadInTask(inc,B,q,k,cl,dt,eff,cmd){
  if(k==='search'||k==='search2'){
   const rW=typeof hqGearStats==='function'&&q.ty==='resc'?hqGearStats().rescue.workMult:1;
   const rate=dt/(q.ty==='resc'?5:8)/(cl.rub?(q.usar?1.2:q.ty==='resc'?2.5:4)*(cl.shore?.7:1):1)/(q.usar?1.3:1)/(TAC_RK[tacK(B,q.f,q.c)]||{sr:1}).sr/(1+cl.s*(tacTIC(q)?.6:1.5))/tacLowPost(cl)*(q.n/3)*cmd*(q.vcfg?q.vcfg.srchMult:1)*rW;
-  if(!cl.vic&&Math.random()<dt*.15)tacSay(q,!tacTIC(q)&&cl.s>.7?'smoke':'search');
+  if(!cl.vic&&rng()<dt*.15)tacSay(q,!tacTIC(q)&&cl.s>.7?'smoke':'search');
   if(k==='search'&&cl.srch<1){cl.srch=Math.min(1,cl.srch+rate/.6);if(cl.srch>=1){if(!cl.sl)tacPrim(B,cl,0);
    if(B.gas!==undefined&&!B.gasK&&!B.gasX&&!B.gasOut&&q.f===B.gasF&&q.c===B.gas){B.gasK=1;radio(inc,q.cs,'搜索時在'+tacNm(B,B.gasF,B.gas)+'發現桶裝瓦斯！高溫下有爆炸風險，建議降溫後執行「搬離瓦斯桶」。');tacEvt(inc,B,'warn','發現桶裝瓦斯（'+tacNm(B,B.gasF,B.gas)+'）')}}return}
   if(k==='search2'&&cl.sl<2){cl.s2=Math.min(1,cl.s2+rate/1.4);

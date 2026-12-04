@@ -153,7 +153,7 @@ const TAC_SAY={
  escort:['民眾跟緊我們，往無煙方向下樓！','別慌，扶好扶手跟著我們走！','跟著我走安全路線出去！'],
  buddy:['共生面罩戴穩，跟著我通過濃煙！','深呼吸別慌，共用氣瓶快出去！','氣瓶耗很快，加快腳步離開濃煙區！']};
 /** @param {Squad} q @param {string} k */
-function tacSay(q,k){if(q.sayT&&S.t-q.sayT<12)return;q.sayT=S.t;const a=TAC_SAY[k];q.say={s:a[Math.floor(Math.random()*a.length)],t:performance.now()}}
+function tacSay(q,k){if(q.sayT&&S.t-q.sayT<12)return;q.sayT=S.t;const a=TAC_SAY[k];q.say={s:a[Math.floor(rng()*a.length)],t:performance.now()}}
 /** @param {Squad} q */
 const tacTIC=q=>q&&q.vcfg?q.vcfg.ticLv>0:!q.vol&&!q.rookie&&q.ty!=='robot';
 // 能見度（濃煙）對作業效率的影響：煙濃到能見度近 0 時，沒有 TIC 的小組效率大減；高解析／個人用 TIC 可進一步提升能見度
@@ -216,7 +216,7 @@ const tacOpn=(B,a,b,f)=>{const k=Math.min(a,b)*1000+Math.max(a,b);
  if(f!==undefined&&f===B.bf&&B.L.op1&&B.L.op1.has(k))return true;
  if(f!==undefined&&f<B.bf&&B.L.N[a]&&B.L.N[a].nbO&&B.L.N[a].nbO.includes(b))return true;
  return false};
-const tacRint=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const tacRint=(a,b)=>a+Math.floor(rng()*(b-a+1));
 /** @param {TacticalState} B @param {number} f @param {number} c @returns {Cell} */
 const tacCel=(B,f,c)=>f===B.F&&B.rfCells?B.rfCells[c]:B.cells[f*B.W+c];
 /** @param {TacticalState} B @param {number} f */
@@ -264,7 +264,7 @@ function tacPrim(B,x,extra){
  const clear=!x.rub&&x.s<.15&&(B.out||(B.T&&B.T.nofire));
  const hd=x.ty==='room'?TAC_HIDE[tacK(B,x.f,x.c)]||0:0;
  let m=0;
- if(!clear)for(let i=0;i<x.vic-(x.bedv||0);i++)if(Math.random()<.08+.25*x.s+hd+extra)m++;
+ if(!clear)for(let i=0;i<x.vic-(x.bedv||0);i++)if(rng()<.08+.25*x.s+hd+extra)m++;
  x.vic-=m;x.hid+=m}
 // 經窗排煙是否需要破壞（開窗為主、破壞為輔）：自外側雲梯／VEIS、固定幕牆窗、卡死或受高溫變形龜裂才改採破窗
 /** @param {TacticalState} B @param {Cell | null} x @param {boolean | number} [ext] */
@@ -295,9 +295,9 @@ function tacBackdraft(inc,B,x,dmg,how,extra){
 function tacDoorIn(inc,B,q,x,mode){
  if(!x||!tacVL(x))return;
  if(mode==='dctrl'){
-  if(Math.random()<.12)tacBackdraft(inc,B,x,.4,'門控開門時',q);
+  if(rng()<.12)tacBackdraft(inc,B,x,.4,'門控開門時',q);
   else if(!x.dcw){x.dcw=1;radio(inc,q.cs,'門控開門，'+tacNm(B,x.f,x.c)+'煙往內吸、門縫冒黑煙，悶燒缺氧！控制開度、先射水降溫。')}}
- else if(Math.random()<(mode==='panel'?.75:.6)){
+ else if(rng()<(mode==='panel'?.75:.6)){
   tacBackdraft(inc,B,x,mode==='panel'?1.15:1,mode==='panel'?'破開門板瞬間':'破門瞬間',q)}}
 // 過早排煙：火點還沒有水線壓制就開口或送風，給火充足的氧氣，火勢變大、更難撲滅
 /** @param {Incident} inc @param {TacticalState} B @param {Cell} x */

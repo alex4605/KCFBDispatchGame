@@ -198,7 +198,7 @@ function tacExtraEnts(B){const L=B.L;
   if(x.k==='shop')for(const s of n.edge)if(B.sd[s].road&&!B.ents.some(e=>e.c===n.c&&e.side===s)){B.ents.push({side:s,c:n.c,shop:1,pt:tacEntPt(L,n,s)});break}}
  if(B.bf){const sides=TAC_SIDES.filter(s=>B.sd[s].road&&B.sd[s].big),f=B.bf-1;
   const rs=L.N.filter(n=>n.ty==='room'&&!n.small&&n.edge.some(s=>sides.includes(s)));
-  if(rs.length){const n=rs[Math.floor(Math.random()*rs.length)],s=n.edge.find(x=>sides.includes(x));
+  if(rs.length){const n=rs[Math.floor(rng()*rs.length)],s=n.edge.find(x=>sides.includes(x));
    B.ents.push({side:s,c:n.c,f,ramp:1,pt:tacEntPt(L,n,s)});B.ramp={f,c:n.c,side:s}}}}
 // 室外場區邊界分類：有周遭圍籬／護欄之封閉場區保留固定閘門（可能上鎖需剪鎖／破開）；開放式露天場景沿馬路全線皆可直接步入、無門鎖
 const TAC_FENCED_YARD={waste:'場區鐵門',cargo:'場區閘門',plant:'廠區大門',csite:'工地圍籬門',rail:'鐵道護欄門',apron:'空側閘門'};
@@ -213,7 +213,7 @@ function tacOutPerimInit(B,T){
    const base=B.ents.find(e=>e.side===s);
    const c=base?base.c:L.ent[s];if(c===undefined)continue;
    const n=L.N[c],canLock=y==='waste'||y==='cargo'||s!==B.arr;
-   const lock=canLock&&Math.random()<lkP?1:0;
+   const lock=canLock&&rng()<lkP?1:0;
    ents.push({side:s,c,gate:1,gateNm,lock,open:lock?0:1,pt:n?tacEntPt(L,n,s):null})}}
  else{
   for(const s of roads){

@@ -144,7 +144,7 @@ function tacSc6Next(B,q){
  return p[0]||null}
 
 function tacWaterInit(inc,B,T,put){
- const R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
+ const R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
  const cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
   B.lk.clear();B.cd.clear();
   const v=B.L.var,wm=T.wmode||'drown';

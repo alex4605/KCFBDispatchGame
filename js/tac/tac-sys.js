@@ -15,8 +15,8 @@ function tacSysInit(inc,B){
  // 資源回收場的鋼瓶區：受熱會 BLEVE（取代原本的單純瓦斯桶爆炸）
  if(inc.k==='wastefire'){const cy=B.L.N.find(n=>n.kind==='cylz');if(cy){B.bv={c:cy.c,f:0,p:0,k:1.5,n:'鋼瓶區',r:1.4};if(B.gas===cy.c)B.gas=undefined}}
  B.sys={};const d=TAC_SYSK[inc.k];if(!d)return;
- for(const k in d){if(k==='pex'&&!B.bf)continue;if(Math.random()>=d[k])continue;
-  B.sys[k]={on:0,t:0,ok:Math.random()>(k==='co2'||k==='jet'?.1:.2),auto:k==='smx'&&Math.random()<.6}}
+ for(const k in d){if(k==='pex'&&!B.bf)continue;if(rng()>=d[k])continue;
+  B.sys[k]={on:0,t:0,ok:rng()>(k==='co2'||k==='jet'?.1:.2),auto:k==='smx'&&rng()<.6}}
  if(B.sys.jet)B.sys.jet.dir=B.arr==='w'?'e':'w'}
 
 // 啟動／停止（有人到防災中心或控制盤操作，約 10 秒）
@@ -110,7 +110,7 @@ function tacTrafStep(inc,B,dt){
  if(blk)return;
  const ex=B.sq.filter(q=>tacIn(q)&&!q.down&&B.L.N[q.c].lane&&!B.L.N[q.c].shd);
  if(ex.length&&!T.w){T.w=1;radio(inc,'安全官','車道上有人員作業，上游（'+TAC_SDN[T.up]+'側）沒有大型車阻擋，請移車到'+TAC_SDN[T.up]+'側防護！')}
- for(const q of ex)if(Math.random()<.004){q.hp-=.45;radio(inc,'安全官','後方來車衝入作業區，撞及 '+q.cs+'！');tacEvt(inc,B,'danger','後方來車撞入（'+q.cs+'）',1);B.viol.traf=1;if(q.hp<.3)tacDown(inc,B,q,'遭後方來車撞擊');break}}
+ for(const q of ex)if(rng()<.004){q.hp-=.45;radio(inc,'安全官','後方來車衝入作業區，撞及 '+q.cs+'！');tacEvt(inc,B,'danger','後方來車撞入（'+q.cs+'）',1);B.viol.traf=1;if(q.hp<.3)tacDown(inc,B,q,'遭後方來車撞擊');break}}
 // 戰術 AI：BLEVE 冷卻與撤離、國道上游阻擋
 function tacBvAI(inc,B,free,take){
  const bv=B.bv;

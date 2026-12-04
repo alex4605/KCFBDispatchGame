@@ -12,7 +12,7 @@ function stratAI(dt){
   if(inc.pm.ohca&&!inc.pio)callPioneer(inc);
   if(d.fire&&!inc.dai&&!d.wild&&!d.road){inc.dai='esc';
    inc.log.push({w:'台',s:'（AI 代理）請所有人往樓下或上風處疏散，低姿勢用濕毛巾摀住口鼻，不要搭電梯。',t:S.t-inc.t0})}
-  if(d.pow&&inc.pow===0){inc.pow=1;inc.powT=30+Math.random()*30;
+  if(d.pow&&inc.pow===0){inc.pow=1;inc.powT=30+rng()*30;
    radio(inc,'受理','（AI 代理）已通報台電，預估 '+Math.ceil(inc.powT)+' 秒完成斷電。')}
   if(d.pol&&inc.pol===0)callPol(inc);
   // 化災案件：通報環保署化災應變隊（加油站除外，多半不需要）
@@ -30,4 +30,4 @@ function stratAI(dt){
    const e=Math.abs(u.x-dd.x)+Math.abs(u.y-dd.y);if(e<bd){bd=e;best=u}}
   if(!best)continue;
   const p=chase(getF(dd,modeOf(best.code)),best);
-  if(p){best.path=p;best.st='dgo';best.turn=5+Math.random()*4;best.duty=dd.id;best.inc=null;dd.unit=best.id;reindex()}}}
+  if(p){best.path=p;best.st='dgo';best.turn=5+rng()*4;best.duty=dd.id;best.inc=null;dd.unit=best.id;reindex()}}}

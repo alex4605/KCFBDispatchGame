@@ -11,10 +11,10 @@ function tacRoofInit(inc,B){
  if(B.out){B.rfCells=null;return}
  const L=B.L,rf=[];
  const rooms=L.N.filter(n=>n.ty==='room'&&!n.court).map(n=>n.c);
- const pool=rooms.slice().sort(()=>Math.random()-.5);
+ const pool=rooms.slice().sort(()=>rng()-.5);
  const assign={};
  // 太陽能板：solarfire 必配多區並起火；一般建物約 55% 設有太陽能陣列
- const hasSolar=!!(B.T&&B.T.roofF)||Math.random()<.55;
+ const hasSolar=!!(B.T&&B.T.roofF)||rng()<.55;
  const nSolar=hasSolar?Math.min(Math.max(1,Math.floor(pool.length*.45)),(B.T&&B.T.roofF)?3:2):0;
  for(let i=0;i<nSolar&&pool.length;i++)assign[pool.shift()]='solar';
  // 空調機組／冷卻水塔（可燃機電負載）

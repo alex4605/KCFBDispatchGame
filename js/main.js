@@ -88,7 +88,7 @@ const MAIN_CLICK=[
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
  'dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
  'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip',
- 'dtab','rf','ru','ruc','ucenter','garage'];
+ 'dtab','rf','ru','ruc','ucenter','garage','save'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
  const b=e.target.closest(MAIN_CLICK_SEL);
@@ -97,6 +97,7 @@ document.body.addEventListener('click',e=>{
  const D=b.dataset;
  if(D.dtab){dTab=D.dtab;dirty();ui();return}
  if(D.hqtab){hqTab=D.hqtab;dirty();ui();return}
+ if(D.save){saveAction(D.save);dirty();ui();return}
  if(D.hqgear){const [gk,ik,tk]=String(D.hqgear).split(':');hqBuyGear(gk,ik,tk);dirty();ui();return}
  if(D.donopen){const id=+D.donopen;hqSecOpenId=(hqSecOpenId===id?null:id);dirty();ui();return}
  if(D.doncfg){if(typeof garageOpen==='function')garageOpen({mode:'donate',donId:+D.doncfg});return}
@@ -151,7 +152,7 @@ document.body.addEventListener('click',e=>{
  if(D.duty){
   const u=S.units.find(x=>x.id===+D.duty),d=S.duties.find(x=>x.id===sel);
   if(u&&d&&!d.unit){const p=chase(getF(d,modeOf(u.code)),u);
-   if(p){u.path=p;u.st='dgo';u.turn=5+Math.random()*4;u.duty=d.id;u.inc=null;d.unit=u.id}
+   if(p){u.path=p;u.st='dgo';u.turn=5+rng()*4;u.duty=d.id;u.inc=null;d.unit=u.id}
    else msg=u.cs+' 無法抵達勤務地點'}
   dirty();return}
  const inc=S.inc.find(x=>x.id===sel);if(!inc)return;
@@ -200,7 +201,7 @@ document.body.addEventListener('click',e=>{
   if(D.ext==='pol')callPol(inc);
   if(D.ext==='epa')epaCall(inc);
   if(D.ext==='pio')callPioneer(inc);
-  if(D.ext==='pow'&&inc.pow===0){inc.pow=1;inc.powT=30+Math.random()*30;
+  if(D.ext==='pow'&&inc.pow===0){inc.pow=1;inc.powT=30+rng()*30;
    radio(inc,'受理','已通報台電，預估 '+Math.ceil(inc.powT)+' 秒完成斷電。')}
   dirty();return}
  if(D.req){answer(inc,D.req==='1',false);dirty();return}
@@ -307,6 +308,9 @@ window.addEventListener('resize',()=>{size();if(TAC.open)sizeTac()});
 // 雙擊現場畫面進入戰術指揮
 scv.addEventListener('dblclick',()=>{const inc=S.inc.find(x=>x.id===sel);if(inc&&tacHas(inc)&&(tacUnlocked()||inc.train)){tacOpen(inc);dirty()}});
 size();reset();size();
+// 測試用：?pause=1 載入後先暫停，避免即時畫面迴圈在測試開始前推進模擬
+if(RNG_QS.get('pause')==='1')paused=true;
+{const sv=saveRead();if(sv){msg='偵測到存檔（'+saveDesc(sv)+'），可到局本部「秘書室」讀取';mt=-25}}
 let faults=0;
 let frameN=0;
 function loop(ts){

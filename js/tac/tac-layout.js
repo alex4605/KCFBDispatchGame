@@ -1,11 +1,11 @@
 // 戰術指揮：建物版面產生（房間、走廊、樓梯、門窗、開放式與走道型、單元式）
 'use strict';
-function tacPickV(kind){const w=TAC_CVW[kind]||{end:1};let r=Math.random()*Object.values(w).reduce((a,b)=>a+b,0);for(const k in w){r-=w[k];if(r<=0)return k}return'end'}
+function tacPickV(kind){const w=TAC_CVW[kind]||{end:1};let r=rng()*Object.values(w).reduce((a,b)=>a+b,0);for(const k in w){r-=w[k];if(r<=0)return k}return'end'}
 // 開放式採走道型／十字市場／複合廠辦的機率
 const TAC_AISLE={market:.35,warehouse:.45,fact:.25,farmfire:.3,chemfire:.25,tinfire:.2,solarfire:.4,evfire:.25};
 const TAC_FACOFF={fact:.4,chemfire:.38,warehouse:.28,farmfire:.3,evfire:.35};
 function tacLayout(T,K,kind,two){
- const R=Math.random,N=[],L={N,door:{},ent:{}},SW=.6,unit=(T.unit||TAC_UNIT[kind])&&T.lay==='corridor';let nu=0;
+ const R=rng,N=[],L={N,door:{},ent:{}},SW=.6,unit=(T.unit||TAC_UNIT[kind])&&T.lay==='corridor';let nu=0;
  const add=o=>{o.c=N.length;o.nb=[];o.wl=[];N.push(o);return o};
  const kinds=T.kinds||TAC_KINDS[kind]||['bed'];
  const room=(gx,gy,gw,gh,k)=>{const small=Math.min(gw,gh)<.75||gw*gh<.55;

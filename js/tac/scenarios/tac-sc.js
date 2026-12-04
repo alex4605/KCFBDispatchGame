@@ -51,7 +51,7 @@ function tacSc1Lay(T,K,L,add,room,cuts,R){
   const ps=v==='tank'?cuts(0,L.GW,1.6,2.3):cuts(0,L.GW,.9,1.3);for(let i=0;i<ps.length-1;i++)room(ps[i],y2,ps[i+1]-ps[i],L.GH-y2,v==='tank'?'basin':'pipe').pipe=1;
   return true}
  L.GW=3.8+K*.4;
- const veh=(x0,y0,parts)=>{let x=x0;const id=Math.random();for(const p of parts){const n=room(x,y0[0],p[1],y0[1]-y0[0],p[0]);n.vid=id;x+=p[1]}return x};
+ const veh=(x0,y0,parts)=>{let x=x0;const id=rng();for(const p of parts){const n=room(x,y0[0],p[1],y0[1]-y0[0],p[0]);n.vid=id;x+=p[1]}return x};
  if(T.sc==='truck'){ // 國道：路肩、外側車道（火燒車）、內側車道（受阻車輛）、可能有第三車道；平面路段外側是邊坡，高架路段兩側懸空
   const n3=R()<.4,via=R()<.35;L.var=(n3?'3':'2')+(via?'v':'');L.varN=(n3?'三車道':'雙車道')+(via?'高架路段':'平面路段');
   const y1=.5,y2=y1+.8,y3=y2+.8,y4=n3?y3+.8:y3;L.GH=y4+(via?.5:.7);
@@ -87,7 +87,7 @@ function tacSc1Lay(T,K,L,add,room,cuts,R){
  return true}
 // 初始化（sc1 專屬案類）：起火點、氣源、受困者、周邊道路
 function tacSc1Init(inc,B,T,put,seed){
- const sc=T.sc,t=tacTxt(inc),R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
+ const sc=T.sc,t=tacTxt(inc),R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
  const cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  const road=()=>{ // 周邊：車道兩端是道路；另兩側是騎樓店面（市區）或護欄、邊坡（國道）；坑道則只有道路那一側
   const hw=sc==='truck',sd={};
@@ -191,8 +191,8 @@ function tacSc1Step(inc,B,dt){
   for(const x of B.cells)if(lel(x)>=100)hot++;
   for(const q of B.sq){if(!(q.frc>0)||tacEntryMode(B,q)!=='force'||q.ty==='robot')continue;
    const cs=[q.f>=0?tacCel(B,q.f,q.c):null,q.nf>=0?tacCel(B,q.nf,q.nc):null].filter(Boolean);
-   const c=cs.find(x=>lel(x)>=60);if(c&&Math.random()<.12){spark={x:c,q};break}}
-  const src=hot&&S.t-B.t0>60&&!B.cells.some(x=>x.h>.05)&&Math.random()<.0025*Math.sqrt(hot)?B.cells.filter(x=>lel(x)>=100).sort((a,b)=>b.cz-a.cz)[0]:null;
+   const c=cs.find(x=>lel(x)>=60);if(c&&rng()<.12){spark={x:c,q};break}}
+  const src=hot&&S.t-B.t0>60&&!B.cells.some(x=>x.h>.05)&&rng()<.0025*Math.sqrt(hot)?B.cells.filter(x=>lel(x)>=100).sort((a,b)=>b.cz-a.cz)[0]:null;
   if(spark)tacScBlast(inc,B,spark.x,spark.q.cs+' 破壞門鎖的火花');else if(src)tacScBlast(inc,B,src,B.out?'不明火源（車輛引擎、靜電）':'不明火源（電器開關、門鈴）')}
  // 油池：沒有泡沫覆蓋時可能被引燃（引擎熱、靜電、路過車輛）；泡沫車或 CAFS 車防護射水覆蓋
  if(B.chem&&B.chem.fuel){
@@ -200,7 +200,7 @@ function tacSc1Step(inc,B,dt){
    for(const c of[q.c].concat(B.L.N[q.c].nb)){const y=tacCel(B,0,c);if((y.pool||y.fuel)&&!(y.foam>S.t)){y.foam=S.t+150;if(!B.foamM){B.foamM=1;radio(inc,q.cs,'泡沫覆蓋油池完成，隔絕油氣。')}}}}
   const fire=B.cells.some(x=>x.h>.05);
   const ig=tacSmall(B)?.004:.03; // 每秒引燃機率：小案件（車禍受困等）低很多
-  for(const x of B.cells)if((x.pool||x.fuel)&&x.fu>0&&x.h<.02&&!(x.foam>S.t)&&!fire&&Math.random()<dt*ig){x.h=.3;x.s=.5;
+  for(const x of B.cells)if((x.pool||x.fuel)&&x.fu>0&&x.h<.02&&!(x.foam>S.t)&&!fire&&rng()<dt*ig){x.h=.3;x.s=.5;
    radio(inc,'安全官',tacNm(B,0,x.c)+'油池被引燃！應先以泡沫覆蓋油池。');tacEvt(inc,B,'danger','油池引燃（'+tacNm(B,0,x.c)+'）',1);tacDecPool(inc,B,x);break}}
  // 氣爆後，瓦斯持續外洩的地方一直有火（止漏才會熄）
  if(B.blasted&&B.leak&&B.leak.on){const x=tacCel(B,B.leak.f,B.leak.c);if(x.fu>0)x.h=Math.max(x.h,.35)}}
@@ -261,7 +261,7 @@ function tacSc1Civ(inc,B,k){
   sc==='co'?['洗完澡就開始頭暈想吐，熱水器在'+tacNm(B,B.leak.f,B.leak.c)+'旁邊。','家裡還有人叫不醒！']:
   sc==='pit'?['工人下去'+(B.vtot>1?'，第二個下去救的也倒了':'就沒上來了')+'，叫都沒有回應。','下面有一股臭雞蛋味，我們沒人敢再下去。']:
   ['機房的加氯機好像漏了，泳池那邊很多人在咳嗽。','有人倒在池邊，更衣室那邊也有人。'];
- if(k==='who'){for(const x of vr)if(Math.random()<.8)x.rep=1;const r=vr.filter(x=>x.rep);
+ if(k==='who'){for(const x of vr)if(rng()<.8)x.rep=1;const r=vr.filter(x=>x.rep);
   return r.length?'還有人在'+[...new Set(r.map(nm))].join('、')+'！':sc==='gas'?'這層的人應該都下來了，那戶沒人在。':'人應該都出來了。'}
  if(k==='fire'){B.ocKnown=1;return sc==='car'||sc==='truck'?'是從'+tacNm(B,0,B.oc)+'燒起來的。':sc==='pit'?'他們是從那個人孔下去的。':
   (sc==='gas'?'味道是從':sc==='co'?'熱水器在':'漏的是')+tacNm(B,B.leak.f,B.leak.c)+(sc==='gas'?'那戶傳出來的。':sc==='co'?'。':'的加氯設備。')}

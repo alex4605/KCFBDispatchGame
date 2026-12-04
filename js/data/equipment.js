@@ -350,16 +350,16 @@ const KITEM={
  subchem:{decon:['A 級防護衣','除污走廊器材','警戒旗與區劃帶'],hazmat:['化學防護衣','五用氣體偵測器','檢知管與試紙'],rescue:['油壓撐開器','破壞器材組'],mci:['檢傷帆布組','檢傷標籤'],vent:['正壓排煙機']}};
 const CODEQ={'搜':'usar','11':'water','16':'water','57':'foam','機':'foam','61':'supply','21':'aerial','31':'aerial',
  '71':'rescue','75':'vent','51':'hazmat','91':'ems','95':'ems','41':'cmd','艇':'marine','履':'robot'};
-function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t}return a}
+function shuf(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));const t=a[i];a[i]=a[j];a[j]=t}return a}
 function mkItems(k,n,als,pool){
  const P=(pool||BITEM[k]||[]).slice();
  if(k==='ems'&&als)for(const x of ['急救藥品','高級呼吸道套組'])if(P.indexOf(x)<0)P.unshift(x);
  if(!P.length)return[];
  const out=[{it:P[0],n:n}];
  const rest=shuf(P.slice(1));
- const take=Math.min(rest.length,1+Math.floor(Math.random()*2));
+ const take=Math.min(rest.length,1+Math.floor(rng()*2));
  for(let i=0;i<take;i++){
-  const cnt=Math.max(1,Math.min(n,1+Math.floor(Math.random()*Math.max(1,n-1))));
+  const cnt=Math.max(1,Math.min(n,1+Math.floor(rng()*Math.max(1,n-1))));
   out.push({it:rest[i],n:cnt})}
  return out.map(o=>({item:o.it,l:o.it,n:o.n,c:codesFor([o.it]),als:needsALS([o.it]),k,items:[o.it]}))}
 function mkGroup(k,n,als,items){

@@ -20,14 +20,14 @@ function ruralTerrain(){
   else if(x>=CITY&&y<mtnEdge(x))t=2;                  // 東北山區
   TR[k]=t}
  // 河岸沙洲邊的灘地樹林
- for(let y=0;y<N;y++){const rx=Math.round(riverX(y));for(const dx of[-2,2])if(Math.random()<.35){const x=rx+dx;if(x>=0&&x<N&&TR[K(x,y)]===5)TR[K(x,y)]=2}}
+ for(let y=0;y<N;y++){const rx=Math.round(riverX(y));for(const dx of[-2,2])if(rng()<.35){const x=rx+dx;if(x>=0&&x<N&&TR[K(x,y)]===5)TR[K(x,y)]=2}}
  // 南側近海魚塭（成片）
- for(let i=0;i<16;i++){const cx=30+Math.random()*75,cy=118+Math.random()*20,rx=2+Math.random()*3,ry=1.5+Math.random()*2.5;
+ for(let i=0;i<16;i++){const cx=30+rng()*75,cy=118+rng()*20,rx=2+rng()*3,ry=1.5+rng()*2.5;
   for(let x=Math.floor(cx-rx);x<=cx+rx;x++)for(let y=Math.floor(cy-ry);y<=cy+ry;y++){
    if(x<0||y<0||x>=N||y>=N||inCity(x,y))continue;const k=K(x,y);if(TR[k]===5)TR[k]=6}}
  // 東側丘陵小樹林
- for(let i=0;i<10;i++){const cx=CITY+2+Math.random()*30,cy=60+Math.random()*60,r=1+Math.random()*2;
-  for(let x=Math.floor(cx-r);x<=cx+r;x++)for(let y=Math.floor(cy-r);y<=cy+r;y++){if(x>=0&&y>=0&&x<N&&y<N&&TR[K(x,y)]===5&&!inCity(x,y)&&Math.random()<.8)TR[K(x,y)]=2}}
+ for(let i=0;i<10;i++){const cx=CITY+2+rng()*30,cy=60+rng()*60,r=1+rng()*2;
+  for(let x=Math.floor(cx-r);x<=cx+r;x++)for(let y=Math.floor(cy-r);y<=cy+r;y++){if(x>=0&&y>=0&&x<N&&y<N&&TR[K(x,y)]===5&&!inCity(x,y)&&rng()<.8)TR[K(x,y)]=2}}
  // 林園石化工業區（TR 7）：林園東南、近海，儲槽與廠房
  for(let x=84;x<=101;x++)for(let y=123;y<=139;y++){const k=K(x,y);
   if(TR[k]===1||y>seaEdge(x)-1)continue;
@@ -54,7 +54,7 @@ function rset(x,y,c,g){
 // 過河很貴（只在必要處架橋）、偏離規劃線有小額成本（鋪出均勻的斜線，畫面上再以斜切轉角平滑）
 function rroad(a,b,c,wig,g,name){
  const L=Math.hypot(b[0]-a[0],b[1]-a[1]),pts=[a],nm=L>40?2:L>14?1:0,px=-(b[1]-a[1])/(L||1),py=(b[0]-a[0])/(L||1);
- for(let i=1;i<=nm;i++){const f=i/(nm+1),o=(Math.random()-.5)*2*L*(wig||.12)*.9;
+ for(let i=1;i<=nm;i++){const f=i/(nm+1),o=(rng()-.5)*2*L*(wig||.12)*.9;
   pts.push([Math.round(a[0]+(b[0]-a[0])*f+px*o),Math.round(a[1]+(b[1]-a[1])*f+py*o)].map(v=>Math.max(1,Math.min(N-2,v))))}
  pts.push(b);
  const cells=[];
@@ -97,13 +97,13 @@ function ruralRoads(){
  // 鄉鎮街道：中心十字主街（筆直，分隊停靠）＋幾條歪斜的巷道
  for(const t of RTOWN){const [cx,cy]=t.c;
   for(let d=-t.r-1;d<=t.r+1;d++){rset(cx+d,cy,2,RGK.TWN);rset(cx,cy+d,2,RGK.TWN)}
-  for(let i=0;i<Math.max(2,t.r-1);i++){let x=cx+Math.round((Math.random()-.5)*t.r*1.6),y=cy+Math.round((Math.random()-.5)*t.r*1.6),hz=Math.random()<.5;
-   for(let s=0;s<3+Math.random()*4;s++){if(Math.hypot(x-cx,y-cy)>t.r+1)break;
+  for(let i=0;i<Math.max(2,t.r-1);i++){let x=cx+Math.round((rng()-.5)*t.r*1.6),y=cy+Math.round((rng()-.5)*t.r*1.6),hz=rng()<.5;
+   for(let s=0;s<3+rng()*4;s++){if(Math.hypot(x-cx,y-cy)>t.r+1)break;
     // 小巷不貼著既有道路平行走（相鄰道路超過一格就停）
     let nb=0;for(let j=0;j<4;j++)if(cls(x+DIR[j][0],y+DIR[j][1]))nb++;
     if(s>0&&nb>1&&!RD[K(x,y)])break;
     rset(x,y,1,RGK.PATH);
-    if(Math.random()<.25)hz=!hz;if(hz)x+=Math.random()<.85?1:-1;else y+=Math.random()<.85?1:-1}}}
+    if(rng()<.25)hz=!hz;if(hz)x+=rng()<.85?1:-1;else y+=rng()<.85?1:-1}}}
  // 工業區道路：大街廓棋盤（每 4 格一條），再接到林園市區
  for(let x=84;x<=101;x++)for(let y=123;y<=139;y++){const k=K(x,y);if(TR[k]!==7)continue;
   if((x-84)%5===0||(y-123)%4===0){RD[k]=2;RGF[k]=RGK.TWN}}
@@ -149,9 +149,9 @@ function ruralRoads(){
  rroad([118,14],T['美濃'],5,.2,RGK.IND);
  // 農路：從鄉間道路分岔出去的短路，會轉彎、有些是死路
  const seeds=[];for(let x=0;x<N;x++)for(let y=0;y<N;y++)if(!inCity(x,y)&&RD[K(x,y)]>=2&&RD[K(x,y)]<=3)seeds.push([x,y]);
- for(let i=0;i<120&&seeds.length;i++){let [x,y]=seeds[Math.floor(Math.random()*seeds.length)],d=Math.floor(Math.random()*4);
-  const len=3+Math.floor(Math.random()*9);
-  for(let s=0;s<len;s++){if(Math.random()<.22)d=(d+(Math.random()<.5?1:3))%4;
+ for(let i=0;i<120&&seeds.length;i++){let [x,y]=seeds[Math.floor(rng()*seeds.length)],d=Math.floor(rng()*4);
+  const len=3+Math.floor(rng()*9);
+  for(let s=0;s<len;s++){if(rng()<.22)d=(d+(rng()<.5?1:3))%4;
    const nx=x+DIR[d][0],ny=y+DIR[d][1];
    if(nx<1||ny<1||nx>=N-1||ny>=N-1||inCity(nx,ny))break;
    const k=K(nx,ny);if(TR[k]===1||TR[k]===2||RD[k]===4||RD[k]===7)break;
@@ -162,9 +162,9 @@ function ruralRoads(){
   if(RD[k]||TR[k]!==5)continue;
   let near=false;for(let j=0;j<4;j++){const r=cls(x+DIR[j][0],y+DIR[j][1]);if(r>=2&&r<=3)near=true}
   const d=Math.max(x-CITY+1,y-CITY+1);
-  if(near&&Math.random()<.75-d*.06)TR[k]=0}
+  if(near&&rng()<.75-d*.06)TR[k]=0}
  // 散村：農路旁幾戶人家
- for(let i=0;i<40;i++){const x=1+Math.floor(Math.random()*(N-2)),y=1+Math.floor(Math.random()*(N-2)),k=K(x,y);
+ for(let i=0;i<40;i++){const x=1+Math.floor(rng()*(N-2)),y=1+Math.floor(rng()*(N-2)),k=K(x,y);
   if(inCity(x,y)||RD[k]||TR[k]!==5)continue;
   let near=false;for(let j=0;j<4;j++)if(cls(x+DIR[j][0],y+DIR[j][1]))near=true;
   if(!near)continue;
@@ -172,10 +172,10 @@ function ruralRoads(){
 // 鄉間地址：最近的鄉鎮＋里名／路名
 const RADDR={'杉林':['山仙路','清水路','中正路','合森路'],'甲仙':['文化路','中正路','和安街','東安街'],'茂林':['茂林巷','多納巷','萬山巷','山地門路'],'湖內':['中山路','民生路','忠孝街','保生路'],'茄萣':['濱海路','民權路','茄萣路','白沙路'],'田寮':['崗安路','南安路','古亭路','新興路'],'路竹':['中山路','大社路','國昌路','竹東街'],'阿蓮':['中正路','民生路','崗山北路','復安路'],'旗山':['中山路','延平一路','旗甲路','中華路'],'美濃':['中山路','美興街','泰安路','中正路'],'大樹':['中興路','龍目路','竹寮路','檨腳路'],'林園':['林園北路','沿海路','東林西路','王公路'],'六龜':['光復路','中正路','新威路','荖濃路']};
 function ruralAddr(x,y){
- for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const xx=x+a,yy=y+b;if(xx>=0&&yy>=0&&xx<N&&yy<N&&TR[K(xx,yy)]===7)return'林園石化工業區 工業'+pick(['一','二','三','四'])+'路'+(1+Math.floor(Math.random()*90))+'號'}
+ for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const xx=x+a,yy=y+b;if(xx>=0&&yy>=0&&xx<N&&yy<N&&TR[K(xx,yy)]===7)return'林園石化工業區 工業'+pick(['一','二','三','四'])+'路'+(1+Math.floor(rng()*90))+'號'}
  let b=RTOWN[0],bd=1e9;for(const t of RTOWN){const d=Math.hypot(t.c[0]-x,t.c[1]-y);if(d<bd){bd=d;b=t}}
  const near=bd<=b.r+1;
- return b.n+'區'+(near?pick(RADDR[b.n])+(1+Math.floor(Math.random()*400))+'號':pick(['農路','產業道路','鄉道','堤防道路'])+'旁 '+pick(['一','二','三','五','七','九'])+'鄰')}
+ return b.n+'區'+(near?pick(RADDR[b.n])+(1+Math.floor(rng()*400))+'號':pick(['農路','產業道路','鄉道','堤防道路'])+'旁 '+pick(['一','二','三','五','七','九'])+'鄰')}
 // 鄉間地貌細節：作物分區、灌溉水圳、光電魚塭、學校、高壓電塔線（只影響繪製，不影響路網與案件）
 // CROP：1 稻田 2 香蕉園 3 檳榔園 4 溫室 5 果園 6 旱作 7 光電魚塭 8 學校操場 9 鐵皮工廠
 //       10 航廈 11 停機坪 12 塔台 19～21 機場建物（airport.js） 13～17 消防訓練中心（school.js）
@@ -203,18 +203,18 @@ function ruralDetail(){
  // 機場：航廈、停機坪、塔台、貨運站、修護棚廠、油庫（配置見 airport.js）
  airportCrops();
  // 學校：每個鄉鎮邊緣一處操場
- for(const t of RTOWN){for(let tries=0;tries<30;tries++){const x=t.c[0]+Math.round((Math.random()-.5)*2*t.r),y=t.c[1]+Math.round((Math.random()-.5)*2*t.r),k=K(x,y);
+ for(const t of RTOWN){for(let tries=0;tries<30;tries++){const x=t.c[0]+Math.round((rng()-.5)*2*t.r),y=t.c[1]+Math.round((rng()-.5)*2*t.r),k=K(x,y);
   if(x<0||y<0||x>=N||y>=N||RD[k]||TR[k]!==0||inFacility(x,y))continue;CROP[k]=8;break}}
  // 灌溉水圳：從高屏溪或山腳往平原流，沿田埂轉折，不穿越道路以外的設施（遇路以涵洞通過）
  const starts=[[riverX(OY+70)-2,OY+70],[riverX(OY+100)-2,OY+100],[riverX(OY+125)-2,OY+125],[OX+124,mtnEdge(OX+124)+1],[OX+112,mtnEdge(OX+112)+1],[OX+128,mtnEdge(OX+128)+2],[OX+30,OY-10],[OX+55,OY-6]];
  for(const s of starts){let x=Math.round(s[0]),y=Math.round(s[1]),d=x>CITY+18?1:2;
-  const tx=s[1]<OY?s[0]+(Math.random()-.5)*30:OX+CITY+2+Math.random()*20,ty=s[1]<OY?OY-1:s[1]+20+Math.random()*25;
+  const tx=s[1]<OY?s[0]+(rng()-.5)*30:OX+CITY+2+rng()*20,ty=s[1]<OY?OY-1:s[1]+20+rng()*25;
   for(let i=0;i<70;i++){
    if(x<0||y<0||x>=N||y>=N||inCity(x,y))break;const k=K(x,y);
    if(TR[k]===1||TR[k]===2&&i>3)break;
    if(TR[k]===5&&!RD[k])CANAL[k]=1;
    const dx=tx-x,dy=ty-y;if(Math.abs(dx)+Math.abs(dy)<2)break;
-   if(Math.random()<.25)d=Math.abs(dx)>Math.abs(dy)?(dx>0?0:1):(dy>0?2:3);
+   if(rng()<.25)d=Math.abs(dx)>Math.abs(dy)?(dx>0?0:1):(dy>0?2:3);
    x+=DIR[d][0];y+=DIR[d][1]}}
  // 高壓電塔線：從市區東緣往東南穿過農田到高屏溪
  PYLON=[];const a=[OX+CITY+1,OY+56],b=[OX+138,OY+116],n=14;

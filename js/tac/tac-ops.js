@@ -117,10 +117,10 @@ function tacStnStep(inc,B,dt){
    if(q&&tacIn(q)&&!q.down){const p=Math.max(5,Math.round(q.air*100/5)*5),bar=Math.round(q.air*300/10)*10;
     radio(inc,q.cs,'收到，'+q.cs+' 在'+tacNm(B,q.f,q.c)+'，殘餘氣量約 '+bar+' bar（'+p+'%）'+(q.air<.5?'，準備撤出換瓶。':'，繼續作業。'))}}
   B.chatT=(B.chatT===undefined?45:B.chatT)-dt;
-  if(B.chatT<=0&&!B.chat){B.chatT=50+Math.random()*50;
+  if(B.chatT<=0&&!B.chat){B.chatT=50+rng()*50;
    const qs=B.sq.filter(q=>tacIn(q)&&!q.down&&q.inT&&S.t-q.inT>60&&q.ty!=='robot'&&(!q.chatAt||S.t-q.chatAt>120));
-   if(qs.length){const q=qs[Math.floor(Math.random()*qs.length)],m=Math.floor((S.t-q.inT)*TAC_RT/60),sec=0;q.chatAt=S.t;
-    radio(inc,'安全官',q.cs+'，你們已入室 '+m+' 分'+(sec?' '+sec+' 秒':'')+'，請回報殘餘氣量。');B.chat={t:S.t+3+Math.random()*3,u:q.u}}}}
+   if(qs.length){const q=qs[Math.floor(rng()*qs.length)],m=Math.floor((S.t-q.inT)*TAC_RT/60),sec=0;q.chatAt=S.t;
+    radio(inc,'安全官',q.cs+'，你們已入室 '+m+' 分'+(sec?' '+sec+' 秒':'')+'，請回報殘餘氣量。');B.chat={t:S.t+3+rng()*3,u:q.u}}}}
  // 氣瓶充填區：任一輛救助器材車到場即由司機自動開設（指揮官手動撤除後不再自動開設）
  if(!B.st.air&&!B.airOff&&onScene(inc).some(u=>u.code==='71'&&u.st==='work'))tacStnOpen(inc,B,'air',1);
  // ROE 自動開設指揮站（41／行動指揮車到場）與依幕僚優先序自動分派
@@ -157,7 +157,7 @@ function tacPatient(inc,B,vh,who,cont,opt){
  const v=vh===undefined?.75:vh;
  if(opt&&opt.walk&&!cont&&!inc.train&&v>=.55){
   const pAmb=v>=.85?.15:v>=.7?.25:.38;
-  if(Math.random()>=pAmb){
+  if(rng()>=pAmb){
    B.resc++;B.noTx=(B.noTx||0)+1;
    tacEvt(inc,B,'victim','安全疏散可行動民眾 1 名（無明顯傷勢，免送醫）');
    radio(inc,who||'現場','已引導可行動民眾 1 名安全撤出，經現場評估無明顯傷勢、免送醫（不佔用救護車）。');
@@ -236,7 +236,7 @@ function tacAskQ(B,k){
  if(k==='lock')return B.out?'現場周邊動線有沒有封閉或障礙？':'門有沒有鎖？有鑰匙嗎？';
  if(k==='layout')return B.water?'哪邊可以讓救生艇下水或接近岸邊？':B.out?'場區動線和出入口怎麼走？':'樓上住幾戶？樓梯在哪？';
  return(TAC_ASK.find(x=>x.k===k)||{}).q||''}
-function tacCivInit(inc,B){B.civ={n:1+(Math.random()<.5?1:0),asked:{},until:S.t+240,log:null}}
+function tacCivInit(inc,B){B.civ={n:1+(rng()<.5?1:0),asked:{},until:S.t+240,log:null}}
 // 現場民眾的身分（依建物用途或案類）
 function tacCivWho(inc){const k=inc.k;if(inc.tac&&inc.tac.sdb)return'自衛消防隊';
  return /nursing|hospfire/.test(k)?'護理人員':/fact|warehouse|chemfire|tinfire|wastefire|majorind|gasstn|chem|machine/.test(k)?'員工':/dept|market/.test(k)?'店員':/dorm/.test(k)?'移工':
@@ -253,12 +253,12 @@ function tacCivOpen(inc,B){
  if(B.sc){for(const s of tacScCiv(inc,B,'open'))say(s);me('收到，請先退到安全的地方，有其他狀況再告訴我們。');B.civ.next=S.t+5;return}
  if(B.hoax){say('我只是聞到燒焦味，有人說'+tacFlr(B,B.hint>=0?B.hint:B.of)+'在冒煙，我自己沒看到火。');me('收到，我們會逐層查證，請先在外面等。');return}
  if(tacNoFire(B)){say('聽見'+tacFlr(B,B.hint>=0?B.hint:B.of)+'住警器一直在響，但沒有看到煙或火光，敲門都沒人應。');me('收到，我們馬上上樓查證並確認住戶安全。');B.civ.next=S.t+5;return}
- const f=Math.random()<.85?B.of:Math.max(B.bf,Math.min(B.F-1,B.of+(Math.random()<.5?-1:1)));
+ const f=rng()<.85?B.of:Math.max(B.bf,Math.min(B.F-1,B.of+(rng()<.5?-1:1)));
  const st=B.cells.filter(x=>x.ty==='stair'&&x.s>.3).length;
  let s=(f<B.bf?'地下室':tacFlr(B,f))+'在燒，'+(B.cells.some(x=>x.h>.5)?'看得到火光，':'')+(st?'樓梯間都是煙，':'煙很大，')+'我是從'+(f>B.bf?'樓梯':'門口')+'跑出來的。';
  say(s);
- say(B.vtot>0?(Math.random()<.65?'裡面好像還有人沒出來！拜託快一點！':'我不確定大家有沒有都出來。'):(Math.random()<.8?'我們這邊的人都出來了。':'不知道樓上還有沒有人。'));
- if(B.gas!==undefined&&Math.random()<.35)say('廚房好像有瓦斯桶，要小心。');
+ say(B.vtot>0?(rng()<.65?'裡面好像還有人沒出來！拜託快一點！':'我不確定大家有沒有都出來。'):(rng()<.8?'我們這邊的人都出來了。':'不知道樓上還有沒有人。'));
+ if(B.gas!==undefined&&rng()<.35)say('廚房好像有瓦斯桶，要小心。');
  me('收到，請先退到警戒線外，有其他狀況再告訴我們。');
  B.civ.next=S.t+5}
 // 對談自動進行：指揮官每隔約 6 秒依序追問下一個問題（不需玩家按按鈕），民眾離開或問完為止
@@ -278,14 +278,14 @@ function tacAsk(inc,B,k){
  if(B.sdb){const a=tacSdbAsk(inc,B,k);if(a){say(a);return}}
  if(k==='who'){
   const rs=B.cells.filter(x=>x.ty==='room'&&x.vic+x.hid>0),told=[];
-  for(const x of rs)if(Math.random()<.75){x.rep=1;told.push(tacNm(B,x.f,x.c))}
-  if(Math.random()<.15){const x=pick(B.cells.filter(y=>y.ty==='room'&&!y.vic&&!y.hid));if(x){x.rep=1;told.push(tacNm(B,x.f,x.c))}}
+  for(const x of rs)if(rng()<.75){x.rep=1;told.push(tacNm(B,x.f,x.c))}
+  if(rng()<.15){const x=pick(B.cells.filter(y=>y.ty==='room'&&!y.vic&&!y.hid));if(x){x.rep=1;told.push(tacNm(B,x.f,x.c))}}
   if(B.roofV)told.push('頂樓屋頂（有人往上跑）');
   say(told.length?'我知道還有人在'+told.join('、')+'，拜託快去救！':B.hoax?'應該沒有人，我們都出來了，我也沒看到火。':'我們這戶都出來了，其他人我不確定。')}
  else if(k==='fire'){
   if(B.hoax){say('我沒看到火，只是聞到怪味道，有人說那層在冒煙。');return}
   if(tacNoFire(B)){B.ocKnown=1;say('通報的位置就在'+tacNm(B,B.of,B.oc)+'，沒有看到火或煙，但敲門沒人回應。');return}
-  const oc=Math.random()<.85?B.oc:(B.L.N[B.oc].nb.find(o=>B.L.N[o].ty==='room')||B.oc);B.ocKnown=1;
+  const oc=rng()<.85?B.oc:(B.L.N[B.oc].nb.find(o=>B.L.N[o].ty==='room')||B.oc);B.ocKnown=1;
   const nm=tacNm(B,B.of,oc);say('是從'+nm+(tacK(B,B.of,oc)==='kitchen'&&!nm.includes('廚房')?'（廚房）':'')+'那邊燒起來的，煙很大。')}
  else if(k==='gas'){
   if(B.gas!==undefined){B.gasK=1;say('有！'+tacNm(B,B.gasF,B.gas)+'有一桶瓦斯，你們要小心。')}
@@ -295,7 +295,7 @@ function tacAsk(inc,B,k){
   for(const e of B.ents)e.known=1;
   const lk=B.ents.filter(e=>e.lock);
   if(!lk.length){say(B.fenced?'圍籬閘門都開著沒上鎖，可以直接進去。':'門都沒鎖，可以直接進去。');return}
-  if(Math.random()<.5){const e=lk[0];e.lock=0;if(e.gate)e.open=1;say(TAC_SDN[e.side]+'側的'+(e.gate?(e.gateNm||'閘門'):'鐵捲門')+'我有鑰匙／遙控器，我幫你們打開。'+(lk.length>1?'其他門是鎖著的。':''))}
+  if(rng()<.5){const e=lk[0];e.lock=0;if(e.gate)e.open=1;say(TAC_SDN[e.side]+'側的'+(e.gate?(e.gateNm||'閘門'):'鐵捲門')+'我有鑰匙／遙控器，我幫你們打開。'+(lk.length>1?'其他門是鎖著的。':''))}
   else say(lk.map(e=>TAC_SDN[e.side]+'側'+(e.gate?(e.gateNm||'閘門'):'')).join('、')+'是鎖著的，我沒有鑰匙。')}
  else if(k==='layout'){
   say('這棟'+(B.F-B.bf)+'層'+(B.bf?'、還有地下室':'')+'，每層大概 '+Math.max(1,Math.round(B.R/2))+' 戶，樓梯在'+TAC_SDN.w+'邊'+(!tacNoFire(B)&&B.sp?'，一樓外面有送水口':'')+'。')}}

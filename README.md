@@ -28,6 +28,8 @@
 - **本機伺服器啟動**：若需透過 HTTP 啟動，可執行 `npm install` 後輸入 `npm start`（`node server.js`，預設埠 `3000`）。
 - **基本操作**：進線案件會出現在右上角列表，點選後於右下角的案件詳情派遣車輛，待車輛到場完成作業即可結案。
 - **快捷控制**：按 `空白鍵` 暫停／繼續；滑鼠滾輪縮放地圖、拖曳平移視野。
+- **存檔**：每日結算時自動存檔；可到局本部「秘書室」手動存檔、讀檔、匯出或匯入 JSON 存檔檔案（只保存日數、經費、評鑑、分隊與車隊、改裝、捐贈與理賠紀錄等經營狀態，進行中的案件不保存）。
+- **固定地圖**：網址加上 `?seed=數字` 可指定亂數種子，同一種子會產生同一張地圖與相同的案件序列。
 
 ## 遊戲的三個層次
 
@@ -1025,9 +1027,11 @@ LPG 槽車（油罐車翻覆的一種）與資源回收場的鋼瓶區是壓力�
 | `package.json` | 專案腳本（`start`、`dev`、`build`、`lint`、`typecheck`、`test:*`）與依賴設定 |
 | `jsconfig.json` / `types.d.ts` | 核心狀態型別宣告（`S`、`Incident`、`TacBoard`、`Squad`、`Cell`、`TacScenarioModule`）與漸進式 `tsc --noEmit` 檢查設定 |
 | `eslint.config.mjs` | 跨檔全域感知的 ESLint 靜態檢查設定（`no-undef`、`no-redeclare`、`no-unused-vars` 等） |
-| `.github/workflows/ci.yml` | GitHub Actions 持續整合（並行執行靜態檢查、快速回歸與 44 場戰術 AI 回歸測試） |
+| `.github/workflows/ci.yml` | GitHub Actions 持續整合（並行執行靜態檢查、快速回歸與 55 場戰術 AI 回歸測試，固定亂數種子） |
 | `.github/workflows/pages.yml` | GitHub Pages 自動部署工作流程 |
 | `tests/regress.js` | 靜態語法／腳本清單／按鈕處理檢查與 Playwright 無頭 Chromium 回歸測試 |
+| `js/core/rng.js` | 可設定種子的亂數 `rng()`（mulberry32）；`rngSeed()` 重設序列，網址 `?seed=` 指定種子、`?pause=1` 載入後暫停 |
+| `js/sim/save.js` | 存檔與讀檔：保存地圖種子與經營狀態，讀檔時以種子重建同一張地圖；每日自動存檔、秘書室手動存檔與 JSON 匯出入 |
 | `js/data/config.js` | 畫布、常數（地圖大小 `N`、市區範圍 `CITY`）、車種（含機場消防車 `機`、大傷巴士 `95`）、派遣編組、分隊與醫院位置 |
 | `js/data/equipment.js` | 車載器材目錄、器材相容表（`EQ_COMPAT`）與需求編組產生 |
 | `js/data/equipment-carries.js` | 車輛實際裝載器材解析 `carries()`（同步 20 車系客製化改裝配置） |
@@ -1135,7 +1139,8 @@ LPG 槽車（油罐車翻覆的一種）與資源回收場的鋼瓶區是壓力�
 - **持續整合 CI（`.github/workflows/ci.yml`）**：每次開立 PR 或推送至 `main` 時，並行執行三項自動檢查：
   1. `static-checks`：`npm run build`（伺服器語法、腳本清單／按鈕靜態檢查、ESLint 跨檔檢查、TypeScript 型別檢查）。
   2. `playwright-fast`：`npm run test:fast`（載入、地圖、限定派遣、消防學校、一般玩法、善後交接）。
-  3. `playwright-tac`：`npm run test:tac`（44 場戰術 AI 回歸測試）。
+  3. `playwright-tac`：`npm run test:tac`（55 場戰術 AI 回歸測試）。
+- 所有測試都以固定亂數種子執行（預設 `SEED=1`），同一份程式碼每次結果相同；CI 失敗時可用同一種子在本機重現。
 
 ### 靜態檢查與回歸測試
 
@@ -1145,20 +1150,28 @@ LPG 槽車（油罐車翻覆的一種）與資源回收場的鋼瓶區是壓力�
 # 完整靜態檢查（server.js 語法 + tests/regress.js lint + ESLint + tsc --noEmit）
 npm run build
 
-# 快速 Playwright 回歸（load / map / dispatch / school / normal / handoff）
+# 快速 Playwright 回歸（load / map / dispatch / school / normal / handoff / save）
 npm run test:fast
 
-# 44 場戰術 AI 回歸測試
+# 55 場戰術 AI 回歸測試
 npm run test:tac
+
+# 指定種子重現某次結果
+SEED=42 node tests/regress.js tac
+
+# 每個戰術案類跑多個種子（預設 5 個），統計結案率、找出不穩定的案類
+SEEDS=10 npm run test:soak
 
 # 執行全部檢查與測試
 npm test
 ```
 
-亦可透過 `node tests/regress.js <套件名>` 單獨執行：`lint`、`load`、`map`、`normal`、`dispatch`、`tac`（43 種不重複案類、共 44 場由戰術 AI 指揮至結案，涵蓋建物、車輛、氣體、侷限空間、優先二級與擴充情境；容許 3 件未結案）、`handoff`、`school`。任一項目失敗時結束碼為 `1`。
+亦可透過 `node tests/regress.js <套件名>` 單獨執行：`lint`、`load`、`map`、`normal`、`dispatch`、`tac`（54 種不重複案類、共 55 場由戰術 AI 指揮至結案，含 sc7 擴充場景；除 `TAC_KNOWN_OPEN` 列出的已知 AI 缺口只顯示警告外，任一案類未結案即失敗）、`handoff`、`school`、`save`（同種子地圖一致、每日自動存檔、存檔讀檔完整還原）、`soak`（多種子結案率統計，不在 CI 中執行）。任一項目失敗時結束碼為 `1`。
 
 ### 開發慣例
 
+- **亂數一律用 `rng()`**：模擬、生成與 AI 不可直接呼叫 `Math.random()`（`tests/regress.js lint` 會檢查），否則同一種子無法重現結果、存檔也無法重建同一張地圖。`build()` 開頭會清空上一局的地圖與設施狀態，確保同一種子建出相同地圖。
+- **存檔欄位**：`S` 上新增的經營狀態會自動寫入存檔；只屬於當下進行狀態的欄位要加進 `save.js` 的 `SAVE_S_SKIP`（車輛欄位為 `SAVE_U_SKIP`）。
 - **戰術情境模組註冊**：`tac-sc.js`～`tac-sc7.js` 透過 `registerTacScenario({ id, priority, ... })`（定義於 `js/tac/scenarios/tac-sc-registry.js`）掛載生命週期與繪製鉤子；新增情境模組無須修改核心檔案的呼叫鏈。
 - `scene-*.js` 的 `sc…()` 由 `sceneLayers()` 依序呼叫，呼叫順序即為圖層順序；`onMap` 為 `true` 時繪製於大地圖上。
 - `panel-detail-parts.js` 的 `d…()` 由 `panel-detail.js` 依序呼叫，各自回傳對應區塊的 HTML。

@@ -7,7 +7,7 @@ const TAC_DMN={plas:'塑膠門',wood:'木門',louv:'具通風口門',glass:'玻�
 const TAC_DSN={ok:'完整',open:'開啟',brk:'破壞',burn:'燒毀',melt:'熔毀',warp:'變形'};
 // 依兩側空間的用途決定門的材質
 function tacDoorMat(B,f,a,b,key){
- const L=B.L,na=L.N[a],nb=L.N[b],r=Math.random();
+ const L=B.L,na=L.N[a],nb=L.N[b],r=rng();
  if(B.fd.has(key)||na.ty==='stair'||nb.ty==='stair')return'steel';             // 樓梯間防火門
  if((na.uent&&nb.ty!=='room')||(nb.uent&&na.ty!=='room'))return r<.85?'steel':'wood'; // 住宅戶門多為鋼製門
  const rm=na.ty==='room'?na:nb.ty==='room'?nb:null;if(!rm)return'wood';
@@ -122,7 +122,7 @@ function tacDPulse(inc,B,q,y,key,dt,info){
   if(safe&&q.dpN>=1){const hadR=q.dpRisk;q.dpDone=key;y.dpc=S.t;tacDPClear(q);
    radio(inc,q.cs,tacNm(B,y.f,y.c)+'溫度降到約 '+tacParam(B,y).temp+' °C'+(hadR?'，已無爆燃／閃燃風險，入室。':'，可以進入，入室。'));return false}
   if(q.dpN>=TAC_DP.max){q.dpDone=key;y.dpc=S.t;tacDPClear(q);radio(inc,q.cs,tacNm(B,y.f,y.c)+'脈衝射水溫度降不下來，火點還在燒，直接入室攻擊。');return false}
-  if(Math.random()<.4)tacSay(q,'dpulse')}
+  if(rng()<.4)tacSay(q,'dpulse')}
  if(ph<TAC_DP.open){const pw=dt/TAC_DP.open*q.pf*Math.min(1.2,q.n/3);
   y.h=Math.max(0,y.h-pw*.11);
   y.gh=Math.max(0,(y.gh||0)-pw*.12);

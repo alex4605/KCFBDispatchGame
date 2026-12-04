@@ -60,7 +60,7 @@ function tacSc7Lay(T,K,L,add,room,cuts,R){
 
 // ===== 初始化：eod / sar / nightmkt =====
 function tacSc7Init(inc,B,T,put,seed){
- const sc=T.sc,R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
+ const sc=T.sc,R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
  const cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  if(sc==='eod'){
   B.lk.clear();B.cd.clear();
@@ -141,7 +141,7 @@ function tacSc7Init(inc,B,T,put,seed){
 
 // ===== 後處理（bessfire / scaffold / stuck / subchem） =====
 function tacSc7Post(inc,B,T,seed){
- const k=inc.k,R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
+ const k=inc.k,R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
  const cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  let d=0;
  if(k==='bessfire'){
@@ -241,7 +241,7 @@ function tacSc7Step(inc,B,dt){
    for(const x of B.cells){
     const n=B.L.N[x.c];if(!n||n.kind!=='bess')continue;
     const cooled=B.sq.some(q=>!q.down&&q.line&&q.pf>0&&((q.task==='attack'&&q.c===x.c)||(q.task==='sky'&&q.lc===x.c)));
-    if(x.h>.02&&x.h<.25&&x.fu>.2&&!cooled&&Math.random()<.12){
+    if(x.h>.02&&x.h<.25&&x.fu>.2&&!cooled&&rng()<.12){
      x.h=Math.min(.75,x.h+.14);x.s=Math.min(1,x.s+.18);
      if(!B.bess.reign){B.bess.reign=1;radio(inc,'安全官',tacNm(B,0,x.c)+'儲能鋰電池內部熱失控復燃！須持續大水量冷卻降溫。');tacEvt(inc,B,'warn','儲能櫃鋰電池復燃')}}}}}}
 
