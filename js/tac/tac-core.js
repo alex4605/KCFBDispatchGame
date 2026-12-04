@@ -234,7 +234,7 @@ const TAC_RK={
  drum:{n:'化學桶區',fk:1.2,sr:1},cylz:{n:'鋼瓶區',fk:.6,sr:.8},yoff:{n:'辦公室',fk:.9,sr:.9},island:{n:'加油島',fk:1.5,sr:.6},
  tank:{n:'油槽區',fk:1,sr:.6},mart:{n:'便利商店',fk:1.1,sr:1},grass:{n:'雜草',fk:2,sr:.5},reed:{n:'芒草',fk:2.2,sr:.5},
  shrub:{n:'灌木',fk:1.6,sr:.6},shack:{n:'鐵皮屋',fk:1.3,sr:1},cars:{n:'停放汽車',fk:1.2,sr:.6},forest:{n:'林地',fk:1.8,sr:.6},
- home:{n:'民宅',fk:1.1,sr:1},wash:{n:'洗車區',fk:.3,sr:.6}};
+ home:{n:'民宅',fk:1.1,sr:1},wash:{n:'洗車區',fk:.3,sr:.6},ktv:{n:'KTV 包廂',fk:1.35,sr:1}};
 // 空間用途：同一格局的各樓層可有不同用途（地下停車場、1F 店面或大廳）；屋頂分區回傳 rfKind
 /** @param {TacticalState} B @param {number} f @param {number} c */
 const tacK=(B,f,c)=>{if(f===B.F&&B.rfCells&&B.rfCells[c])return B.rfCells[c].rfKind;const x=B.cells[f*B.W+c];return x&&x.k||B.L.N[c].kind};

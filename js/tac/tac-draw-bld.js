@@ -147,6 +147,12 @@ function tacFurn(g,r,kind,seed,dark,ch){
  else if(kind==='mech'){box(x+p,y+p,w*.4,h*.45,dark||sc?fc:'#4f555c');box(x+w*.55,y+p,w*.3,h*.3,dark||sc?fc:'#4f555c');g.strokeStyle=lc;g.lineWidth=2;g.beginPath();g.moveTo(x+p,y+h*.75);g.lineTo(x+w-p,y+h*.75);g.stroke()}
  else if(kind==='shop'){box(x+p,y+h*.62,w*.55,u*.12);const n2=Math.max(1,Math.floor(w/(u*.5)));for(let i=0;i<n2;i++)box(x+p+i*(w-2*p)/n2,y+p,(w-2*p)/n2*.7,u*.1)}
  else if(kind==='lobby'){box(x+w*.35,y+h*.4,w*.3,u*.14);for(let k=0;k<2;k++)box(x+p+k*w*.6,y+h-p-u*.18,w*.25,u*.14)}
+ else if(kind==='ktv'){ // KTV 包廂：沿牆 ㄇ 字沙發、中央長桌（酒瓶）、一面牆的大螢幕與點歌機
+  const sf=dark||sc?fc:'#5a2a3a',sd=u*.16;
+  box(x+p,y+p,sd,h-2*p,sf);box(x+p,y+h-p-sd,w-2*p,sd,sf);box(x+w-p-sd,y+p,sd,h-2*p,sf);
+  box(x+w*.3,y+h*.42,w*.4,h*.22,dark||sc?fc:'#3a3430');
+  if(!dark&&!sc){for(let k=0;k<4;k++){g.fillStyle=['#2f6b3a','#7a5a20','#2f6b3a','#9aa0a6'][k];g.beginPath();g.arc(x+w*(.36+k*.09),y+h*.53,u*.035,0,TAU);g.fill()}
+   g.fillStyle='#1e3a5f';g.fillRect(x+w*.3,y+p,w*.4,u*.07);g.fillStyle='rgba(125,211,252,.35)';g.fillRect(x+w*.31,y+p+u*.015,w*.38,u*.04)}}
  else if(kind==='nurse'){box(x+p,y+h*.45,w-2*p,u*.14);box(x+p,y+p,u*.18,h*.3)}
  else if(kind==='court'){g.fillStyle=dark?fc:'#3a4034';g.fillRect(x,y,w,h);g.strokeStyle='rgba(255,255,255,.07)';g.lineWidth=1;for(let q=x+8;q<x+w;q+=12){g.beginPath();g.moveTo(q,y);g.lineTo(q,y+h);g.stroke()}
   for(let k2=0;k2<4;k2++){g.fillStyle='#3e5a32';g.beginPath();g.arc(x+w*(.2+.2*k2),y+h*(k2%2?.3:.7),u*.08,0,TAU);g.fill()}

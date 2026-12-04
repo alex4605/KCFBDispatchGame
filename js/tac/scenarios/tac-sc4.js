@@ -49,7 +49,7 @@ function tacSc4Lay(T,K,L,add,room,cuts,R){
   seq(y3,y4,wx,[['wing',big?1.6:1]]);if(ov)row(y4,y5,()=>'reed',.9,1.4);else lanes(0,L.GW,y4,y5);row(y5,L.GH,()=>ov?'reed':'grass',1,1.5);
   return true}
  if(T.yard==='plaza'){ // 活動廣場：道路、舞台與人群區、疏散通道、人群區與攤位、道路
-  L.GW=4.2+K*.4;const y1=.6,y2=y1+.9,y3=y2+.45,y4=y3+.85;L.GH=y4+.6;L.var=T.mci?'mci':R()<.45?'stadium':'crowd';L.varN={mci:'活動會場',crowd:'跨年晚會廣場',stadium:'體育場散場出口'}[L.var];
+  L.GW=4.2+K*.4;const y1=.6,y2=y1+.9,y3=y2+.45,y4=y3+.85;L.GH=y4+.6;L.var=T.mci?'mci':T.temple?'crowd':R()<.45?'stadium':'crowd';L.varN=T.temple?'廟口廣場':{mci:'活動會場',crowd:'跨年晚會廣場',stadium:'體育場散場出口'}[L.var];
   if(L.var==='stadium'){ // 體育場：看台區、狹窄的出口閘門（瓶頸）、場外廣場、道路
    lanes(0,L.GW,0,y1);row(y1,y2,()=>'crowd',.9,1.3);
    {const n=3,gw=.45,sp=(L.GW-n*gw)/(n+1);let x=0;for(let i=0;i<n;i++){lanes(x,x+sp,y2,y3);room(x+sp,y2,gw,y3-y2,'gate');x+=sp+gw}lanes(x,L.GW,y2,y3)}

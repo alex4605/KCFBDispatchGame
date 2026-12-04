@@ -6,7 +6,7 @@ Object.assign(TACK,{
  // 7 個既有案件類納入戰術指揮
  flood:{f:[1,1],lay:'yard',yard:'water',k:[3,3],b:0,out:1,nofire:1,sc:'water',wmode:'flood'},
  hazmat:{f:[1,1],lay:'yard',yard:'plaza',k:[3,3],b:0,out:1,nofire:1,sc:'eod'},
- armedfight:{f:[1,2],lay:'open',k:[3,3],b:0,nofire:1,sc:'rtf',rmode:'brawl',kinds:['lobby','shop','food','office','store']},
+ armedfight:{f:[1,1],lay:'open',k:[3,3],b:0,nofire:1,sc:'rtf',rmode:'brawl',site:'shop',kinds:['lobby','shop','food','store']},
  mrescue:{f:[1,1],lay:'yard',yard:'sar',k:[3,3],b:0,out:1,nofire:1,sc:'sar',sarmode:'mrescue'},
  search:{f:[1,1],lay:'yard',yard:'sar',k:[3,3],b:0,out:1,nofire:1,sc:'sar',sarmode:'search'},
  hypothermia:{f:[1,1],lay:'yard',yard:'sar',k:[3,3],b:0,out:1,nofire:1,sc:'sar',sarmode:'hypo'},
@@ -19,6 +19,14 @@ Object.assign(TACK,{
 });
 
 Object.assign(TAC_SCY,{sar:1,nightmkt:1});
+// 持械互毆依報案地點換場景（site 決定雙方手上的器械）：工地、路口街頭、夜市、廟口廣場、KTV 包廂；其餘為商場店面
+TAC_VAR.armedfight=[
+ [/工地/,{lay:'yard',yard:'csite',out:1,site:'csite'}],
+ [/路口|街頭|馬路|巷口|停車場/,{lay:'yard',yard:'road',out:1,site:'road'}],
+ [/夜市/,{lay:'yard',yard:'nightmkt',out:1,site:'nightmkt'}],
+ [/廟口|廟會|陣頭/,{lay:'yard',yard:'plaza',out:1,site:'plaza',temple:1}],
+ [/廣場/,{lay:'yard',yard:'plaza',out:1,site:'plaza'}],
+ [/KTV|酒店|夜店|包廂/,{lay:'corridor',k:[3,4],site:'ktv',kinds:['ktv','ktv','ktv','bath','lobby']}]];
 Object.assign(TAC_RK,{
  trail:{n:'登山步道',fk:.1,sr:.7},
  woods:{n:'密林坡地',fk:.3,sr:1.4},

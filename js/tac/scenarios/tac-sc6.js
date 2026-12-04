@@ -276,7 +276,7 @@ function tacSc6Hints(inc,B,add){
  if(B.rtf){
   if(!B.rtf.cleared){
    const act=B.rtf.threats.filter(t=>t.state!=='down').length;
-   add(0,'現場尚有 '+act+' 名武裝威脅活動中（紅色熱區嚴禁消防進入）；警力自主壓制中（'+B.rtf.pol.length+'/'+B.rtf.maxPol+' 組）。');
+   add(0,'現場尚有 '+act+(B.rtf.mode==='brawl'?' 名持械滋事者互毆中':' 名武裝威脅活動中')+'（紅色熱區嚴禁消防進入）；警力自主壓制中（'+B.rtf.pol.length+'/'+B.rtf.maxPol+' 組）。');
    if(B.cells.some(x=>x.vic>0&&tacRtfZone(B,x.f,x.c)==='warm')&&B.rtf.pol.some(p=>!p.rtfQ))
     add(1,'暖區有待救傷患，可對消防組下達「編成 RTF」由警方武裝護衛進入急救後送。')}
   else if(B.cells.some(x=>x.vic>0))add(2,'警方已排除所有威脅，請派員全面入室搜救剩餘傷患。')}}
