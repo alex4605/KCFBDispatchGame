@@ -1,8 +1,12 @@
 // @ts-check
 // 每幀模擬更新 step()：時間、進線、車輛移動與狀態、公務勤務
 'use strict';
+// 模擬步進中（分區指揮的 onScene 只在戰術畫面互動時依「目前檢視分區」過濾）
+let simStepping=false;
 /** @param {number} dt */
-function step(dt){
+function step(dt){simStepping=true;try{step0(dt)}finally{simStepping=false}}
+/** @param {number} dt */
+function step0(dt){
  if(S.over)return;
  reindex();
  S.t+=dt;

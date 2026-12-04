@@ -4,6 +4,8 @@
 Object.assign(TACK,{
  train:{f:[1,1],lay:'yard',yard:'rail',k:[3,4],b:0,out:1,nofire:1,sc:'rail'},
  transit:{f:[1,1],lay:'yard',yard:'rail',k:[3,4],b:0,out:1,nofire:1,sc:'rail',mrt:1},
+ // 列車出軌：分區指揮（tac-sec.js），每個分區是 4～5 節車廂的一段
+ derail:{f:[1,1],lay:'yard',yard:'rail',k:[3,4],b:0,out:1,nofire:1,sc:'rail',rvar:'derail',secs:'rail'},
  sinkhole:{f:[1,1],lay:'yard',yard:'sink',k:[3,3],b:0,out:1,nofire:1,sc:'sink'},
  slide:{f:[1,1],lay:'yard',yard:'sink',k:[3,3],b:0,out:1,nofire:1,sc:'sink',slide:1},
  height:{f:[6,11],lay:'corridor',k:[3,3],b:0,nofire:1,sc:'ledge'},
@@ -26,6 +28,18 @@ function tacSc4Lay(T,K,L,add,room,cuts,R){
  const{lanes,row}=tacLayKit(L,add,room,cuts,/home|shopf|lobby|fuse|nose|tail/);
  // 一列裡依序放置指定寬度的節點，其餘補成車道
  const seq=(y0,y1,x0,parts,o)=>{let x=x0;lanes(0,x0,y0,y1,o);const id=rng();for(const p of parts){const n=room(x,y0,p[1],y1-y0,p[0]);n.vid=id;if(/fuse|nose|tail/.test(p[0]))n.walled=1;x+=p[1]}lanes(x,L.GW,y0,y1,o);return x};
+ if(T.yard==='rail'&&T.secCars){ // 分區指揮的出軌路段：上方邊坡、主線（未出軌車廂）、旁線（出軌偏離的車廂）、路基便道、邊坡
+  const[a,b]=T.secCars,n=b-a+1,lead=a===1,dr=T.secDr||[],cw=1.15,x0=.3;
+  const y1=.55,y2=y1+.7,y3=y2+.7,y4=y3+.55;L.GH=y4+.55;L.GW=x0*2+(lead?.8:0)+cw*n;
+  L.var='derail';L.varN='出軌路段（第 '+a+'～'+b+' 節）';
+  row(0,y1,()=>'verge',.9,1.4);
+  const id=R();let x=x0;lanes(0,x0,y1,y2,{trk:1});lanes(0,x0,y2,y3,{trk:1});
+  if(lead){const m=room(x,y1,.8,y2-y1,'loco');m.vid=id;m.carNo=0;lanes(x,x+.8,y2,y3,{trk:1});x+=.8}
+  for(let j=0;j<n;j++){const d=!!dr[j],m=room(x,d?y2:y1,cw,y2-y1,'rcar');m.vid=id;m.carNo=a+j;if(d)m.drl=1;lanes(x,x+cw,d?y1:y2,d?y2:y3,{trk:1});x+=cw}
+  lanes(x,L.GW,y1,y2,{trk:1});lanes(x,L.GW,y2,y3,{trk:1});
+  lanes(0,L.GW,y3,y4);
+  row(y4,L.GH,()=>'verge',.9,1.4);
+  return true}
  if(T.yard==='rail'){ // 鐵道：上方邊坡（捷運為車站）、列車軌道、另一股軌道、平交道道路（捷運為月台）、邊坡或車站
   L.GW=4.6+K*.4;const mrt=T.mrt;L.var=mrt?'mrt':T.rvar||(R()<.5?'cross':'derail');
   L.varN=T.lrt?'輕軌平面路口':T.tra&&mrt?'台鐵車站月台':{mrt:'車站月台',cross:'市區平交道',derail:'郊區出軌路段',line:'郊區軌道'}[L.var];
@@ -66,8 +80,8 @@ function tacSc4Init(inc,B,T,put,seed){
  if(sc==='rail'){B.lk.clear();B.cd.clear();const mrt=B.L.var==='mrt';
   sides({s:{road:2,big:true,nm:mrt?'車站出入口道路':'平交道旁道路'},n:{road:0,big:false,nm:mrt?'車站':'邊坡'},e:{road:0,big:false,nm:'軌道'},w:{road:0,big:false,nm:'軌道'}});
   B.pwScn=1;let pin=0,tot=0;
-  for(const n of rooms.filter(n=>/rcar|loco|car/.test(n.kind))){const x=cel(0,n.c),k=n.kind==='rcar'?tacRint(mrt?4:3,mrt?9:7):n.kind==='car'?tacRint(1,2):1;
-   put(0,n.c,k,.6+R()*.3,1);tot+=k;const p=B.L.var==='derail'||n.kind==='car'?(R()<.55?Math.min(k,tacRint(1,2)):0):R()<.2?1:0;if(p){x.pin=p;pin+=p}}
+  for(const n of rooms.filter(n=>/rcar|loco|car/.test(n.kind))){const x=cel(0,n.c),sc2=B.T&&B.T.secCars,k=n.kind==='rcar'?(sc2?tacRint(n.drl?5:4,n.drl?7:6):tacRint(mrt?4:3,mrt?9:7)):n.kind==='car'?tacRint(1,2):1;
+   put(0,n.c,k,.6+R()*.3,1);tot+=k;const p=B.L.var==='derail'||n.kind==='car'?(R()<(sc2&&!n.drl?.25:.55)?Math.min(k,tacRint(1,2)):0):R()<.2?1:0;if(p){x.pin=p;pin+=p}}
   if(mrt){const pl=N.filter(n=>n.plat);if(pl.length&&R()<.5){const tk=N.filter(n=>n.trk);put(0,pk(tk).c,1,.5,1);tot++}}
   B.of=0;B.oc=(rooms.find(n=>n.kind==='loco')||rooms[0]).c;
   const T4=B.T||{};

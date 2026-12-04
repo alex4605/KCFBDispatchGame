@@ -381,7 +381,10 @@ function reindex(){
   if(u.st==='idle')idle[u.si]++;
   if(u.inc!=null){let a=m.get(u.inc);if(!a)m.set(u.inc,a=[]);a.push(u)}}
  S.ix={m,bySt,idle}}
-const onScene=inc=>(S.ix&&S.ix.m.get(inc.id))||[];
+// 分區指揮（tac-sec.js）：模擬或畫面正在處理某一分區時，只回傳該分區的車（尚未編入分區、仍在途中的車各分區都看得到）
+const onScene=inc=>{const a=(S.ix&&S.ix.m.get(inc.id))||[];
+ if(!inc.tacS)return a;const s=tacSecOf(inc);if(s<0)return a;
+ return a.filter(u=>u.tsec===undefined?u.st!=='work':u.tsec===s&&!(u.tsecT>S.t))};
 const onDuty=u=>u.st==='work'||u.st==='tx'||u.st==='give'||u.st==='clean';
 // 開新局：重設亂數種子後重建地圖與編制（同一種子＝同一張地圖與消防栓分布，供存檔重建使用）
 // 第一次呼叫沿用網址或載入時的種子；之後「重新開始」未指定種子時另取新種子

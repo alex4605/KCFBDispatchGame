@@ -178,3 +178,5 @@ button.hand:hover{background:#2d5a4a}
 .tdec button{display:block;width:100%;text-align:left;margin:5px 0 0;padding:6px 8px;font-weight:600}
 .tdec button span{display:block;font-weight:400;font-size:11px;opacity:.75;margin-top:2px}
 .tmore{opacity:.85}
+#tacTop .tsecs{display:flex;gap:4px;flex-shrink:0}#tacTop .tsecs button{display:flex;flex-direction:column;align-items:flex-start;padding:2px 8px;line-height:1.15;border:1px solid #555;background:#222;color:#ddd;border-radius:4px;cursor:pointer;font-weight:600}
+#tacTop .tsecs button i{font-style:normal;font-weight:400;font-size:10px;opacity:.8}#tacTop .tsecs button.on{border-color:#e8a33a;background:#3a2a12;color:#fff}#tacTop .tsecs button.done{opacity:.6}#tacTop .tsecs button.alert{border-color:#e24b4a;box-shadow:0 0 0 1px #e24b4a inset}

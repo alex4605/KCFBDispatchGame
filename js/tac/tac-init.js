@@ -1,7 +1,15 @@
 // 戰術指揮：建物初始化、小組同步、路徑搜尋、能力判定與下令處理
 'use strict';
 function tacInit(inc){
- const T=tacVar(inc),bf=T.bfN!==undefined?T.bfN:rng()<T.b?1:0,Fa=tacRint(T.f[0],T.f[1]),F=Fa+bf,L=tacLayout(T,tacRint(T.k[0],T.k[1]),inc.k,T.lay==='corridor'&&(Fa>=5||inc.k==='hospfire'||!!T.bed)),W=L.N.length,R=L.nr;
+ const T=tacVar(inc);
+ // 分區指揮（大型現場切成多個戰術板，tac-sec.js）
+ if(T.secs&&typeof tacSecInit==='function'&&!inc.train){tacSecInit(inc,T);return}
+ const B=tacBuild(inc,T);
+ inc.tac=B;tacSync(inc);
+ tacInitRadio(inc,B,T)}
+// 建立一個戰術板（建物或場區）：不設定 inc.tac、不發無線電（分區指揮會建多個）
+function tacBuild(inc,T){
+ const bf=T.bfN!==undefined?T.bfN:rng()<T.b?1:0,Fa=tacRint(T.f[0],T.f[1]),F=Fa+bf,L=tacLayout(T,tacRint(T.k[0],T.k[1]),inc.k,T.lay==='corridor'&&(Fa>=5||inc.k==='hospfire'||!!T.bed)),W=L.N.length,R=L.nr;
  const cells=[];
  for(let f=0;f<F;f++)for(const n of L.N)cells.push({f,c:n.c,ty:n.ty,sl:0,s2:0,hid:0,o2:20.9,emb:0,fk:n.ty==='room'?TAC_RK[n.kind].fk:.5,h:0,gh:0,fu:n.ty==='room'?(n.court?0:1):n.ty==='hall'?.35:0,
   s:0,v:0,vic:0,vh:1,srch:n.ty==='room'?0:1,fl:0,wet:0,char:0,soot:0,wmark:0});
@@ -132,7 +140,9 @@ function tacInit(inc){
  tacDoorSyncLock(B);
  if(typeof tacMobCivInit==='function')tacMobCivInit(inc,B);
  tacSysInit(inc,B);
- inc.tac=B;tacSync(inc);
+ return B}
+function tacInitRadio(inc,B,T){
+ const of=B.of,oc=B.oc,Fa=B.F-B.bf,bf=B.bf,R=B.R,trap=B.vtot;
  if(T.hoax)radio(inc,'受理','指揮中心接管現場戰術指揮：報案指稱'+tacFlr(B,of)+'冒煙，現場未見明顯火光，請查證該層各戶。');
  else if(B.sc)radio(inc,'受理','指揮中心接管現場戰術指揮：'+B.sc.brief);
  else if(T.nofire)radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，通報位置 '+tacNm(B,of,oc)+(trap&&B.hint>=0?'，現場研判 '+tacFlr(B,B.hint)+' 有人待援':'')+'。');
@@ -163,7 +173,7 @@ function tacSync(inc){
  if(B.st&&B.st.stage)for(const q of B.sq)if(!q.seen){q.seen=1;if(q.ty!=='ladder')q.side=B.st.stage.side}
  tacVolSync(inc,B);
  B.sq=B.sq.filter(q=>{if(q.epa||q.vol||q.sdb)return true;const u=S.units.find(x=>x.id===q.u);
-  if(u&&u.inc===inc.id&&u.st==='work'&&!(q.ty==='ems'&&!B.psych&&tacAmbLoading(u)))return true;
+  if(u&&u.inc===inc.id&&u.st==='work'&&!(q.ty==='ems'&&!B.psych&&tacAmbLoading(u))&&(!B.sec||(u.tsec===B.sec.i&&!(u.tsecT>S.t))))return true;
   if(q.down)B.mayday=Math.max(0,B.mayday-1);
   if(B.sp&&B.sp.u===q.u){B.sp.on=0;B.sp.u=null}
   if(q.ty==='ladder'&&typeof tacClearAerialBy==='function')tacClearAerialBy(B,q.u);

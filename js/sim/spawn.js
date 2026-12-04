@@ -11,7 +11,7 @@ function spawnCands(){
 // o（特殊日用）：{k 指定案類, where(x,y) 限定位置, ov 報案對話／參數覆寫}
 function spawn(o){
  // 候選災點（臨路的非道路陸地格）在地圖生成後快取一次，這裡只排除鄰近已有案件的格
- let cand=SPAWNC.filter(c=>!S.inc.some(i=>Math.abs(i.x-c[0])<3&&Math.abs(i.y-c[1])<3));
+ let cand=SPAWNC.filter(c=>!S.inc.some(i=>{const r=i.foot?5:3;return Math.abs(i.x-c[0])<r&&Math.abs(i.y-c[1])<r}));
  if(o&&o.where){const c2=cand.filter(c=>o.where(c[0],c[1]));if(c2.length)cand=c2}
  if(!cand.length)return;
  // 鄉間人口稀少：候選點落在市區外時多半重抽（附近有自家分隊時機率較高）
@@ -61,6 +61,8 @@ function makeInc(k,c,a,z,bigOK,probe,ov){
   clr:d.tac?(d.clrT?d.clrT[0]+rng()*(d.clrT[1]-d.clrT[0]):40+rng()*35):0,
   lines:0,dry:0,hook:0,hooked:0,burst:0,burstT:45};
 if(d.road){inc.x=a[0];inc.y=a[1]}
+ // 分區指揮的大型現場：沿道路佔 2～4 格
+ if(TACK[k]&&TACK[k].secs&&typeof tacSecFoot==='function')inc.foot=tacSecFoot(inc);
  const baseAddr=LMK_NEXT?LMK_NEXT.n+(LMK_NEXT.sub?'（'+LMK_NEXT.sub+'）':''):
   z==='airport'?'高雄國際機場 '+({10:'航廈',11:'停機坪',12:'塔台周邊',19:'貨運站',20:'修護棚廠',21:'油庫'}[CROP[K(c[0],c[1])]]||'管制區'):
   z==='forest'?'山區產業道路 '+(1+Math.floor(rng()*30))+'K':
@@ -123,7 +125,7 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
   if(d.hoax||d.quiet)return 1;
   let n=1;
   if(d.fire)n=1+Math.round((o.pm.area||60)/80)+(o.pm.lvl||1);
-  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='nursing')n=4+Math.floor(rng()*6);
+  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='derail'||k==='nursing')n=4+Math.floor(rng()*6);
   else if(d.police)n=1;
   else if(d.cls==='救護')n=1+(rng()<.3?1:0);
   else n=1+Math.floor(rng()*3);

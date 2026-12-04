@@ -14,6 +14,7 @@ function tacTopHTML(inc){
    :'';
  return '<b class="tt">⚔ 戰術指揮</b>'+
   '<span class="tadr" title="'+esc((inc.nm||KIND[inc.k].n)+' · '+inc.addr)+'">'+esc(inc.nm||KIND[inc.k].n)+' · '+esc(inc.addr)+'</span>'+
+  tacSecTabsHTML(inc)+
   '<span class="chip" title="自進入戰術指揮起經過的現場時間（場內以約 1:10 模擬；說明、無線電與報告的時間都以現場時間表示）。勤務總時間 '+fmt(S.t)+'"><i>現場</i><b>'+fmt((S.t-(B.ti??(B.ti=S.t)))*TAC_RT)+'</b></span>'+
   '<span class="chip"><i>進度</i><b>'+Math.round(Math.min(1,inc.work/inc.dur)*100)+'%</b></span>'+
   '<span class="chip"><i>評鑑</i><b>'+Math.round(S.rep)+'</b></span>'+

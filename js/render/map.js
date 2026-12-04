@@ -54,6 +54,7 @@ function draw(){
   if(sel===d.id){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);
    ctx.beginPath();ctx.arc(x,y,m*.66,0,TAU);ctx.stroke();ctx.setLineDash([])}}
  if(typeof sdayDrawMap==='function')sdayDrawMap(ctx,c,x0,x1,y0,y1);
+ if(typeof tacSecDrawMap==='function')tacSecDrawMap(ctx,c);
  wfDrawMap(ctx,c);
  // 放大到門檻以上：畫面內的案件直接在地圖上畫出現場圖層（車輛、水線、人員、火煙），與現場面板共用繪製
  const live=new Set(),liveU=new Set();

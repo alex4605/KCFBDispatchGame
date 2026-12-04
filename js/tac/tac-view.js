@@ -325,7 +325,7 @@ function tacClick(inc,B,hit,e,x,y){
 const TAC_CLICK=[
  'tdec','tall','tpow','tdcm','tdcs','tdw','tsop','tunsop','tsug','tsugall','tidle',
  'tbmin','tfin','tsys','troe','troeopen','tfl','ttab','tsq','tord','tpause','texit',
- 'thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma','tpg','trbrief'];
+ 'thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma','tpg','trbrief','tsec','tsecmv'];
 const TAC_CLICK_SEL=TAC_CLICK.map(k=>'[data-'+k+']').join(',');
 document.getElementById('tac').addEventListener('click',e=>{
  const b=e.target.closest(TAC_CLICK_SEL);if(!b)return;
@@ -338,6 +338,8 @@ document.getElementById('tac').addEventListener('click',e=>{
   if(D.treq)tacReinf(ic,B,D.treq);
   if(D.tepa)epaCall(ic);
   if(D.tma)maCall(ic,D.tma);
+  if(D.tsec!==undefined){tacSecSwitch(ic,+D.tsec);tacUI();return}
+  if(D.tsecmv!==undefined)tacSecMove(ic,B,+D.tsecmv);
  if(D.telev&&B.elev&&!B.elOn&&!(B.elT>0)){B.elT=10;radio(ic,'受理','消防專用升降機切換消防模式中。')}}
  if(D.tspd){TAC.spd=+D.tspd}
  if(D.troeopen){if(typeof roeOpen==='function')roeOpen('inc');return}
