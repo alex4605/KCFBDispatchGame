@@ -11,8 +11,8 @@ const TAC_POL_TAG={standoff:'對峙',engage:'交火',escort:'護衛',sweep:'清�
 function tacRtfOverlay(g,G,B,vf,t){
  const R=B.rtf,ur=Math.max(3.8,Math.min(6.4,G.t*.075));
  const toPx=(gx,gy)=>[G.bx+gx*G.t,G.by+gy*G.t];
- // 0) 外圍：封鎖線、警車／特勤車、外圍戒護警力、冷區集結點（在地面層呈現）
- if(vf===B.bf||vf===0)tacRtfDrawPerimeter(g,G,B,R,t);
+ // 0) 外圍：封鎖線、警車／特勤車、外圍戒護警力、冷區集結點（每一層都畫：樓上看的是同一條街）
+ tacRtfDrawPerimeter(g,G,B,R,t);
  // 1) 區域底色、清場標記、乾粉粉塵、乾粉雲／煙霧、反鎖房門、警方通報倒人
  for(const n of B.L.N){
   const r=G.r(n.c);if(!r)continue;
