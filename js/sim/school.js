@@ -6,7 +6,18 @@ const SCHOOL_ID=-7,POL_TC_ID=-8;
 // POL_TC：{x0,y0,w,h,cells,set, p:園區中心, bldg:戰術模擬大樓格, x:臨路格, side:臨路側}（緊鄰 2 格）
 let SCHOOL=null,POL_TC=null;
 // 園區設施（CROP 代碼）：13 訓練塔、15 操場、16 報廢消防車停車場、17 火災模擬屋、18 警訓主大樓／室內靶場、19 警訓戰術模擬場
-const TRAIN={pass:[0,0,0,0,0,0,0],inc:null,lv:0};
+const TRAIN={pass:[0,0,0,0,0,0,0],inc:null,lv:0,open:{},gFold:0};
+// 關卡說明收放：列表預設收合只顯示第一句摘要；戰術側欄預設展開（gFold=1 收合），狀態跨重繪保留
+function trainFold(k){if(k==='g')TRAIN.gFold=TRAIN.gFold?0:1;else TRAIN.open[k]=!TRAIN.open[k];dirty()}
+const trainSum=b=>{const i=b.indexOf('。');return i>0&&i<b.length-1?b.slice(0,i+1):b};
+const trainSteps=b=>{const p=b.split(/(?=[①②③④⑤⑥⑦⑧])/);return p.length<2?esc(b):esc(p[0])+'<ol class="trsteps">'+p.slice(1).map(x=>'<li>'+esc(x.replace(/^[①②③④⑤⑥⑦⑧]\s*/,'').replace(/[；;]\s*$/,''))+'</li>').join('')+'</ol>'};
+// 關卡卡片：標題列、摘要、可展開的完整說明、過關條件
+function trainCard(i,btn){const L=TRAIN_LV[i],ok=TRAIN.pass[i],lock=i<3?(i>0&&!TRAIN.pass[i-1]):!tacUnlocked(),op=!!TRAIN.open[i],tag=i<3?'基礎':'進階',full=L.brief,sum=trainSum(full);
+ return'<div class="trlv'+(ok?' ok':'')+'"><div class="row" style="padding:0"><b>'+(ok?'✅ ':lock?'🔒 ':'📘 ')+(i<5||!btn?'['+tag+'] ':'')+L.n+'</b>'+
+  '<button data-train="'+(i+1)+'"'+(lock||TRAIN.inc?' disabled':'')+'>'+(ok?'再次演練':btn||'開始訓練')+'</button></div>'+
+  '<div class="sub">'+(op?trainSteps(full):esc(sum))+'</div>'+
+  (sum!==full?'<button class="trfold" data-trbrief="'+i+'">'+(op?'▴ 收合說明':'▾ 展開完整說明')+'</button>':'')+
+  '<div class="sub trgoal">過關條件：'+L.goals.map(g=>g[0]).join('・')+'</div></div>'}
 try{const v=JSON.parse(localStorage.getItem('kcfb.train')||'null');if(v&&Array.isArray(v.pass))TRAIN.pass=[0,1,2,3,4,5,6].map(i=>v.pass[i]?1:0)}catch{}
 const tacUnlocked=()=>TRAIN.pass.slice(0,3).every(Boolean);
 // 跳過教學：前三關視為通過
@@ -110,11 +121,7 @@ function placeSchool(){
 function schoolHTML(){
  const advDone=TRAIN.pass.slice(3).filter(Boolean).length;
  let h='<div class="dh"><b>🎓 消防學校（楠梓教育訓練中心）</b></div><div class="sub" style="margin:4px 0 10px">通過第 1～3 關基礎訓練即可取得現場指揮權，並同步解鎖第 4～7 關進階專精（化災機器人／SWR 水域急流／警消聯合高危 RTF／CIT 警消衛精神急症）。訓練期間暫停新案派發與案件倒數，不影響評鑑與經費。</div>';
- TRAIN_LV.forEach((L,i)=>{const ok=TRAIN.pass[i],lock=i<3?(i>0&&!TRAIN.pass[i-1]):!tacUnlocked();
-  const tag=i<3?'基礎':'進階';
-  h+='<div class="trlv'+(ok?' ok':'')+'"><div class="row" style="padding:0"><b>'+(ok?'✅ ':lock?'🔒 ':'📘 ')+'['+tag+'] '+L.n+'</b>'+
-   '<button data-train="'+(i+1)+'"'+(lock||TRAIN.inc?' disabled':'')+'>'+(ok?'再次演練':'開始訓練')+'</button></div>'+
-   '<div class="sub">'+esc(L.brief)+'</div><div class="sub">過關條件：'+L.goals.map(g=>g[0]).join('・')+'</div></div>'});
+ TRAIN_LV.forEach((L,i)=>{h+=trainCard(i)});
  h+=tacUnlocked()?'<div class="note" style="background:#24463a;color:#d9f3e8">✅ 已取得現場指揮權：各案件均可進入「⚔ 戰術指揮」。</div>':
   '<div class="sub" style="margin-top:6px">基礎認證進度：'+TRAIN.pass.slice(0,3).filter(Boolean).length+' / 3</div>';
  if(tacUnlocked())h+='<div class="sub" style="margin-top:4px">進階專精進度：'+advDone+' / 4（化災／SWR／高危 RTF／CIT 精神急症）</div>';
@@ -122,15 +129,9 @@ function schoolHTML(){
  if(!tacUnlocked()&&!TRAIN.inc)h+='<button data-trainskip="1" style="margin-top:6px" title="不經訓練直接取得現場指揮權（之後仍可隨時回來練習）">⏭ 跳過基礎教學，直接取得指揮權</button>';
  return h}
 function polTcHTML(){
- const ok6=!!TRAIN.pass[5],ok7=!!TRAIN.pass[6],lockAdv=!tacUnlocked();
  let h='<div class="dh"><b>🛡️ 高雄市政府警察局訓練中心（楠梓）</b></div>'+
   '<div class="sub" style="margin:4px 0 10px">緊鄰消防局教育訓練中心，設有室內射擊靶場、CQB 戰術模擬場與警車演練區，提供員警、霹靂小組與保一總隊維安特勤隊（NPASOG）常訓，並與消防局、衛生局共同辦理高危情境 RTF 與 CIT 警消衛聯合演訓。</div>'+
-  '<div class="trlv'+(ok6?' ok':'')+'"><div class="row" style="padding:0"><b>'+(ok6?'✅ ':lockAdv?'🔒 ':'📘 ')+TRAIN_LV[5].n+'</b>'+
-  '<button data-train="6"'+(lockAdv||TRAIN.inc?' disabled':'')+'>'+(ok6?'再次演練':'開始演訓')+'</button></div>'+
-  '<div class="sub">'+esc(TRAIN_LV[5].brief)+'</div><div class="sub">過關條件：'+TRAIN_LV[5].goals.map(g=>g[0]).join('・')+'</div></div>'+
-  '<div class="trlv'+(ok7?' ok':'')+'"><div class="row" style="padding:0"><b>'+(ok7?'✅ ':lockAdv?'🔒 ':'📘 ')+TRAIN_LV[6].n+'</b>'+
-  '<button data-train="7"'+(lockAdv||TRAIN.inc?' disabled':'')+'>'+(ok7?'再次演練':'開始演訓')+'</button></div>'+
-  '<div class="sub">'+esc(TRAIN_LV[6].brief)+'</div><div class="sub">過關條件：'+TRAIN_LV[6].goals.map(g=>g[0]).join('・')+'</div></div>'+
+  trainCard(5,'開始演訓')+trainCard(6,'開始演訓')+
   '<button data-gosch="1" style="margin-top:6px">🎓 前往消防學校（全部 7 關訓練）</button>';
  if(TRAIN.inc)h+='<button data-trainstop="1" style="margin-top:6px">放棄目前的訓練</button>';
  return h}
@@ -192,7 +193,7 @@ function trainStep(){
 function trainGoalsHTML(inc){
  if(!inc.train)return'';const B=inc.tac,L=TRAIN_LV[inc.train-1];
  const doneN=L.goals.filter(g=>g[1](inc,B)).length;
- return'<div class="note" style="background:#1f3346;color:#d6e6f6"><b>🎓 '+L.n+'（'+doneN+'/'+L.goals.length+'）</b><div style="margin:4px 0 6px;line-height:1.45">'+esc(L.brief)+'</div><div style="border-top:1px solid rgba(255,255,255,.12);padding-top:4px">'+L.goals.map(g=>(g[1](inc,B)?'✅ ':'⬜ ')+g[0]).join('<br>')+'</div></div>'}
+ return'<div class="note" style="background:#1f3346;color:#d6e6f6"><b>🎓 '+L.n+'（'+doneN+'/'+L.goals.length+'）</b><button class="trfold" data-trbrief="g" style="float:right">'+(TRAIN.gFold?'▾ 說明':'▴ 收合')+'</button>'+(TRAIN.gFold?'':'<div style="margin:4px 0 6px;line-height:1.45">'+trainSteps(L.brief)+'</div>')+'<div style="border-top:1px solid rgba(255,255,255,.12);padding-top:4px">'+L.goals.map(g=>(g[1](inc,B)?'✅ ':'⬜ ')+g[0]).join('<br>')+'</div></div>'}
 // ===== 地圖繪製：園區細節（放大時）與動畫（地圖現場模式） =====
 function schoolDetail(k,cp,px,py,c){
  if(cp===16){// 報廢消防車：褪色、鏽斑，兩排停放

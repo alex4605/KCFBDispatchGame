@@ -317,7 +317,7 @@ function tacClick(inc,B,hit,e,x,y){
 const TAC_CLICK=[
  'tdec','tall','tpow','tdcm','tdcs','tdw','tsop','tunsop','tsug','tsugall','tidle',
  'tbmin','tfin','tsys','troe','troeopen','tfl','ttab','tsq','tord','tpause','texit',
- 'thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma','tpg'];
+ 'thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma','tpg','trbrief'];
 const TAC_CLICK_SEL=TAC_CLICK.map(k=>'[data-'+k+']').join(',');
 document.getElementById('tac').addEventListener('click',e=>{
  const b=e.target.closest(TAC_CLICK_SEL);if(!b)return;
@@ -370,6 +370,7 @@ document.getElementById('tac').addEventListener('click',e=>{
   if(D.tpow)tacPowReq(ic,B);
   if(D.tpg&&B.psych&&typeof tacPsychPickGuide==='function'){tacPsychPickGuide(B,D.tpg)}}
  if(D.ttab){TAC.tab=D.ttab;tacUI();return}
+ if(D.trbrief!==undefined){trainFold(D.trbrief);tacUI();return}
  if(D.tfl){const ic=S.inc.find(i=>i.id===TAC.id);if(ic&&ic.tac){tacFloor(ic.tac,+D.tfl);tacUI()}return}
  if(D.texit){tacClose();return}
  if(D.thand){const ic=S.inc.find(i=>i.id===TAC.id);if(ic&&ic.tac)tacHandoff(ic,ic.tac);return}

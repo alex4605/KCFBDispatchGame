@@ -88,7 +88,7 @@ const MAIN_CLICK=[
  'mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs',
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
  'dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
- 'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip',
+ 'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip','trbrief',
  'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
@@ -151,6 +151,7 @@ document.body.addEventListener('click',e=>{
  if(D.train){trainStart(+D.train);return}
  if(D.trainstop){trainEnd('已放棄訓練。');return}
  if(D.trainskip){trainSkip();return}
+ if(D.trbrief!==undefined){if(!b.closest("#tac")){trainFold(D.trbrief);ui()}return} // 戰術側欄的同一按鈕由 tac-view.js 處理
  if(D.duty){
   const u=S.units.find(x=>x.id===+D.duty),d=S.duties.find(x=>x.id===sel);
   if(u&&d&&!d.unit){const p=chase(getF(d,modeOf(u.code)),u);

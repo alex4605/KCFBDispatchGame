@@ -206,6 +206,10 @@ main.sw.mapc #mapbar button{padding:2px 8px}
 .trlv{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:var(--pnl2)}
 .trlv.ok{border-color:#3f7d66;background:rgba(93,202,165,.08)}
 .trlv .sub{margin-top:4px;line-height:1.5}
+.trfold{background:none;border:0;color:var(--acc,#7db3e8);padding:2px 0;margin-top:2px;font-size:12px;cursor:pointer}
+.trfold:hover{text-decoration:underline}
+.trsteps{margin:4px 0 0;padding-left:20px}.trsteps li{margin:2px 0}
+.trlv .trgoal{opacity:.85}
 /* 局本部採購區段標題 */
 .shopg{font-size:11px;color:var(--fg3);margin:9px 0 4px;letter-spacing:.05em}
 /* 戰略層：待回覆的請求閃爍提醒 */
