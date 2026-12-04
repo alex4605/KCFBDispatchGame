@@ -102,7 +102,7 @@ function tacVeisDraw(g,G,B,vf){
  for(const q of B.sq){if(q.task!=='veis'||q.lf!==vf||q.ty==='ladder'||!q.lside||q.ext<=0)continue;
   const w=tacWinPt(G,q.lc,q.lside),dv=TAC_SDV[q.lside],x=w[0]+dv[0]*12,y=w[1]+dv[1]*12;
   g.strokeStyle='#d8d4c8';g.lineWidth=2;g.beginPath();g.moveTo(x+dv[0]*16,y+dv[1]*16);g.lineTo(w[0],w[1]);g.stroke();
-  tacMan(g,q.vp>=2?w[0]-dv[0]*10:x,q.vp>=2?w[1]-dv[1]*10:y,5,'#f3c43b',Math.atan2(-dv[1],-dv[0]),{scba:1});
+  tacMan(g,q.vp>=2?w[0]-dv[0]*10:x,q.vp>=2?w[1]-dv[1]*10:y,tacPR(G.t),'#f3c43b',Math.atan2(-dv[1],-dv[0]),{scba:1,rookie:!!q.rookie});
   g.fillStyle='#f3c43b';g.font='600 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('VEIS',x+dv[0]*14,y+dv[1]*14-6)}}
 const tacVeisDoing=q=>q.ext<1?(q.ty==='ladder'?'架設雲梯到窗口中':'架梯到窗口中'):['破窗中（V）','入室、關門隔離中（E・I）','室內搜索中（S）','由窗口救出受困者中'][q.vp]||'';
 // ===== 下令時反亮可執行的目標 =====

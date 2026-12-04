@@ -49,40 +49,11 @@ function tacPsychDrawPatrol(g,x,y,r,ang,beh,T){
 // pose：point 指責（敵意）／lecture 比手畫腳說教（激化幫倒忙）／open 張開雙手安撫／headhold 抱頭（高情緒患者）／pace 踱步／sit 坐下（冷靜）
 // prop：glass 碎玻璃、baby 懷抱嬰兒；old 長者（白髮、拐杖）
 function tacPsychDrawCiv(g,x,y,r,ang,o){
- const skin='#e8c6ad',coat=o.coat||'#64748b',hair=o.hair||['#2b2118','#4a3426','#16120f','#6b4a2e'][(o.seed||0)%4],T=o.T||0;
  g.save();g.translate(x,y);g.rotate(ang||0);
- g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(1,1.5,r*1.2,r*1.1,0,0,TAU);g.fill();
- if(o.pose==='sit'){ // 椅子／坐墊
-  g.fillStyle='#57534e';scRR(g,-r*1.25,-r*1.0,r*1.3,r*2.0,r*.3);g.fill()}
- g.lineCap='round';
- const arm=(x0,y0,x1,y1)=>{g.strokeStyle=coat;g.lineWidth=Math.max(1.5,r*.36);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
-  g.fillStyle=skin;g.beginPath();g.arc(x1,y1,r*.2,0,TAU);g.fill()};
- const sw=o.pose==='pace'?Math.sin(T*8+(o.seed||0))*.35:0;
- const wag=o.pose==='lecture'?Math.sin(T*7+(o.seed||0))*.35:0;
- if(o.pose==='point'){arm(0,-r*.8,r*1.75,-r*.15);arm(0,r*.8,-r*.1,r*1.05)}                          // 伸手指著患者
- else if(o.pose==='lecture'){arm(0,-r*.8,r*(1.3+wag),-r*(.35-wag*.4));arm(0,r*.8,r*(1.05-wag),r*.55)} // 比手畫腳說教
- else if(o.pose==='open'){arm(0,-r*.8,r*1.15,-r*.75);arm(0,r*.8,r*1.15,r*.75)}                      // 張開雙手
- else if(o.pose==='headhold'){arm(0,-r*.82,r*.35,-r*.42);arm(0,r*.82,r*.35,r*.42)}                 // 雙手抱頭
- else{arm(0,-r*.82,r*(.45+sw),-r*.98);arm(0,r*.82,r*(.45-sw),r*.98)}
- // 身體
- g.fillStyle=coat;g.beginPath();g.ellipse(0,0,r*.74,r*1.12,0,0,TAU);g.fill();
- g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=.7;g.stroke();
- // 手持物
- if(o.prop==='glass'){g.fillStyle='#bae6fd';g.beginPath();g.moveTo(r*1.05,r*.62);g.lineTo(r*1.55,r*.5);g.lineTo(r*1.2,r*.95);g.closePath();g.fill();
-  g.strokeStyle='#e0f2fe';g.lineWidth=.7;g.stroke()}
- else if(o.prop==='knife'||o.prop==='blade'){g.strokeStyle='#3f2a1d';g.lineWidth=Math.max(1.4,r*.22);g.beginPath();g.moveTo(r*1.05,r*.9);g.lineTo(r*1.3,r*.9);g.stroke();
-  g.fillStyle='#e5e7eb';g.beginPath();g.moveTo(r*1.3,r*.78);g.lineTo(r*(o.prop==='knife'?2.15:1.75),r*.88);g.lineTo(r*1.3,r*1.02);g.closePath();g.fill()}
- else if(o.prop==='bat'){g.strokeStyle='#b45309';g.lineCap='round';g.lineWidth=Math.max(1.6,r*.3);g.beginPath();g.moveTo(r*1.0,r*.9);g.lineTo(r*2.2,r*.45);g.stroke()}
- else if(o.prop==='bottle'){g.fillStyle='#15803d';g.beginPath();g.ellipse(r*1.45,r*.85,r*.42,r*.2,-.2,0,TAU);g.fill();g.fillStyle='#bbf7d0';g.fillRect(r*1.82,r*.72,r*.22,r*.14)}
- else if(o.prop==='chair'){g.strokeStyle='#64748b';g.lineWidth=Math.max(1,r*.16);g.strokeRect(r*1.0,-r*.5,r*.95,r*1.0);g.beginPath();g.moveTo(r*1.0,-r*.5);g.lineTo(r*1.95,r*.5);g.stroke()}
- else if(o.prop==='baby'){g.fillStyle='#fde68a';g.beginPath();g.ellipse(r*.62,0,r*.42,r*.6,0,0,TAU);g.fill();
-  g.fillStyle=skin;g.beginPath();g.arc(r*.66,-r*.22,r*.2,0,TAU);g.fill()}
- // 頭部與髮型（長者白髮、頭頂略禿）
- g.fillStyle=skin;g.beginPath();g.arc(r*.12,0,r*.52,0,TAU);g.fill();
- g.fillStyle=hair;g.beginPath();g.arc(r*.02,0,r*.5,Math.PI*.55,Math.PI*1.45);g.closePath();g.fill();
- if(!o.old){g.beginPath();g.ellipse(-r*.05,0,r*.32,r*.44,0,0,TAU);g.fill()}
- if(o.old){g.strokeStyle='#78350f';g.lineWidth=Math.max(1,r*.16);g.beginPath();g.moveTo(r*.2,r*1.05);g.lineTo(r*1.15,r*1.2);g.stroke()}  // 拐杖
- g.lineCap='butt';g.restore();
+ if(o.pose==='sit'){g.fillStyle='#57534e';scRR(g,-r*1.25,-r*1.0,r*1.3,r*2.0,r*.3);g.fill()}   // 椅子／坐墊
+ const arms={point:'point',lecture:'lecture',open:'open',headhold:'headhold',sit:'crouch'}[o.pose]||'';
+ tacCivFig(g,r,{coat:o.coat,hair:o.hair,old:o.old,prop:o.prop,seed:o.seed,T:o.T,arms,pace:o.pose==='pace',crouch:o.pose==='sit'});
+ g.restore();
  // 頭頂情緒記號（不旋轉）：💢 憤怒、說教碎念、♥ 安撫、汗滴焦慮
  if(o.mark){
   g.save();g.font='700 '+Math.round(r*1.25)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';
@@ -95,16 +66,24 @@ function tacPsychDrawCiv(g,x,y,r,ang,o){
   g.restore()}}
 
 function tacPsychDrawNurse(g,x,y,r,ang,col){
+ // 協同專業人員（衛生局公衛護理師等）：淺色制服＋角色色識別背心、識別證、手持評估板；不戴頭盔，一眼可與救護員區分
+ const c=col||'#0d9488';
  g.save();g.translate(x,y);g.rotate(ang||0);
- g.fillStyle='rgba(0,0,0,.32)';g.beginPath();g.ellipse(1,1.3,r*1.1,r*.88,0,0,TAU);g.fill();
- // 白色醫療／專業袍＋角色識別背心
- g.fillStyle='#f8fafc';g.beginPath();g.ellipse(0,0,r*.82,r*1.14,0,0,TAU);g.fill();
- g.fillStyle=col||'#0d9488';g.fillRect(-r*.28,-r*.85,r*.36,r*1.7);
- // 十字標記
- g.fillStyle='#ffffff';g.fillRect(-r*.16,-r*.28,r*.12,r*.56);g.fillRect(-r*.38,-r*.06,r*.56,r*.12);
- // 頭部
- g.fillStyle='#334155';g.beginPath();g.arc(r*.12,0,r*.54,0,TAU);g.fill();
+ tacPShadow(g,r);
+ tacPArm(g,r,0,-r*.8,r*.95,-r*.42,'#e2e8f0','#e8c6ad',.34);tacPArm(g,r,0,r*.8,r*.85,r*.5,'#e2e8f0','#e8c6ad',.34);
+ g.fillStyle='#f1f5f9';scRR(g,r*.72,r*.2,r*.5,r*.62,r*.08);g.fill();g.fillStyle='#94a3b8';g.fillRect(r*.8,r*.3,r*.34,r*.06);g.fillRect(r*.8,r*.44,r*.34,r*.06);   // 評估板
+ tacPTorso(g,r,'#e2e8f0','rgba(15,23,42,.35)');
+ g.fillStyle=c;g.beginPath();g.ellipse(-r*.04,0,r*.66,r*1.0,0,0,TAU);g.fill();   // 識別背心
+ g.fillStyle='#f8fafc';g.fillRect(-r*.46,-r*.1,r*.4,r*.2);g.fillRect(-r*.36,-r*.2,r*.2,r*.4);   // 背後十字
+ g.strokeStyle='#f8fafc';g.lineWidth=Math.max(.5,r*.08);g.beginPath();g.moveTo(r*.1,-r*.5);g.lineTo(r*.48,0);g.lineTo(r*.1,r*.5);g.stroke();   // 識別證掛繩
+ tacCivHead(g,r,'#2b2118',1);
  g.restore()}
+// 民眾式頭部（膚色＋髮型），給協同人員等不戴頭盔角色使用
+function tacCivHead(g,r,hair,hs){
+ if(hs===1){g.fillStyle=hair;g.beginPath();g.ellipse(-r*.22,0,r*.5,r*.6,0,0,TAU);g.fill()}
+ g.fillStyle='#e8c6ad';g.beginPath();g.arc(r*.12,0,r*.5,0,TAU);g.fill();
+ g.fillStyle=hair;g.beginPath();g.arc(r*.04,0,r*.5,Math.PI*.52,Math.PI*1.48);g.closePath();g.fill();
+ g.beginPath();g.ellipse(-r*.02,0,r*.36,r*.47,0,0,TAU);g.fill()}
 
 function tacPsychDrawGuideRing(g,x,y,rad,selected,T){
  g.save();
@@ -294,7 +273,7 @@ function tacPsychOverlay(g,G,B,vf,T){
  const P=B.psych;if(!P)return;
  tacPsychDrawStreet(g,G,B,P,T);
  const toPx=(gx,gy)=>[G.bx+gx*G.t,G.by+gy*G.t];
- const r=Math.max(4.6,Math.min(8,G.t*.072));
+ const r=tacPR(G.t);   // 與消防／警察／民眾統一人物尺寸
  const pat=P.pat;
  const patOnFloor=pat&&pat.f===vf&&pat.state!=='boarded';
  const patPt=patOnFloor?toPx(pat.vgx,pat.vgy):null;
@@ -393,7 +372,7 @@ function tacPsychOverlay(g,G,B,vf,T){
   g.restore();
   const coat=f.type==='perpetrator'?'#7f1d1d':f.type==='hostile'?'#991b1b':f.type==='agitate'?'#92400e':'#047857';
   const pose=f.type==='perpetrator'?(held?'stand':'point'):f.type==='hostile'?(near&&!held?'point':'stand'):f.type==='agitate'?(near&&!held?'lecture':'stand'):'open';
-  tacPsychDrawCiv(g,fx,fy,r*(f.type==='perpetrator'?1.04:.92),f.ang||0,{pose,coat,seed:f.seed||31,T,
+  tacPsychDrawCiv(g,fx,fy,r,f.ang||0,{pose,coat,seed:f.seed||31,T,
    mark:f.type==='perpetrator'&&!held?'anger':f.type==='hostile'&&near&&!held?'anger':f.type==='agitate'&&near&&!held?'lecture':f.type==='soothe'&&(near||f.accompanying)?'heart':null});
   // 員警牽制連線
   if(held){const hp=P.pol.find(p=>p.id===f.heldBy);
@@ -422,7 +401,7 @@ function tacPsychOverlay(g,G,B,vf,T){
    if(p.boarded||(p.f>=0&&p.f!==vf))continue;
    const [px,py]=toPx(p.vgx,p.vgy);
    const pm=TAC_PSYCH_POL_META[p.behavior]||TAC_PSYCH_POL_META.watch;
-   tacPsychDrawPatrol(g,px,py,r*.92,p.ang||0,p.behavior,T);
+   tacPsychDrawPatrol(g,px,py,r,p.ang||0,p.behavior,T);
    if(!(patPt&&Math.hypot(px-patPt[0],py-patPt[1])<r*6)||guideMode||p.accompanying){
    g.save();
    const plb=p.cs+'·'+(p.accompanying?'陪同護送':p.behavior==='escalate'?'⚠昇階':p.behavior==='deesc'?'CIT降階':p.behavior==='hold'?'牽制隔離':p.f<0?'門外警戒':'警戒');
@@ -445,7 +424,7 @@ function tacPsychOverlay(g,G,B,vf,T){
    g.strokeStyle=cm.col;g.lineWidth=1.8;g.setLineDash([4,3]);
    g.beginPath();g.moveTo(hx,hy);g.lineTo(patPt[0],patPt[1]);g.stroke();g.setLineDash([]);
    g.restore()}
-  tacPsychDrawNurse(g,hx,hy,r*.95,h.ang||0,cm.col);
+  tacPsychDrawNurse(g,hx,hy,r,h.ang||0,cm.col);
   g.save();
   const hlb=cm.short+(h.coAssess?'・會同評估中':h.coDone?'・已會同評估':'');
   g.font='600 9px '+FONT;const tw=g.measureText(hlb).width+8;
@@ -473,14 +452,14 @@ function tacPsychOverlay(g,G,B,vf,T){
   const lk=pat.look||{};
   if(pat.state==='injured'){
    g.save();g.fillStyle='rgba(153,27,27,.55)';g.beginPath();g.ellipse(px+r*.5,py+r*.6,r*1.8,r*1.2,.3,0,TAU);g.fill();g.restore();
-   tacVicDraw(g,px,py,r*1.1,pat.ang||0,{pose:'lie',coat:lk.coat||'#7c3aed',seed:pat.seed||13,vh:.4,T})}
+   tacVicDraw(g,px,py,r*2,pat.ang||0,{pose:'lie',coat:lk.coat||'#7c3aed',seed:pat.seed||13,vh:.4,T})}
   else if(P.unresponsive||pat.state==='unresponsive'){
-   tacVicDraw(g,px,py,r*1.1,pat.ang||0,{pose:'lie',coat:lk.coat||'#6366f1',seed:pat.seed||13,vh:.55,T})}
+   tacVicDraw(g,px,py,r*2,pat.ang||0,{pose:'lie',coat:lk.coat||'#6366f1',seed:pat.seed||13,vh:.55,T})}
   else if(pat.state==='restrained'||pat.state==='cuffed'){
-   tacVicDraw(g,px,py,r*1.1,pat.ang||0,{pose:pat.state==='restrained'?'carry':'crouch',coat:lk.coat||'#7c3aed',seed:pat.seed||13,T})}
+   tacVicDraw(g,px,py,r*2,pat.ang||0,{pose:pat.state==='restrained'?'carry':'crouch',coat:lk.coat||'#7c3aed',seed:pat.seed||13,T})}
   else{
    const pose=pat.state==='walking'?'pace':P.emo>=75?'headhold':pat.state==='calm'?'sit':'pace';
-   tacPsychDrawCiv(g,px,py,r*1.1,pat.ang||0,{pose,coat:lk.coat||'#7c3aed',hair:lk.hair,old:lk.old,prop:P.emo>=45||lk.prop==='baby'?(lk.prop||(!P.dvMode&&P.wpn&&P.wpn!=='fists'&&P.wpn!=='cane'&&P.viol>=55?P.wpn:null)):null,seed:pat.seed||13,T,
+   tacPsychDrawCiv(g,px,py,r,pat.ang||0,{pose,coat:lk.coat||'#7c3aed',hair:lk.hair,old:lk.old,prop:P.emo>=45||lk.prop==='baby'?(lk.prop||(!P.dvMode&&P.wpn&&P.wpn!=='fists'&&P.wpn!=='cane'&&P.viol>=55?P.wpn:null)):null,seed:pat.seed||13,T,
     mark:P.emo>=75?'anger':P.emo>=45?'sweat':null})}
 
   if(pat.state==='cuffed'){

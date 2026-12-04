@@ -29,7 +29,9 @@ function tacRtfBrawlInit(B,T,scored,threats,t0){
 const TAC_POL_TIER={
  patrol:{nm:'員警',min:2,max:4,atk:.034,pin:.55,spd:1.6,col:'#3b82f6'},
  swat:{nm:'霹靂小組',min:4,max:6,atk:.072,pin:.9,spd:1.35,col:'#1d4ed8'},
- npasog:{nm:'NPASOG',min:4,max:6,atk:.115,pin:1.25,spd:1.2,col:'#6366f1'}};
+ npasog:{nm:'NPASOG',min:4,max:6,atk:.115,pin:1.25,spd:1.2,col:'#6366f1'},
+ // 第 12 組（最高級別襲擊情境）：國軍陸戰隊特勤隊，4~6 人編組＋軍用悍馬車
+ marine:{nm:'陸戰隊特勤隊',min:4,max:6,atk:.13,pin:1.35,spd:1.15,col:'#4d7c0f'}};
 
 // ===== RTF 區域計算（Hot / Warm / Cold）與警力編組 =====
 function tacRtfBFS(B,sf,sc){
@@ -101,7 +103,7 @@ function tacRtfSpawnPol(inc,B,tier,silent){
  R.pol.push(p);
  if(!silent){
   radio(inc,'警方指揮',p.cs+'（'+n+'人）到場投入警戒與壓制作業（現場警力 '+R.pol.length+'/'+R.maxPol+' 組）。');
-  if(tier==='swat'||tier==='npasog')tacEvt(inc,B,'milestone',p.cs+'（'+n+'人）到場支援')}
+  if(tier!=='patrol')tacEvt(inc,B,'milestone',p.cs+'（'+n+'人）到場支援')}
  return p}
 
 // 警方持續向指揮中心通報（哪裡有倒地民眾／傷勢惡化）
@@ -247,7 +249,7 @@ function tacRtfInit(inc,B,T,put){
   else if(mode==='active'&&inc.train!==6&&B.F>=2&&R()<.25&&scored.length>4){
    const t1=scored[Math.min(scored.length-1,3)],pt1=tacRtfCellPt(B,t1.c);
    threats.push({id:2,nm:'持械共犯',f:t1.f,c:t1.c,vf:t1.f,vgx:pt1[0],vgy:pt1[1],ang:Math.PI,hp:.85,state:'active',mvT:18,atkT:12,fireT:1.8,mobile:1})}
-  B.rtf={mode,threats,pol:[],maxPol:mode==='brawl'?7:8,polSeq:0,nextPolT:16,wave:2,zones:{},cleared:0,t0:S.t,
+  B.rtf={mode,threats,pol:[],maxPol:mode==='brawl'?7:12,polSeq:0,nextPolT:16,wave:2,zones:{},cleared:0,t0:S.t,
    swept:new Set(),locks:new Set(),smokes:[],sprays:[],flashes:[],marks:[],dust:new Map(),srchd:new Map(),phase:'cordon',intel:0,alarmT:0,sweepTot:reachRooms.length||B.cells.filter(x=>x.ty==='room'&&!(N[x.c]&&N[x.c].court)).length,sweepDone:0,shots:[],polRepCnt:0,lastComT:0,
    civs:[],civEscaped:0,civWounded:0,polWounded:0,ffWounded:0,maxPolInj:2};
   tacRtfZones(B,true);
@@ -280,7 +282,7 @@ function tacRtfInit(inc,B,T,put){
 
 // RTF 交火／受攻擊受傷機率分級：警員極低（防彈背心／盾牌與戰術掩蔽）、消防員中（無武器交火防護有限）、民眾高（無防護）
 const TAC_RTF_HIT={
- pol:{patrol:.015,swat:.008,npasog:.005,ambushPatrol:.035,ambushSpec:.015},
+ pol:{patrol:.015,swat:.008,npasog:.005,marine:.004,ambushPatrol:.035,ambushSpec:.015},
  fire:{rtf:.28,unescorted:.42},
  civ:{exposed:.78,fight:.80,hiding:.65}};
 

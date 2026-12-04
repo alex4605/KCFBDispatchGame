@@ -173,8 +173,13 @@ function tacDrawTaskBar(g,x,y,pr,T){
 
 function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
  // 小組
- const fr=Math.max(3,Math.min(8,t*.055)),slot={};TAC.sqp={};const LBL=[];   // LBL：這一幀已畫的名牌框（避免屋外小組名牌疊在一起）
+ const fr=tacPR(t),slot={};TAC.sqp={};const LBL=[];   // LBL：這一幀已畫的名牌框（避免屋外小組名牌疊在一起）
  // 顯示位置平滑追隨目標位置（換位、換樓層時不瞬移），朝向依實際移動方向平滑轉動
+ // RTF／精神急症高危現場：防彈裝備取在場車輛最高等級（與 tac-rtf.js 減傷計算一致）
+ const hiRisk=!!(B.rtf||B.psych);let rtfArm=0;
+ if(hiRisk){for(const q of B.sq)if(q.vcfg&&q.vcfg.rtfArmor>rtfArm)rtfArm=q.vcfg.rtfArmor;if(typeof onScene==='function')for(const u of onScene(inc))if(u.st==='work'&&u.vstats&&u.vstats.rtfArmor>rtfArm)rtfArm=u.vstats.rtfArmor}
+ const armKind=rtfArm>=.7?'plate':rtfArm>0?'iiia':'';
+ const gsD=typeof hqGearStats==='function'?hqGearStats():null;
  const now=performance.now(),fdt=Math.min(.1,(now-(TAC.vt||now))/1000);TAC.vt=now;TAC.vis=TAC.vis||{};
  for(const q of B.sq){
   if(q.ty==='ladder')continue;
@@ -209,10 +214,10 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
    const gait=moving?Math.sin(T*11+i*1.7):0,sp2=moving?1.9:1.5,lat=moving?((i%2)-.5)*fr*1.1:Math.sin(i*2.1+qun)*fr*1.3;
    const ox=Math.cos(a)*(-i*fr*sp2)+Math.cos(a+Math.PI/2)*lat+Math.cos(a)*gait*fr*.15,oy=Math.sin(a)*(-i*fr*sp2)+Math.sin(a+Math.PI/2)*lat+Math.sin(a)*gait*fr*.15;
    const role=q.ty==='resc'?'rescue':(q.ty==='med'||q.ty==='ems')?'ems':'fire';
-   const col=q.ty==='resc'?'#f6f6f2':(q.ty==='med'||q.ty==='ems')?'#f8fafc':'#f3c43b',coat=q.ty==='resc'?'#c8332c':(q.ty==='med'||q.ty==='ems')?'#2563eb':'#1e2c52';
    const isEms=q.ty==='ems'||q.ty==='med';
-   const gsD=typeof hqGearStats==='function'?hqGearStats():null;
-   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'),coat,step:gait,role,stabVest:q.ty==='ems'&&!!(gsD&&gsD.ems.stabVest),kit:isEms?i%4:undefined,pose:(q.carry||q.psychCarry)?'carry':!moving&&(q.task==='deesc'||q.task==='assess'||q.task==='restrain')?q.task:'',haz:!!(q.ppe&&q.ppe!=='F'),down:!!q.down})}
+   tacMan(g,p[0]+ox,p[1]+oy,fr,'#f3c43b',q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'),step:gait,role,lead:i===0&&!isEms,rookie:!!q.rookie,
+    hiRisk,armor:armKind,stab:!!(gsD&&gsD.ems.stabVest),kit:isEms?i%4:undefined,
+    pose:(q.carry||q.psychCarry)?'carry':!moving&&(q.task==='deesc'||q.task==='assess'||q.task==='restrain')?q.task:'',haz:q.ppe||'',down:!!q.down})}
   if(q.task==='sky'&&q.line&&q.pf>0&&q.lf===vf){const tp2=TAC.tp&&TAC.tp[q.u],c2=G.ctr(q.lc);
    if(tp2){g.fillStyle='rgba(170,210,245,.6)';for(let k=0;k<12;k++){const ph=(T*2.8+k/12)%1,sp=(k%3-1)*.1;
     const ex=tp2[0]+(c2[0]-tp2[0])*ph,ey=tp2[1]+(c2[1]-tp2[1])*ph-Math.sin(ph*Math.PI)*22;g.beginPath();g.arc(ex+sp*24,ey,2.5+ph*7,0,TAU);g.fill()}}}
@@ -240,8 +245,8 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
      const sx=p[0]-Math.cos(a)*fr*.45,sy=p[1]-Math.sin(a)*fr*.45,tx=cx+Math.cos(a)*fr*.52,ty=cy+Math.sin(a)*fr*.52;
      const mx=(sx+tx)/2+Math.cos(a+Math.PI/2)*fr*.45,my=(sy+ty)/2+Math.sin(a+Math.PI/2)*fr*.45;
      g.strokeStyle='rgba(56,189,248,.92)';g.lineWidth=1.5;g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(mx,my,tx,ty);g.stroke()}
-    tacVicDraw(g,cx,cy,fr*.95,a+gait*.15,{pose:'stand',walk:gait,buddyMask:!!q.buddyMask,seed:tacUidN(q.u)+ci+5,T})}}
-  else if(q.carry){tacVicDraw(g,p[0]-Math.cos(a)*fr*1.9,p[1]-Math.sin(a)*fr*1.9,fr*1.35,a,{pose:'carry',seed:tacUidN(q.u)||1,T})}
+    tacVicDraw(g,cx,cy,fr,a+gait*.15,{pose:'stand',walk:gait,buddyMask:!!q.buddyMask,seed:tacUidN(q.u)+ci+5,T})}}
+  else if(q.carry){tacVicDraw(g,p[0]-Math.cos(a)*fr*1.9,p[1]-Math.sin(a)*fr*1.9,fr*1.95,a,{pose:'carry',seed:tacUidN(q.u)||1,T})}
   if(q.carryGas){tacGasCylDraw(g,p[0]+Math.cos(a+Math.PI/2)*fr*1.8,p[1]+Math.sin(a+Math.PI/2)*fr*1.8,.7,'carry',T)}
   const pr=tacTaskProg(inc,B,q);if(pr)tacDrawTaskBar(g,p[0],p[1]+fr*2.2,pr,T);
   g.font='10px '+FONT;g.textAlign='left';g.textBaseline='bottom';

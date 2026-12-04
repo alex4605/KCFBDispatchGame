@@ -68,7 +68,7 @@ function tacDrawRoof(g,inc,B,G,L,t,T){
   // 屋頂避難民眾（安置於屋頂空地或中央）
   const vc=openHost?[openHost[0]+openHost[2]/2,openHost[1]+openHost[3]/2]:[G.bx+G.bw*.62,G.by+G.bh*.5];
   if(B.roofV>0){
-   if(B.roofS){for(let k=0;k<B.roofV;k++){const a=k*1.3;tacVicDraw(g,vc[0]+Math.cos(a)*t*.22,vc[1]+Math.sin(a)*t*.22,5.5,a,{pose:'stand',wave:1,seed:k+3,T})}
+   if(B.roofS){for(let k=0;k<B.roofV;k++){const a=k*1.3;tacVicDraw(g,vc[0]+Math.cos(a)*t*.22,vc[1]+Math.sin(a)*t*.22,tacPR(t),a,{pose:'stand',wave:1,seed:k+3,T})}
     g.fillStyle='#ff5a4a';g.font='600 11px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText('屋頂避難 '+B.roofV+' 名',vc[0],vc[1]-t*.32)}
    else{g.fillStyle='#e9a13b';g.font='600 11px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('通報：有民眾逃往屋頂（尚未確認）',vc[0],vc[1])}}
   // 屋頂帶電警示橫條
@@ -136,7 +136,7 @@ function tacDrawFloorCells(g,inc,B,G,L,vf,t,T,burnt){
   if(n.ty==='room'){
    if(x.srch>=1){
     if(x.vic>0){
-     const cols=Math.min(x.vic,x.vic>2?2:x.vic),rows=Math.ceil(x.vic/cols),sc=Math.max(5.5,Math.min(11,t*.125));
+     const cols=Math.min(x.vic,x.vic>2?2:x.vic),rows=Math.ceil(x.vic/cols),sc=Math.max(5.5,tacPR(t)*1.95);
      for(let k=0;k<x.vic;k++){
       const ci=k%cols,ri=Math.floor(k/cols),isBed=k<(x.bedv||0);
       const vx=r[0]+r[2]*((ci+.5)/cols*.68+.16),vy=r[1]+r[3]*(rows===1?.62:.34+(ri+.5)/rows*.46);
@@ -304,7 +304,7 @@ function tacDrawFloorMarks(g,B,G,L,vf,t,T){
   if(cv.atWin&&n2.wins&&n2.wins.length){
    const ws=cv.winSide||n2.wins[0],wp=tacWinPt(G,cv.c,ws),dv=TAC_SDV[ws];
    const px=wp[0]-dv[0]*9,py=wp[1]-dv[1]*9,ang=Math.atan2(dv[1],dv[0]);
-   tacVicDraw(g,px,py,5.2,ang,{pose:'stand',wave:1,coat:'#38bdf8',seed:cv.c+1,T});
+   tacVicDraw(g,px,py,tacPR(t),ang,{pose:'stand',wave:1,coat:'#38bdf8',seed:cv.c+1,T});
    const wv=Math.sin(T*10)*4;
    g.strokeStyle='#fde047';g.lineWidth=2;g.beginPath();
    g.moveTo(px+dv[0]*4,py+dv[1]*4);g.lineTo(px+dv[0]*12+(dv[1]?wv:0),py+dv[1]*12+(dv[0]?wv:0));g.stroke();
@@ -312,7 +312,7 @@ function tacDrawFloorMarks(g,B,G,L,vf,t,T){
     g.fillText('👋臨窗呼救',wp[0]+dv[0]*24,wp[1]+dv[1]*16)}}
   else{
    const ct=G.ctr(cv.c);
-   tacVicDraw(g,ct[0]+t*.12,ct[1]+t*.1,5.2,0,{pose:'crouch',coat:'#38bdf8',seed:cv.c+2,T});
+   tacVicDraw(g,ct[0]+t*.12,ct[1]+t*.1,tacPR(t),0,{pose:'crouch',coat:'#38bdf8',seed:cv.c+2,T});
    g.fillStyle='#7dd3fc';g.font='600 9.5px '+FONT;g.textAlign='center';g.textBaseline='bottom';
    g.fillText('關門待救',ct[0]+t*.12,ct[1]+t*.1-8)}}
  // 已架設之雙節梯與雲梯固定出入口（各非機器人小組皆可進出）
