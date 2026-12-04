@@ -236,6 +236,8 @@ function tacSquadInTask(inc,B,q,k,cl,dt,eff,cmd){
   if(!cl.vic&&rng()<dt*.15)tacSay(q,!tacTIC(q)&&cl.s>.7?'smoke':k==='search2'?'search2':'search');
   if(k==='search'&&cl.srch<1){cl.srch=Math.min(1,cl.srch+rate/.6);if(cl.srch>=1){if(!cl.sl)tacPrim(B,cl,0);
    if(B.gas!==undefined&&!B.gasK&&!B.gasX&&!B.gasOut&&q.f===B.gasF&&q.c===B.gas){B.gasK=1;radio(inc,q.cs,'搜索時在'+tacNm(B,B.gasF,B.gas)+'發現桶裝瓦斯！高溫下有爆炸風險，建議降溫後執行「搬離瓦斯桶」。');tacEvt(inc,B,'warn','發現桶裝瓦斯（'+tacNm(B,B.gasF,B.gas)+'）')}}return}
+  // 已由他人（如警方逐室清場、通報）確認過但尚未標記初搜的空間：到場即完成初搜，避免小組原地重複指派同一空間
+  if(k==='search'&&!cl.sl)tacPrim(B,cl,0);
   if(k==='search2'&&cl.sl<2){cl.s2=Math.min(1,cl.s2+rate/1.4);
    if(cl.s2>=1){cl.sl=2;cl.srch=1;if(cl.hid&&cl.rub&&!cl.loc&&B.sq.some(y=>(y.ty==='resc'||y.usar)&&y.task!=='rit'&&!y.down)){if(!cl.hidW){cl.hidW=1;radio(inc,q.cs,tacNm(B,q.f,q.c)+'瓦礫深處目視、呼叫都找不到人，建議以生命探測（搜救犬、音響生命探測器）確認。')}}else if(cl.hid){radio(inc,q.cs,tacNm(B,q.f,q.c)+(cl.rub?'以敲擊呼叫法在瓦礫中':'次級搜索')+'發現初搜遺漏的受困者 '+cl.hid+' 名！');cl.vic+=cl.hid;cl.hid=0}}
    return}

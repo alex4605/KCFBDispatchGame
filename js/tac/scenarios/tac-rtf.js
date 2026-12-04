@@ -5,6 +5,22 @@ Object.assign(TACK,{
  tactical:{f:[2,4],lay:'corridor',k:[3,3],b:0,nofire:1,sc:'rtf',rmode:'standoff'}});
 Object.assign(TAC_TASK,{rtf:'編成 RTF'});
 
+// ===== 高危情境難度（0～3 級）：隨遊戲天數提高；複合式恐怖攻擊至少 2 級；訓練關卡固定 0 級 =====
+// 難度越高：樓層越多、每層空間越多（K 越寬）；恐攻攻擊者越多、火力越強（fp：開火頻率與命中率倍率）
+function tacRtfLv(inc){
+ if(inc.train)return 0;
+ const d=S.day||1;let lv=d<3?0:d<5?1:d<8?2:3;
+ if(inc.k==='terror')lv=Math.min(3,Math.max(2,lv+1));
+ return lv}
+const TAC_RTF_LAY={
+ lonewolf:[{f:[1,2],k:[3,4]},{f:[2,2],k:[4,4]},{f:[2,3],k:[4,5]},{f:[3,4],k:[5,6],st:2}],
+ tactical:[{f:[2,4],k:[3,3]},{f:[3,4],k:[3,4]},{f:[3,5],k:[4,4]},{f:[4,6],k:[4,5]}],
+ terror:[{f:[1,2],k:[3,4]},{f:[2,2],k:[4,4]},{f:[2,3],k:[4,5]},{f:[3,4],k:[5,6],st:2}]};
+const TAC_RTF_LVN=['一般','升高','嚴重','極嚴重'];
+function tacRtfScale(inc,T){
+ const s=TAC_RTF_LAY[inc.k];if(!s||T.sc!=='rtf')return;
+ const lv=tacRtfLv(inc);Object.assign(T,s[lv]);T.rlv=lv}
+
 // 持械互毆：兩派人馬（甲方／乙方）各 2～4 人，手持依場景而異的近身器械，彼此纏鬥；不開槍
 const TAC_RTF_MELEE={
  csite:['鋼筋','鐵鎚','鋼管','圓鍬'],ktv:['酒瓶','球棒','西瓜刀','椅子'],nightmkt:['西瓜刀','球棒','棍棒','安全帽'],
@@ -247,14 +263,21 @@ function tacRtfInit(inc,B,T,put){
   if(mode==='brawl')tacRtfBrawlInit(B,T,scored,threats,t0);
   // 複合式恐怖攻擊：2～3 名持長槍、著防彈背心的武裝恐怖分子分散據點，同步隨機攻擊
   else if(T.terror){
-   threats[0].nm='武裝恐怖分子';threats[0].hp=2.6;threats[0].fireT=1.1;threats[0].armor=1;
-   const n=tacRint(2,3);
-   for(let j=1;j<n&&scored.length>j*2;j++){
-    const t1=scored[Math.min(scored.length-1,j*2+tacRint(0,1))],pt1=tacRtfCellPt(B,t1.c);
-    threats.push({id:j+1,nm:'武裝恐怖分子',f:t1.f,c:t1.c,vf:t1.f,vgx:pt1[0],vgy:pt1[1],ang:Math.PI,hp:2.3,armor:1,state:'active',mvT:12+j*3,atkT:10,fireT:1.2,mobile:1})}}
+   // 攻擊者為複數：2 級 3 人、3 級 3～4 人（三層以上再加 1 人），分散在不同樓層據點；難度越高火力越強（步槍＋手榴彈）
+   const lv=T.rlv||2,fp=lv>=3?1.7:1.4;
+   const n=Math.min(5,(lv>=3?tacRint(3,4):3)+(B.F>=3&&lv>=3?1:0));
+   threats[0].nm=lv>=3?'武裝恐怖分子（步槍・手榴彈）':'武裝恐怖分子（步槍）';threats[0].hp=2.6+(lv-2)*.4;threats[0].fireT=1.1;threats[0].armor=1;threats[0].fp=fp;
+   const used=[t0];
+   for(let j=1;j<n;j++){
+    // 優先挑還沒有攻擊者的樓層，且離已有據點最遠的空間
+    const free=scored.filter(s=>!used.some(u=>u.f===s.f&&u.c===s.c));if(!free.length)break;
+    const nf=free.filter(s=>!used.some(u=>u.f===s.f)),pool=nf.length?nf:free;
+    const t1=pool.slice().sort((a,b)=>Math.min(...used.map(u=>u.f===b.f?tacGd(B,u.c,b.c):9))-Math.min(...used.map(u=>u.f===a.f?tacGd(B,u.c,a.c):9))||b.d-a.d)[0];
+    used.push(t1);const pt1=tacRtfCellPt(B,t1.c);
+    threats.push({id:j+1,nm:threats[0].nm,f:t1.f,c:t1.c,vf:t1.f,vgx:pt1[0],vgy:pt1[1],ang:Math.PI,hp:2.3+(lv-2)*.4,armor:1,fp,state:'active',mvT:12+j*3,atkT:10-lv,fireT:1.2,mobile:1})}}
   // 孤狼多半持槍，少數是持刀隨機砍人（只能近身攻擊，警方仍持槍喝令制止）
   else if(mode==='active'&&inc.train!==6&&(/刀|砍/.test(T.txt||'')||!/槍/.test(T.txt||'')&&R()<.2)){threats[0].knife=1;threats[0].nm='持刀攻擊者'}
-  else if(mode==='active'&&inc.train!==6&&B.F>=2&&R()<.25&&scored.length>4){
+  else if(mode==='active'&&inc.train!==6&&B.F>=2&&R()<.25+(T.rlv||0)*.1&&scored.length>4){
    const t1=scored[Math.min(scored.length-1,3)],pt1=tacRtfCellPt(B,t1.c);
    threats.push({id:2,nm:'持械共犯',f:t1.f,c:t1.c,vf:t1.f,vgx:pt1[0],vgy:pt1[1],ang:Math.PI,hp:.85,state:'active',mvT:18,atkT:12,fireT:1.8,mobile:1})}
   B.rtf={mode,threats,pol:[],maxPol:mode==='brawl'?7:T.terror?12:8,terror:!!T.terror,polSeq:0,nextPolT:16,wave:2,zones:{},cleared:0,t0:S.t,
@@ -267,7 +290,7 @@ function tacRtfInit(inc,B,T,put){
   const warmCells=okRooms.filter(x=>tacRtfZone(B,x.f,x.c)==='warm');
   const hotCells=okRooms.filter(x=>tacRtfZone(B,x.f,x.c)==='hot');
   const coldCells=okRooms.filter(x=>tacRtfZone(B,x.f,x.c)==='cold');
-  const nWarm=inc.train===6?2:T.terror?tacRint(4,6):(mode==='active'?tacRint(3,5):tacRint(1,2));
+  const nWarm=inc.train===6?2:T.terror?tacRint(4,6)+Math.max(0,B.F-2):(mode==='active'?tacRint(3,5)+Math.max(0,B.F-2):tacRint(1,2)+(B.F>=4?1:0));
   const nHot=inc.train===6?1:T.terror?tacRint(2,3):(mode==='active'?tacRint(1,2):tacRint(1,2));
   const poolW=warmCells.length?warmCells:coldCells.length?coldCells:okRooms;
   const baseH=inc.train===6?.8:.62;
@@ -289,6 +312,7 @@ function tacRtfInit(inc,B,T,put){
    :mode==='active'
    ?'孤狼攻擊（RTF 聯合救護）：現場有 '+threats.length+' 名移動中的'+(threats[0].knife?'持刀攻擊者（無槍械，近身砍人）':'持械威脅')+'，約 '+vt+' 名倒地傷患散落各區，另有 '+B.rtf.civs.length+' 名可行動民眾正逃生／躲藏（跑離 '+cR+'、躲藏 '+cH+(cF?'、反擊 '+cF:'')+'）。紅色熱區嚴禁消防進入；警力（員警／霹靂小組／NPASOG，最多 8 組）將自主增援壓制並即時通報倒地傷患位置。對黃色暖區傷患可下達「編成 RTF」隨警進入急救；威脅排除後特勤將逐室清場，員警同步協助急救搬運傷患。'
    :'高危情境戒護（RTF 聯合救護）：武裝嫌犯據守 '+tacNm(B,t0.f,t0.c)+'，現場共 '+vt+' 名傷患／人質，建物內另有 '+B.rtf.civs.length+' 名民眾避難中（躲藏 '+cH+'、跑離 '+cR+(cF?'、反擊 '+cF:'')+'）。初期員警先行持槍對峙封控，待霹靂小組與 NPASOG 到場攻堅壓制，過程中警方會持續通報指揮中心傷患位置；暖區可下達「編成 RTF」隨警急救，威脅排除後特勤將逐室清場、員警協助急救搬運。')+(mode==='brawl'?'':'嫌犯多半沒有制式煙霧彈，常就地取用建物滅火器噴灑乾粉遮蔽視線、按下火警發信機干擾，並躲藏在桌下、櫃內等死角；警方須到最後目擊位置（LKP）逐室搜索。');
+  if(T.rlv!==undefined)B.sc.brief+='【威脅等級：'+TAC_RTF_LVN[T.rlv]+'・建物 '+B.F+' 層、每層 '+rooms.length+' 個空間'+(threats.length>1?'、攻擊者 '+threats.length+' 人':'')+'】';
   return true}
 
 // RTF 交火／受攻擊受傷機率分級：警員極低（防彈背心／盾牌與戰術掩蔽）、消防員中（無武器交火防護有限）、民眾高（無防護）
@@ -358,7 +382,7 @@ function tacRtfCivPath(B,R,activeT,f0,c0,ef,ec){
 function tacRtfHurtPol(inc,B,R,p,ambush,t){
  if(!p||p.n<=1||(R.polWounded||0)>=(R.maxPolInj||2))return false;
  const pw=R.mode==='psych'&&t&&typeof TAC_PSYCH_WPN!=='undefined'?TAC_PSYCH_WPN[t.pwk]||TAC_PSYCH_WPN.fists:null;
- const prob=(ambush?(p.tier==='patrol'?TAC_RTF_HIT.pol.ambushPatrol:TAC_RTF_HIT.pol.ambushSpec):(TAC_RTF_HIT.pol[p.tier]||TAC_RTF_HIT.pol.patrol))*(pw?pw.hit*Math.min(1.3,.45+pw.dmg*.5):1);
+ const prob=(ambush?(p.tier==='patrol'?TAC_RTF_HIT.pol.ambushPatrol:TAC_RTF_HIT.pol.ambushSpec):(TAC_RTF_HIT.pol[p.tier]||TAC_RTF_HIT.pol.patrol))*(pw?pw.hit*Math.min(1.3,.45+pw.dmg*.5):1)*(t&&t.fp||1);
  if(rng()>=prob)return false;
  p.n=Math.max(1,p.n-1);if(p.mem&&p.mem.length>p.n)p.mem.length=p.n;
  R.polWounded=(R.polWounded||0)+1;
@@ -401,7 +425,7 @@ function tacRtfHurtFire(inc,B,R,t,q){
  const hHitM=isBlunt&&typeof tacHelmetHitMult==='function'?tacHelmetHitMult(q,false):1;
  const hDmgM=isBlunt&&typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q,false):1;
  const helmOn=hDmgM<1;
- const prob=Math.min(.94,(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55)*(stabOn?emsG.stabHitMult:1)*hHitM*(pw?pw.hit:1)*(noPolP?1.65:1));
+ const prob=Math.min(.94,(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55)*(stabOn?emsG.stabHitMult:1)*hHitM*(pw?pw.hit:1)*(noPolP?1.65:1)*(t.fp||1));
  if(rng()<prob){
   R.ffWounded=(R.ffWounded||0)+1;
   const dmg=(inc.train===6||inc.train===7?(.22+rng()*.10):(.34+rng()*.22))*(1-armor*.5)*(stabOn?emsG.stabDmgMult:1)*hDmgM*(pw?pw.dmg*(stabOn?pw.vest:1):1)*(noPolP?1.25:1);
@@ -424,7 +448,7 @@ function tacRtfHurtCiv(inc,B,R,t,cv,ctx){
  if(!cv||cv.state==='down'||cv.state==='escaped')return false;
  const tp=tacRtfPos(B,t),cp=tacRtfPos(B,cv);
  R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:cp[0]+(rng()-.5)*.14,y1:cp[1]+(rng()-.5)*.14,fromPol:0,tier:'threat',t:.28,maxT:.28});
- const prob=ctx==='fight'?TAC_RTF_HIT.civ.fight:ctx==='hiding'?TAC_RTF_HIT.civ.hiding:TAC_RTF_HIT.civ.exposed;
+ const prob=Math.min(.95,(ctx==='fight'?TAC_RTF_HIT.civ.fight:ctx==='hiding'?TAC_RTF_HIT.civ.hiding:TAC_RTF_HIT.civ.exposed)*(1+((t&&t.fp||1)-1)*.4));
  if(rng()<prob){
   cv.state='down';R.civWounded=(R.civWounded||0)+1;
   const x=tacCel(B,cv.f,cv.c);

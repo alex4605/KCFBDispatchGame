@@ -192,7 +192,7 @@ function tacRtfThreatAI(inc,B,R,activeT,dt){
   if(opp){
    t.fireT=(t.fireT||1.2)-dt;
    if(t.fireT<=0){
-    t.fireT=t.state==='pinned'?(1.05+rng()*1.15):(.65+rng()*.75);
+    t.fireT=(t.state==='pinned'?(1.05+rng()*1.15):(.65+rng()*.75))/(t.fp||1);
     const tp=tacRtfPos(B,t),pp=tacRtfPos(B,opp);
     const isMel=R.mode==='psych'||R.mode==='brawl'||t.knife?1:0;
     R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(rng()-.5)*.16,y1:pp[1]+(rng()-.5)*.16,fromPol:0,tier:'threat',melee:isMel,t:isMel?.35:.28,maxT:isMel?.35:.28});
