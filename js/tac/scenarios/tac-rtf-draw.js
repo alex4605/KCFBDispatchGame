@@ -528,68 +528,66 @@ function tacRtfCar(g,tier,len,wid,flash,door,id,T){
   g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=.6;g.strokeRect(-len*.24,door>0?0:-wid*.1,len*.24,wid*.1);
   g.restore();
   if(tier!=='patrol'){g.fillStyle='#0b0f17';g.fillRect(-hl*.5,door>0?hw-wid*.05:-hw-wid*.0,len*.35,wid*.05)}}}  // 特勤車側滑門開啟
-// 俯視警用機車（車頭朝 +x）：與 tacRtfCar 同風格，含陰影、前後輪、流線整流罩、透明風鏡、寬手把與後照鏡、藍白警用塗裝、雙側警用箱、後行李箱與前後紅藍爆閃燈
+// 俯視警用機車（車頭朝 +x）：與 tacRtfCar 同風格；所有部件以半寬 hw 為基準置中，不超出車寬
+// 陰影、前後輪、雙側警用邊箱、白色車身＋深藍油箱、黑色座墊、後置警用行李箱、流線整流罩＋風鏡、寬手把與後照鏡、前後紅藍警示燈
 function tacRtfMoto(g,len,wid,flash,id,T){
  const hl=len/2,hw=wid/2,on=(flash+(id||0))%2;
+ const RR=(x0,x1,yh,r,col)=>{g.fillStyle=col;scRR(g,x0,-yh,x1-x0,yh*2,Math.min(r,yh));g.fill()};
  // 地面陰影
- g.fillStyle='rgba(0,0,0,.35)';scRR(g,-hl*.85+1.2,-hw*.68+1.5,len*.92,wid*.74,wid*.34);g.fill();
+ g.fillStyle='rgba(0,0,0,.35)';scRR(g,-hl*.92+1.2,-hw*.62+1.4,len*.9,hw*1.24,hw*.5);g.fill();
  // 前後輪胎（黑色橡膠＋輪框中線）
- const tw=Math.max(1.8,wid*.24);
- g.fillStyle='#0b0f17';
- scRR(g,hl*.36,-tw/2,len*.32,tw,tw*.42);g.fill();
- scRR(g,-hl*.92,-tw/2,len*.34,tw,tw*.42);g.fill();
- g.strokeStyle='rgba(148,163,184,.28)';g.lineWidth=.6;
- g.beginPath();g.moveTo(hl*.44,0);g.lineTo(hl*.64,0);g.moveTo(-hl*.84,0);g.lineTo(-hl*.64,0);g.stroke();
- // 雙側警用側箱（白底深藍飾條）
- const pw=len*.34,ph=wid*.28;
+ const ty=Math.max(.9,hw*.17);
+ RR(hl*.5,hl*.98,ty,ty,'#0b0f17');RR(-hl*.98,-hl*.46,ty*1.15,ty,'#0b0f17');
+ g.strokeStyle='rgba(148,163,184,.35)';g.lineWidth=.5;
+ g.beginPath();g.moveTo(hl*.58,0);g.lineTo(hl*.9,0);g.moveTo(-hl*.9,0);g.lineTo(-hl*.54,0);g.stroke();
+ // 雙側警用邊箱（白底深藍飾條＋紅色反光片）
  for(const sy of [-1,1]){
-  const py=sy>0?hw*.26:-hw*.26-ph;
-  g.fillStyle='#f8fafc';scRR(g,-hl*.68,py,pw,ph,wid*.08);g.fill();
-  g.fillStyle='#1d4ed8';g.fillRect(-hl*.62,sy>0?py+ph*.55:py+ph*.15,pw*.72,ph*.28);
-  g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.65;scRR(g,-hl*.68,py,pw,ph,wid*.08);g.stroke()}
- // 主車身與油箱（警用藍白塗裝）
- g.fillStyle='#f8fafc';scRR(g,-hl*.62,-hw*.38,len*.92,wid*.38*2,wid*.26);g.fill();
- g.fillStyle='#172554';scRR(g,hl*.02,-hw*.3,len*.28,wid*.3*2,wid*.16);g.fill();
- g.fillStyle='#cbd5e1';g.beginPath();g.arc(hl*.12,0,Math.max(1.1,wid*.09),0,TAU);g.fill();   // 油箱蓋
+  const y0=sy<0?-hw*.7:hw*.22,h=hw*.48;
+  g.fillStyle='#f8fafc';scRR(g,-hl*.72,y0,hl*.5,h,hw*.12);g.fill();
+  g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.55;g.stroke();
+  g.fillStyle='#1d4ed8';g.fillRect(-hl*.68,y0+h*.38,hl*.42,h*.26);
+  g.fillStyle='#ef4444';g.fillRect(-hl*.72,y0+h*.3,Math.max(.6,hl*.04),h*.4)}
+ // 主車身（白）
+ RR(-hl*.66,hl*.42,hw*.34,hw*.3,'#f8fafc');
+ g.strokeStyle='rgba(15,23,42,.45)';g.lineWidth=.55;scRR(g,-hl*.66,-hw*.34,hl*1.08,hw*.68,hw*.3);g.stroke();
+ // 深藍油箱＋油箱蓋
+ RR(hl*.02,hl*.34,hw*.3,hw*.22,'#172554');
+ g.fillStyle='#cbd5e1';g.beginPath();g.arc(hl*.2,0,Math.max(.7,hw*.1),0,TAU);g.fill();
  // 黑色騎士座墊
- g.fillStyle='#1e293b';scRR(g,-hl*.48,-hw*.3,len*.44,wid*.3*2,wid*.16);g.fill();
- g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=.6;g.beginPath();g.moveTo(-hl*.42,0);g.lineTo(-hl*.08,0);g.stroke();
- // 車尾警用裝備箱（後箱＋反光條）
- g.fillStyle='#f1f5f9';scRR(g,-hl*.86,-hw*.34,len*.26,wid*.34*2,wid*.12);g.fill();
- g.fillStyle='#172554';g.fillRect(-hl*.82,-hw*.24,len*.16,wid*.24*2);
- g.strokeStyle='rgba(15,23,42,.5)';g.lineWidth=.65;scRR(g,-hl*.86,-hw*.34,len*.26,wid*.34*2,wid*.12);g.stroke();
- // 流線車頭整流罩（白色主體＋深藍中線＋前大燈）
+ RR(-hl*.5,hl*.02,hw*.24,hw*.2,'#1e293b');
+ g.strokeStyle='rgba(255,255,255,.16)';g.lineWidth=.5;g.beginPath();g.moveTo(-hl*.44,0);g.lineTo(-hl*.04,0);g.stroke();
+ // 後置警用行李箱（白＋深藍中帶）
+ RR(-hl*.94,-hl*.58,hw*.36,hw*.12,'#f1f5f9');
+ g.fillStyle='#172554';g.fillRect(-hl*.9,-hw*.14,hl*.28,hw*.28);
+ g.strokeStyle='rgba(15,23,42,.5)';g.lineWidth=.55;scRR(g,-hl*.94,-hw*.36,hl*.36,hw*.72,hw*.12);g.stroke();
+ // 流線車頭整流罩（白色主體＋深藍中線）
  g.fillStyle='#f8fafc';
- g.beginPath();g.moveTo(hl*.24,-hw*.48);g.quadraticCurveTo(hl*.66,-hw*.42,hl*.82,0);
- g.quadraticCurveTo(hl*.66,hw*.42,hl*.24,hw*.48);g.closePath();g.fill();
- g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.7;g.stroke();
- g.fillStyle='#172554';g.beginPath();g.moveTo(hl*.34,-hw*.22);g.lineTo(hl*.74,0);g.lineTo(hl*.34,hw*.22);g.closePath();g.fill();
- g.fillStyle='#fef3c7';g.beginPath();g.ellipse(hl*.78,0,Math.max(1.1,len*.055),Math.max(1.2,wid*.13),0,0,TAU);g.fill();   // 前大燈
+ g.beginPath();g.moveTo(hl*.36,-hw*.46);g.quadraticCurveTo(hl*.74,-hw*.42,hl*.86,0);g.quadraticCurveTo(hl*.74,hw*.42,hl*.36,hw*.46);g.closePath();g.fill();
+ g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.6;g.stroke();
+ g.fillStyle='#172554';g.beginPath();g.moveTo(hl*.5,-hw*.16);g.lineTo(hl*.82,0);g.lineTo(hl*.5,hw*.16);g.closePath();g.fill();
  // 透明風鏡
- g.fillStyle='rgba(147,197,253,.42)';
- g.beginPath();g.moveTo(hl*.3,-hw*.36);g.quadraticCurveTo(hl*.58,-hw*.3,hl*.64,0);
- g.quadraticCurveTo(hl*.58,hw*.3,hl*.3,hw*.36);g.closePath();g.fill();
- g.strokeStyle='rgba(224,242,254,.65)';g.lineWidth=.6;g.stroke();
- // 寬手把、橡膠握把與雙側後照鏡
- g.strokeStyle='#94a3b8';g.lineWidth=Math.max(1.1,wid*.09);g.lineCap='round';
- g.beginPath();g.moveTo(hl*.3,-hw*.84);g.lineTo(hl*.36,-hw*.28);g.lineTo(hl*.36,hw*.28);g.lineTo(hl*.3,hw*.84);g.stroke();
- g.strokeStyle='#0f172a';g.lineWidth=Math.max(1.4,wid*.12);
- g.beginPath();g.moveTo(hl*.3,-hw*.86);g.lineTo(hl*.32,-hw*.62);g.moveTo(hl*.3,hw*.86);g.lineTo(hl*.32,hw*.62);g.stroke();
+ g.fillStyle='rgba(147,197,253,.5)';
+ g.beginPath();g.moveTo(hl*.38,-hw*.34);g.quadraticCurveTo(hl*.56,-hw*.3,hl*.62,0);g.quadraticCurveTo(hl*.56,hw*.3,hl*.38,hw*.34);g.closePath();g.fill();
+ g.strokeStyle='rgba(224,242,254,.7)';g.lineWidth=.5;g.stroke();
+ // 寬手把、握把與雙側後照鏡
+ g.lineCap='round';
+ g.strokeStyle='#94a3b8';g.lineWidth=Math.max(.7,hw*.12);
+ g.beginPath();g.moveTo(hl*.32,-hw*.82);g.lineTo(hl*.36,-hw*.4);g.lineTo(hl*.36,hw*.4);g.lineTo(hl*.32,hw*.82);g.stroke();
+ g.strokeStyle='#0f172a';g.lineWidth=Math.max(1,hw*.18);
+ g.beginPath();g.moveTo(hl*.32,-hw*.84);g.lineTo(hl*.33,-hw*.64);g.moveTo(hl*.32,hw*.84);g.lineTo(hl*.33,hw*.64);g.stroke();
  g.lineCap='butt';
  g.fillStyle='#475569';
- g.beginPath();g.ellipse(hl*.44,-hw*.72,Math.max(1,len*.05),Math.max(1.2,wid*.1),0,0,TAU);
- g.ellipse(hl*.44,hw*.72,Math.max(1,len*.05),Math.max(1.2,wid*.1),0,0,TAU);g.fill();
- // 前整流罩雙側紅藍警示燈＋尾桿爆閃燈＋路面反光暈
- const r0=Math.max(1.2,wid*.11);
- g.fillStyle=on?'#ef4444':'#1e3a8a';g.beginPath();g.arc(hl*.56,-hw*.36,r0,0,TAU);g.fill();
- g.fillStyle=on?'#1e3a8a':'#3b82f6';g.beginPath();g.arc(hl*.56,hw*.36,r0,0,TAU);g.fill();
- g.fillStyle=on?'#3b82f6':'#ef4444';g.beginPath();g.arc(-hl*.88,0,r0*1.15,0,TAU);g.fill();
- const gr=g.createRadialGradient(-hl*.88,0,0,-hl*.88,0,wid*1.25);
- gr.addColorStop(0,on?'rgba(59,130,246,.34)':'rgba(239,68,68,.34)');gr.addColorStop(1,'rgba(0,0,0,0)');
- g.fillStyle=gr;g.beginPath();g.arc(-hl*.88,0,wid*1.25,0,TAU);g.fill();
- const gf=g.createRadialGradient(hl*.56,0,0,hl*.56,0,wid*1.05);
- gf.addColorStop(0,on?'rgba(239,68,68,.28)':'rgba(59,130,246,.28)');gf.addColorStop(1,'rgba(0,0,0,0)');
- g.fillStyle=gf;g.beginPath();g.arc(hl*.56,0,wid*1.05,0,TAU);g.fill()}
+ for(const sy of [-1,1]){g.beginPath();g.ellipse(hl*.42,sy*hw*.72,Math.max(.7,hl*.05),Math.max(.8,hw*.12),0,0,TAU);g.fill()}
+ // 前大燈
+ g.fillStyle='#fef3c7';g.beginPath();g.ellipse(hl*.86,0,Math.max(.7,hl*.05),Math.max(.9,hw*.16),0,0,TAU);g.fill();
+ // 前整流罩雙側紅藍警示燈＋尾桿警示燈＋路面反光暈
+ const r0=Math.max(.9,hw*.13);
+ g.fillStyle=on?'#ef4444':'#3f1010';g.beginPath();g.arc(hl*.64,-hw*.36,r0,0,TAU);g.fill();
+ g.fillStyle=on?'#1e3a8a':'#3b82f6';g.beginPath();g.arc(hl*.64,hw*.36,r0,0,TAU);g.fill();
+ g.fillStyle=on?'#3b82f6':'#ef4444';g.beginPath();g.arc(-hl*.98,0,r0*1.1,0,TAU);g.fill();
+ const glow=(x,y,rad,rgb)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,'rgba('+rgb+',.3)');gr.addColorStop(1,'rgba('+rgb+',0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,TAU);g.fill()};
+ glow(-hl*.98,0,wid*1.1,on?'59,130,246':'239,68,68');
+ glow(hl*.64,on?-hw*.36:hw*.36,wid*.95,on?'239,68,68':'59,130,246')}
 // RTF 現場可行走民眾（Run 跑離／Hide 躲藏／Fight 反擊）俯視繪製
 function tacRtfDrawCivs(g,G,B,R,vf,ur,T){
  const toPx=(gx,gy)=>[G.bx+gx*G.t,G.by+gy*G.t];

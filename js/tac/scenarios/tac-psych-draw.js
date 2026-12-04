@@ -121,29 +121,38 @@ function tacPsychDrawGuideRing(g,x,y,rad,selected,T){
   g.fillStyle='#a5f3fc';g.textAlign='center';g.textBaseline='middle';g.fillText(tx,x,y+rad+9.5)}
  g.restore()}
 
-// 俯視一般民用公務車（衛生局車輛：白／銀／灰色普通轎車，無警燈塗裝）
+// 俯視一般民用公務車（衛生局車輛：白／銀／灰色普通轎車，無警燈；車門貼衛生局綠色識別貼）
+// 車頭朝 +x；所有車窗／車頂以半寬 hw 為基準，不超出車身
 function tacPsychDrawCivCar(g,len,wid,col){
- const hl=len/2,hw=wid/2;
- g.fillStyle='rgba(0,0,0,.34)';scRR(g,-hl+1.4,-hw+1.8,len,wid,wid*.26);g.fill();
+ const hl=len/2,hw=wid/2,body=col||'#e2e8f0';
+ g.fillStyle='rgba(0,0,0,.34)';scRR(g,-hl+1.4,-hw+1.8,len,wid,wid*.3);g.fill();
  // 四輪微露
  g.fillStyle='#0f172a';
- for(const [wx,wy] of [[hl*.52,-hw-.7],[hl*.52,hw-1.1],[-hl*.52,-hw-.7],[-hl*.52,hw-1.1]]){
-  g.fillRect(wx-len*.11,wy,len*.22,1.8)}
- // 主車身
- g.fillStyle=col||'#e2e8f0';scRR(g,-hl,-hw,len,wid,wid*.26);g.fill();
+ for(const wx of [hl*.56,-hl*.56])for(const sy of [-1,1])g.fillRect(wx-len*.1,sy<0?-hw-.6:hw-1.2,len*.2,1.8);
+ // 主車身（引擎蓋、車頂、行李廂）
+ g.fillStyle=body;scRR(g,-hl,-hw,len,wid,wid*.3);g.fill();
  g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=.8;g.stroke();
- // 前後深色擋風玻璃與車頂
+ g.strokeStyle='rgba(15,23,42,.18)';g.lineWidth=.6;
+ g.beginPath();g.moveTo(hl*.92,-hw*.5);g.lineTo(hl*.46,-hw*.6);g.moveTo(hl*.92,hw*.5);g.lineTo(hl*.46,hw*.6);g.stroke();   // 引擎蓋摺線
+ // 前擋風玻璃（梯形）
  g.fillStyle='#1e293b';
- scRR(g,hl*.16,-hw*.8,len*.24,wid*.8*2,wid*.14);g.fill();
- scRR(g,-hl*.62,-hw*.76,len*.2,wid*.76*2,wid*.12);g.fill();
- g.fillStyle='rgba(255,255,255,.22)';
- scRR(g,-hl*.4,-hw*.72,len*.54,wid*.72*2,wid*.12);g.fill();
+ g.beginPath();g.moveTo(hl*.16,-hw*.8);g.lineTo(hl*.44,-hw*.66);g.lineTo(hl*.44,hw*.66);g.lineTo(hl*.16,hw*.8);g.closePath();g.fill();
+ g.fillStyle='rgba(186,230,253,.25)';g.fillRect(hl*.22,-hw*.56,len*.04,hw*.5);
+ // 後擋風玻璃
+ g.fillStyle='#1e293b';
+ g.beginPath();g.moveTo(-hl*.44,-hw*.78);g.lineTo(-hl*.66,-hw*.64);g.lineTo(-hl*.66,hw*.64);g.lineTo(-hl*.44,hw*.78);g.closePath();g.fill();
+ // 車頂（略亮）＋兩側車窗
+ g.fillStyle='rgba(255,255,255,.2)';scRR(g,-hl*.44,-hw*.72,hl*.6,hw*1.44,hw*.18);g.fill();
+ g.fillStyle='rgba(30,41,59,.75)';g.fillRect(-hl*.4,-hw*.92,hl*.54,hw*.12);g.fillRect(-hl*.4,hw*.8,hl*.54,hw*.12);
+ // 車門衛生局綠色識別貼
+ g.fillStyle='#0d9488';g.fillRect(-hl*.24,-hw,hl*.26,hw*.1);g.fillRect(-hl*.24,hw*.9,hl*.26,hw*.1);
  // 雙側後照鏡
- g.fillStyle=col||'#cbd5e1';
- g.fillRect(hl*.24,-hw-2,len*.07,2.2);g.fillRect(hl*.24,hw-.2,len*.07,2.2);
+ g.fillStyle=body;g.strokeStyle='rgba(15,23,42,.5)';g.lineWidth=.5;
+ for(const sy of [-1,1]){const y=sy<0?-hw-1.6:hw-.2;g.fillRect(hl*.3,y,len*.06,1.8);g.strokeRect(hl*.3,y,len*.06,1.8)}
  // 前大燈與尾燈（無任何警示燈）
- g.fillStyle='#fef3c7';g.fillRect(hl-1.6,-hw*.72,1.6,wid*.24);g.fillRect(hl-1.6,hw*.48,1.6,wid*.24);
- g.fillStyle='#dc2626';g.fillRect(-hl,-hw*.7,1.5,wid*.24);g.fillRect(-hl,hw*.46,1.5,wid*.24)}
+ g.fillStyle='#fef3c7';g.fillRect(hl-1.4,-hw*.74,1.4,hw*.36);g.fillRect(hl-1.4,hw*.38,1.4,hw*.36);
+ g.fillStyle='#dc2626';g.fillRect(-hl,-hw*.72,1.4,hw*.34);g.fillRect(-hl,hw*.38,1.4,hw*.34)}
+
 
 // 計算精神急症門外市道已停放車輛（警車／巡邏機車／衛生局公務車）之無重疊停放位置，避開已到場之救護／消防車輛、門外待命人員與站點帳篷
 function tacPsychStreetLayout(G,B,P){
