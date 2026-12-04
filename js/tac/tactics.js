@@ -117,6 +117,7 @@ function tacIncident0(inc,dt,first,flow){
  if(!ply&&tacCivOn(B))for(const a of TAC_ASK)tacAsk(inc,B,a.k);
  tacStnStep(inc,B,dt);
  tacEMS(inc,B,dt);
+ tacTriStep(inc,B,dt);
  // 屋頂避難者：頂樓樓梯間的煙會讓他們慢慢惡化
  if(B.roofV>0){let ts=0;for(const n of B.L.N)if(n.ty==='stair')ts=Math.max(ts,tacCel(B,B.F-1,n.c).s);
   B.roofH-=dt*(ts*.004+.0004);
@@ -135,6 +136,7 @@ function tacIncident0(inc,dt,first,flow){
  if(B.peak>0&&sumH<B.peak*.25&&B.tCtrl===undefined&&B.tWater!==undefined){B.tCtrl=S.t-B.t0;tacOnce(inc,B,'ctrl','火勢控制（剩不到四分之一）')}
  if(B.peak>0&&out&&!B.once?.out)tacOnce(inc,B,'out','火勢撲滅');
  let left=B.roofV+(typeof tacMobCivLeft==='function'?tacMobCivLeft(B):0);for(const x of B.cells)left+=x.vic+x.hid;for(const q of B.sq)left+=q.carry+(q.bCarry?q.bCarry.length:0);
+ if(B.tri)left+=B.tri.walk.length;
  const vd=B.vtot?(B.vtot-left)/B.vtot:1;
  const p6=tacScProg(B);
  B.p=p6!==null?p6:.6*(1-sumH/Math.max(.001,B.peak))+.4*vd;

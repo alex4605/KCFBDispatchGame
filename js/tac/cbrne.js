@@ -141,9 +141,10 @@ function tacCbCan(B,q,k,f,c){
  if(q.ty==='robot'||q.ty==='ladder')return'此組無法執行';
  if(f===undefined||f<0)return'請點選洩漏處或外洩的區域';
  const x=tacCel(B,f,c),P=tacCP(B.chem);
- if(!(x.cz>.03)&&!(B.leak&&B.leak.f===f&&B.leak.c===c))return'這裡沒有外洩的化學品';
+ if(!(x.cz>.03)&&!(B.leak&&B.leak.f===f&&B.leak.c===c)&&!(B.chem.veh&&(x.pool||x.fuel)&&x.fu>0))return'這裡沒有外洩的化學品';
  if(k==='dike'){if(P.ph==='g')return'氣體無法圍堵（改用止漏、通風或水霧稀釋）';if(x.dike)return'已圍堵';return''}
  if(P.ph==='g')return'氣體無法中和覆蓋（可溶於水的用水霧稀釋，其餘止漏、通風）';
+ if(B.chem.veh){if(q.ty==='ems')return'救護編組不處理漏油';if(x.neu||x.foam||x.cover)return'已處理';return''}
  if((P.fl||B.chem.fl)&&P.ph==='l'&&!P.cor&&!(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys)||q.ty==='hazmat'||q.epa))return'可燃液體要泡沫覆蓋：需要泡沫車、機場化學消防車、CAFS 車或化災組';
  if(x.neu||x.foam||x.cover)return'已處理';
  return''}
@@ -154,6 +155,10 @@ function tacCbTask(inc,B,q,k,cl,dt){
  const P=tacCP(B.chem);q.wk+=dt;
  if(k==='dike'){if(q.wk<(q.ty==='hazmat'||q.epa?12:20))return true;q.wk=0;cl.dike=1;q.task='idle';
   radio(inc,q.cs,tacNm(B,q.f,q.c)+'圍堵完成（沙包、吸附棉、導水板），外洩液體與廢水不再往外流。');tacEvt(inc,B,'milestone','圍堵：'+tacNm(B,q.f,q.c));return true}
+ if(k==='neut'&&B.chem.veh){if(q.wk<8)return true;q.wk=0;q.task='idle';cl.cover=1;
+  if(!(B.leak&&B.leak.on&&B.leak.f===q.f&&B.leak.c===q.c)){cl.pool=0;if(cl.h<.05)cl.fu=0;cl.cz=Math.min(cl.cz||0,.05)}
+  radio(inc,q.cs,tacNm(B,q.f,q.c)+'撒木屑、鋪吸油棉吸附外洩油料'+(B.leak&&B.leak.on&&B.leak.f===q.f&&B.leak.c===q.c?'（油箱還在漏，要先止漏）':'，地面油漬清除，不再有引燃風險')+'。');
+  tacEvt(inc,B,'milestone','木屑吸附：'+tacNm(B,q.f,q.c));return true}
  if(k==='neut'){const fcm=(!P.wr&&!P.cor&&q.vcfg)?q.vcfg.foamChemMult||1:1;if(q.wk<(q.ty==='hazmat'||q.epa?12:22)/fcm)return true;q.wk=0;q.task='idle';
   // 固體（粉末、金屬鈉、電石）外洩：覆蓋收集後就不再外洩
   if(P.ph==='s'&&B.leak&&B.leak.on&&B.leak.f===q.f&&B.leak.c===q.c){B.leak.on=0;tacEvt(inc,B,'milestone','覆蓋收集完成（'+q.cs+'）')}

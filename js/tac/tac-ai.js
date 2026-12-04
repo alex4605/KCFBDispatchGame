@@ -20,11 +20,11 @@ function tacAI(inc,B,dt,M){
   if(!B.st.stage&&B.st.icp)tacStnOpen(inc,B,'stage',1);
   if(!B.st.rehab&&B.sq.length>=6&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'rehab',1);
   for(const q of free.slice())if(q.task==='station')take(q)}
- // 救護：檢傷站、醫療站、請求救護車
+ // 救護：檢傷官、醫療站、請求救護車
  if(M.ems){
-  // 醫療大傷場（傷患 4 名以上）：救護組長一到就先開設檢傷站、醫療站，不等傷患堆積
+  // 醫療大傷場（傷患 4 名以上）：救護組長一到就先指派檢傷官、開設醫療站，不等傷患堆積
   const mciF=tacEmsKind(inc.k)==='full'&&B.vtot>=4;
-  if(!B.st.triage&&(B.pts.length>=2||mciF)&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'triage',1);
+  if(!B.st.triage&&(((B.pts.length>=2||mciF)&&tacAmbFree(inc,B)>=2)||tacTriWant(inc,B)))tacStnOpen(inc,B,'triage',1);
   if(!B.st.treat&&((B.pts.some(p=>p.sev==='red')&&B.pts.length>=2)||(mciF&&B.vtot>=6)))tacStnOpen(inc,B,'treat',1);
   if(B.pts.length>tacAmbFree(inc,B)&&B.ambT<=0&&!inc.req)tacAmbReq(inc,B,1)}
  // 高樓（AI）：前進指揮所、消防專用升降機
@@ -95,7 +95,11 @@ function tacAI(inc,B,dt,M){
   const lk=B.leak,rk={F:0,C:1,B:2,A:3};
   if(B.chem.fuel||B.chem.util){if(lk&&lk.on&&!lk.np&&!B.sq.some(y=>y.task==='plug')&&tacCel(B,lk.f,lk.c).h<=.4){
     const r=free.find(q=>(q.ty==='pump'||q.ty==='resc'||q.ty==='hazmat'||q.ty==='vent')&&!tacIn(q)&&!q.line)||(B.out&&B.sq.find(q=>q.task==='rit'&&!tacIn(q)&&!q.down&&(q.ty==='resc'||q.ty==='pump')));
-    if(r&&tacOrder(inc,r,'plug',lk.f,lk.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,lk.f,lk.c)+(B.chem.fuel?'關閉緊急遮斷閥止漏。':'關斷氣源。'))}}}
+    if(r&&tacOrder(inc,r,'plug',lk.f,lk.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,lk.f,lk.c)+(B.chem.veh?'封堵油箱破口止漏。':B.chem.fuel?'關閉緊急遮斷閥止漏。':'關斷氣源。'))}}
+   // 車輛漏油：止漏後（或同時）撒木屑、吸油棉吸附地面油料
+   if(B.chem.veh&&!B.sq.some(y=>y.task==='neut')){const x=B.cells.find(y=>(y.pool||y.fuel)&&y.fu>0&&y.h<.05&&!y.cover&&!(lk&&lk.on&&lk.f===y.f&&lk.c===y.c));
+    const r=x&&free.find(q=>(q.ty==='pump'||q.ty==='resc')&&!q.line&&tacCan(B,q,'neut',x.f,x.c)==='');
+    if(r&&tacOrder(inc,r,'neut',x.f,x.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,x.f,x.c)+'撒木屑吸附油料。')}}}
   else if(lk&&(!B.chemK||lk.on)){
    const need=B.chemK?['','C','B','A'][B.chem.lv]:'A',lc=tacCel(B,lk.f,lk.c),P=tacCP(B.chem);
    const hzOK=q=>(q.epa||q.ty==='hazmat')&&q.fat<.85&&(tacIn(q)?rk[q.ppe||'F']>=rk[need]:!q.cont);

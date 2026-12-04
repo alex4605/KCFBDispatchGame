@@ -113,9 +113,9 @@ function tacPlug(inc,B,q,dt){
  const lk=B.leak;
  if(!lk||!lk.on||lk.f!==q.f||lk.c!==q.c){q.task='idle';if(lk&&!lk.on)radio(inc,q.cs,'洩漏已止住。');else radio(inc,q.cs,'此處不是洩漏源。');return}
  // 進度記在洩漏源上：換瓶、除污後回來接著做
- const need=B.chem.util?10:tacCP(B.chem).ph==='s'?8:q.epa?15:q.ty==='hazmat'?35:70;lk.pw=(lk.pw||0)+dt/need;if(lk.pw<1)return;
+ const need=B.chem.veh?(q.ty==='resc'?10:14):B.chem.util?10:tacCP(B.chem).ph==='s'?8:q.epa?15:q.ty==='hazmat'?35:70;lk.pw=(lk.pw||0)+dt/need;if(lk.pw<1)return;
  lk.on=0;q.task='idle';
- radio(inc,q.cs,B.chem.plug?B.chem.plug:B.chem.fuel?'已關閉緊急遮斷閥並止漏，油料停止外洩。':'止漏完成，'+(B.chemK?B.chem.n:'化學品')+'停止外洩。');
+ radio(inc,q.cs,B.chem.plug?B.chem.plug:B.chem.veh?'以止漏膠泥、木塞封住油箱破口並拔除電瓶線，油料停止外洩；地面油漬請撒木屑或吸油棉吸附。':B.chem.fuel?'已關閉緊急遮斷閥並止漏，油料停止外洩。':'止漏完成，'+(B.chemK?B.chem.n:'化學品')+'停止外洩。');
  tacEvt(inc,B,'milestone','止漏完成（'+q.cs+'）')}
 // 毒化災應變隊到場：加入一組（自備 A／B／C 級，不受化災車套數限制）
 function tacEpaSync(inc,B){
@@ -138,7 +138,7 @@ function tacHazHints(inc,B,add){
  if(B.chem&&!B.chemK)add(1,'疑似化學品洩漏：派化災組'+(inc.epa===3?'或毒化災應變隊':'')+'化物辨識，辨識前進入熱區一律著 A 級。');
  if(B.leak&&B.leak.on){const lc=tacCel(B,B.leak.f,B.leak.c),P=tacCP(B.chem);
   if(lc.h>.25&&!B.chem.fuel)add(0,B.chemK&&P.wr?B.chem.n+'洩漏起火（禁水）：嚴禁射水！派著防護衣化災組以「中和／覆蓋」乾砂悶熄兼止漏。':'洩漏源同時起火（防護衣不耐火）：先由消防機器人、屋外砲塔／過渡射水'+(B.chem.fl?'或泡沫':'')+'壓制火勢，降溫後再派化災組著防護衣止漏。');
-  else add(1,(B.chem.fuel?'油料持續外洩：先關閉緊急遮斷並止漏，泡沫車壓制油火（射水會擴大油火）。':'洩漏持續：派員著適當防護止漏'+(inc.epa===3?'（毒化災應變隊最快）':'')+'。'))}
+  else add(1,(B.chem.veh?'車輛漏油：派救助組或幫浦組「止漏」（止漏膠泥、木塞、拔電瓶線，約 1～2 分鐘），地面油料以「中和／覆蓋」撒木屑、吸油棉吸附；禁止火源，備妥水線或滅火器。':B.chem.fuel?'油料持續外洩：先關閉緊急遮斷並止漏，泡沫車壓制油火（射水會擴大油火）。':'洩漏持續：派員著適當防護止漏'+(inc.epa===3?'（毒化災應變隊最快）':'')+'。'))}
  if(B.chem&&!B.chem.fuel&&!B.st.decon&&(B.sq.some(q=>q.cont)||B.cells.some(x=>x.hz>=2)||B.pts.some(p=>p.cont)))add(1,'需開設除污站（設在上風處的暖區），受污染人員與傷患除污後才能再派、才能送醫。');
  if(tacCbOn(B)){const P=tacCP(B.chem),D=B.dcn;
   if(!B.zone&&(B.chemK||B.cells.some(x=>x.hz>0)))add(1,'劃設管制區：熱區、暖區、冷區，指揮站與集結區設在上風處（'+(tacUpSide(B)?TAC_SDN[tacUpSide(B)]+'側':'外圍')+'）。');

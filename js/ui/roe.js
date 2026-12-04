@@ -6,7 +6,7 @@ const ROE_STAFF_META={
  stage:{n:'待命集結區',sub:'新到小組集中報到整裝，加快派用節奏'},
  water:{n:'水源組長',sub:'自動佔水、送水口加壓、鄰棟周界防護'},
  search:{n:'搜救組長',sub:'自動調度閒置救助組與雲梯執行搜救'},
- ems:{n:'救護組長',sub:'自動增派救護車、開設檢傷站與醫療站'}
+ ems:{n:'救護組長',sub:'自動增派救護車、指派檢傷官、開設醫療站'}
 };
 const ROE_DEF={
  autoIcp:true,

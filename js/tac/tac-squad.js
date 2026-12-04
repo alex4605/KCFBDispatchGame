@@ -257,6 +257,7 @@ function tacSquad(inc,B,q,dt,eff){
    :k==='roof'&&noSmk?'roofClean'
    :k;
   tacSay(q,sk)}
+ if(k==='tri'){tacTriTask(inc,B,q,cl,dt);return}
  if(!inside){tacSquadOutTask(inc,B,q,k,dt,eff);return}
  tacSquadInTask(inc,B,q,k,cl,dt,eff,cmd)}
 

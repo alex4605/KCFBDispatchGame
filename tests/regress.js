@@ -1,4 +1,4 @@
-// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|tac|handoff|school|wall|sday|sec|save|soak]
+// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|tac|handoff|school|wall|sday|sec|mci|save|soak]
 // 需要可 require('playwright') 的環境；直接開啟 index.html，不需要伺服器
 // 亂數固定種子（預設 1，可用 SEED=123 指定），同一種子每次結果相同；失敗時會印出重現指令
 // soak：每個戰術案類跑多個種子（SEEDS=5），統計各案類結案率，用來找出「看運氣」的案類
@@ -172,10 +172,26 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    let n=0;while(!inc.rev&&n<20000&&S.inc.includes(inc)){step(.05);n++}
    tacInit(inc);const o={foot:inc.foot&&inc.foot.length,secs:inc.tacS&&inc.tacS.length,tot:inc.tacS?inc.tacS.reduce((a,B)=>a+B.vtot,0):0,mv:-1,split:0};
    for(let t=0;t<60000&&S.inc.includes(inc);t++){step(.05);if(inc.req&&t%20===0)answer(inc,true,false);
-    if(t===400){const B=inc.tacS[0],q=B.sq.find(q=>!q.vol&&!q.carry&&!(q.bCarry&&q.bCarry.length));if(q){TAC.ms=[q.u];tacSecMove(inc,B,1);o.mv=S.units.find(u=>u.id===q.u).tsec}}
+    if(t===400){const B=inc.tacS[0],q=B.sq.find(q=>!q.vol&&!q.tri&&!q.carry&&!(q.bCarry&&q.bCarry.length));if(q){TAC.ms=[q.u];tacSecMove(inc,B,1);o.mv=S.units.find(u=>u.id===q.u).tsec}}
     if(t===800)o.split=inc.tacS.every(B=>B.sq.length>0)?1:0}
    o.closed=!S.inc.includes(inc);return o});
   ok('分區指揮（列車出軌）',r.secs===2&&r.tot>=40&&r.tot<=60&&r.foot>=2&&r.foot<=4&&r.mv===1&&r.split&&r.closed&&!errs.length,{...r,errs:errs.slice(0,3)});await p.close()}
+ // 大傷檢傷官：擴音呼叫可行走傷患、檢傷標記；車禍漏油：不必接肺力閥、止漏與木屑吸附（第八關種子 14 會漏油）
+ if(which==='all'||which==='mci'){const {p,errs}=await page(b);
+  const r=await p.evaluate(()=>{const k='airlanding';S.spawn=999;for(const z in POOL)for(const lv in POOL[z])POOL[z][lv]=[k];for(const z in POOLB)for(const lv in POOLB[z])POOLB[z][lv]=[k];
+   for(let i=0;i<9&&!S.inc.length;i++)spawn();const inc=S.inc[0];if(!inc)return{none:1};sendLv(inc,3);reindex();auto(inc);
+   let n=0;while(!inc.rev&&n<20000&&S.inc.includes(inc)){step(.05);n++}
+   tacInit(inc);const B=inc.tac;let vol=0;
+   for(let t=0;t<60000&&S.inc.includes(inc);t++){step(.05);if(inc.req&&t%20===0)answer(inc,true,false);vol=Math.max(vol,B.sq.filter(q=>q.civv).length)}
+   return{closed:!S.inc.includes(inc),call:B.triCall||0,walk:B.tri?B.tri.callN:0,tags:B.triTagN||0,vol,resc:B.resc,vt:B.vtot}});
+  ok('大傷檢傷官（擴音呼叫、檢傷標記、志願者、結案）',r.closed&&r.call>0&&r.walk>0&&r.tags>0&&r.resc>=r.vt&&!errs.length,{...r,errs:errs.slice(0,3)});await p.close();
+  const q=await page(b,14);
+  const v=await q.p.evaluate(()=>{TRAIN.pass=TRAIN.pass.map(()=>1);TRAIN.pass[7]=0;trainStart(8);const inc=S.inc.find(i=>i.id===TRAIN.inc);let t=0;
+   for(;t<400&&!TAC.open;t++){step(.05);trainStep()}
+   const B=inc.tac;if(!B||!B.chem)return{noLeak:1};TAC.id=-99;let mk=0;
+   for(t=0;t<30000&&TRAIN.inc;t++){step(.05);trainStep();if(inc.req&&t%20===0)answer(inc,true,false);mk=Math.max(mk,B.sq.filter(x=>x.mk).length)}
+   return{veh:!!B.chem.veh,mk,plugged:!B.leak.on,absorbed:B.cells.some(x=>x.cover),pass:TRAIN.pass[7]}});
+  ok('車禍漏油：不必接肺力閥、止漏、木屑吸附，第八關通過',v.veh&&!v.mk&&v.plugged&&v.absorbed&&v.pass&&!q.errs.length,{...v,errs:q.errs.slice(0,3)});await q.p.close()}
  if(which==='all'||which==='sday'){const {p,errs}=await page(b);
   // 特殊日：四種災害（重大等級）都能預警→發生→額外進線→結算；停電疑似火警有誤判與真火警；義消車不存檔
   const r=await p.evaluate(()=>{const out={};S.day=21;S.money=99999;S.rep=300;

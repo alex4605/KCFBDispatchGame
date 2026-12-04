@@ -46,9 +46,10 @@ function tacEmsLoadOK(inc,B,u){
 function tacEmsAI(inc,B,free){
  if(!free.length||B.pts.length)return;
  const busyAt=(f,c,re)=>B.sq.some(y=>y.tf===f&&y.tc===c&&re.test(y.task)&&!y.down);
+ const cs=B.tri||B.triTagN?B.cells.slice().sort((a,b)=>(b.triT?tacTriMix(b).r*2+1:0)-(a.triT?tacTriMix(a).r*2+1:0)):B.cells;
  for(const q of free){
   let done=false;
-  for(const x of B.cells){
+  for(const x of cs){
    if(!(x.vic>0)||x.f<0)continue;
    if(x.pin>0){
     if(busyAt(x.f,x.c,/^care$/))continue;

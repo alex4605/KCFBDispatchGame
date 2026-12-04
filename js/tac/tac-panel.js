@@ -56,7 +56,7 @@ function tacSideHTML(inc){
  else if(B.rtf){const act=B.rtf.threats.filter(t=>t.state!=='down').length;
   c12=chip('威脅',act?act+' 名活動':'已排除',act?'var(--red)':'var(--grn)')+chip('警力',B.rtf.pol.length+'/'+B.rtf.maxPol+' 組')}
  else if(B.chem&&!B.chem.nochem){c12=chip('洩漏',B.leak&&B.leak.on?'外洩中':'已止漏',B.leak&&B.leak.on?'var(--red)':'var(--grn)')+
-  chip('防護',B.chemK?(['','C','B','A'][B.chem.lv]+' 級'):'待辨識',B.chemK?'':'#b9a0ee')}
+  chip('防護',B.chemK?(B.chem.lv?['','C','B','A'][B.chem.lv]+' 級':'消防衣（禁火源）'):'待辨識',B.chemK?'':'#b9a0ee')}
  else if(B.lift){c12=chip('位置',tacFlr(B,B.of))+chip('電梯',B.leak&&B.leak.on?'未斷電':'已鎖定',B.leak&&B.leak.on?'var(--red)':'var(--grn)')}
  else if(B.cells.some(x=>x.pin>0||x.rub)){const pn=B.cells.filter(x=>x.pin>0||x.rub).length;
   c12=chip('現場',B.out?'室外場區':tacFlr(B,B.of))+chip('夾困',pn+' 處','var(--amb)')}

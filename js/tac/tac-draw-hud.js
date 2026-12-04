@@ -104,6 +104,7 @@ function tacTaskProg(inc,B,q){
   if(cl&&cl.holdT>0)return{wait:'待醫療處置',col:'#f59e0b'};
   return{p:clamp(cl?cl.exP||0:0),l:'破壞脫困',col:'#f59e0b'}}
  if(k==='locate')return{p:clamp((q.wk||0)/(B.sar?(q.usar?8:16):(q.usar?10:22))),l:B.sar?'山域探測':'生命探測',col:'#a78bfa'};
+ if(k==='tri'){const x=q.tx?tacCel(B,q.tx[0],q.tx[1]):null;return q.triP==='in'?{pulse:1,l:'擴音呼叫',col:'#f472b6'}:q.triP==='ccp'?{pulse:1,l:'集結處分類',col:'#f472b6'}:{p:clamp(x&&x.vic?(q.wk||0)/Math.min(15,TAC_TRI_TAG*x.vic):0),l:'檢傷標記',col:'#f472b6'}}
  if(k==='care')return{pulse:1,l:cl&&cl.hypo?'回溫救護':'現場救護',col:'#38bdf8'};
  if(k==='gas')return{p:clamp((q.wk||0)/5),l:'氣體偵測',col:'#a78bfa'};
  if(k==='ident'){

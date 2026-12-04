@@ -22,7 +22,7 @@ function tacSecDefs(inc,T){
    {n:'後段車廂（第 '+(h+1)+'～'+nc+' 節）',sh:'後段',T:{secCars:[h+1,nc],secDr:seg(h+1,nc)}}]}
  return[{n:'現場',sh:'現場',T:{}}]}
 // 分區內尚待處置的人數（受困、隱藏、待後送、搬運中）
-function tacSecLeft(B){let n=B.roofV||0;for(const x of B.cells)n+=x.vic+x.hid;for(const q of B.sq)n+=q.carry+(q.bCarry?q.bCarry.length:0);return n+B.pts.length}
+function tacSecLeft(B){let n=B.roofV||0;for(const x of B.cells)n+=x.vic+x.hid;for(const q of B.sq)n+=q.carry+(q.bCarry?q.bCarry.length:0);return n+B.pts.length+(B.tri?B.tri.walk.length:0)}
 // 在場的車（不經分區過濾）
 const tacSecRaw=inc=>(S.ix&&S.ix.m.get(inc.id))||[];
 // 新到場（或轉移後無分區）的車：依需求編入分區；救護車優先去待後送最多的分區
@@ -84,8 +84,8 @@ function tacSecMove(inc,B,j){
  const T=inc.tacS&&inc.tacS[j];if(!T||T===B)return;
  const ids=TAC.ms.length?TAC.ms:TAC.sq!=null?[TAC.sq]:[];let n=0,why='';
  for(const id of ids){const q=B.sq.find(x=>x.u===id);if(!q)continue;
-  if(q.vol||q.epa||q.sdb){why=q.cs+' 不能轉移分區';continue}
-  if(q.carry||(q.bCarry&&q.bCarry.length)){why=q.cs+' 正在搬運傷患，送到檢傷站後才能轉移';continue}
+  if(q.vol||q.epa||q.sdb||q.tri){why=q.cs+' 不能轉移分區';continue}
+  if(q.carry||(q.bCarry&&q.bCarry.length)){why=q.cs+' 正在搬運傷患，送到傷患集結處後才能轉移';continue}
   const u=S.units.find(x=>x.id===q.u);if(!u)continue;
   u.tsec=j;u.tsecT=S.t+TAC_SECMV;n++;
   radio(inc,u.cs,'收到，由【'+B.sec.sh+'】徒步轉往【'+T.sec.sh+'】支援，約 '+Math.round(TAC_SECMV*TAC_RT/60)+' 分鐘到位。')}

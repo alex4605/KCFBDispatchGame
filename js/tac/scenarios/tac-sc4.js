@@ -86,7 +86,7 @@ function tacSc4Init(inc,B,T,put,seed){
   B.of=0;B.oc=(rooms.find(n=>n.kind==='loco')||rooms[0]).c;
   const T4=B.T||{};
   B.sc.brief=(T4.lrt?'輕軌路口事故':T4.tra&&mrt?'台鐵月台事故':mrt?'捷運／輕軌事故':B.L.var==='cross'?'鐵路平交道事故':B.L.var==='line'?'列車擦撞事故':'列車出軌')+'：'+(T4.lrt?'輕軌列車與路口車輛相撞，':B.L.var==='cross'?'列車撞上平交道上的汽車，':B.L.var==='derail'?'列車出軌，車廂傾斜擋住另一股軌道，':B.L.var==='line'?'列車緊急煞停，軌道旁有人遭擦撞倒地，':'列車緊急煞停、車廂受損，')+'傷患約 '+tot+' 名，其中 '+pin+' 名被夾住。'+
-   (T4.lrt?'輕軌車輛電源（車載超級電容）':mrt&&!T4.tra?'第三軌（750 伏特）':'電車線（2.5 萬伏特）')+'還沒斷電前不能進入軌道：先通知斷電（側欄），再車輛穩固、破壞救援；開設檢傷站分類後送，大量傷病患要加派救護車。';
+   (T4.lrt?'輕軌車輛電源（車載超級電容）':mrt&&!T4.tra?'第三軌（750 伏特）':'電車線（2.5 萬伏特）')+'還沒斷電前不能進入軌道：先通知斷電（側欄），再車輛穩固、破壞救援；指派檢傷官分類後送，大量傷病患要加派救護車。';
   return true}
  if(sc==='sink'){B.lk.clear();const sl=B.L.var==='slide';
   sides({e:{road:2,big:true,nm:sl?'山區道路':'道路'},w:{road:2,big:true,nm:sl?'山區道路':'道路'},n:{road:0,big:false,nm:sl?'邊坡':'騎樓店面'},s:{road:0,big:false,nm:sl?'溪谷':'騎樓店面'}});
@@ -126,7 +126,7 @@ function tacSc4Init(inc,B,T,put,seed){
   if(big)for(const n of gr){const k=tacRint(3,7);put(0,n.c,k,.82+R()*.15,1);tot+=k}
   if(B.L.var==='over')for(const n of rooms)if(n.kind==='reed'){const x=cel(0,n.c);x.gr=1}
   B.of=0;B.oc=(fire?wg[0]:fs[0]).c;
-  B.sc.brief=(B.L.var==='over'?'客機衝出跑道：客機降落時衝出跑道停在芒草地，乘客經滑梯撤到草地（油火會延燒芒草）':big?'客機迫降：客機迫降後衝出跑道，乘客經逃生滑梯撤到草坪':'航空器事故：小型航空器落地失事')+'，傷患約 '+tot+' 名，機艙內還有 '+pin+' 名受困。'+(fire?'機翼油箱起火，火焰燒向機身：機場消防車與泡沫車以泡沫壓制、保護逃生路線；':'')+(B.leak?'燃油外洩，禁止火源、泡沫覆蓋；':'')+'進入機艙搜救、破壞救援，大量傷病患開設檢傷站分類後送。';
+  B.sc.brief=(B.L.var==='over'?'客機衝出跑道：客機降落時衝出跑道停在芒草地，乘客經滑梯撤到草地（油火會延燒芒草）':big?'客機迫降：客機迫降後衝出跑道，乘客經逃生滑梯撤到草坪':'航空器事故：小型航空器落地失事')+'，傷患約 '+tot+' 名，機艙內還有 '+pin+' 名受困。'+(fire?'機翼油箱起火，火焰燒向機身：機場消防車與泡沫車以泡沫壓制、保護逃生路線；':'')+(B.leak?'燃油外洩，禁止火源、泡沫覆蓋；':'')+'進入機艙搜救、破壞救援，大量傷病患指派檢傷官分類後送。';
   return true}
  if(sc==='elec'){B.lk.clear();
   sides({e:{road:2,big:true,nm:'道路'},w:{road:2,big:true,nm:'道路'},n:{road:0,big:false,nm:'騎樓店面'},s:{road:0,big:false,nm:'騎樓店面'}});
@@ -140,7 +140,7 @@ function tacSc4Init(inc,B,T,put,seed){
   let tot=0;
   for(const n of rooms.filter(n=>/crowd|venue|gate/.test(n.kind))){const x=cel(0,n.c);if(n.kind==='crowd'||n.kind==='gate')x.crowd=n.kind==='gate'?.9:.7+R()*.25;const k=tacRint(mci?2:1,mci?5:4);put(0,n.c,k,mci?.65+R()*.3:.55+R()*.4,1);tot+=k}
   B.of=0;B.oc=rooms[0].c;
-  B.sc.brief=B.L.var==='stadium'?'體育場散場推擠：比賽結束散場，人潮擠在出口閘門前推擠倒地，約 '+tot+' 名受傷，閘門與看台下方有人被壓在人群底下。先會同警方在閘門「人潮疏導」打開動線，再搜救、檢傷分類後送。':mci?'大量傷病患：活動會場多人同時不適（疑似食物中毒或熱傷害），傷患約 '+tot+' 名散在會場各區。開設檢傷站、醫療站，依紅黃綠分類後送，加派救護車；必要時請求鄰近分隊支援。':
+  B.sc.brief=B.L.var==='stadium'?'體育場散場推擠：比賽結束散場，人潮擠在出口閘門前推擠倒地，約 '+tot+' 名受傷，閘門與看台下方有人被壓在人群底下。先會同警方在閘門「人潮疏導」打開動線，再搜救、檢傷分類後送。':mci?'大量傷病患：活動會場多人同時不適（疑似食物中毒或熱傷害），傷患約 '+tot+' 名散在會場各區。指派檢傷官、醫療站，依紅黃綠分類後送，加派救護車；必要時請求鄰近分隊支援。':
    '人潮推擠：跨年晚會散場時人潮推擠倒地，約 '+tot+' 名受傷、有人被壓在人群底下。人群太擠進不去：先會同警方「人潮疏導」打開空間，再搜救、檢傷分類後送，大量傷病患要加派救護車。';
   return true}
  return false}
@@ -214,7 +214,7 @@ function tacSc4AI(inc,B,free,take){
    if(x.ledge===2){const r=free.find(q=>(q.ty==='resc'||q.usar)&&q.air>.6);if(r&&tacSc4RopeOrder(inc,B,r,x.f,x.c,1))take(r)}}}
  if(sc==='crowd'){const cs=B.cells.filter(x=>x.crowd>.5&&!B.sq.some(q=>q.task==='clear'&&q.tf===x.f&&q.tc===x.c));
   for(const x of cs){const r=free.find(q=>q.ty!=='ladder'&&q.ty!=='robot'&&!q.line);if(r&&tacOrder(inc,r,'clear',x.f,x.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,x.f,x.c)+'疏導人潮。')}}
-  if(B.pts.length>=3&&!B.st.triage&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'triage',1)}
+  if(tacTriWant(inc,B))tacStnOpen(inc,B,'triage',1)}
  if(sc==='elec'&&B.pwOn&&B.ebx!==undefined){const x=tacCel(B,0,B.ebx);
   if(x.h>.03&&!B.sq.some(q=>q.task==='extg')){const r=free.find(q=>q.ty!=='ladder'&&q.ty!=='robot');if(r&&tacOrder(inc,r,'extg',0,B.ebx,1)){take(r);radio(inc,r.cs,'以 CO₂ 滅火器壓制變電箱火勢（斷電前禁止射水）。')}}}}
 // ===== 現場民眾 =====
