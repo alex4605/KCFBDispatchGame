@@ -54,9 +54,23 @@ function saveAuto(){if(S.over||(typeof TRAIN!=='undefined'&&TRAIN.inc))return;sa
 const saveDesc=v=>'第 '+v.s.day+' 日 · 經費 '+fmtMoney(v.s.money)+' · 評鑑 '+Math.round(v.s.rep)+' · 分隊 '+v.s.nst+' · 車輛 '+v.units.length+' 輛';
 function saveStamp(ts){const d=new Date(ts),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
 
+let savePend=null;
+
 /** 秘書室的存檔區塊 */
 function saveHTML(){
  const v=saveRead();
+ let pend='';
+ if(savePend){
+  const isDel=savePend.kind==='del';
+  const txt=isDel
+   ?'確定刪除本機存檔？刪除後無法復原。'
+   :'讀取'+savePend.from+'（<b>'+saveDesc(savePend.v)+'</b>）將取代目前進度，進行中的案件不會保留。確定讀取？';
+  pend='<div class="note" style="margin:6px 0 2px;padding:8px 10px;background:rgba(245,158,11,.14);border-left:3px solid #f59e0b;color:var(--fg)">'+
+   '<div style="margin-bottom:6px">⚠ '+txt+'</div>'+
+   '<div class="row" style="justify-content:flex-start;gap:6px;padding:0">'+
+    '<button data-save="confirm" class="on">'+(isDel?'✓ 確定刪除':'✓ 確定讀取')+'</button>'+
+    '<button data-save="cancel">取消</button>'+
+   '</div></div>'}
  return'<div class="shopg">存檔管理 <span class="sub">（每日結算自動存檔；進行中案件不保存）</span></div>'+
   '<div class="sec-log"><div class="sec-lr"><span>'+(v?'目前存檔：<b>'+saveDesc(v)+'</b>':'尚無存檔')+'</span>'+
   '<span class="mono">'+(v?saveStamp(v.ts):'')+'</span></div></div>'+
@@ -66,24 +80,34 @@ function saveHTML(){
    '<button data-save="export">匯出存檔檔案</button>'+
    '<button data-save="import">匯入存檔檔案</button>'+
    '<button data-save="del"'+(v?'':' disabled')+'>刪除存檔</button>'+
-  '</div>'}
+  '</div>'+pend}
 
 function saveLoadConfirm(v,from){
- if(!confirm('讀取'+from+'（'+saveDesc(v)+'）將取代目前進度，進行中的案件不會保留。確定讀取？'))return;
- const err=saveApply(v);
- msg=err?'讀檔失敗：'+err:'已讀取'+from+'：'+saveDesc(v);bgScale=0;dirty();ui()}
+ savePend={kind:'load',v,from};
+ msg='請確認是否讀取'+from;
+ dirty();ui()}
 
 /** 秘書室存檔按鈕 */
 function saveAction(k){
- if(k==='save'){const v=saveSnapshot();msg=saveWrite(v)?'已存檔：'+saveDesc(v):'存檔失敗：瀏覽器不允許寫入本機儲存空間';return}
+ if(k==='cancel'){savePend=null;msg='已取消操作';return}
+ if(k==='confirm'){
+  const p=savePend;savePend=null;
+  if(!p)return;
+  if(p.kind==='del'){try{localStorage.removeItem(SAVE_KEY);msg='已刪除存檔'}catch{msg='刪除存檔失敗'}return}
+  if(p.kind==='load'){
+   const err=saveApply(p.v);
+   msg=err?'讀檔失敗：'+err:'已讀取'+p.from+'：'+saveDesc(p.v);bgScale=0;return}}
+ if(k==='save'){savePend=null;const v=saveSnapshot();msg=saveWrite(v)?'已存檔：'+saveDesc(v):'存檔失敗：瀏覽器不允許寫入本機儲存空間';return}
  if(k==='load'){const v=saveRead();if(v)saveLoadConfirm(v,'存檔');else msg='沒有可讀取的存檔';return}
- if(k==='del'){if(confirm('確定刪除本機存檔？'))try{localStorage.removeItem(SAVE_KEY);msg='已刪除存檔'}catch{}return}
+ if(k==='del'){const v=saveRead();if(v){savePend={kind:'del'};msg='請確認是否刪除本機存檔'}else msg='尚無可刪除的存檔';return}
  if(k==='export'){
+  savePend=null;
   const v=saveSnapshot(),a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(v)],{type:'application/json'}));
   a.download='kcfb-save-day'+v.s.day+'.json';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg='已匯出存檔：'+saveDesc(v);return}
  if(k==='import'){
+  savePend=null;
   const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
   inp.onchange=()=>{const f=inp.files&&inp.files[0];if(!f)return;
    f.text().then(t=>{let v=null;try{v=JSON.parse(t)}catch{}
