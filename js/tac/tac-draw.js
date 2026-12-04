@@ -44,7 +44,10 @@ function tacDrawVehicles(g,inc,B,G,T){
  for(const s of TAC_SIDES){const n=PL.off.filter(o=>o.s===s).length;if(!n)continue;const e=PL.edge[s];TP.off=TP.off||{};
   g.fillStyle='rgba(10,10,9,.8)';const lb='畫面外 '+n+' 輛 '+(s==='n'||s==='s'?'→':'↓');g.font='600 10px '+FONT;const tw=g.measureText(lb).width+10;
   scRR(g,e[0]-tw/2,e[1]-8,tw,16,4);g.fill();g.fillStyle='#e9a13b';g.textAlign='center';g.textBaseline='middle';g.fillText(lb,e[0],e[1])}
- for(const o of PL.off)TP[o.u.id]=PL.edge[o.s];
+ // 畫面外的車：各自分配道路末端附近的一個位置（往畫面外方向排開，不再全部疊在標示點上）
+ {const cnt={};for(const o of PL.off){const i=cnt[o.s]=(cnt[o.s]||0)+1,e=PL.edge[o.s],hz=o.s==='n'||o.s==='s',col=(i-1)%6,row=Math.floor((i-1)/6)%3;
+  const along=-16-col*13,lat=(row-1)*11;
+  TP[o.u.id]=hz?[e[0]+along,e[1]+lat+(o.s==='n'?-4:4)]:[e[0]+lat+(o.s==='w'?-4:4),e[1]+along]}}
  // 消防栓與供水管（非火災且非化災不顯示）
  if(B.hyd&&(!tacNoFire(B)||(B.chem&&!B.chem.nochem))){const b=G.band[B.hyd.side],s=B.hyd.side;
   const hp=s==='n'||s==='s'?[Math.min(b[0]+b[2]-20,G.bx+G.bw+40),b[1]+b[3]/2]:[b[0]+b[2]/2,Math.min(b[1]+b[3]-20,G.by+G.bh+40)];
