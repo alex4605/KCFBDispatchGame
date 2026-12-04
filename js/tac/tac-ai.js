@@ -25,7 +25,7 @@ function tacAI(inc,B,dt,M){
   if(B.pts.length>tacAmbFree(inc,B)&&B.ambT<=0&&!inc.req)tacAmbReq(inc,B,1)}
  // 高樓（AI）：前進指揮所、消防專用升降機
  // 屋頂光電板起火：通報台電斷電（斷電前雲梯只能水霧遠距射水）
- if((M.stn||M.water)&&B.rf&&B.rf.h>0&&inc.pow===0){inc.pow=1;inc.powT=30+Math.random()*30;radio(inc,'受理','現場請求通報台電斷電，預估 '+tacRS(inc.powT)+'完成。')}
+ if((M.stn||M.water)&&B.rf&&B.rf.h>0&&inc.pow===0){inc.pow=1;inc.powT=30+rng()*30;radio(inc,'受理','現場請求通報台電斷電，預估 '+tacRS(inc.powT)+'完成。')}
  // 指揮站開設後指派安全官（入口設人員管制板）
  if(M.stn&&B.st.icp&&!B.role.safety&&Object.values(B.role).filter(Boolean).length<tacRoleSlots(inc,B))tacRoleSet(inc,B,'safety',1);
  // A 級化學品但 A 級防護衣不足 2 套：請求增派化災車

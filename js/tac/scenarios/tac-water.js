@@ -39,7 +39,7 @@ function tacSc6Lay(T,K,L,add,room,cuts,R){
    n.water=1;n.shallow=1;n.flood=1}
   lanes(0,L.GW,y3,L.GH); // 南側高處道路
   return true}
- const v=L.var=wm==='swift'?'river':(wm==='fishing'||wm==='mob')?'coast':wm==='diveacc'?(R()<.7?'coast':'lake'):(R()<.45?'river':'lake');
+ const v=L.var=T.wv||(wm==='swift'?'river':(wm==='fishing'||wm==='mob')?'coast':wm==='diveacc'?(R()<.7?'coast':'lake'):(R()<.45?'river':'lake'));
  L.varN={river:'溪流急流',coast:'海岸與防波堤',lake:'開放水域'}[v];
  L.GW=4.4+K*.35;L.GH=3.35;
  const y1=.55,y2=1.1,y3=1.95,y4=2.8;
@@ -144,7 +144,7 @@ function tacSc6Next(B,q){
  return p[0]||null}
 
 function tacWaterInit(inc,B,T,put){
- const R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
+ const R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
  const cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
   B.lk.clear();B.cd.clear();
   const v=B.L.var,wm=T.wmode||'drown';

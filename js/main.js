@@ -40,6 +40,7 @@ function ui(){
   let fr=0;for(let i=0;i<S.nst;i++)fr+=S.ix.idle[i];
   $('hIdle').textContent=fr+'/'+S.units.length;
   const bh=$('btnHQ');if(bh){bh.textContent=donN?'局本部 ('+donN+')':'局本部';bh.classList.toggle('has-don',donN>0)}}
+ {const hh=$('hHold'),hv=!mgmtHeld();if(hh&&hh.hidden!==hv)hh.hidden=hv}
  const b=callsHTML();if(b!==rh){rh=b;morph($('calls'),b)}
  if(!(document.activeElement&&document.activeElement.id==='note')){
   const c=detailHTML();
@@ -71,7 +72,7 @@ $('calls').addEventListener('pointerenter',()=>{callsHover=true});
 $('calls').addEventListener('pointerleave',()=>{callsHover=false});
 // ↑／↓ 在進線案件間切換；空白鍵暫停／繼續（輸入框內不作用）
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&typeof garageOn!=='undefined'&&garageOn){garageClose();return}
+ if(e.key==='Escape'&&typeof garageOn!=='undefined'&&garageOn){garageTryClose();return}
  if(e.key==='Escape'&&typeof roeOn!=='undefined'&&roeOn){roeClose();return}
  if(typeof garageOn!=='undefined'&&garageOn){
   if((e.key==='r'||e.key==='R')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();garageRotateSel()}
@@ -88,7 +89,7 @@ const MAIN_CLICK=[
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
  'dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
  'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip',
- 'dtab','rf','ru','ruc','ucenter','garage'];
+ 'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
  const b=e.target.closest(MAIN_CLICK_SEL);
@@ -96,7 +97,8 @@ document.body.addEventListener('click',e=>{
  msg='';
  const D=b.dataset;
  if(D.dtab){dTab=D.dtab;dirty();ui();return}
- if(D.hqtab){hqTab=D.hqtab;dirty();ui();return}
+ if(D.hqtab){hqTab=D.hqtab;hqLastBuy=null;dirty();ui();return}
+ if(D.save){saveAction(D.save);dirty();ui();return}
  if(D.hqgear){const [gk,ik,tk]=String(D.hqgear).split(':');hqBuyGear(gk,ik,tk);dirty();ui();return}
  if(D.donopen){const id=+D.donopen;hqSecOpenId=(hqSecOpenId===id?null:id);dirty();ui();return}
  if(D.doncfg){if(typeof garageOpen==='function')garageOpen({mode:'donate',donId:+D.doncfg});return}
@@ -120,7 +122,8 @@ document.body.addEventListener('click',e=>{
    if(D.cctog==='disp')cc.dispOn=cc.dispOn?0:1;
    if(D.cctog==='nurse')cc.nurseOn=cc.nurseOn?0:1}
   dirty();ui();return}
- if(D.garage){
+ if(D.mgmtrun){mgmtToggle();if(typeof garageOn!=='undefined'&&garageOn)garageRender();dh='';ui();return}
+ if(D.garage){hqLastBuy=null;
   if(typeof garageOpen==='function'){
    const [k,v]=String(D.garage).split(':');
    if(k==='u')garageOpen({unitId:+v});
@@ -131,7 +134,7 @@ document.body.addEventListener('click',e=>{
  if(D.buy){const c=D.buy;
   const tplExtra=(typeof vehSupports==='function'&&vehSupports(c)&&VEH_STORE.autoApply[c])?vehDiffCost(c,vehFactoryCfg(c,false),vehGetTemplate(c)):0;
   const totP=CODE[c].c+tplExtra;
-  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;const u=addU(shopSt,c,true);msg='已增購 '+u.cs+'（'+CODE[c].n+'，-'+fmtMoney(totP)+'）'}dirty();ui();return}
+  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;const u=addU(shopSt,c,true);hqLastBuy=u.id;msg='已增購 '+u.cs+'（'+CODE[c].n+'，-'+fmtMoney(totP)+'）'}dirty();ui();return}
  if(D.newst){if(S.money>=ECON.newStation&&S.nst<SPOT.length){S.money-=ECON.newStation;
   const i=S.nst++;addU(i,'11');addU(i,'91');
   // 鄉間分隊另配越野警備車；其餘車輛由局庫增購或待民間捐贈充實
@@ -151,7 +154,7 @@ document.body.addEventListener('click',e=>{
  if(D.duty){
   const u=S.units.find(x=>x.id===+D.duty),d=S.duties.find(x=>x.id===sel);
   if(u&&d&&!d.unit){const p=chase(getF(d,modeOf(u.code)),u);
-   if(p){u.path=p;u.st='dgo';u.turn=5+Math.random()*4;u.duty=d.id;u.inc=null;d.unit=u.id}
+   if(p){u.path=p;u.st='dgo';u.turn=5+rng()*4;u.duty=d.id;u.inc=null;d.unit=u.id}
    else msg=u.cs+' 無法抵達勤務地點'}
   dirty();return}
  const inc=S.inc.find(x=>x.id===sel);if(!inc)return;
@@ -200,7 +203,7 @@ document.body.addEventListener('click',e=>{
   if(D.ext==='pol')callPol(inc);
   if(D.ext==='epa')epaCall(inc);
   if(D.ext==='pio')callPioneer(inc);
-  if(D.ext==='pow'&&inc.pow===0){inc.pow=1;inc.powT=30+Math.random()*30;
+  if(D.ext==='pow'&&inc.pow===0){inc.pow=1;inc.powT=30+rng()*30;
    radio(inc,'受理','已通報台電，預估 '+Math.ceil(inc.powT)+' 秒完成斷電。')}
   dirty();return}
  if(D.req){answer(inc,D.req==='1',false);dirty();return}
@@ -307,13 +310,16 @@ window.addEventListener('resize',()=>{size();if(TAC.open)sizeTac()});
 // 雙擊現場畫面進入戰術指揮
 scv.addEventListener('dblclick',()=>{const inc=S.inc.find(x=>x.id===sel);if(inc&&tacHas(inc)&&(tacUnlocked()||inc.train)){tacOpen(inc);dirty()}});
 size();reset();size();
+// 測試用：?pause=1 載入後先暫停，避免即時畫面迴圈在測試開始前推進模擬
+if(RNG_QS.get('pause')==='1')paused=true;
+{const sv=saveRead();if(sv){msg='偵測到存檔（'+saveDesc(sv)+'），可到局本部「秘書室」讀取';mt=-25}}
 let faults=0;
 let frameN=0;
 function loop(ts){
  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
  try{
   // 戰術畫面開著時整體時間放慢（戰略與戰術共用同一個時鐘）
-  if(!paused)step(dt*(TAC.open?TAC.spd:1));
+  if(!paused&&!mgmtHeld())step(dt*(TAC.open?TAC.spd:1));
   trainStep();
   if(TAC.open)drawTac();
   else{flyStep(ts);draw();if((++frameN&1)===0){drawScene();if(typeof HQ_ID!=='undefined'&&sel===HQ_ID&&hqTab==='cc'&&typeof drawCCView==='function')drawCCView()}}

@@ -9,14 +9,15 @@ function step(dt){
  if(S.t>200*S.day){
   S.day++;
   if(typeof econDailyTick==='function')econDailyTick();
+  if(typeof saveAuto==='function')saveAuto();
  }
  if(!TRAIN.inc){
   if(S.crashCd>0)S.crashCd=Math.max(0,S.crashCd-dt);
   S.donT=(S.donT===undefined?105:S.donT)-dt;
-  if(S.donT<=0){S.donT=135+Math.random()*75;if(typeof econTryDonate==='function')econTryDonate(false,false)}
+  if(S.donT<=0){S.donT=135+rng()*75;if(typeof econTryDonate==='function')econTryDonate(false,false)}
  }
- if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=Math.max(19,42-S.day*3)+Math.random()*12}
- if(!TRAIN.inc)S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+Math.random()*80}
+ if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=Math.max(19,42-S.day*3)+rng()*12}
+ if(!TRAIN.inc)S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+rng()*80}
  for(const u of S.units)stepUnit(u,dt);
  if(S.units.some(u=>u.gone)){S.units=S.units.filter(u=>!u.gone);if(selU&&!S.units.some(u=>u.id===selU))selU=null;reindex()}
  stepDuties(dt);
@@ -112,7 +113,7 @@ function stepUnit(u,dt){
     else{u.st='idle';crewDown(u);u.tank=CODE[u.code].cap||0;
      // 戰術現場有隊員受傷或殉職：返隊後報停
      if(u.oosAfter){u.st='oos';u.oosT=u.oosAfter;u.oosAfter=0;return}
-     if(Math.random()<.04){u.st='oos';u.oosT=45+Math.random()*45}}}}
+     if(rng()<.04){u.st='oos';u.oosT=45+rng()*45}}}}
   else if(u.st==='back'){u.st='idle';crewDown(u);u.tank=CODE[u.code].cap||0}
   else if(u.st==='hosp'){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give'}}
 // 公務勤務：逾時未派遣扣評鑑

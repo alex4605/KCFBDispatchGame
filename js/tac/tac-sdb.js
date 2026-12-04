@@ -10,7 +10,7 @@ function tacSdbInit(inc,B){
  // 消防學校第三關：實習自衛消防編組（訓練普通）
  const tr=inc.train&&TRAIN_LV[inc.train-1]&&TRAIN_LV[inc.train-1].sdb;
  const p=tr?[0,1]:TAC_SDBK[inc.k];if(!p||B.sc||(inc.train&&!tr))return;
- const r=Math.random(),lv=r<p[0]?'good':r<p[0]+p[1]?'avg':'poor';
+ const r=rng(),lv=r<p[0]?'good':r<p[0]+p[1]?'avg':'poor';
 const S2=B.sdb={tr:tr?1:0,lv,n:lv==='good'?tacRint(4,6):lv==='avg'?tacRint(3,4):tacRint(2,3),acc:lv==='good'?1:lv==='avg'?.5:0,act:[]};
  const burn=B.cells.filter(x=>x.h>.05&&x.ty==='room');
  const doors=x=>tacNb(B,x.f,x.c).filter(o=>!tacOpn(B,x.c,o,x.f)).map(o=>tacDK(B,x.f,x.c,o));
@@ -20,9 +20,9 @@ const S2=B.sdb={tr:tr?1:0,lv,n:lv==='good'?tacRint(4,6):lv==='avg'?tacRint(3,4):
   if(burn.length)S2.act.push('起火房間的門已關上','用滅火器初期滅火','樓梯間防火門已確認關閉');
   if(/nursing|hospfire/.test(inc.k)&&!B.staff)B.staff={n:2,t:20};
   S2.act.push('人員清點完成')}
- else if(lv==='avg'){let c=0;for(const x of burn)for(const k of doors(x))if(Math.random()<.5){B.cd.add(k);c++}if(c)S2.act.push('部分房門有關上')}
+ else if(lv==='avg'){let c=0;for(const x of burn)for(const k of doors(x))if(rng()<.5){B.cd.add(k);c++}if(c)S2.act.push('部分房門有關上')}
  else{for(const x of burn)for(const k of doors(x)){B.cd.delete(k);B.lk.delete(k)}
-  for(const[k,d]of B.fd)if(burn.some(x=>x.f===d.f)&&d.t!=='gone'&&Math.random()<.5){d.t='wedge';B.cd.delete(k);B.lk.delete(k)}}}
+  for(const[k,d]of B.fd)if(burn.some(x=>x.f===d.f)&&d.t!=='gone'&&rng()<.5){d.t='wedge';B.cd.delete(k);B.lk.delete(k)}}}
 // 消防隊到場：自衛消防編組向指揮站報到，加入一組（沒有空氣呼吸器，以 C 級處理：不耗氣、不能進煙熱缺氧區）
 function tacSdbSync(inc,B){
  const S2=B.sdb;if(!S2||S2.on)return;S2.on=1;S2.t0=S.t;S2.gap=S2.lv==='good'?90:S2.lv==='avg'?50:25;S2.nx=S.t+S2.gap;
@@ -53,7 +53,7 @@ function tacSdbRefuse(B,q,k,f,c){
 function tacSdbAsk(inc,B,k){
  const S2=B.sdb;if(!S2)return null;
  if(S2.lv==='good'){if(k==='who'){for(const x of B.cells)if(x.vic+x.hid>0)x.rep=1}return null}
- if(S2.lv==='avg'&&Math.random()<.5)return null;
+ if(S2.lv==='avg'&&rng()<.5)return null;
  return{who:'不知道……剛剛人很亂，沒有點名。',fire:'好像是那邊在燒，我也不確定是哪一間。',gas:'不清楚裡面放什麼。',lock:'鑰匙不在我這裡，要問管理的人。',layout:'我平常不在這棟，不太清楚。'}[k]||'不清楚。'}
 function tacSdbOpen(B){
  const S2=B.sdb;if(!S2)return null;

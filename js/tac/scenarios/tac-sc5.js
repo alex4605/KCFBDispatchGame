@@ -12,7 +12,7 @@ Object.assign(TACK,{
 Object.assign(TAC_RK,{wire:{n:'掉落電線',fk:0,sr:.3},tent:{n:'帳篷',fk:1.4,sr:.8},mach:{n:'滾輪機台',fk:.8,sr:.8}});
 // 開場：依案類調整現成場景（回傳受困者人數的增減）
 function tacSc5Post(inc,B,T){
- const k=inc.k,R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'),cel=c=>tacCel(B,0,c),pk=a=>a[Math.floor(R()*a.length)];let d=0;
+ const k=inc.k,R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'),cel=c=>tacCel(B,0,c),pk=a=>a[Math.floor(R()*a.length)];let d=0;
  const clr=x=>{d-=x.vic||0;x.vic=0;x.pin=0;x.hid=0;x.rep=0},add=(x,n,vh)=>{x.vic=(x.vic||0)+n;x.vh=vh;x.rep=1;d+=n};
  const noLeak=()=>{if(B.leak){const x=cel(B.leak.c);x.fuel=0;x.h=0;x.s=0}B.chem=null;B.leak=null;B.chemK=0;for(const x of B.cells)x.cz=0};
  if(k==='rtc'){const vs=rooms.filter(n=>/^(car|cab)$/.test(n.kind));
@@ -41,7 +41,7 @@ function tacSc5Post(inc,B,T){
   if(cr){const y=cel(cr.c);add(y,R()<.5?2:1,.9);y.inCar=1}
   B.sc.brief='電線掉落：颱風吹斷的電線垂到路面，還在冒火花'+(cr?'，壓在旁邊'+tacNm(B,0,cr.c)+'上，車上的人被困在車內':'')+'。電線還帶電：請車上的人留在車內不要下車，所有人遠離電線，通知台電斷電；斷電前不能接近電線與車輛，斷電後再救出。';
   B.sc.done='台電已斷電、車上民眾已救出';return d}
- if(k==='foodpois'){const pl=pk(['學校午餐','婚宴','員工餐廳','宮廟流水席']),tot=B.cells.reduce((s,x)=>s+(x.vic||0),0);
+ if(k==='foodpois'){const pl=T.fpN||pk(['宮廟流水席','婚宴辦桌','運動會便當']),tot=B.cells.reduce((s,x)=>s+(x.vic||0),0);
   B.sc.brief='集體食物中毒：'+pl+'後多人嘔吐、腹瀉、虛弱，傷患約 '+tot+' 名散在會場各區（有人脫水嚴重）。開設檢傷站、醫療站，依紅黃綠分類後送，加派救護車；通報衛生局採檢。';
   B.sc.done='傷患都已檢傷、後送完畢';return d}
  return d}
@@ -57,7 +57,7 @@ function tacSc5Draw(g,G,B,n,x,r,k,dark){
  if(k==='wire'){g.fillStyle=dark?'#151412':'#2e2d2b';g.fillRect(r[0],r[1],r[2],r[3]);g.strokeStyle=B.pwOn?'rgba(233,193,59,.25)':'rgba(120,115,105,.2)';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(r[0]+r[2]/2,r[1]+r[3]/2,Math.min(r[2],r[3])*.46,0,TAU);g.stroke();g.setLineDash([]);
   g.strokeStyle='#c9c4b8';g.lineWidth=2.5;g.beginPath();
   for(let i=0;i<=8;i++){const u=i/8,xx=r[0]+r[2]*u,yy=r[1]+r[3]*(.3+.4*u)+Math.sin(u*9)*6;i?g.lineTo(xx,yy):g.moveTo(xx,yy)}g.stroke();
-  if(B.pwOn&&Math.sin(S.t*13+n.c)>.3){const sx=r[0]+r[2]*(.3+.4*Math.random()),sy=r[1]+r[3]*.5;g.strokeStyle='#ffe27a';g.lineWidth=1.5;for(let i=0;i<5;i++){const a=Math.random()*TAU;g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+Math.cos(a)*8,sy+Math.sin(a)*8);g.stroke()}}
+  if(B.pwOn&&Math.sin(S.t*13+n.c)>.3){const sx=r[0]+r[2]*(.3+.4*rng()),sy=r[1]+r[3]*.5;g.strokeStyle='#ffe27a';g.lineWidth=1.5;for(let i=0;i<5;i++){const a=rng()*TAU;g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+Math.cos(a)*8,sy+Math.sin(a)*8);g.stroke()}}
   g.fillStyle=B.pwOn?'#e9c13b':'#7d7a74';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.fillText(B.pwOn?'⚡ 帶電':'已斷電',r[0]+r[2]/2,r[1]+r[3]-3);return true}
  if(k==='mach'){g.fillStyle=dark?'#1a1816':'#3a3e44';g.fillRect(r[0]+r[2]*.12,r[1]+r[3]*.3,r[2]*.76,r[3]*.45);
   for(let i=0;i<3;i++){const cx=r[0]+r[2]*(.28+.22*i),cy=r[1]+r[3]*.52,R=Math.min(r[2],r[3])*.11;g.fillStyle='#8a8f96';g.beginPath();g.arc(cx,cy,R,0,TAU);g.fill();g.strokeStyle='#4f555c';g.lineWidth=2;g.beginPath();g.moveTo(cx-R*.7,cy);g.lineTo(cx+R*.7,cy);g.stroke()}

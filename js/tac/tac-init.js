@@ -1,7 +1,7 @@
 // 戰術指揮：建物初始化、小組同步、路徑搜尋、能力判定與下令處理
 'use strict';
 function tacInit(inc){
- const T=tacVar(inc),bf=T.bfN!==undefined?T.bfN:Math.random()<T.b?1:0,Fa=tacRint(T.f[0],T.f[1]),F=Fa+bf,L=tacLayout(T,tacRint(T.k[0],T.k[1]),inc.k,T.lay==='corridor'&&(Fa>=5||inc.k==='hospfire'||!!T.bed)),W=L.N.length,R=L.nr;
+ const T=tacVar(inc),bf=T.bfN!==undefined?T.bfN:rng()<T.b?1:0,Fa=tacRint(T.f[0],T.f[1]),F=Fa+bf,L=tacLayout(T,tacRint(T.k[0],T.k[1]),inc.k,T.lay==='corridor'&&(Fa>=5||inc.k==='hospfire'||!!T.bed)),W=L.N.length,R=L.nr;
  const cells=[];
  for(let f=0;f<F;f++)for(const n of L.N)cells.push({f,c:n.c,ty:n.ty,sl:0,s2:0,hid:0,o2:20.9,emb:0,fk:n.ty==='room'?TAC_RK[n.kind].fk:.5,h:0,gh:0,fu:n.ty==='room'?(n.court?0:1):n.ty==='hall'?.35:0,
   s:0,v:0,vic:0,vh:1,srch:n.ty==='room'?0:1,fl:0,wet:0,char:0,soot:0,wmark:0});
@@ -21,21 +21,21 @@ function tacInit(inc){
  // 各樓層用途差異（隨機）：透天樓上是臥室、頂樓神明廳；醫院 1F 門診；機構 1F 活動室；百貨地下室可能是美食街
  for(const c of rooms){const n=L.N[c];
   if(inc.k==='mfire')for(let f=bf+1;f<F;f++){
-   if(n.kind==='living')use(f,c,f===F-1&&Fa>=3?'shrine':Math.random()<.6?'bed':'living');
-   else if(n.kind==='kitchen')use(f,c,Math.random()<.5?'bed':'store')}
-  if(inc.k==='hospfire'&&!n.small)use(bf,c,Math.random()<.7?'clinic':'office');
-  if(inc.k==='nursing'&&!n.small&&Math.random()<.5)use(bf,c,'act')}
- if(inc.k==='deptfire'&&bf&&T.ofB===undefined&&Math.random()<.5)for(const c of rooms)if(L.N[c]!==mech)for(let f=0;f<bf;f++)use(f,c,'food');
+   if(n.kind==='living')use(f,c,f===F-1&&Fa>=3?'shrine':rng()<.6?'bed':'living');
+   else if(n.kind==='kitchen')use(f,c,rng()<.5?'bed':'store')}
+  if(inc.k==='hospfire'&&!n.small)use(bf,c,rng()<.7?'clinic':'office');
+  if(inc.k==='nursing'&&!n.small&&rng()<.5)use(bf,c,'act')}
+ if(inc.k==='deptfire'&&bf&&T.ofB===undefined&&rng()<.5)for(const c of rooms)if(L.N[c]!==mech)for(let f=0;f<bf;f++)use(f,c,'food');
  // 醫院：每層走廊旁最近樓梯的一間小房為護理站
  if(inc.k==='hospfire'||inc.k==='nursing'){const ns=rooms.filter(c=>L.N[c].nb.some(o=>L.N[o].ty==='hall')).sort((a,b)=>tacGd({L},a,0)-tacGd({L},b,0));if(ns.length)L.N[ns[0]].kind='nurse',cells.filter(x=>x.c===ns[0]).forEach(x=>x.fk=TAC_RK.nurse.fk)}
  // 起火層：有地下室時約三分之一從 B1 起火（停車場、機房）
- let of=T.ofB!==undefined?T.ofB:T.ofF!==undefined?bf+Math.min(Fa-1,T.ofF):T.food||T.roofF?F-1:T.blast?bf:T.bas?0:bf&&Math.random()<.35?0:bf+((inc.k==='mfire'||inc.k==='fact')?tacRint(0,Math.min(1,Fa-1)):tacRint(Math.floor(Fa*.25),Math.floor(Fa*.6)));
+ let of=T.ofB!==undefined?T.ofB:T.ofF!==undefined?bf+Math.min(Fa-1,T.ofF):T.food||T.roofF?F-1:T.blast?bf:T.bas?0:bf&&rng()<.35?0:bf+((inc.k==='mfire'||inc.k==='fact')?tacRint(0,Math.min(1,Fa-1)):tacRint(Math.floor(Fa*.25),Math.floor(Fa*.6)));
  let oc=pick(rooms);
  if((T.cook||T.ext||T.elder||T.smk)&&of===bf&&Fa>1&&(T.unit||TAC_UNIT[inc.k]))of=bf+1;
  if(T.food)for(const c of rooms)if(!L.N[c].small)use(F-1,c,'food');
  if(T.ofK){const ks=rooms.filter(c=>tacK({cells,W,L},of,c)===T.ofK);if(ks.length)oc=pick(ks)}
  // 場區：加油站起火在加油島（卸油時在油槽區），回收場起火在堆置區
- if(T.yard==='gas'){const is=rooms.filter(c=>L.N[c].isl),tk=rooms.find(c=>L.N[c].kind==='tank');oc=/卸油/.test(tacTxt(inc))&&tk!==undefined?tk:is.length?pick(is):oc}
+ if(T.yard==='gas'){const is=rooms.filter(c=>L.N[c].isl),tk=rooms.find(c=>L.N[c].kind==='tank');const bi=is.filter(c=>L.N[c].big);oc=/卸油/.test(tacTxt(inc))&&tk!==undefined?tk:/大貨車|柴油/.test(tacTxt(inc))&&bi.length?bi[0]:is.length?pick(is):oc}
  if(T.yard==='wui'){const fs=rooms.filter(c=>L.N[c].kind==='forest');if(fs.length)oc=pick(fs)}
  if(T.yard==='grass'){const tn=rooms.filter(c=>L.N[c].kind==='tent'),gs=T.camp&&tn.length?tn:rooms.filter(c=>T.river?L.N[c].riv:L.N[c].kind!=='shack'&&L.N[c].kind!=='cars');if(gs.length)oc=pick(gs)}
  if(T.yard==='waste'){const ps=rooms.filter(c=>!L.N[c].walled&&L.N[c].kind!=='drum'&&L.N[c].kind!=='metal');if(ps.length)oc=pick(ps)}
@@ -48,7 +48,7 @@ function tacInit(inc){
  if(T.wui&&inc.wf){const W=inc.wf;B.wui=1;B.wk=wfWuiTodo(W)[0];(W.prot||(W.prot=new Set())).add(B.wk);B.doneT=0}
  if(T.out)tacYardInit(inc,B,T);
  // 化工廠：約三分之二有化學品洩漏（起火層的廠區或倉庫）
- if(inc.k==='chemfire'&&(inc.train===4||Math.random()<.65)){B.chem=pick(TAC_CHEM);const ks=rooms.filter(c=>/machine|store/.test(L.N[c].kind));B.leak={f:of,c:ks.length?pick(ks):oc,on:1}}
+ if(inc.k==='chemfire'&&(inc.train===4||rng()<.65)){B.chem=pick(TAC_CHEM);const ks=rooms.filter(c=>/machine|store/.test(L.N[c].kind));B.leak={f:of,c:ks.length?pick(ks):oc,on:1}}
  const prog=Math.min(.8,inc.work/inc.dur);
  const nIgn=T.hoax||T.nofire?0:T.cook||T.ext||T.roofF?1:T.blast||T.wui?2:Math.max(1,Math.min(R,Math.round((inc.pm.area||60)/100)));
  const cand=[];
@@ -56,28 +56,28 @@ function tacInit(inc){
  cand.sort((a,b)=>a[0]-b[0]);
  for(let i=0;i<Math.min(nIgn,cand.length);i++){
   const x=tacCel(B,cand[i][1],cand[i][2]);
-  x.h=Math.max(.12,(.62-i*.2)*(.75+.25*load)*(1-prog)+Math.random()*.1);x.s=Math.min(1,x.h*.9);
-  if(T.cook){x.h=.3+Math.random()*.25;x.s=.8;x.o2=17}
+  x.h=Math.max(.12,(.62-i*.2)*(.75+.25*load)*(1-prog)+rng()*.1);x.s=Math.min(1,x.h*.9);
+  if(T.cook){x.h=.3+rng()*.25;x.s=.8;x.o2=17}
   // 離火未熄：門窗緊閉的悶燒，含氧低、煙濃，開門有爆燃風險
-  if(T.away){x.h=.25+Math.random()*.1;x.s=.95;x.o2=12.5;for(const o of L.N[cand[i][2]].nb)if(!tacOpn(B,cand[i][2],o))B.cd.add(tacDK(B,cand[i][1],cand[i][2],o))}
+  if(T.away){x.h=.25+rng()*.1;x.s=.95;x.o2=12.5;for(const o of L.N[cand[i][2]].nb)if(!tacOpn(B,cand[i][2],o))B.cd.add(tacDK(B,cand[i][1],cand[i][2],o))}
   if(T.ext||T.roofF){x.h=.12;x.s=.4}
   if(T.li&&i===0)x.li=1}
  // 住警器（煎魚）：廚房有點煙，沒有火
  if(T.smk){const x=tacCel(B,of,oc);x.s=.3}
  // 誤報謊報：查證報案指稱的樓層；偶爾只是燒焦味（微量煙、無火）
- if(T.hoax){B.hint=of;if(Math.random()<.35){const x=tacCel(B,of,oc);x.s=.35}}
+ if(T.hoax){B.hint=of;if(rng()<.35){const x=tacCel(B,of,oc);x.s=.35}}
  // 氣爆：起火點附近 2～3 間炸成瓦礫（搜救很慢），結構一開始就受損，瓦斯管線持續供氣
  if(T.blast){B.rub=rooms.slice().sort((a,b)=>tacGd(B,a,oc)-tacGd(B,b,oc)).slice(0,tacRint(2,3));
   for(const c of B.rub){const x=tacCel(B,bf,c);x.rub=1;x.fu=Math.min(x.fu,.5);x.s=Math.max(x.s,.6)}
-  B.gasL={c:oc,t:150+Math.random()*90}}
+  B.gasL={c:oc,t:150+rng()*90}}
  // 外部火源：室外機（外牆）、太陽能板（屋頂）
  if(T.ext)B.ext={f:of,c:oc,h:.7,side:L.N[oc].wins[0]};
  if(T.roofF)B.rf={h:.65};
  // 受困者：起火層與以上樓層
- let trap=T.hoax||T.away?0:T.elder?1:T.cook?(Math.random()<.3?1:0):Number.isFinite(inc.pm.trap)?inc.pm.trap:T.vic?tacRint(T.vic[0],T.vic[1]):0;
+ let trap=T.hoax||T.away?0:T.elder?1:T.cook?(rng()<.3?1:0):Number.isFinite(inc.pm.trap)?inc.pm.trap:T.vic?tacRint(T.vic[0],T.vic[1]):0;
  for(let i=0;i<trap;i++){
   // 五層以上的建物，火在下方時有人會往屋頂避難
-  if(Fa>=5&&of<F-2&&Math.random()<.25){B.roofV++;continue}
+  if(Fa>=5&&of<F-2&&rng()<.25){B.roofV++;continue}
   let f=Math.min(F-1,of+tacRint(0,Math.min(2,F-1-of))),c=pick(rooms);
   if(T.elder){f=of;c=oc}
   // 建物防護：還沒撤離的住戶在民宅裡
@@ -91,27 +91,27 @@ function tacInit(inc){
  tacSite(inc,B);
  if(B.out)tacYardPost(inc,B,T);
  // 上鎖：建物約半數入口是鐵捲門或上鎖的鐵門（露天場區改由 tacOutPerimInit 依圍籬／開放邊界處理）；約 15% 的房門上鎖，需破壞進入
- if(!B.out)for(const e of B.ents)e.lock=Math.random()<(e.shop?.85:e.ramp?.3:.5)?1:0;
+ if(!B.out)for(const e of B.ents)e.lock=rng()<(e.shop?.85:e.ramp?.3:.5)?1:0;
  // 窗戶可否直接開啟（開窗為主、破壞為輔）：超高層／百貨多為固定玻璃帷幕，其餘建物多數可推開開啟，少數為固定窗或卡死
  const wFixP=/^(skyscraper|deptfire)$/.test(inc.k)?0.75:0.18;
- for(const x of B.cells){const n=L.N[x.c];if(n&&n.win&&x.f>=bf)x.wFix=Math.random()<wFixP?1:0}
+ for(const x of B.cells){const n=L.N[x.c];if(n&&n.win&&x.f>=bf)x.wFix=rng()<wFixP?1:0}
  B.lk=new Set();B.eo={};
  // 防火門（樓梯間與各層之間）：常閉式（自動關門器）、常開式（偵煙連動關閉）、被物品卡住常開、被拆除
  // 經濟狀況差的老舊公寓、宿舍常見防火門被拆走或卡住
- B.fd=new Map();B.fdO=new Map();B.poor=Math.random()<(T.poor||(TAC_UNIT[inc.k]?.35:inc.k==='mfire'?0:.1));
+ B.fd=new Map();B.fdO=new Map();B.poor=rng()<(T.poor||(TAC_UNIT[inc.k]?.35:inc.k==='mfire'?0:.1));
  if(T.lay!=='house')for(let f=0;f<F;f++)for(const n of L.N)if(n.ty==='stair')for(const o of n.nb){if(L.N[o].ty==='stair')continue;
-  const r=Math.random(),t=B.poor?(r<.35?'gone':r<.65?'wedge':'auto'):(r<.07?'wedge':r<.4&&T.lay!=='house'?'mag':'auto');
+  const r=rng(),t=B.poor?(r<.35?'gone':r<.65?'wedge':'auto'):(r<.07?'wedge':r<.4&&T.lay!=='house'?'mag':'auto');
   const key=tacDK(B,f,n.c,o);B.fd.set(key,{t,f,s:n.c,o});if(t==='auto')B.cd.add(key)}
- for(let f=0;f<F;f++)for(const n of L.N)if(n.ty==='room'&&!n.small&&Math.random()<.15)for(const o of n.nb)if(L.N[o].ty!=='room'&&!tacOpn(B,n.c,o,f)){const key=tacDK(B,f,n.c,o);if(B.fd.has(key)&&B.fd.get(key).t==='gone')continue;B.lk.add(key);B.cd.add(key)}
+ for(let f=0;f<F;f++)for(const n of L.N)if(n.ty==='room'&&!n.small&&rng()<.15)for(const o of n.nb)if(L.N[o].ty!=='room'&&!tacOpn(B,n.c,o,f)){const key=tacDK(B,f,n.c,o);if(B.fd.has(key)&&B.fd.get(key).t==='gone')continue;B.lk.add(key);B.cd.add(key)}
  // 分戶住宅的戶門平常是關著的（避難的住戶約兩成會沒關門）：火與煙經戶門外洩慢很多，直到有人開門或門被燒穿
- for(let f=0;f<F;f++)for(const n of L.N)if(n.uent&&Math.random()<.8)for(const o of n.nb)if(L.N[o].ty!=='room'&&!tacOpn(B,n.c,o,f))B.cd.add(tacDK(B,f,n.c,o));
+ for(let f=0;f<F;f++)for(const n of L.N)if(n.uent&&rng()<.8)for(const o of n.nb)if(L.N[o].ty!=='room'&&!tacOpn(B,n.c,o,f))B.cd.add(tacDK(B,f,n.c,o));
  // 瓦斯桶：民宅與煮食不慎常見（多在廚房）；非火災情境不隨機生成
- if(!T.hoax&&!T.nofire&&!(inc.train&&inc.train<=3)&&Math.random()<(T.gas||(inc.k==='mfire'||inc.k==='cook'?.45:.2))){const ks=rooms.filter(c=>/kitchen|store|stall|machine/.test(L.N[c].kind));
+ if(!T.hoax&&!T.nofire&&!(inc.train&&inc.train<=3)&&rng()<(T.gas||(inc.k==='mfire'||inc.k==='cook'?.45:.2))){const ks=rooms.filter(c=>/kitchen|store|stall|machine/.test(L.N[c].kind));
   if(ks.length){B.gas=pick(ks);B.gasF=Math.max(bf,Math.min(F-1,of+tacRint(-1,1)))}}
  tacCivInit(inc,B);
  B.thin=!!T.thin;B.fdK=new Set([bf]);
  // 自動撒水設備：約 20% 因關閉、故障或水源不足而未動作
- if(T.spk)B.spk={ok:Math.random()>.2,fl:{}};
+ if(T.spk)B.spk={ok:rng()>.2,fl:{}};
  // 養護機構：值班護理人員進行水平避難
  if(T.staff)B.staff={n:tacRint(2,3),t:20};
  // 屋主不在：起火戶的戶門上鎖
@@ -135,6 +135,7 @@ function tacInit(inc){
  if(T.hoax)radio(inc,'受理','指揮中心接管現場戰術指揮：報案指稱'+tacFlr(B,of)+'冒煙，現場未見明顯火光，請查證該層各戶。');
  else if(B.sc)radio(inc,'受理','指揮中心接管現場戰術指揮：'+B.sc.brief);
  else if(T.nofire)radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，通報位置 '+tacNm(B,of,oc)+(trap&&B.hint>=0?'，現場研判 '+tacFlr(B,B.hint)+' 有人待援':'')+'。');
+ else if(B.out&&B.L.varN)radio(inc,'受理','指揮中心接管現場戰術指揮：現場為'+B.L.varN+'，起火點 '+tacNm(B,of,oc)+(trap&&B.hint>=0?'，報案人表示場內有人受困':'')+'。');
  else radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，起火點 '+tacNm(B,of,oc)+
   (trap&&B.hint>=0?'，報案人表示 '+tacFlr(B,B.hint)+' 有人受困':'')+(B.roofV?'，有民眾逃往屋頂':'')+(bf?'；本建物有地下室（B1），地下室沒有對外窗，只能經樓梯排煙':'')+'。');
  const showW=!tacNoFire(B)||!!(B.chem&&!B.chem.nochem);
@@ -179,6 +180,9 @@ function tacAdj(B,f,c,opt){
  if(f<=B.bf&&B.ents.some(e=>e.c===c&&tacEF(B,e)===f&&!(e.shop&&e.lock)))r.push([-1,0]);
  else if(!noLad&&f>=B.bf&&f<B.F&&typeof tacLadderOpenAt==='function'&&tacLadderOpenAt(B,f,c).length)r.push([-1,0]);
  return r}
+// 室外現場的「實體物件」格（車輛、建物、儲槽、攤位、堆料…）：動線不穿越，只能作為起點或目的地；草地、邊坡、人群、空車格等面狀區域可通行
+const TAC_OBST=new Set(['car','cab','cargo','tankr','bus','rcar','loco','cont','cfs','tank','island','wash','mart','drum','cylz','paper','metal','plastic','ewaste','stall','stallr','cars','shack','home','yoff','proc','tankc','rackp','crane','debris','tent','wing','nose','fuse','tail','stage','sink','store','shopf','hut']);
+const tacObst=(B,c)=>{const n=B.L.N[c];return!!(n&&n.ty==='room'&&TAC_OBST.has(n.kind))};
 // 從 (f0,c0) 到 (tf,tc) 的最短路徑（廣度優先，含拓樸版本快取）；回傳整條路徑，不含起點
 function tacPath(B,f0,c0,tf,tc,opt){
  const key=(f,c)=>f<0?-1:f*B.W+c,goal=key(tf,tc),start=key(f0,c0);
@@ -191,9 +195,14 @@ function tacPath(B,f0,c0,tf,tc,opt){
  const modeTag=isBot?2:noLad?1:0,ck=(start*100003+goal)*4+modeTag,hit=B._pc.get(ck);
  if(hit!==undefined)return hit;
  const adjOpt={ty:isBot?'robot':null,noLad};
- const prev=new Map([[start,null]]),qu=[[f0,c0]];let qi=0;
- while(qi<qu.length){const n=qu[qi++];if(key(n[0],n[1])===goal)break;if(n[0]<0)continue;
-  for(const m of tacAdj(B,n[0],n[1],adjOpt)){const k=key(m[0],m[1]);if(!prev.has(k)){prev.set(k,n);qu.push(m)}}}
+ // 室外先找不穿越實體物件的路線（物件格只能當起點或終點），找不到才退回一般最短路徑
+ const bfs=avoid=>{const prev=new Map([[start,null]]),qu=[[f0,c0]];let qi=0;
+  while(qi<qu.length){const n=qu[qi++],nk=key(n[0],n[1]);if(nk===goal)break;if(n[0]<0)continue;
+   if(avoid&&nk!==start&&tacObst(B,n[1]))continue;
+   for(const m of tacAdj(B,n[0],n[1],adjOpt)){const k=key(m[0],m[1]);if(!prev.has(k)){prev.set(k,n);qu.push(m)}}}
+  return prev};
+ let prev=B.out?bfs(true):null;
+ if(!prev||!prev.has(goal))prev=bfs(false);
  if(!prev.has(goal)){B._pc.set(ck,[]);return[]}
  const out=[];let cur=tf<0?[-1,0]:[tf,tc];
  while(key(cur[0],cur[1])!==start){out.push(cur);cur=prev.get(key(cur[0],cur[1]))}

@@ -16,7 +16,7 @@ function spawn(){
  let c=pick(cand);
  for(let t=0;t<6&&!inCity(c[0],c[1]);t++){
   const near=SPOT.some((s,i)=>i<S.nst&&Math.abs(s.p[0]-c[0])+Math.abs(s.p[1]-c[1])<26);
-  if(Math.random()<(near?.4:.14))break;c=pick(cand)}
+  if(rng()<(near?.4:.14))break;c=pick(cand)}
  const z=zoneOf(c[0],c[1]),a=nbRoad(c[0],c[1]);
  if(!a)return;
  const probe={ax:a[0],ay:a[1]};
@@ -31,7 +31,7 @@ function spawn(){
  const pool=((bigOK?POOL:POOLB)[z]||POOL.city)[lv]||['ems'];
  if(!pool.length)return;
  const pickKind=()=>{for(let t2=0;t2<6;t2++){const kk=pick(pool);const r2=KIND[kk].rare;
-  if(!r2||Math.random()<Math.min(1,r2*4.2))return kk}return 'ems'};
+  if(!r2||rng()<Math.min(1,r2*4.2))return kk}return 'ems'};
  const k=pickKind();
  {const li=lmkSpawn(k);if(li)return li}
  return makeInc(k,c,a,z,bigOK,probe)}
@@ -46,7 +46,7 @@ function nearWater(x,y,r){let b=null;
  if(!b)return null;const p=[];let cx=b.x,cy=b.y;while(cx!==x||cy!==y){if(cx!==x)cx+=Math.sign(x-cx);else cy+=Math.sign(y-cy);p.push([cx,cy])}b.p=p;return b}
 function makeInc(k,c,a,z,bigOK,probe){
  const d=KIND[k];
- const o=d.hoax?{need:d.base.map(g=>({c:g.c.slice(),n:g.n,l:g.l,als:g.als,k:g.k})),pm:{mal:Math.random()<.35},dur:d.dur,pay:d.pay,pen:d.pen}:
+ const o=d.hoax?{need:d.base.map(g=>({c:g.c.slice(),n:g.n,l:g.l,als:g.als,k:g.k})),pm:{mal:rng()<.35},dur:d.dur,pay:d.pay,pen:d.pen}:
   d.fire?mkFire(d):d.med?mkMed():d.trap?mkTrap():
   {need:d.base.map(g=>({c:g.c.slice(),n:g.n,l:g.l,als:g.als,k:g.k})),pm:{},dur:d.dur,pay:d.pay,pen:d.pen};
  const need=o.need;
@@ -55,22 +55,22 @@ function makeInc(k,c,a,z,bigOK,probe){
   max:0,work:0,dur:Math.round(o.dur*DURX*(1+(o.need.reduce((a,g)=>a+g.n,0))/12)),pay:o.pay,pen:o.pen,pm:o.pm,need,
   hy:null,hd:999,hp:null,relay:0,tender:0,addr:'',rev:0,note:'',t0:S.t,fl:{},
   phs:phasesFor(k,d),ph:-1,req:null,reqT:0,pol:d.police?2:0,polT:0,pow:0,powT:0,pio:0,pioT:0,pioAed:0,dai:'',defl:0,
-  clr:d.tac?(d.clrT?d.clrT[0]+Math.random()*(d.clrT[1]-d.clrT[0]):40+Math.random()*35):0,
+  clr:d.tac?(d.clrT?d.clrT[0]+rng()*(d.clrT[1]-d.clrT[0]):40+rng()*35):0,
   lines:0,dry:0,hook:0,hooked:0,burst:0,burstT:45};
 if(d.road){inc.x=a[0];inc.y=a[1]}
  const baseAddr=LMK_NEXT?LMK_NEXT.n+(LMK_NEXT.sub?'（'+LMK_NEXT.sub+'）':''):
   z==='airport'?'高雄國際機場 '+({10:'航廈',11:'停機坪',12:'塔台周邊',19:'貨運站',20:'修護棚廠',21:'油庫'}[CROP[K(c[0],c[1])]]||'管制區'):
-  z==='forest'?'山區產業道路 '+(1+Math.floor(Math.random()*30))+'K':
+  z==='forest'?'山區產業道路 '+(1+Math.floor(rng()*30))+'K':
   !inCity(c[0],c[1])?ruralAddr(c[0],c[1]):
-  pick(RDN)+(Math.random()<.5?'路':'街')+(1+Math.floor(Math.random()*500))+'號';
+  pick(RDN)+(rng()<.5?'路':'街')+(1+Math.floor(rng()*500))+'號';
  inc.addrHint=z==='hiway'?'國道沿線':z==='airport'?'小港機場周邊':z==='port'?'港區周邊':z==='forest'?'山區':z==='rural'?'鄉間／郊區':'市區基地台';
  // 台灣 119 多元報地址方式：里程碑、地標前／附近、台電電箱／電桿編號、路燈編號、門牌
  const nearL=(()=>{if(typeof LMK==='undefined'||LMK_NEXT)return null;let b=null,bd=7;
   for(const m of LMK){const mx=m.x0+m.w/2,my=m.y0+m.h/2,dd=Math.abs(c[0]-mx)+Math.abs(c[1]-my);if(dd<bd){bd=dd;b={m,d:dd}}}return b})();
- const r0=Math.random();
+ const r0=rng();
  if(LMK_NEXT||z==='airport'){inc.addr=baseAddr;inc.addrKind='lmk';inc.addrCue=baseAddr}
  else if(z==='hiway'){
-  const dir=pick(['南下','北上','東向','西向']),km=(10+Math.floor(Math.random()*360))+'.'+Math.floor(Math.random()*10)+'K';
+  const dir=pick(['南下','北上','東向','西向']),km=(10+Math.floor(rng()*360))+'.'+Math.floor(rng()*10)+'K';
   const cue=hwName(c[0],c[1])+dir+' '+km;
   inc.addr=cue;inc.addrKind='mile';inc.addrCue=cue}
  else if(nearL&&nearL.d<=2.6){
@@ -80,15 +80,15 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
   const cue=nearL.m.n+'附近';
   inc.addr=cue+'（'+baseAddr+'）';inc.addrKind='lmk_near';inc.addrCue=cue}
  else if((z==='forest'||z==='rural'||z==='industry'||z==='port'||k==='elec'||k==='powerline')&&r0<.42){
-  const isBox=Math.random()<.45;
-  const cue=isBox?('台電電箱 '+pick(['A','B','C','G','K'])+(10+Math.floor(Math.random()*89))+'-'+String(100+Math.floor(Math.random()*899))):
-   ('電桿 '+pick(['G','H','K'])+(1000+Math.floor(Math.random()*8999))+' '+pick(['FA','FB','DC','EB'])+(10+Math.floor(Math.random()*89)));
+  const isBox=rng()<.45;
+  const cue=isBox?('台電電箱 '+pick(['A','B','C','G','K'])+(10+Math.floor(rng()*89))+'-'+String(100+Math.floor(rng()*899))):
+   ('電桿 '+pick(['G','H','K'])+(1000+Math.floor(rng()*8999))+' '+pick(['FA','FB','DC','EB'])+(10+Math.floor(rng()*89)));
   inc.addr=cue+'（'+baseAddr+'）';inc.addrKind='pole';inc.addrCue=cue}
  else if((z==='forest'||(z==='rural'&&RG[K(a[0],a[1])]===RGK.PROV))&&r0<.78){
-  const cue=(z==='forest'?'山區產業道路 ':'台 '+pick([20,21,27,28,29])+' 線 ')+(1+Math.floor(Math.random()*45))+'.'+Math.floor(Math.random()*10)+'K';
+  const cue=(z==='forest'?'山區產業道路 ':'台 '+pick([20,21,27,28,29])+' 線 ')+(1+Math.floor(rng()*45))+'.'+Math.floor(rng()*10)+'K';
   inc.addr=cue;inc.addrKind='mile';inc.addrCue=cue}
  else if((z==='city'||z==='water'||z==='port')&&r0<.25){
-  const cue='路燈編號 高市'+pick(['三民','左營','苓雅','前鎮','鼓山','鳳山','小港','楠梓','旗津'])+' '+String(10000+Math.floor(Math.random()*89999));
+  const cue='路燈編號 高市'+pick(['三民','左營','苓雅','前鎮','鼓山','鳳山','小港','楠梓','旗津'])+' '+String(10000+Math.floor(rng()*89999));
   inc.addr=cue+'（'+baseAddr+'）';inc.addrKind='lamp';inc.addrCue=cue}
  else{inc.addr=baseAddr;inc.addrKind='street';inc.addrCue=baseAddr}
  if(d.w){
@@ -120,10 +120,10 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
   if(d.hoax||d.quiet)return 1;
   let n=1;
   if(d.fire)n=1+Math.round((o.pm.area||60)/80)+(o.pm.lvl||1);
-  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='nursing')n=4+Math.floor(Math.random()*6);
+  else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='nursing')n=4+Math.floor(rng()*6);
   else if(d.police)n=1;
-  else if(d.cls==='救護')n=1+(Math.random()<.3?1:0);
-  else n=1+Math.floor(Math.random()*3);
+  else if(d.cls==='救護')n=1+(rng()<.3?1:0);
+  else n=1+Math.floor(rng()*3);
   if(d.z==='hiway')n+=2;
   if(o.pm.trap)n+=1;
   return Math.max(1,Math.min(24,n))})();
@@ -137,7 +137,7 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
   inc.pm.cc=ci2;inc.pm.als=M2.lv>=1;inc.pm.ohca=M2.lv===2}
  // 戰術指揮會依報案內容調整建物，先選定這次的報案對話
  if(!inc.pm.sc&&typeof TAC_VAR!=='undefined'&&TAC_VAR[k]&&d.dlg)inc.pm.sc=pick(d.dlg);
- if(d.defl)inc.pm.special=Math.random()<.4;
+ if(d.defl)inc.pm.special=rng()<.4;
  if(inc.pm.special&&(k==='bee'||k==='animal')){
   inc.nm=k==='bee'?'蜂螫傷救護':'動物咬傷救護';
   inc.need=[mkGroup('ems',1,0,['外傷急救包','生命徵象監視器（12 導程）','氧氣與甦醒球']),

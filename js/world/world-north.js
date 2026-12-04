@@ -6,7 +6,7 @@ function shiftWorld(dx,dy){
   for(let x=0;x+dx<N;x++)for(let y=0;y+dy<N;y++)A[K(x+dx,y+dy)]=B[K(x,y)]};
  for(const A of[RD,HWL,HG,RGF,RUN,HILL])mv(A,0);
  mv(TR,1);mv(SH,0);
- for(let k=0;k<N*N;k++)if(!SH[k])SH[k]=Math.random();
+ for(let k=0;k<N*N;k++)if(!SH[k])SH[k]=rng();
  for(let i=0;i<RC.length;i++)RC[i]+=dx;for(let i=0;i<RR.length;i++)RR[i]+=dy;
  FX+=dx;FY+=dy;FYE+=dx;OX=dx;OY=dy;
  for(const s of SPOT){if(s.p){s.p[0]+=dx;s.p[1]+=dy}if(s.x){s.x=[s.x[0]+dx,s.x[1]+dy]}if(s.cells)s.cells=s.cells.map(q=>[q[0]+dx,q[1]+dy])}
@@ -56,16 +56,16 @@ function extendNorth(){
  for(let y=0;y<OY;y++){const k=K(FX,y);if(HWL[k]&&RD[k]>=2&&RD[k]<=3&&Math.abs(y-T['路竹'][1])<8){RD[k]=7;HWL[k]=0;break}}
  // 農路與帶狀聚落
  const seeds=[];for(let x=OX;x<N;x++)for(let y=0;y<OY;y++){const r=RD[K(x,y)];if(r>=2&&r<=3)seeds.push([x,y])}
- for(let i=0;i<70&&seeds.length;i++){let [x,y]=seeds[Math.floor(Math.random()*seeds.length)],d=Math.floor(Math.random()*4);
-  const len=3+Math.floor(Math.random()*8);
-  for(let s=0;s<len;s++){if(Math.random()<.22)d=(d+(Math.random()<.5?1:3))%4;
+ for(let i=0;i<70&&seeds.length;i++){let [x,y]=seeds[Math.floor(rng()*seeds.length)],d=Math.floor(rng()*4);
+  const len=3+Math.floor(rng()*8);
+  for(let s=0;s<len;s++){if(rng()<.22)d=(d+(rng()<.5?1:3))%4;
    const nx=x+DIR[d][0],ny=y+DIR[d][1];if(nx<OX||ny<0||nx>=N||ny>=OY)break;
    const k=K(nx,ny);if(TR[k]===1||TR[k]===2||RD[k]===4||RD[k]===7||HG[k])break;
    let nb=0;for(let j=0;j<4;j++)if(cls(nx+DIR[j][0],ny+DIR[j][1]))nb++;if(!RD[k]&&nb>1)break;
    x=nx;y=ny;if(!RD[k]){RD[k]=1;RGF[k]=RGK.IND}}}
  for(let x=OX;x<N;x++)for(let y=0;y<OY;y++){const k=K(x,y);if(RD[k]||TR[k]!==5)continue;
   let near=false;for(let j=0;j<4;j++){const r=cls(x+DIR[j][0],y+DIR[j][1]);if(r>=2&&r<=3)near=true}
-  if(near&&Math.random()<(isSub(x,y)?.6:.18))TR[k]=0}
+  if(near&&rng()<(isSub(x,y)?.6:.18))TR[k]=0}
  // 台 20 往北延伸到地圖邊（往甲仙、那瑪夏）
  rroad([OX+136,OY+2],[OX+138,0],5,.2,RGK.IND);
  // 全區鄉間稀疏增加農路（可接回既有道路形成小環路）
@@ -107,22 +107,22 @@ function pruneDeadEnds(){
 function suburbNorth(){
  const cols=[];for(let x=OX+2;x<OX+74;x++){const r=RD[K(x,OY)];if((r===2||r===3)&&!HG[K(x,OY)]&&!cols.some(c=>Math.abs(c-x)<4))cols.push(x)}
  const len={};
- for(const x of cols){const L=Math.round(5+Math.random()*7);len[x]=L;
+ for(const x of cols){const L=Math.round(5+rng()*7);len[x]=L;
   for(let d=1;d<=L;d++){const y=OY-d,k=K(x,y);if(y<1||TR[k]===1||TR[k]===2||HG[k]||RD[k]===4||RD[k]===7)break;if(!RD[k])rset(x,y,2,RGK.TWN)}}
  for(const yy of[OY-4,OY-8,OY-11]){
-  for(let i=0;i+1<cols.length;i++){const a=cols[i],b=cols[i+1];if(len[a]<OY-yy||len[b]<OY-yy||Math.random()<(OY-yy)*.05)continue;
+  for(let i=0;i+1<cols.length;i++){const a=cols[i],b=cols[i+1];if(len[a]<OY-yy||len[b]<OY-yy||rng()<(OY-yy)*.05)continue;
    for(let x=a+1;x<b;x++){const k=K(x,yy);if(TR[k]===1||TR[k]===2||HG[k]||RD[k]===4||RD[k]===7)break;if(!RD[k])rset(x,yy,2,RGK.TWN)}}}
  for(let x=OX;x<OX+80;x++)for(let y=Math.max(0,OY-13);y<OY;y++){const k=K(x,y);if(RD[k]||TR[k]===1||TR[k]===2)continue;
   let near=false;for(let j=0;j<4;j++){const r=cls(x+DIR[j][0],y+DIR[j][1]);if(r&&r!==4&&r!==7)near=true}
-  const d=OY-y;if(near&&Math.random()<.9-d*.06)TR[k]=0;else if(TR[k]===6&&d<6)TR[k]=5}}
+  const d=OY-y;if(near&&rng()<.9-d*.06)TR[k]=0;else if(TR[k]===6&&d<6)TR[k]=5}}
 // 鄉間稀疏農路：從鄉間既有道路出發走 4～12 格，遇到其他道路就接上（小環路），不穿越山區、水域、國道與快速道路
 // box：[x0,y0,x1,y1] 只在這個範圍內出發（區域加密用）；省略為全圖
 const inBox=(b,x,y)=>!b||x>=b[0]&&y>=b[1]&&x<=b[2]&&y<=b[3];
 function farmRoads(n,box){
  const seeds=[];for(let x=1;x<N-1;x++)for(let y=1;y<N-1;y++){const k=K(x,y),r=RD[k];if(inBox(box,x,y)&&r>=1&&r<=3&&!inCity(x,y)&&TR[k]!==2&&TR[k]!==4&&TR[k]!==7)seeds.push([x,y])}
- for(let i=0;i<n&&seeds.length;i++){let [x,y]=seeds[Math.floor(Math.random()*seeds.length)],d=Math.floor(Math.random()*4);
-  const L=4+Math.floor(Math.random()*9),add=[];let ok=true;
-  for(let s=0;s<L;s++){if(s>1&&Math.random()<.2)d=(d+(Math.random()<.5?1:3))%4;
+ for(let i=0;i<n&&seeds.length;i++){let [x,y]=seeds[Math.floor(rng()*seeds.length)],d=Math.floor(rng()*4);
+  const L=4+Math.floor(rng()*9),add=[];let ok=true;
+  for(let s=0;s<L;s++){if(s>1&&rng()<.2)d=(d+(rng()<.5?1:3))%4;
    const nx=x+DIR[d][0],ny=y+DIR[d][1];if(nx<1||ny<1||nx>=N-1||ny>=N-1||inCity(nx,ny)){ok=s>2;break}
    const k=K(nx,ny);if(TR[k]===1||TR[k]===2||TR[k]===4||TR[k]===7||HG[k]||RD[k]===4||RD[k]===7||RD[k]===5||inFacility(nx,ny)){ok=s>2;break}
    if(RD[k]){ok=s>=2;break}                                   // 接上其他道路
@@ -133,9 +133,9 @@ function farmRoads(n,box){
 // 山區產業道路：從山區既有道路出發，沿等高線蜿蜒，接上另一條道路才保留（不留死路）
 function mtnRoads(n,box){
  const seeds=[];for(let x=1;x<N-1;x++)for(let y=1;y<N-1;y++){const k=K(x,y);if(inBox(box,x,y)&&RD[k]&&TR[k]===2&&RD[k]!==4&&RD[k]!==7&&!HWL[k])seeds.push([x,y])}
- for(let i=0;i<n&&seeds.length;i++){let [x,y]=seeds[Math.floor(Math.random()*seeds.length)],d=Math.floor(Math.random()*4);
-  const L=5+Math.floor(Math.random()*14),add=[];let ok=false;
-  for(let s=0;s<L;s++){if(s>1&&Math.random()<.3)d=(d+(Math.random()<.5?1:3))%4;
+ for(let i=0;i<n&&seeds.length;i++){let [x,y]=seeds[Math.floor(rng()*seeds.length)],d=Math.floor(rng()*4);
+  const L=5+Math.floor(rng()*14),add=[];let ok=false;
+  for(let s=0;s<L;s++){if(s>1&&rng()<.3)d=(d+(rng()<.5?1:3))%4;
    const nx=x+DIR[d][0],ny=y+DIR[d][1];if(nx<1||ny<1||nx>=N-1||ny>=N-1)break;
    const k=K(nx,ny);if(TR[k]===1||HG[k]||RD[k]===4||RD[k]===7||inFacility(nx,ny))break;
    if(RD[k]){ok=s>=3&&!add.includes(k);break}

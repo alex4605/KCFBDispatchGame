@@ -17,11 +17,11 @@ function arrNeed(level,wild,trap){
   const codes=(ALT[c]||[c]).concat(wild&&(c==='41'||c==='71')?['43']:[]);
   return G(codes,acc[c],LB[c]+(c==='91'?(als?' ALS':' BLS'):''),als?1:0)})}
 function mkFire(d){
- const area=Math.round((30+Math.random()*Math.random()*(d.wild?520:300))/5)*5;
+ const area=Math.round((30+rng()*rng()*(d.wild?520:300))/5)*5;
  const load=d.fac?wpick({'高':.45,'極高':.4,'中':.15}):d.wild?wpick({'中':.5,'高':.4,'低':.1}):
   wpick({'低':.28,'中':.42,'高':.24,'極高':.06});
- const r=Math.random();
- const trap=d.wild?(r<.85?0:1):(r<.4?0:r<.66?1:r<.84?2:r<.94?3:4+Math.floor(Math.random()*3));
+ const r=rng();
+ const trap=d.wild?(r<.85?0:1):(r<.4?0:r<.66?1:r<.84?2:r<.94?3:4+Math.floor(rng()*3));
  const stab=wpick({'高':.74,'中':.2,'低':.06});
  let lvl=1;
  if(area>=120||trap>=2||load==='高'||load==='極高'||d.hi)lvl=2;
@@ -38,22 +38,22 @@ function mkFire(d){
   pay:Math.round(700+area*8+trap*600+lvl*900),
   pen:7+trap*3+lvl*2+(stab==='低'?5:0)}}
 function vsOf(m,round2,improved){
- const j=(x,d)=>Math.max(0,Math.round(x+(Math.random()*2-1)*d));
+ const j=(x,d)=>Math.max(0,Math.round(x+(rng()*2-1)*d));
  if(m.lv===2||m.dead)return{bt:m.dead?'—':m.bt,hr:0,bp:'0/0',sp:0,av:'U'};
  const k=round2?(improved?1:-1):0;
  const hr=j(m.hr-k*6,3),sp=Math.min(100,j(m.sp+k*3,1));
- const sys=Math.round(parseInt(m.bp)+k*4+(Math.random()*8-4));
+ const sys=Math.round(parseInt(m.bp)+k*4+(rng()*8-4));
  const dia=Math.round(parseInt(m.bp.split('/')[1])+k*2);
- return{bt:(m.bt+(Math.random()*.2-.1)).toFixed(1),hr,bp:sys+'/'+dia,sp,av:m.av}}
+ return{bt:(m.bt+(rng()*.2-.1)).toFixed(1),hr,bp:sys+'/'+dia,sp,av:m.av}}
 function mkMed(){
- const r=Math.random(),tier=r<.55?0:r<.86?1:2;
+ const r=rng(),tier=r<.55?0:r<.86?1:2;
  const pool=MED.filter(m=>m.lv===tier&&m.a),m=pick(pool),ci=MED.indexOf(m);
  if(tier===2)return{need:[G(['91'],1,'救護 ALS',1),GB('manpower',1)],
   pm:{als:1,ohca:1,cc:ci},dur:18,pay:1800,pen:18};
  return{need:[G(['91'],1,tier?'救護 ALS':'救護 BLS',tier?1:0)],pm:{als:tier===1,cc:ci},
   dur:tier?14:8,pay:tier?900:480,pen:tier?12:8}}
 function mkTrap(){
- const trap=1+Math.floor(Math.random()*3),als=trap>=2;
+ const trap=1+Math.floor(rng()*3),als=trap>=2;
  const need=[G(['71'],1,'救助器材車'),
   G(['91'],Math.max(1,Math.ceil(trap/2)),als?'救護 ALS':'救護 BLS',als?1:0),
   G(['11','16'],2,'幫浦車')];
@@ -94,11 +94,11 @@ function calmPass(L,d,inc){
  let calmed=0;
  for(let i=0;i<body.length;i++){
   out.push(body[i]);
-  if(!calmed&&i===1&&body[i].w==='民'&&canCalm&&Math.random()<.4){
+  if(!calmed&&i===1&&body[i].w==='民'&&canCalm&&rng()<.4){
    out.push({w:'台',s:pick(CALM.open),calm:1});calmed=1}}
  const V=key==='fire'?'消防車':key==='ems'?'救護車':key==='rescue'?'救援車隊':'車輛';
  const canSeePerson=!isDead&&!isForced&&(key==='ems'||inc.pm.trap>0||inc.pm.cc!==undefined);
- const tense=canCalm&&!d.hoax&&!isDead&&!isForced&&(inc.pm.als||inc.pm.ohca||inc.pm.trap>0||d.fire||Math.random()<.35);
+ const tense=canCalm&&!d.hoax&&!isDead&&!isForced&&(inc.pm.als||inc.pm.ohca||inc.pm.trap>0||d.fire||rng()<.35);
  const genericLast=/^(收到，車輛|消防車跟救護車|車已經出勤|我們馬上安排派遣|收到，我們馬上安排派遣)/.test(last.s);
  if(tense){
   out.push({w:'民',s:pick(CALM.urgent.filter(x=>canSeePerson||x.indexOf('他')<0))});
@@ -124,7 +124,7 @@ function calmPass(L,d,inc){
  else pool=CALM.other;
  const lastS=out[out.length-1].s;
  const dedup=pool.filter(s=>!(lastS.includes('不要自行')&&s.includes('不要自己'))&&!(lastS.includes('安全距離')&&s.includes('安全距離'))&&!(lastS.includes('不要靠近')&&s.includes('不要靠近'))&&!(lastS.includes('引導')&&s.includes('引導')));
- if(dedup.length&&!d.police&&d.cls!=='公務'&&!inc.pm.ohca&&Math.random()<.65){
+ if(dedup.length&&!d.police&&d.cls!=='公務'&&!inc.pm.ohca&&rng()<.65){
   if(canCalm&&!d.hoax)out.push({w:'民',s:pick(CALM.ack)});
   out.push({w:'台',s:pick(dedup)})}
  for(let i=0;i<out.length;i++)out[i].t=i*2.4;

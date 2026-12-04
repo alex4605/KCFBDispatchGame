@@ -43,7 +43,7 @@ function tacSc2Lay(T,K,L,add,room,cuts,R){
  return false}
 // 初始化：回傳 true 表示已處理
 function tacSc2Init(inc,B,T,put,seed){
- const sc=T.sc,t=tacTxt(inc),R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
+ const sc=T.sc,t=tacTxt(inc),R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  const sides=(m)=>{const sd={};for(const s of TAC_SIDES)sd[s]=m[s];B.sd=sd;B.exp={};B.sp=null;
   B.ents=TAC_SIDES.filter(s=>sd[s].road&&B.L.ent[s]!==undefined).map(s=>({side:s,c:B.L.ent[s],lock:0}));
   if(!sd[B.arr]||!sd[B.arr].road)B.arr=B.ents[0].side;if(B.hyd&&!sd[B.hyd.side].road)B.hyd.side=B.arr};
@@ -105,7 +105,7 @@ function tacSc2Step(inc,B,dt){
  if(sc==='lift'&&B.lift){const x=tacCel(B,B.lift.f,B.lift.c);if(x.vic>0)x.vh-=dt*.0004}
  B.sc2T=(B.sc2T||0)-dt;if(B.sc2T>0)return;B.sc2T=1;
  if(sc==='collapse'||sc==='crane'||sc==='sink')for(const q of B.sq){if(!tacIn(q)||q.down||q.ty==='robot')continue;const x=tacCel(B,q.f,q.c);
-  if(x.rub&&!x.shore&&Math.random()<.004){q.hp-=.35;radio(inc,'安全官',tacNm(B,q.f,q.c)+'二次崩塌，'+q.cs+' 遭落下物擊中！先架設支撐再進入。');tacEvt(inc,B,'danger','二次崩塌（'+q.cs+'）',1);if(x.vic)x.vh-=.1;if(q.hp<.3)tacDown(inc,B,q,'二次崩塌')}}
+  if(x.rub&&!x.shore&&rng()<.004){q.hp-=.35;radio(inc,'安全官',tacNm(B,q.f,q.c)+'二次崩塌，'+q.cs+' 遭落下物擊中！先架設支撐再進入。');tacEvt(inc,B,'danger','二次崩塌（'+q.cs+'）',1);if(x.vic)x.vh-=.1;if(q.hp<.3)tacDown(inc,B,q,'二次崩塌')}}
  if(B.dg&&!B.dg.on){const x=tacCel(B,0,B.dg.c);if(x.h>.35){B.dg.on=1;B.chem=Object.assign({},B.dg.chem);B.chemK=0;B.leak={f:0,c:B.dg.c,on:1};
   radio(inc,'安全官',tacNm(B,0,B.dg.c)+'是危險品貨櫃，受熱破裂洩漏不明化學品！劃設危害區、化物辨識。');tacEvt(inc,B,'danger','危險品貨櫃洩漏',1)}}}
 // 拒絕命令：機艙 CO₂ 放射後、電梯未斷電
@@ -119,7 +119,7 @@ function tacSc2Refuse(B,q,k,f,c,rt){
 function tacShoreCan(B,q,f,c){if(q.ty!=='resc'&&!q.usar)return'架設支撐需要救助組或特搜的支撐器材';if(!tacCel(B,f,c).rub)return'只有瓦礫空間需要架設支撐';return''}
 // 戰術 AI：倒塌先支撐再搜救
 function tacSc2AI(inc,B,free,take){
- if(B.sc.k==='collapse'){const tg=B.cells.filter(x=>x.rub&&!x.shore&&(x.vic>0||x.rep)&&!B.sq.some(q=>q.task==='shore'&&q.tf===x.f&&q.tc===x.c))[0];
+ if(B.sc.k==='collapse'||B.sc.k==='dust'){const tg=B.cells.filter(x=>x.rub&&!x.shore&&(x.vic>0||x.rep)&&!B.sq.some(q=>q.task==='shore'&&q.tf===x.f&&q.tc===x.c))[0];
   const r=tg&&free.find(q=>(q.ty==='resc'||q.usar)&&q.air>.6);if(r&&tacOrder(inc,r,'shore',tg.f,tg.c,1)){take(r);radio(inc,r.cs,'前往'+tacNm(B,tg.f,tg.c)+'架設支撐。')}}}
 // 現場民眾（回傳 undefined 表示交給一般情境處理）
 function tacSc2Civ(inc,B,k){
@@ -132,7 +132,7 @@ function tacSc2Civ(inc,B,k){
   sc==='forced'?['我爸一個人住，兩天都聯絡不上，門反鎖。','從門縫看燈是開著的，叫他都沒回應。']:
   sc==='odor'?['這幾天走廊味道越來越重，那戶都沒人出來。','敲門都沒有回應，管理員也聯絡不到家屬。']:
   ['電梯卡在樓層中間，裡面的人按對講機沒人接。','他們說裡面有點悶。'];
- if(k==='who'){for(const x of vr)if(Math.random()<.85)x.rep=1;const r=vr.filter(x=>x.rep);return r.length?'還有人在'+[...new Set(r.map(nm))].join('、')+'！':sc==='odor'?'那戶是獨居的伯伯。':'其他人應該都出來了。'}
+ if(k==='who'){for(const x of vr)if(rng()<.85)x.rep=1;const r=vr.filter(x=>x.rep);return r.length?'還有人在'+[...new Set(r.map(nm))].join('、')+'！':sc==='odor'?'那戶是獨居的伯伯。':'其他人應該都出來了。'}
  if(k==='fire')return sc==='tunnel'||sc==='cargo'||sc==='ship'?'是從'+tacNm(B,B.of,B.oc)+'開始燒的。':sc==='lift'?'電梯停在'+tacFlr(B,B.lift.f)+'附近，機房在頂樓。':'就是那戶，'+tacNm(B,B.of,B.oc)+'。';
  if(k==='gas')return sc==='ship'?'機艙裡有柴油櫃跟潤滑油。':sc==='cargo'?(B.dg?'附近好像有貼危險品標示的櫃子。':'應該都是一般貨。'):sc==='tunnel'?'燒的那台車我不知道載什麼。':'應該沒有。';
  if(k==='lock')return sc==='forced'||sc==='odor'?'門反鎖，沒有備用鑰匙。':sc==='cargo'?'櫃門有封條，要剪開。':sc==='lift'?'電梯鑰匙在管理室。':'沒有門鎖的問題。';
@@ -161,8 +161,8 @@ function tacLayPost(inc,B){
  if(B.out||B.sc)return;
  const roads=TAC_SIDES.filter(s=>B.sd&&B.sd[s]&&B.sd[s].road).sort((a,b)=>B.sd[b].road-B.sd[a].road||(a===B.arr?-1:1));
  if(!roads.length)return;
- const isHouse=inc.k==='mfire'&&(L.hv==='wide'||Math.random()<.62);
- const isMixed=(B.F-B.bf)>=3&&(B.T&&(B.T.unit||TAC_UNIT[inc.k]))&&!(B.T&&B.T.blast)&&inc.k!=='skyscraper'&&Math.random()<.6;
+ const isHouse=inc.k==='mfire'&&(L.hv==='wide'||rng()<.62);
+ const isMixed=(B.F-B.bf)>=3&&(B.T&&(B.T.unit||TAC_UNIT[inc.k]))&&!(B.T&&B.T.blast)&&inc.k!=='skyscraper'&&rng()<.6;
  if(!isHouse&&!isMixed)return;
  // 挑選最寬臨路側作為騎樓店面立面（優先有前廳／店面房間的那側）
  const pickS=roads.find(s=>L.N.some(n=>n.ty==='room'&&!n.court&&n.kind!=='bath'&&n.edge.includes(s)&&(isHouse?n.kind==='living'||n.kind==='shop':tacCel(B,B.bf,n.c).k==='shop'||n.uent)))||roads[0];
@@ -174,7 +174,7 @@ function tacLayPost(inc,B){
  for(const n of front){
   const x=tacCel(B,B.bf,n.c);
   if(isHouse||x.k==='shop'||n.uent||!n.small){x.k='shop';x.fk=TAC_RK.shop.fk;shopSet.add(n.c);
-   if(!B.ents.some(e=>e.c===n.c&&e.side===pickS&&tacEF(B,e)===B.bf))B.ents.push({side:pickS,c:n.c,shop:1,lock:Math.random()<.75?1:0,pt:tacEntPt(L,n,pickS)})}}
+   if(!B.ents.some(e=>e.c===n.c&&e.side===pickS&&tacEF(B,e)===B.bf))B.ents.push({side:pickS,c:n.c,shop:1,lock:rng()<.75?1:0,pt:tacEntPt(L,n,pickS)})}}
  // 1F 相鄰店面區打通成開放式營業空間（無隔牆、無門洞門楣；2F 以上維持原隔間牆）
  const open1=(a,b)=>{L.op1=L.op1||new Set();L.op1.add(Math.min(a.c,b.c)*1000+Math.max(a.c,b.c));
   if(!a.nb1)a.nb1=a.nb.slice();if(!b.nb1)b.nb1=b.nb.slice();

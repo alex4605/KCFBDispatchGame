@@ -115,13 +115,13 @@ function econPickDonation(rep){
    {w:5,kind:'corp',codes:['21'],bMin:3500,bMax:4200,note:'指標企業感佩消防局卓越評鑑表現，特別捐贈高空雲梯消防車一輛！'}
   )}
  let tw=0;for(const x of pool)tw+=x.w;
- let roll=Math.random()*tw,item=pool[0];
+ let roll=rng()*tw,item=pool[0];
  for(const x of pool){roll-=x.w;if(roll<=0){item=x;break}}
 
  // 決定捐贈者身分
  let dKind=item.kind;
  if(dKind==='mix'){
-  const r2=Math.random();
+  const r2=rng();
   dKind=r2<.42?'temple':r2<.74?'citizen':'corp'}
  const src=dKind==='temple'?DONOR_TEMPLES:dKind==='corp'?DONOR_CORPS:DONOR_CITIZENS;
  const donorObj=pick(src);
@@ -135,12 +135,12 @@ function econPickDonation(rep){
  let fixedSt=null;
  // 廟宇與單車指定案有較高機率由捐贈方指定轄區分隊；企業大筆基金多由局本部決定
  const specStProb=isFree?.15:(dKind==='temple'?.68:dKind==='citizen'?.48:.32);
- if(validSts.length&&Math.random()<specStProb){
+ if(validSts.length&&rng()<specStProb){
   const pref=donorObj.st?SNAME.indexOf(donorObj.st):-1;
   if(pref>=0&&validSts.includes(pref))fixedSt=pref;
   else fixedSt=pick(validSts)}
  const pickSt=fixedSt!=null?fixedSt:(validSts[0]||0);
- const budget=Math.round((item.bMin+Math.random()*(item.bMax-item.bMin))/10)*10;
+ const budget=Math.round((item.bMin+rng()*(item.bMax-item.bMin))/10)*10;
  const kindLbl=dKind==='temple'?'廟宇善信':dKind==='corp'?'企業公益':'熱心民眾';
  return{
   id:uid++,
@@ -162,7 +162,7 @@ function econTryDonate(force,isDaily){
  if(S.donations.length>=8)return false;
  if(!force){
   const ch=econDonChance(S.rep)*(isDaily?1:.36);
-  if(Math.random()>=ch)return false}
+  if(rng()>=ch)return false}
  const don=econPickDonation(S.rep);
  S.donations.push(don);
  if(!isDaily){
@@ -220,7 +220,7 @@ function econStepCrash(u,dt){
  if(!hot&&!warm)return false;
  const cm=u.vstats&&u.vstats.crashMult!=null?u.vstats.crashMult:1;
  const baseRate=hot?.000072:.000034;
- if(Math.random()<baseRate*cm*dt){
+ if(rng()<baseRate*cm*dt){
   econTriggerCrash(u);
   return true}
  return false}
@@ -228,20 +228,20 @@ function econStepCrash(u,dt){
 function econTriggerCrash(u){
  S.crashCd=210;
  const sevMult=u.vstats&&u.vstats.crashSevMult!=null?u.vstats.crashSevMult:1;
- const severe=Math.random()<(.22*sevMult);
+ const severe=rng()<(.22*sevMult);
  const val=typeof vehTotalValue==='function'?vehTotalValue(u):(CODE[u.code]?CODE[u.code].c:500);
  // 4 種現實理賠結果（反映對方有無保險、財力與是否出險）
- const r=Math.random();
+ const r=rng();
  let comp=0,tier='';
  if(r<.22){
   tier='保險足額理賠';
-  comp=severe?Math.round(val*(.72+Math.random()*.16)):Math.max(10,Math.round(val*(.06+Math.random()*.05)))
+  comp=severe?Math.round(val*(.72+rng()*.16)):Math.max(10,Math.round(val*(.06+rng()*.05)))
  }else if(r<.60){
   tier='保險折舊部分理賠';
-  comp=severe?Math.round(val*(.36+Math.random()*.18)):Math.max(5,Math.round(val*(.03+Math.random()*.03)))
+  comp=severe?Math.round(val*(.36+rng()*.18)):Math.max(5,Math.round(val*(.03+rng()*.03)))
  }else if(r<.88){
   tier='肇事方資力有限・少額和解';
-  comp=severe?Math.round(val*(.10+Math.random()*.12)):Math.max(4,Math.round(val*(.01+Math.random()*.015)))
+  comp=severe?Math.round(val*(.10+rng()*.12)):Math.max(4,Math.round(val*(.01+rng()*.015)))
  }else{
   tier='對方無保無資力／不予出險';
   comp=0}
@@ -266,7 +266,7 @@ function econTriggerCrash(u){
   u.gone=1;u.st='oos';u.oosReason='事故報廢'
  }else{
   u.st='oos';
-  u.oosT=180+Math.round(Math.random()*120);
+  u.oosT=180+Math.round(rng()*120);
   u.oosReason='事故大修';
   if(SPOT[u.si]&&SPOT[u.si].x){u.x=SPOT[u.si].x[0];u.y=SPOT[u.si].x[1]}}
 

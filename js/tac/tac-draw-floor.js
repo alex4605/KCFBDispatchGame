@@ -114,6 +114,7 @@ function tacDrawFloorCells(g,inc,B,G,L,vf,t,T,burnt){
   tacCharFloor(g,r,n,x,n.c*11+vf*5+3);
   if(n.ty==='room')tacFurn(g,r,kd,n.c*7+vf*3+1,burnt(x)||x.fu<.3,ch);
   tacCharTop(g,r,n,x,n.c*13+vf*7+2);
+  if(B.sc&&n.ty==='room')tacScPostDraw(g,B,x,r);
   if(n.atr)tacAtr(g,r,vf===B.F-1);
   if(n.ty==='hall'){g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=1;for(let k=1;k<4;k++){g.beginPath();g.moveTo(r[0]+r[2]*k/4,r[1]);g.lineTo(r[0]+r[2]*k/4,r[1]+r[3]);g.stroke()}}}
   if(n.ty==='stair'){

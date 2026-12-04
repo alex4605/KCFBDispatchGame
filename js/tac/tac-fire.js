@@ -88,7 +88,7 @@ function tacFire(inc,B,dt){
   if(x.bd&&x.fu<.45)x.char=Math.max(x.char||0,Math.min(1,(1-x.fu/.45)*.9));
   // 窗戶受熱：高溫先龜裂；猛烈燃燒時玻璃爆裂成開口（自然排煙、也讓火吃到新鮮空氣並造成外牆竄火）
   if(x.h>.55&&!x.wcr&&nd.win&&x.f>=B.bf)x.wcr=1;
-  if(x.h>.9&&!x.v&&x.wcr&&nd.win&&x.f>=B.bf&&Math.random()<dt*.014){x.v=1;radio(inc,'安全官',tacNm(B,x.f,x.c)+'窗戶受熱爆裂，濃煙火舌竄出窗外！')}
+  if(x.h>.9&&!x.v&&x.wcr&&nd.win&&x.f>=B.bf&&rng()<dt*.014){x.v=1;radio(inc,'安全官',tacNm(B,x.f,x.c)+'窗戶受熱爆裂，濃煙火舌竄出窗外！')}
   if(x.fu>0&&x.h>.02){
    let ox=.45+.55*x.v+(x.v&&pset.has(idx)?.6:0)+(x.vv?.2:0)+(onFP&&!x.v?.32:0)-(x.s>.85&&!x.v&&!onFP?.2:0);
    if(tacNb(B,x.f,x.c).some(o=>dcN.has(x.f*W+o)))ox-=.3;
@@ -203,7 +203,7 @@ function tacFire(inc,B,dt){
   if(x.ty==='room'){
    if(x.bd&&x.h<.02&&x.fu>.1&&!x.ovh&&!x.emb){x.emb=1;x.embT=x.li?420:x.deep?300:x.gr?30:150}
    if(x.emb&&(x.embT-=dt)<=0){x.emb=0;x.ovh=1}
-   if(x.emb&&x.h<.02&&!B.sq.some(q=>q.f===x.f&&q.c===x.c)&&Math.random()<dt*(x.li?.012:x.deep?.005:.0015)){x.h=x.li?.3:.15;x.emb=0;x.dw=0;
+   if(x.emb&&x.h<.02&&!B.sq.some(q=>q.f===x.f&&q.c===x.c)&&rng()<dt*(x.li?.012:x.deep?.005:.0015)){x.h=x.li?.3:.15;x.emb=0;x.dw=0;
     radio(inc,'安全官',tacNm(B,x.f,x.c)+(x.li?'鋰電池熱失控復燃！需持續大量灌水冷卻。':'殘火復燃！請派員殘火處理。'));B.rkN=(B.rkN||0)+1;tacEvt(inc,B,'warn',tacNm(B,x.f,x.c)+'殘火復燃')}}
   x.s=Math.max(0,Math.min(1,x.s-dt*out*Math.max(.3,x.s)*2));
   if(x.vic>0){x.vh=Math.min(1,x.vh-dt*(tacToxV(B,x)+Math.max(0,Math.max(x.h,(x.gh||0)*.7)-.35)*.03+tacTrauma(B,x)));

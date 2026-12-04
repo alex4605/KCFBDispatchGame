@@ -54,16 +54,18 @@ function tacBestEnt(B,side,f,c,hose,q){
  const isBot=!!(q&&q.ty==='robot');
  const pOpt=isBot?{ty:'robot'}:hose?{noLad:true}:null;
  const lim=q&&!isBot&&typeof tacHotLim==='function'?tacHotLim(q):.55;
+ const ob=(pf,pc)=>B.out&&pf>=0&&!(pf===f&&pc===c)&&typeof tacObst==='function'&&tacObst(B,pc);
  const pathScore=(f0,c0,p)=>{
   if(hose){
    let sc=p.length;
-   for(const [pf,pc] of p){if(pf===f&&pc===c)continue;const y=tacCel(B,pf,pc);if(y&&y.h>.35)sc+=.6}
+   for(const [pf,pc] of p){if(pf===f&&pc===c)continue;const y=tacCel(B,pf,pc);if(y&&y.h>.35)sc+=.6;if(ob(pf,pc))sc+=4}
    return sc}
   let sc=0,pf=f0;
   const full=[[f0,c0]].concat(p);
   for(let i=0;i<full.length;i++){
    const [cf,cc]=full[i];
    if(i>0){sc+=cf!==pf?2.4:1.8;pf=cf}
+   if(i>0&&i<full.length-1&&ob(cf,cc))sc+=8; // 室外：途中要穿越車輛、建物等實體物件，寧可繞到別側
    const y=tacCel(B,cf,cc);
    if(!y)continue;
    if(q&&!isBot&&typeof tacHx==='function'&&tacHx(B,y)>lim)sc+=80;
@@ -72,7 +74,9 @@ function tacBestEnt(B,side,f,c,hose,q){
  for(const e of B.ents){
   const ef=tacEF(B,e),p=tacPath(B,ef,e.c,f,c,pOpt);
   if(p.length===0&&(ef!==f||e.c!==c))continue;
-  const d=(hose?tacOutLen(side,e.side)+(e.lock?3:0)+(e.ramp?2:0):tacWalk(side,e.side)+(e.free?.9:1.5)+(e.lock?8:0)+(e.ramp?3:0))+pathScore(ef,e.c,p);
+  // 室外開放邊界：入口格本身是車輛／建物等實體物件（又不是目標）時不從那裡切入
+  const ob0=B.out&&e.c!==c&&typeof tacObst==='function'&&tacObst(B,e.c)?12:0;
+  const d=ob0+(hose?tacOutLen(side,e.side)+(e.lock?3:0)+(e.ramp?2:0):tacWalk(side,e.side)+(e.free?.9:1.5)+(e.lock?8:0)+(e.ramp?3:0))+pathScore(ef,e.c,p);
   if(d<bd){bd=d;best=e}}
  if(!isBot&&B.ladders&&B.ladders.length){
   for(const l of B.ladders){
@@ -198,7 +202,7 @@ function tacExtraEnts(B){const L=B.L;
   if(x.k==='shop')for(const s of n.edge)if(B.sd[s].road&&!B.ents.some(e=>e.c===n.c&&e.side===s)){B.ents.push({side:s,c:n.c,shop:1,pt:tacEntPt(L,n,s)});break}}
  if(B.bf){const sides=TAC_SIDES.filter(s=>B.sd[s].road&&B.sd[s].big),f=B.bf-1;
   const rs=L.N.filter(n=>n.ty==='room'&&!n.small&&n.edge.some(s=>sides.includes(s)));
-  if(rs.length){const n=rs[Math.floor(Math.random()*rs.length)],s=n.edge.find(x=>sides.includes(x));
+  if(rs.length){const n=rs[Math.floor(rng()*rs.length)],s=n.edge.find(x=>sides.includes(x));
    B.ents.push({side:s,c:n.c,f,ramp:1,pt:tacEntPt(L,n,s)});B.ramp={f,c:n.c,side:s}}}}
 // 室外場區邊界分類：有周遭圍籬／護欄之封閉場區保留固定閘門（可能上鎖需剪鎖／破開）；開放式露天場景沿馬路全線皆可直接步入、無門鎖
 const TAC_FENCED_YARD={waste:'場區鐵門',cargo:'場區閘門',plant:'廠區大門',csite:'工地圍籬門',rail:'鐵道護欄門',apron:'空側閘門'};
@@ -213,7 +217,7 @@ function tacOutPerimInit(B,T){
    const base=B.ents.find(e=>e.side===s);
    const c=base?base.c:L.ent[s];if(c===undefined)continue;
    const n=L.N[c],canLock=y==='waste'||y==='cargo'||s!==B.arr;
-   const lock=canLock&&Math.random()<lkP?1:0;
+   const lock=canLock&&rng()<lkP?1:0;
    ents.push({side:s,c,gate:1,gateNm,lock,open:lock?0:1,pt:n?tacEntPt(L,n,s):null})}}
  else{
   for(const s of roads){

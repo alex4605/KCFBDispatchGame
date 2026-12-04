@@ -36,7 +36,7 @@ function tacSc3Lay(T,K,L,add,room,cuts,R){
  const{lanes,row}=tacLayKit(L,add,room,cuts,/home|proc|yoff/);
  const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  if(T.yard==='plant'){ // 化工廠區：上排廠外民宅、廠內車道、儲槽與管架、車道、裝卸區與辦公室、製程廠房
-  L.GW=3.8+K*.4;const y1=.7,y2=y1+.5,y3=y2+1.1,y4=y3+.5;L.GH=y4+1.05;L.var=R()<.38?'tank':R()<.6?'drum':'wharf';L.varN={tank:'儲槽區外洩',drum:'桶裝倉儲外洩',wharf:'碼頭儲槽區外洩'}[L.var];
+  L.GW=3.8+K*.4;const y1=.7,y2=y1+.5,y3=y2+1.1,y4=y3+.5;L.GH=y4+1.05;L.var=T.cvar||(R()<.38?'tank':R()<.6?'drum':'wharf');L.varN={tank:'儲槽區外洩',drum:'桶裝倉儲外洩',wharf:'碼頭儲槽區外洩'}[L.var];
   if(L.var==='wharf'){ // 臨港化學品儲槽：上排製程廠房與辦公室、儲槽區、碼頭（化學品船卸料）
    row(0,y1,(i,n)=>i===0?'yoff':'proc',.9,1.3);lanes(0,L.GW,y1,y2);{const pool=sh(['tankc','tankc','tankc','rackp']);row(y2,y3,i=>pool[i%pool.length])}
    lanes(0,L.GW,y3,y4);row(y4,L.GH,(i,n)=>i===1?'dock':'wharf',1,1.5);return true}
@@ -47,7 +47,7 @@ function tacSc3Lay(T,K,L,add,room,cuts,R){
   return true}
  if(T.yard==='hwy'){ // 國道：路肩、2～3 車道散落多輛事故車（汽車、聯結車、遊覽車）、邊坡或高架
   L.GW=4.2+K*.45;const rd=T.city?'city':T.bus?(R()<.4?'mtn':R()<.5?'city':'hwy'):'hwy'; // 遊覽車車禍可能在山區道路或市區道路，其餘是國道
-  const n3=rd==='hwy'&&R()<.45,via=rd==='hwy'&&R()<.3;L.var=rd==='hwy'?(n3?'3':'2')+(via?'v':''):rd;L.varN=rd==='mtn'?'山區道路':rd==='city'?'市區道路':(n3?'三車道':'雙車道')+(via?'高架路段':'平面路段');
+  const n3=rd==='hwy'&&R()<.45,via=rd==='hwy'&&(T.via||R()<.3);L.var=rd==='hwy'?(n3?'3':'2')+(via?'v':''):rd;L.varN=rd==='mtn'?'山區道路':rd==='city'?'市區道路':(n3?'三車道':'雙車道')+(via?'高架路段':'平面路段');
   const y1=rd==='city'?.7:.5,rows=[[y1,y1+.8],[y1+.8,y1+1.6]];if(n3)rows.push([y1+1.6,y1+2.4]);const yE=rows[rows.length-1][1];L.GH=yE+(via?.5:.7);
   if(rd==='city'){const xs=cuts(0,L.GW,.9,1.3);for(let i=0;i<xs.length-1;i++)room(xs[i],0,xs[i+1]-xs[i],y1,'shopf').walled=1}
   else if(rd==='mtn'){const xs=cuts(0,L.GW,.9,1.4);for(let i=0;i<xs.length-1;i++)room(xs[i],0,xs[i+1]-xs[i],y1,'slope')}
@@ -58,7 +58,7 @@ function tacSc3Lay(T,K,L,add,room,cuts,R){
   for(const ty of types){for(let t=0;t<30;t++){const r=Math.floor(R()*rows.length),x=.25+R()*(L.GW-LEN[ty]-.5);
    if(occ[r].some(v=>x<v[0]+v[1]+.12&&v[0]<x+LEN[ty]+.12))continue;occ[r].push([x,LEN[ty],ty]);break}}
   rows.forEach((rw,i)=>{const vs=occ[i].sort((a,b)=>a[0]-b[0]);let x=0;
-   for(const[x0,l,ty]of vs){lanes(x,x0,rw[0],rw[1]);const id=Math.random();
+   for(const[x0,l,ty]of vs){lanes(x,x0,rw[0],rw[1]);const id=rng();
     if(ty==='truck'){room(x0,rw[0],.55,rw[1]-rw[0],'cab').vid=id;room(x0+.55,rw[0],1.5,rw[1]-rw[0],'cargo').vid=id}
     else room(x0,rw[0],l,rw[1]-rw[0],ty).vid=id;x=x0+l}
    lanes(x,L.GW,rw[0],rw[1])});
@@ -87,7 +87,7 @@ function tacSc3Sides(B,m){const sd={};for(const s of TAC_SIDES)sd[s]=m[s];B.sd=s
  if(!sd[B.arr]||!sd[B.arr].road)B.arr=B.ents[0].side;if(B.hyd&&!sd[B.hyd.side].road)B.hyd.side=B.arr}
 const TAC_CHEMS3=['氨氣','氯氣','鹽酸','硫酸','氫氟酸','氫氧化鈉（液鹼）','甲苯','丙酮','甲醇','金屬鈉'];
 function tacSc3Init(inc,B,T,put,seed){
- const sc=T.sc,t=tacTxt(inc),R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
+ const sc=T.sc,t=tacTxt(inc),R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  const chemOf=nm=>Object.assign({},TAC_CHEM.find(c=>c.n===nm)||{n:nm,lv:2},{vap:1});
  if(sc==='chem'){
   const wf=B.L.var==='wharf';if(wf)B.sea=1;
@@ -151,7 +151,7 @@ function tacSc3Init(inc,B,T,put,seed){
 function tacSc3Post(inc,B){
  if(inc.k!=='drainfall'||!B.sc||B.sc.k!=='pit')return;
  const vs=B.cells.filter(x=>x.vic>0);for(const x of vs.slice(1)){B.vtot-=x.vic;x.vic=0}
- const gas=Math.random()<.4;if(!gas){B.leak.on=0;for(const x of B.cells){x.cz=0;x.o2=20.9}}
+ const gas=rng()<.4;if(!gas){B.leak.on=0;for(const x of B.cells){x.cz=0;x.o2=20.9}}
  B.sc.brief='人孔掉落受困：一名民眾掉進'+(B.L.varN||'人孔')+'，人在底部受傷爬不出來。'+(gas?'管道內可能缺氧、有硫化氫：':'')+'依侷限空間程序先對人孔氣體偵測'+(gas?'、往人孔送風':'')+'，再由救助組架三腳架、繫救援繩下去救人。'}
 // ===== 車輛穩固、破壞救援 =====
 function tacSc3Can(B,q,k,f,c){
@@ -190,7 +190,7 @@ function tacSc3AI(inc,B,free,take){
 function tacSc3Civ(inc,B,k){
  const sc=B.sc&&B.sc.k;if(!/chem|lab|mvc|crane/.test(sc||''))return undefined;
  if(sc==='lab')return{who:'實驗課的學生大部分帶出來了，可是點名還少幾個，可能還在實驗室跟隔壁教室。',fire:'沒有起火，是'+tacFlr(B,B.of)+'實驗室'+(B.chem.srcN||'藥劑打翻')+'。',gas:B.chemK?'是'+B.chem.n+'，藥品櫃在實驗室旁邊的藥品室。':'我不確定是哪一瓶，味道很刺鼻。',lock:'教室門都沒鎖。',layout:'這棟 '+(B.F-B.bf)+' 層，樓梯在走廊兩頭。'}[k];
- if(sc==='chem')return{who:'還有同事在'+tacNm(B,0,B.oc)+'附近沒出來！',fire:'沒有起火，是'+tacNm(B,0,B.oc)+'在漏。',gas:Math.random()<.6?'那邊放的是'+B.chem.n+'，安全資料表在辦公室。':'我不確定是哪一槽，味道很嗆。',lock:'廠區大門開著。',layout:'儲槽在中間，辦公室和裝卸區在下面那排，外面就是民宅。'}[k];
+ if(sc==='chem')return{who:'還有同事在'+tacNm(B,0,B.oc)+'附近沒出來！',fire:'沒有起火，是'+tacNm(B,0,B.oc)+'在漏。',gas:rng()<.6?'那邊放的是'+B.chem.n+'，安全資料表在辦公室。':'我不確定是哪一槽，味道很嗆。',lock:'廠區大門開著。',layout:'儲槽在中間，辦公室和裝卸區在下面那排，外面就是民宅。'}[k];
  if(sc==='mvc')return{who:'有好幾台車撞在一起，'+(B.cells.some(x=>x.pin>0)?'有人被卡在車裡出不來！':'大家好像都有出來。'),fire:B.chem?'有車在漏油，地上一攤！':'沒有起火。',gas:B.chem?'油一直流出來。':'沒有聞到怪味。',lock:'車門變形打不開。',layout:'後面的車還一直開過來，很危險！'}[k];
  return{who:'還有人被壓在下面！',fire:'沒有起火。',gas:B.chem?'管線斷掉，有東西在漏。':'沒有聞到怪味。',lock:'工區門開著。',layout:'吊臂倒在工區中間，旁邊的鷹架也歪了。'}[k]}
 const tacSc3Done=B=>({chem:'化學品止漏、受污染人員除污完畢',lab:'實驗室藥劑已處理、受污染學生都已除污送醫',mvc:'受困者都已救出、傷患後送完畢',crane:'受困工人都已救出、傷患後送完畢'})[B.sc&&B.sc.k]||'';

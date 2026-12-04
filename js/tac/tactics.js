@@ -48,7 +48,7 @@ function tacLines(inc,B,dt){
   // 經過高溫空間的水帶可能燒破
   if(ln.src==='pump'&&q.f>=0&&!q.burst){
    const path=tacPath(B,tacEF(B,ln.ent),ln.ent.c,q.f,q.c);
-   if(path.some(p=>tacCel(B,p[0],p[1]).h>.7)&&Math.random()<dt*.025){q.burst=8;
+   if(path.some(p=>tacCel(B,p[0],p[1]).h>.7)&&rng()<dt*.025){q.burst=8;
     radio(inc,q.cs,'水帶遭高溫燒破，出水中斷，更換水帶中。')}}
   if(q.burst>0){q.pf=0;q.pfR=[['水帶燒破，更換中',-1]]}}
  tacFlowShare(inc,B);
@@ -194,12 +194,12 @@ function tacVolPlan(inc,B){
  if(B.volQ)return;B.volQ=[];
  if(inc.train){if(inc.train>=1&&inc.train<=4)B.volQ.push({t:S.t+8,cs:'訓中義',sk:'vol',n:3});return}
  const big=(inc.pm&&inc.pm.lvl>=2)||B.F>=4||B.L.N.filter(n=>n.ty==='room').length*B.F>=20;
- if(!big||B.out||B.wui||!KIND[inc.k]||!/火警/.test(KIND[inc.k].cls)||Math.random()>.3)return;
- const r=Math.random(),kinds=r<.4?['vol']:r<.7?['volp']:['vol','volp'];
+ if(!big||B.out||B.wui||!KIND[inc.k]||!/火警/.test(KIND[inc.k].cls)||rng()>.3)return;
+ const r=rng(),kinds=r<.4?['vol']:r<.7?['volp']:['vol','volp'];
  const st=SPOT.filter(s=>!/^特|^機場|^局本部/.test(s.n)&&s.p).map(s=>[Math.hypot(s.p[0]-inc.x,s.p[1]-inc.y),s.n]).sort((a,b)=>a[0]-b[0]).slice(0,4).map(x=>x[1]);
- const nG=1+Math.floor(Math.random()*Math.random()*4),used=new Set();
- for(let i=0;i<nG;i++){const sk=kinds[i%kinds.length],nm=st[Math.min(st.length-1,Math.floor(Math.random()*Math.random()*st.length))]+(sk==='vol'?'義':'義+');
-  if(used.has(nm))continue;used.add(nm);B.volQ.push({t:S.t+60+Math.random()*240,cs:nm,sk,n:3+(Math.random()<.4?1:0)})}}
+ const nG=1+Math.floor(rng()*rng()*4),used=new Set();
+ for(let i=0;i<nG;i++){const sk=kinds[i%kinds.length],nm=st[Math.min(st.length-1,Math.floor(rng()*rng()*st.length))]+(sk==='vol'?'義':'義+');
+  if(used.has(nm))continue;used.add(nm);B.volQ.push({t:S.t+60+rng()*240,cs:nm,sk,n:3+(rng()<.4?1:0)})}}
 function tacVolSync(inc,B){
  tacVolPlan(inc,B);
  for(const v of B.volQ){if(v.on||S.t<v.t)continue;v.on=1;

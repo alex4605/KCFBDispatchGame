@@ -11,10 +11,10 @@ function tacRoofInit(inc,B){
  if(B.out){B.rfCells=null;return}
  const L=B.L,rf=[];
  const rooms=L.N.filter(n=>n.ty==='room'&&!n.court).map(n=>n.c);
- const pool=rooms.slice().sort(()=>Math.random()-.5);
+ const pool=rooms.slice().sort(()=>rng()-.5);
  const assign={};
  // 太陽能板：solarfire 必配多區並起火；一般建物約 55% 設有太陽能陣列
- const hasSolar=!!(B.T&&B.T.roofF)||Math.random()<.55;
+ const hasSolar=!!(B.T&&B.T.roofF)||rng()<.55;
  const nSolar=hasSolar?Math.min(Math.max(1,Math.floor(pool.length*.45)),(B.T&&B.T.roofF)?3:2):0;
  for(let i=0;i<nSolar&&pool.length;i++)assign[pool.shift()]='solar';
  // 空調機組／冷卻水塔（可燃機電負載）
@@ -57,6 +57,8 @@ function tacRoofStep(inc,B,dt){
     if(x.pre>=1){x.pre=0;x.h=.18;radio(inc,'安全官','頂樓火勢向上竄燒，屋頂'+TAC_RFK[x.rfKind].n+'起火燃燒！');tacEvt(inc,B,'warn','屋頂'+TAC_RFK[x.rfKind].n+'起火')}}}
   // 屋頂樓梯間煙況（若排煙口開啟）
   if(x.rfKind==='stair'&&B.roof&&top){x.s=Math.max(x.s,top.s*.7)}
+  // 屋頂餘燼：與室內相同，一段時間沒復燃就自然熄滅（避免燒盡的屋頂分區永遠卡住結案）
+  if(x.emb&&x.h<.02){x.embT=(x.embT===undefined?150:x.embT)-dt;if(x.embT<=0)x.emb=0}
   // 燃燒動態（太陽能板／空調機組）
   if(x.h>.02){
    if(x.fu>0){
@@ -67,7 +69,7 @@ function tacRoofStep(inc,B,dt){
     x.char=Math.min(1,(x.char||0)+dt*.004*x.h);
    }else{
     x.h=Math.max(0,x.h-dt*.025);
-    if(x.h<.04&&x.h>0){x.h=0;x.emb=1}
+    if(x.h<.04&&x.h>0){x.h=0;x.emb=1;x.embT=150}
    }
    // 屋頂相鄰分區延燒（水塔區為不燃隔熱屏障，不燃燒亦阻擋橫向延燒）
    if(x.h>.32){

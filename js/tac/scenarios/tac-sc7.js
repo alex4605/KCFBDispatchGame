@@ -6,7 +6,7 @@ Object.assign(TACK,{
  // 7 個既有案件類納入戰術指揮
  flood:{f:[1,1],lay:'yard',yard:'water',k:[3,3],b:0,out:1,nofire:1,sc:'water',wmode:'flood'},
  hazmat:{f:[1,1],lay:'yard',yard:'plaza',k:[3,3],b:0,out:1,nofire:1,sc:'eod'},
- armedfight:{f:[1,2],lay:'open',k:[3,3],b:0,nofire:1,sc:'rtf',rmode:'brawl',kinds:['lobby','shop','food','office','store']},
+ armedfight:{f:[1,1],lay:'open',k:[3,3],b:0,nofire:1,sc:'rtf',rmode:'brawl',site:'shop',kinds:['lobby','shop','food','store']},
  mrescue:{f:[1,1],lay:'yard',yard:'sar',k:[3,3],b:0,out:1,nofire:1,sc:'sar',sarmode:'mrescue'},
  search:{f:[1,1],lay:'yard',yard:'sar',k:[3,3],b:0,out:1,nofire:1,sc:'sar',sarmode:'search'},
  hypothermia:{f:[1,1],lay:'yard',yard:'sar',k:[3,3],b:0,out:1,nofire:1,sc:'sar',sarmode:'hypo'},
@@ -19,6 +19,14 @@ Object.assign(TACK,{
 });
 
 Object.assign(TAC_SCY,{sar:1,nightmkt:1});
+// 持械互毆依報案地點換場景（site 決定雙方手上的器械）：工地、路口街頭、夜市、廟口廣場、KTV 包廂；其餘為商場店面
+TAC_VAR.armedfight=[
+ [/工地/,{lay:'yard',yard:'csite',out:1,site:'csite'}],
+ [/路口|街頭|馬路|巷口|停車場/,{lay:'yard',yard:'road',out:1,site:'road'}],
+ [/夜市/,{lay:'yard',yard:'nightmkt',out:1,site:'nightmkt'}],
+ [/廟口|廟會|陣頭/,{lay:'yard',yard:'plaza',out:1,site:'plaza',temple:1}],
+ [/廣場/,{lay:'yard',yard:'plaza',out:1,site:'plaza'}],
+ [/KTV|酒店|夜店|包廂/,{lay:'corridor',k:[3,4],site:'ktv',kinds:['ktv','ktv','ktv','bath','lobby']}]];
 Object.assign(TAC_RK,{
  trail:{n:'登山步道',fk:.1,sr:.7},
  woods:{n:'密林坡地',fk:.3,sr:1.4},
@@ -60,7 +68,7 @@ function tacSc7Lay(T,K,L,add,room,cuts,R){
 
 // ===== 初始化：eod / sar / nightmkt =====
 function tacSc7Init(inc,B,T,put,seed){
- const sc=T.sc,R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
+ const sc=T.sc,R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
  const cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  if(sc==='eod'){
   B.lk.clear();B.cd.clear();
@@ -141,7 +149,7 @@ function tacSc7Init(inc,B,T,put,seed){
 
 // ===== 後處理（bessfire / scaffold / stuck / subchem） =====
 function tacSc7Post(inc,B,T,seed){
- const k=inc.k,R=Math.random,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
+ const k=inc.k,R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court);
  const cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  let d=0;
  if(k==='bessfire'){
@@ -241,7 +249,7 @@ function tacSc7Step(inc,B,dt){
    for(const x of B.cells){
     const n=B.L.N[x.c];if(!n||n.kind!=='bess')continue;
     const cooled=B.sq.some(q=>!q.down&&q.line&&q.pf>0&&((q.task==='attack'&&q.c===x.c)||(q.task==='sky'&&q.lc===x.c)));
-    if(x.h>.02&&x.h<.25&&x.fu>.2&&!cooled&&Math.random()<.12){
+    if(x.h>.02&&x.h<.25&&x.fu>.2&&!cooled&&rng()<.12){
      x.h=Math.min(.75,x.h+.14);x.s=Math.min(1,x.s+.18);
      if(!B.bess.reign){B.bess.reign=1;radio(inc,'安全官',tacNm(B,0,x.c)+'儲能鋰電池內部熱失控復燃！須持續大水量冷卻降溫。');tacEvt(inc,B,'warn','儲能櫃鋰電池復燃')}}}}}}
 

@@ -26,7 +26,7 @@ function tacVicMove(inc,B,dt){
  B.vmT=(B.vmT||0)-dt;if(B.vmT>0)return;B.vmT=5;
  const W=B.W,bad=x=>x.s+x.h*1.5;
  for(const x of B.cells){const mob=x.vic-(x.bedv||0);
-  if(mob<=0||x.vh<.55||(x.s<.35&&x.h<.25)||Math.random()>.35)continue;
+  if(mob<=0||x.vh<.55||(x.s<.35&&x.h<.25)||rng()>.35)continue;
   if(B.sq.some(q=>q.f===x.f&&q.c===x.c&&tacIn(q)))continue;
   let best=null;
   for(const o of tacNb(B,x.f,x.c)){if(tacShut(B,x.f,x.c,o)||B.lk.has(tacDK(B,x.f,x.c,o)))continue;const y=B.cells[x.f*W+o];

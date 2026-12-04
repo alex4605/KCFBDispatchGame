@@ -11,7 +11,7 @@ function tacWinBarInit(inc,B){
   for(const n of B.L.N){
    if(n.ty!=='room'||!n.wins||!n.wins.length)continue;
    for(const w of n.wins){
-    const r=Math.random();
+    const r=rng();
     if(r<pProt)B.winBars[tacWinKey(f,n.c,w)]={type:'protruding',cut:0};
     else if(r<pProt+pFlat)B.winBars[tacWinKey(f,n.c,w)]={type:'flat',cut:0};
    }}}
@@ -320,7 +320,7 @@ function tacMobCivInit(inc,B){
  const cnt=Math.min(3,Math.max(1,Math.floor((B.F-B.bf)/2)));
  for(let i=0;i<cnt;i++){
   const f=poolF[i%poolF.length],c=pick(rooms);
-  B.civs.push({id:'mc'+(i+1),f,c,state:'alert',hp:1,waitT:5+Math.random()*8,moveT:0,targetC:null,atWin:0,winSide:null,revealed:0,closedDoor:0,announced:0});
+  B.civs.push({id:'mc'+(i+1),f,c,state:'alert',hp:1,waitT:5+rng()*8,moveT:0,targetC:null,atWin:0,winSide:null,revealed:0,closedDoor:0,announced:0});
  }
  B.vtot=(B.vtot||0)+B.civs.length}
 function tacPickSafeRoom(B,f,c0){
@@ -395,7 +395,7 @@ function tacMobCivStep(inc,B,dt){
      if(tacOpn(B,cv.c,o,cv.f))continue;
      const dk=tacDK(B,cv.f,cv.c,o);
      if(!tacDGone(B,dk)&&!(B.fd&&B.fd.get(dk)&&B.fd.get(dk).t==='gone'))B.cd.add(dk)}
-    cv.closedDoor=1;cv.waitT=4+Math.random()*5}
+    cv.closedDoor=1;cv.waitT=4+rng()*5}
    const n=B.L.N[cv.c];
    if(n&&n.wins&&n.wins.length){
     cv.waitT-=dt;

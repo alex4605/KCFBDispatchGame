@@ -45,7 +45,7 @@ function tacDcoolStep(inc,B,q,dt){
   y.o2=Math.min(20.9,y.o2+pw*.4);
   if(y.h>.6)q.hp=Math.max(.35,q.hp-pw*.01*y.h)} // 開門的瞬間會被熱氣撲到
  else if(!B.lk.has(key))B.cd.add(key);
- if(Math.random()<dt*.08)tacSay(q,'dcool');
+ if(rng()<dt*.08)tacSay(q,'dcool');
  if(q.dkT>60&&y.h>.5&&!q.dcW){q.dcW=1;radio(inc,q.cs,nm+'門控冷卻壓不住，火勢仍大，建議入室攻擊。')}}
 // ===== VEIS（破窗、進入、隔離、搜索）=====
 // 由窗口進入沒起火的房間：先破窗（V），進入（E）後立刻關上房門隔離（I），快速徹底搜索（S），由窗口救出受困者。

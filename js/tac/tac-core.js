@@ -45,8 +45,23 @@ const TAC_VAR={
  evfire:[[/工廠/,{lay:'open',k:[2,3],st:1,f:[1,2],b:0,bfN:0,ofB:undefined,unit:0,kinds:['machine','store']}]],
  solarfire:[[/公寓/,{lay:'corridor',f:[3,6],k:[3,3],st:0,unit:1,kinds:null}]],
  alarm:[[/燒焦味/,{hoax:0,cook:1,away:1}],[/沒看到煙/,{hoax:0,nofire:1,elder:1}],[/煎魚/,{smk:1}]],
- gasblast:[[/公寓/,{ok:1}]],
+ gasblast:[[/公寓/,{ok:1}],[/街道|路面/,{ok:1,lay:'yard',yard:'sink',out:1,sc:'sink',f:[1,1],k:[3,3],unit:0,blast:0,street:1}]],
+ gasstn:[[/服務區|國道|大貨車|聯結車/,{gvar:'svc'}],[/市區|巷口|路口/,{gvar:'city'}]],
+ wastefire:[[/堆置場|悶燒/,{wvar:'dump'}],[/回收場|鋼瓶/,{wvar:'yard'}]],
+ chem:[[/槽車/,{yard:'road',sc:'tanker',k:[3,3]}],[/桶子/,{cvar:'drum'}]],
+ collapse:[[/三合院/,{lay:'house',f:[1,1]}],[/拆房子/,{f:[2,3]}]],
+ height:[[/三樓/,{f:[4,6],ofF:2}]],
+ balcony:[[/三樓/,{f:[4,7],ofF:2}]],
+ hiway:[[/高架/,{via:1}]],
+ kayak:[[/溪|泛舟|下游/,{wv:'river'}],[/潟湖|湖|水庫/,{wv:'lake'}]],
+ foodpois:[[/流水席|辦桌|婚宴/,{varN:'廟口流水席會場',fpN:'廟口流水席'}],[/運動會|園遊會|學生/,{varN:'校園運動會場',fpN:'運動會便當'}]],
  grassfire:[[/河堤/,{river:1}]],
+ // 報案內容決定現場：月台／平交道／軌道旁；輕軌路口；演唱會散場出口／跨年廣場；道路上的大量傷病患改為車禍現場
+ train:[[/月台/,{mrt:1,tra:1}],[/平交道/,{rvar:'cross'}],[/鐵軌旁/,{rvar:'line'}]],
+ transit:[[/路口|機車/,{mrt:0,lrt:1,rvar:'cross'}]],
+ crowd:[[/演唱會|散場|樓梯口/,{pvar:'stadium'}],[/跨年|晚會/,{pvar:'crowd'}]],
+ lonewolf:[[/車站|捷運/,{kinds:['lobby','lobby','shop','food','store']}],[/百貨/,{kinds:['shop','shelf','food','lobby','office']}],[/市集|市場/,{kinds:['stall','stall','food','store','lobby']}]],
+ mci:[[/遊覽車/,{yard:'hwy',sc:'mvc',mci:0,nv:[2,3],bus:1}],[/對撞|追撞/,{yard:'hwy',sc:'mvc',mci:0,nv:[3,5],city:1}]],
  ship:[[/漁船/,{f:[2,2],k:[2,2]}],[/貨船|貨輪/,{f:[4,5],k:[3,4]}]]};
 /** @param {Incident} inc */
 const tacTxt=inc=>{const sc=inc.pm&&inc.pm.sc;return Array.isArray(sc)?sc.slice(0,2).join(' '):''};
@@ -153,7 +168,7 @@ const TAC_SAY={
  escort:['民眾跟緊我們，往無煙方向下樓！','別慌，扶好扶手跟著我們走！','跟著我走安全路線出去！'],
  buddy:['共生面罩戴穩，跟著我通過濃煙！','深呼吸別慌，共用氣瓶快出去！','氣瓶耗很快，加快腳步離開濃煙區！']};
 /** @param {Squad} q @param {string} k */
-function tacSay(q,k){if(q.sayT&&S.t-q.sayT<12)return;q.sayT=S.t;const a=TAC_SAY[k];q.say={s:a[Math.floor(Math.random()*a.length)],t:performance.now()}}
+function tacSay(q,k){if(q.sayT&&S.t-q.sayT<12)return;q.sayT=S.t;const a=TAC_SAY[k];q.say={s:a[Math.floor(rng()*a.length)],t:performance.now()}}
 /** @param {Squad} q */
 const tacTIC=q=>q&&q.vcfg?q.vcfg.ticLv>0:!q.vol&&!q.rookie&&q.ty!=='robot';
 // 能見度（濃煙）對作業效率的影響：煙濃到能見度近 0 時，沒有 TIC 的小組效率大減；高解析／個人用 TIC 可進一步提升能見度
@@ -216,7 +231,7 @@ const tacOpn=(B,a,b,f)=>{const k=Math.min(a,b)*1000+Math.max(a,b);
  if(f!==undefined&&f===B.bf&&B.L.op1&&B.L.op1.has(k))return true;
  if(f!==undefined&&f<B.bf&&B.L.N[a]&&B.L.N[a].nbO&&B.L.N[a].nbO.includes(b))return true;
  return false};
-const tacRint=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const tacRint=(a,b)=>a+Math.floor(rng()*(b-a+1));
 /** @param {TacticalState} B @param {number} f @param {number} c @returns {Cell} */
 const tacCel=(B,f,c)=>f===B.F&&B.rfCells?B.rfCells[c]:B.cells[f*B.W+c];
 /** @param {TacticalState} B @param {number} f */
@@ -234,7 +249,7 @@ const TAC_RK={
  drum:{n:'化學桶區',fk:1.2,sr:1},cylz:{n:'鋼瓶區',fk:.6,sr:.8},yoff:{n:'辦公室',fk:.9,sr:.9},island:{n:'加油島',fk:1.5,sr:.6},
  tank:{n:'油槽區',fk:1,sr:.6},mart:{n:'便利商店',fk:1.1,sr:1},grass:{n:'雜草',fk:2,sr:.5},reed:{n:'芒草',fk:2.2,sr:.5},
  shrub:{n:'灌木',fk:1.6,sr:.6},shack:{n:'鐵皮屋',fk:1.3,sr:1},cars:{n:'停放汽車',fk:1.2,sr:.6},forest:{n:'林地',fk:1.8,sr:.6},
- home:{n:'民宅',fk:1.1,sr:1},wash:{n:'洗車區',fk:.3,sr:.6}};
+ home:{n:'民宅',fk:1.1,sr:1},wash:{n:'洗車區',fk:.3,sr:.6},ktv:{n:'KTV 包廂',fk:1.35,sr:1}};
 // 空間用途：同一格局的各樓層可有不同用途（地下停車場、1F 店面或大廳）；屋頂分區回傳 rfKind
 /** @param {TacticalState} B @param {number} f @param {number} c */
 const tacK=(B,f,c)=>{if(f===B.F&&B.rfCells&&B.rfCells[c])return B.rfCells[c].rfKind;const x=B.cells[f*B.W+c];return x&&x.k||B.L.N[c].kind};
@@ -264,7 +279,7 @@ function tacPrim(B,x,extra){
  const clear=!x.rub&&x.s<.15&&(B.out||(B.T&&B.T.nofire));
  const hd=x.ty==='room'?TAC_HIDE[tacK(B,x.f,x.c)]||0:0;
  let m=0;
- if(!clear)for(let i=0;i<x.vic-(x.bedv||0);i++)if(Math.random()<.08+.25*x.s+hd+extra)m++;
+ if(!clear)for(let i=0;i<x.vic-(x.bedv||0);i++)if(rng()<.08+.25*x.s+hd+extra)m++;
  x.vic-=m;x.hid+=m}
 // 經窗排煙是否需要破壞（開窗為主、破壞為輔）：自外側雲梯／VEIS、固定幕牆窗、卡死或受高溫變形龜裂才改採破窗
 /** @param {TacticalState} B @param {Cell | null} x @param {boolean | number} [ext] */
@@ -295,9 +310,9 @@ function tacBackdraft(inc,B,x,dmg,how,extra){
 function tacDoorIn(inc,B,q,x,mode){
  if(!x||!tacVL(x))return;
  if(mode==='dctrl'){
-  if(Math.random()<.12)tacBackdraft(inc,B,x,.4,'門控開門時',q);
+  if(rng()<.12)tacBackdraft(inc,B,x,.4,'門控開門時',q);
   else if(!x.dcw){x.dcw=1;radio(inc,q.cs,'門控開門，'+tacNm(B,x.f,x.c)+'煙往內吸、門縫冒黑煙，悶燒缺氧！控制開度、先射水降溫。')}}
- else if(Math.random()<(mode==='panel'?.75:.6)){
+ else if(rng()<(mode==='panel'?.75:.6)){
   tacBackdraft(inc,B,x,mode==='panel'?1.15:1,mode==='panel'?'破開門板瞬間':'破門瞬間',q)}}
 // 過早排煙：火點還沒有水線壓制就開口或送風，給火充足的氧氣，火勢變大、更難撲滅
 /** @param {Incident} inc @param {TacticalState} B @param {Cell} x */
