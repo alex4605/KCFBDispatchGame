@@ -100,10 +100,10 @@ function tacFire(inc,B,dt){
     else x.h=Math.max(fcap,x.h-dt*.008)}
    x.fu=Math.max(0,x.fu-dt*x.h*.0028*(x.gr?4:1))}
   else if(x.fu<=0)x.h=Math.max(0,x.h-dt*.018);
-  x.s=Math.min(1,x.s+dt*x.h*.09);
+  x.s=Math.min(1,x.s+dt*x.h*.09*(x.fin!==undefined?TAC_FINM[x.fin].sm:1)); // 可燃裝潢發煙多
   // 空間上層熱氣體強度 gh：起火室直接拉升，並隨輻射／冷卻／排煙／射水衰減
   x.gh=Math.max(x.h*.95,Math.max(0,(x.gh||0)-dt*(.045+(x.wet?.32:0)+(x.v?.04:0)+(x.vv?.1:0)+(oa?.22:0))));
-  if(!oa&&!x.fl&&!x.vv&&x.h>.82&&x.s>.7&&!x.wet){x.fl=1;x.h=1;x.gh=1;x.char=Math.max(x.char||0,.68);x.soot=Math.max(x.soot||0,.82); // 閃燃只發生在有牆、有頂的空間
+  if(!oa&&!x.fl&&!x.vv&&x.h>(x.fin!==undefined?TAC_FINM[x.fin].fo:.82)&&x.s>.7&&!x.wet){x.fl=1;x.h=1;x.gh=1;x.char=Math.max(x.char||0,.68);x.soot=Math.max(x.soot||0,.82); // 閃燃只發生在有牆、有頂的空間；可燃裝潢的門檻較低
    radio(inc,'安全官',tacNm(B,x.f,x.c)+'發生閃燃！');
    const crew=B.sq.some(q=>q.f===x.f&&q.c===x.c&&!q.down);if(crew)B.foN=(B.foN||0)+1;
    tacEvt(inc,B,'danger',tacNm(B,x.f,x.c)+'閃燃'+(crew?'（有小組在內）':''),crew);
@@ -131,6 +131,7 @@ function tacFire(inc,B,dt){
     if(!opA&&B.cd.has(tacDK(B,x.f,x.c,cc)))tacDoorHeat(inc,B,x,cc,dt)}
    // 隔牆穿燒：跳過地下室打通（nbO）與 1F 店面打通（nb1）；輕隔間／鐵皮／木板套房穿燒極快
    for(const cc of nd.wl){if((x.f<B.bf&&nd.nbO&&nd.nbO.includes(cc))||(x.f===B.bf&&nd.nb1&&nd.nb1.includes(cc)))continue;
+    if(!B.out&&B.wmat){tacWallHeat(inc,B,dt,dh,x,cc,srcW);continue} // 室內：依牆體材質的防火時效與熱傳導（tac-wall.js）
     const nb=B.cells[x.f*W+cc];if(nb.fu>0){const nbW=nb.wet?.18:(nb.wmark||0)>.4?.55:1;
      dh[x.f*W+cc]+=dt*(thinWall?.0058:.0009)*(B.out&&B.L.N[cc].walled?.45:1)*(x.h-.4)*srcW*nbW}}
    // 垂直延燒：區分外牆竄火（Auto-Exposure）與樓板熱傳導
@@ -169,6 +170,7 @@ function tacFire(inc,B,dt){
   const mg=((a.gh||0)-(b.gh||0))*dt*kG;
   if(mg>0){b.gh=Math.min(1,(b.gh||0)+mg);a.gh=Math.max(a.h*.9,(a.gh||0)-mg*.35)}
   else if(mg<0){a.gh=Math.min(1,(a.gh||0)-mg);b.gh=Math.max(b.h*.9,(b.gh||0)+mg*.35)}}
+ tacWallSmoke(B,dt); // 燒穿的牆
  // 樓梯間與挑空區垂直煙柱與熱柱（煙囪效應）
  for(const n of B.L.N)if(n.ty==='stair'||n.atr)for(let f=0;f<F-1;f++){
   const a=B.cells[f*W+n.c],b=B.cells[(f+1)*W+n.c];

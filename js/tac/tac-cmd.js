@@ -55,6 +55,7 @@ function tacHints(inc,B){
  if(!nf&&B.sp&&!B.sp.on&&B.of-B.bf>=2)add(2,'高樓起火，建議送水口加壓，改由各樓層出水口接線。');
  if(!nf&&needAir&&B.F-B.bf>=5&&B.of-B.bf>=3&&!B.st.fwd)add(3,'建議於'+tacFlr(B,Math.max(B.bf+1,B.of-2))+'設置前進指揮所，就近換瓶休息。');
  if(!nf&&B.elev&&!B.elOn&&!(B.elT>0)&&(B.of-B.bf>=3||B.of<B.bf))add(3,'可啟用消防專用升降機，運送人員到'+tacFlr(B,tacElevTop(B))+'。');
+ if(!nf){const wh=tacWallHint(B);if(wh)add(3,wh)}
  if(tacCivOn(B))add(2,'現場有民眾可詢問'+(B.out?'現場':'屋內')+'資訊。');
  const rep=B.cells.find(x=>x.rep&&x.srch<1);if(rep)add(2,tacNm(B,rep.f,rep.c)+'民眾指稱有人，尚未搜索。');
  for(const s of Object.keys(B.exp))if(B.exp[s]>.35&&!B.expL[s]&&!B.sq.some(q=>q.task==='cover'&&q.cside===s))add(2,TAC_SDN[s]+'側鄰棟受熱 '+Math.round(B.exp[s]*100)+'%，建議周界防護。');

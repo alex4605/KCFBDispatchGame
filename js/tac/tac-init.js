@@ -110,6 +110,7 @@ function tacInit(inc){
   if(ks.length){B.gas=pick(ks);B.gasF=Math.max(bf,Math.min(F-1,of+tacRint(-1,1)))}}
  tacCivInit(inc,B);
  B.thin=!!T.thin;B.fdK=new Set([bf]);
+ tacWallInit(inc,B); // 牆體材質與裝潢耐燃等級（tac-wall.js）
  // 自動撒水設備：約 20% 因關閉、故障或水源不足而未動作
  if(T.spk)B.spk={ok:rng()>.2,fl:{}};
  // 養護機構：值班護理人員進行水平避難
