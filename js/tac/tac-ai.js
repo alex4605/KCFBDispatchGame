@@ -6,6 +6,8 @@ function tacAI(inc,B,dt,M){
  B.aiT-=dt;if(B.aiT>0)return;B.aiT=1.5;
  const free=B.sq.filter(q=>!q.down&&!q.tmv&&!q.wd&&!q.rtfLock&&(q.task==='idle'||q.task==='hold')&&!q.prev&&(q.ty==='ladder'||q.ty==='robot'||q.ty==='boat'||q.air>(tacIn(q)?.45:.6))&&(!M.only||M.only(q)));
  const take=q=>{const i=free.indexOf(q);if(i>=0)free.splice(i,1)};
+ // 醫療大傷場與條件式案類的救護組：不參與一般消防 AI 分派，由救護 AI 處理（醫療處置、安全區搬運）
+ if(!B.psych&&tacEmsKind(inc.k)){const ef=free.filter(q=>q.ty==='ems');for(const q of ef)take(q);if(M.ems)tacEmsAI(inc,B,ef)}
  // 已知遇水反應的化學品所在：AI 不射水（改由化災 AI 乾砂覆蓋）
  const wrX=B.chemK&&B.chem&&tacCP(B.chem).wr;
  const burning=(B.rfCells?B.cells.concat(B.rfCells):B.cells).filter(x=>x.h>.05&&!(wrX&&(x.cz||0)>.12&&!x.cover&&!x.neu)).sort((a,b)=>(a.ty==='stair'?1:0)-(b.ty==='stair'?1:0)||a.f-b.f||b.h-a.h);
@@ -20,8 +22,10 @@ function tacAI(inc,B,dt,M){
   for(const q of free.slice())if(q.task==='station')take(q)}
  // 救護：檢傷站、醫療站、請求救護車
  if(M.ems){
-  if(!B.st.triage&&B.pts.length>=2&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'triage',1);
-  if(!B.st.treat&&B.pts.some(p=>p.sev==='red')&&B.pts.length>=2)tacStnOpen(inc,B,'treat',1);
+  // 醫療大傷場（傷患 4 名以上）：救護組長一到就先開設檢傷站、醫療站，不等傷患堆積
+  const mciF=tacEmsKind(inc.k)==='full'&&B.vtot>=4;
+  if(!B.st.triage&&(B.pts.length>=2||mciF)&&tacAmbFree(inc,B)>=2)tacStnOpen(inc,B,'triage',1);
+  if(!B.st.treat&&((B.pts.some(p=>p.sev==='red')&&B.pts.length>=2)||(mciF&&B.vtot>=6)))tacStnOpen(inc,B,'treat',1);
   if(B.pts.length>tacAmbFree(inc,B)&&B.ambT<=0&&!inc.req)tacAmbReq(inc,B,1)}
  // 高樓（AI）：前進指揮所、消防專用升降機
  // 屋頂光電板起火：通報台電斷電（斷電前雲梯只能水霧遠距射水）

@@ -118,7 +118,7 @@ function tacStnStep(inc,B,dt){
     radio(inc,q.cs,'收到，'+q.cs+' 在'+tacNm(B,q.f,q.c)+'，殘餘氣量約 '+bar+' bar（'+p+'%）'+(q.air<.5?'，準備撤出換瓶。':'，繼續作業。'))}}
   B.chatT=(B.chatT===undefined?45:B.chatT)-dt;
   if(B.chatT<=0&&!B.chat){B.chatT=50+rng()*50;
-   const qs=B.sq.filter(q=>tacIn(q)&&!q.down&&q.inT&&S.t-q.inT>60&&q.ty!=='robot'&&(!q.chatAt||S.t-q.chatAt>120));
+   const qs=B.sq.filter(q=>tacIn(q)&&!q.down&&q.inT&&S.t-q.inT>60&&q.ty!=='robot'&&q.ty!=='ems'&&(!q.chatAt||S.t-q.chatAt>120));
    if(qs.length){const q=qs[Math.floor(rng()*qs.length)],m=Math.floor((S.t-q.inT)*TAC_RT/60),sec=0;q.chatAt=S.t;
     radio(inc,'安全官',q.cs+'，你們已入室 '+m+' 分'+(sec?' '+sec+' 秒':'')+'，請回報殘餘氣量。');B.chat={t:S.t+3+rng()*3,u:q.u}}}}
  // 氣瓶充填區：任一輛救助器材車到場即由司機自動開設（指揮官手動撤除後不再自動開設）
@@ -128,7 +128,10 @@ function tacStnStep(inc,B,dt){
   const roe=tacRoe(B);
   if(roe.autoIcp&&!B.st.icp&&!B.icpOff&&onScene(inc).some(u=>(u.code==='41'||u.code==='指')&&u.st==='work'))tacStnOpen(inc,B,'icp',1);
   if(B.st.icp&&tacStaffUsed(B)<tacRoleSlots(inc,B)){
-   for(const k of roe.staffOrder){
+   // 無火煙的場景不需要水源組長；醫療大傷場把救護組長排第一
+   const noW=tacNoFire(B)&&!B.chem,medF=tacEmsKind(inc.k)==='full';
+   const ord=roe.staffOrder.filter(k=>!(noW&&k==='water')).sort((a,b)=>medF?(b==='ems')-(a==='ems'):0);
+   for(const k of ord){
     if(tacStaffUsed(B)>=tacRoleSlots(inc,B))break;
     if(roe.staffEn&&roe.staffEn[k]===false)continue;
     if(B.staffOff&&B.staffOff[k])continue;
@@ -211,6 +214,7 @@ function tacEMS(inc,B,dt){
   if(!B.st.decon){let g=0;for(const p of B.pts)if(p.cont>0){p.ct=p.ct||S.t;if(S.t-p.ct>60){p.cont=0;g++}}
    if(g)radio(inc,u.cs,'沒有除污站，就地為 '+g+' 名受污染傷患粗除污（脫除外衣、清水沖洗）後後送。')}
   if(!q.length){if(B.pts.some(p=>p.cont>0)&&!B.st.decon&&S.t-(B.contW||-99)>60){B.contW=S.t;radio(inc,u.cs,'傷患集結處有受污染的傷患，要先除污才能上救護車：請開設除污站（化災車），否則約 1 分鐘後就地粗除污再後送。')}continue}
+  if(!tacEmsLoadOK(inc,B,u))continue; // 救護組還在場內作業，等收隊再裝載
   const take=u.code==='95'?q.slice(0,6):(q[0].sev!=='red'&&q[1]&&q[1].sev!=='red'?[q[0],q[1]]:[q[0]]);
   for(const p of take)B.pts.splice(B.pts.indexOf(p),1);
   {const cn=take.filter(p=>p.cont>0).length;if(cn){B.ctx=(B.ctx||0)+cn;S.rep-=cn;tacEvt(inc,B,'warn','受污染傷患未除污即送醫（'+u.cs+'）');radio(inc,'受理',u.cs+'載運未除污的受污染傷患，救護車與急診受到污染（評鑑 -'+cn+'）！')}}

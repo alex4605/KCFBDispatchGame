@@ -44,6 +44,7 @@ function tacRefuse(B,q,k,f,c){
 const tacCanFoam=q=>!!(q&&(q.code==='57'||q.code==='機'||q.cafs||(q.vcfg&&q.vcfg.foamSys)));
 function tacCan(B,q,k,f,c){
  if(q.down)return'該組已倒地，等待 RIT 救援';
+ {const em=tacEmsCan(B,q,k,f,c);if(em)return em}
  {const sco=tacScCanOverride(B,q,k,f,c);if(sco!==null)return sco}
  {const cb=tacCbCan(B,q,k,f,c);if(cb!==null)return cb}
  {const rs=tacRescCan(B,q,k,f,c);if(rs!==null)return rs}

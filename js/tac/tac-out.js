@@ -59,3 +59,35 @@ function tacSkySides(B,q,c){const n=B.L.N[c],L=B.L;
  if(tacSkyOpen(B,c)){const d={n:n.gy,s:L.GH-n.gy-n.gh,w:n.gx,e:L.GW-n.gx-n.gw};
   return TAC_SIDES.filter(s=>B.sd[s]&&B.sd[s].road&&!tacCanSide(B,q,s)&&d[s]<=TAC_SKYR).sort((a,b)=>d[a]-d[b])}
  return(n.wins||[]).filter(w=>B.sd[w].road&&!tacCanSide(B,q,w))}
+// ===== 露天輻射熱 =====
+// 露天沒有煙層，熱主要以輻射傳給緊鄰的車輛與堆置物。並排停放的車輛之間只隔一道「牆」（wl，約 0.5～1 公尺間隙），
+// 原本只靠隔牆穿燒（全燃時預熱速率低於自然散熱）而不會延燒；這裡補上：
+// - rad：受輻射程度（0～1），反映在溫度（約 25～250°C）與熱氣 gh 下限（人員、救護編組的安全判定）
+// - 並排車輛預熱 dh：全面燃燒的車約 6～8 分鐘（現場時間）引燃隔壁車，順風較快、射水冷卻大幅減緩
+// - hd：受熱損傷，累積到 .35 時車輛烤漆起泡、保險桿熔化變形、輪胎可能爆裂（通常在引燃前）
+// - 場內有牆的熱源（貨櫃、儲能櫃、鐵皮屋、民宅）：鋼板壁面燒紅或經破窗、開門向外輻射，強度較露天低；
+//   並排貨櫃約 25 分鐘、儲能櫃（鋰電池熱失控蔓延）約 12 分鐘引燃鄰櫃
+const TAC_VEHK=new Set(['car','scoot','cab','cargo','tankr','bus','rcar','loco','truck']);
+const TAC_RADK={scoot:1.35,bess:1.5,cont:1}; // 受熱體的引燃難易
+// 熱源的對外輻射比例：露天 1；鋼殼箱體（貨櫃、儲能櫃）.6；其他有牆建物 .35，窗戶破裂或有開口 .7
+const tacRadSrc=(B,x)=>{if(tacOpenAir(B,x))return 1;const k=B.L.N[x.c].kind;if(k==='cont'||k==='bess')return .6;return x.v?.7:.35};
+function tacRadiant(inc,B,dt,dh){
+ const W=B.W,rad=B._rad&&B._rad.length===B.cells.length?B._rad.fill(0):(B._rad=new Float32Array(B.cells.length));
+ for(let i=0;i<B.cells.length;i++){const x=B.cells[i];if(x.h<.3||x.f!==0)continue;const nd=B.L.N[x.c];if(nd.tube||nd.pipe||nd.hole)continue;
+  const e0=(x.h-.3)/.7*(x.wet?.35:1)*tacRadSrc(B,x);
+  for(const[cc,side]of nd.wl.map(c=>[c,1]).concat(nd.nb.map(c=>[c,0]))){
+   const j=x.f*W+cc,nb=B.cells[j];if(!nb||nb.h>=.3)continue;
+   const e=Math.min(1,e0*(B.wind?.6+.4*tacWF(B,x.c,cc):1)*(side?1:.5)); // 輻射受風影響較小（火焰被吹斜）；經車道相鄰（nb）的空間距離較遠、較弱
+   if(e>rad[j])rad[j]=e;
+   // 並排的可燃物（車輛、機車列）：輻射預熱，順風較快；射水冷卻、濕漬可大幅減緩
+   if(side&&nb.fu>0){const nbW=nb.wet?.15:(nb.wmark||0)>.4?.5:1,kk=TAC_RADK[B.L.N[cc].kind]||1;
+    dh[j]+=dt*.0019*e*nbW*kk}}}
+ for(let i=0;i<B.cells.length;i++){const x=B.cells[i],r=rad[i];
+  x.rad=(x.rad||0)+(r-(x.rad||0))*Math.min(1,dt*.6);
+  if(x.rad<.02&&r<.02){x.rad=0;continue} // 只有沒有受熱來源時才歸零（避免弱輻射被逐幀清掉而永遠累積不起來）
+  if(x.h<.3)x.gh=Math.max(x.gh||0,x.rad*(tacOpenAir(B,x)?(x.fu>0?.35:.25):.18)); // 有牆的受熱體：熱經壁面傳入，箱內較低
+  const n=B.L.N[x.c];if(!TAC_VEHK.has(n.kind)||x.h>=.3||x.bd)continue; // 已燒過的車不再計算變形
+  x.hd=Math.min(1,(x.hd||0)+dt*x.rad*.012*(x.wet?.25:1));
+  if(x.hd>=.35&&!x.dfm){x.dfm=1;
+   radio(inc,'安全官',tacNm(B,x.f,x.c)+'受鄰近火勢烤灼：烤漆起泡、保險桿熔化變形'+(n.kind==='scoot'?'、坐墊與車殼熔化':'、輪胎可能爆裂')+'，請射水冷卻（周界防護）避免延燒！');
+   tacEvt(inc,B,'warn',tacNm(B,x.f,x.c)+'受熱變形')}}}

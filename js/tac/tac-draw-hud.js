@@ -355,6 +355,7 @@ function tacDrawHoverCard(g,inc,B,G,L,vf){
     const visCivs=(B.civs||[]).filter(v=>v.f===h0.f&&v.c===h0.c&&v.state!=='rescued'&&v.state!=='dead'&&(v.atWin||v.revealed));
     if(visCivs.length)rows.push(['待救民眾　'+visCivs.length+' 名（'+(visCivs.some(v=>v.atWin)?'臨窗呼救・關門待救':'關門待救')+'）','#fbbf24']);
     {let dn=0;for(const o of tacNb(B,h0.f,h0.c)){if(tacOpn(B,h0.c,o,h0.f))continue;const dt2=tacDoorTxt(B,h0.f,h0.c,o);if(!dt2)continue;if(++dn>5)break;rows.push(['往'+tacNm(B,h0.f,o)+'：'+dt2[0],dt2[1]])}}
+    for(const rr of tacWallRows(B,x))rows.push(rr);
     if(!nf&&((x.char||0)>=.15||(x.soot||0)>=.35)){const ch=x.char||0,st=x.soot||0;
      const lb=ch>=.75?'重度焦炭 '+Math.round(ch*100)+'%':ch>=.35?'中度炭化 '+Math.round(ch*100)+'%':ch>=.15?'輕度燒灼 '+Math.round(ch*100)+'%':'煙燻痕跡 '+Math.round(st*100)+'%';
      rows.push(['火場痕跡　'+lb+((x.wmark||0)>.35?'（射水濕潤）':''),ch>=.6?'#c99a78':'#9d9a92'])}

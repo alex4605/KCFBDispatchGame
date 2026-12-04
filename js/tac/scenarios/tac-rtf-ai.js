@@ -97,14 +97,14 @@ function tacRtfFx(B,R,dt){
  for(const [k,v] of R.dust){const nv=v-dt*.003;if(nv<=0)R.dust.delete(k);else R.dust.set(k,nv)}
  if(R.alarmT>0)R.alarmT=Math.max(0,R.alarmT-dt)}
 
-// 戰爭迷霧：接觸小組目視（同格或相鄰）／特勤屋外狙擊組透過窗戶觀測；躲藏或乾粉、煙霧遮蔽時看不到
+// 戰爭迷霧：接觸小組目視（同格或相鄰）／特勤屋外狙擊組透過窗戶觀測（鬥毆、精神急症沒有槍械威脅，不部署狙擊手）；躲藏或乾粉、煙霧遮蔽時看不到
 function tacRtfSight(inc,B,R,activeT,hasSpec){
  for(const t of activeT){
   if(t.lkpF===undefined){t.lkpF=t.f;t.lkpC=t.c;t.seen=0;t.seenBy=''}
   let by='';
   if(!t.hide&&!tacRtfObscured(R,t.f,t.c)){
    if(R.pol.some(p=>tacRtfNear(B,p,t.f,t.c)))by='contact';
-   else if(hasSpec&&B.L.N[t.c]&&B.L.N[t.c].win)by='sniper'}
+   else if(hasSpec&&R.mode!=='brawl'&&R.mode!=='psych'&&B.L.N[t.c]&&B.L.N[t.c].win)by='sniper'}
   const was=!!t.seen;
   if(by){
    const moved=t.lkpF!==t.f||t.lkpC!==t.c;
@@ -128,7 +128,7 @@ function tacRtfPhase(inc,B,R,activeT,hasSpec,dt){
    tacEvt(inc,B,'milestone','警方完成情資蒐集，展開戰術搜索')}}
  else if(hasSpec&&R.phase!=='assault'){
   R.phase='assault';
-  radio(inc,'警方指揮','特勤編組與屋外狙擊觀測組就位，切換為破門攻堅階段！')}}
+  radio(inc,'警方指揮',R.mode==='brawl'||R.mode==='psych'?'霹靂小組就位，切換為強制壓制階段！':'特勤編組與屋外狙擊觀測組就位，切換為破門攻堅階段！')}}
 
 // 警力逐步自主增援（最多 8 組：員警 2~4／霹靂小組 4~6／NPASOG 4~6；同步增加外圍警車與特勤車）
 function tacRtfReinforce(inc,B,R,dt){

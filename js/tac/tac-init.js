@@ -110,6 +110,7 @@ function tacInit(inc){
   if(ks.length){B.gas=pick(ks);B.gasF=Math.max(bf,Math.min(F-1,of+tacRint(-1,1)))}}
  tacCivInit(inc,B);
  B.thin=!!T.thin;B.fdK=new Set([bf]);
+ tacWallInit(inc,B); // 牆體材質與裝潢耐燃等級（tac-wall.js）
  // 自動撒水設備：約 20% 因關閉、故障或水源不足而未動作
  if(T.spk)B.spk={ok:rng()>.2,fl:{}};
  // 養護機構：值班護理人員進行水平避難
@@ -145,7 +146,8 @@ function tacInit(inc){
 function tacSync(inc){
  const B=inc.tac;
  for(const u of onScene(inc)){
-  const isPsychEms=!!((B.psych||(typeof tacIsCitKind==='function'&&tacIsCitKind(inc.k)))&&(u.code==='91'||u.code==='95'));
+  // 救護編組：精神急症／CIT、醫療大傷場與條件式案類的 91／95 下車編組（救護車正在裝載傷患時人員在車上，不編組）
+  const isPsychEms=!!(tacEmsSqOn(inc,B)&&(u.code==='91'||u.code==='95')&&!tacAmbLoading(u));
   if(u.st!=='work'||(!TAC_SQ[u.code]&&!isPsychEms))continue;
   if(B.sq.some(q=>q.u===u.id))continue;
   const ty=isPsychEms?'ems':TAC_SQ[u.code];
@@ -161,7 +163,7 @@ function tacSync(inc){
  if(B.st&&B.st.stage)for(const q of B.sq)if(!q.seen){q.seen=1;if(q.ty!=='ladder')q.side=B.st.stage.side}
  tacVolSync(inc,B);
  B.sq=B.sq.filter(q=>{if(q.epa||q.vol||q.sdb)return true;const u=S.units.find(x=>x.id===q.u);
-  if(u&&u.inc===inc.id&&u.st==='work')return true;
+  if(u&&u.inc===inc.id&&u.st==='work'&&!(q.ty==='ems'&&!B.psych&&tacAmbLoading(u)))return true;
   if(q.down)B.mayday=Math.max(0,B.mayday-1);
   if(B.sp&&B.sp.u===q.u){B.sp.on=0;B.sp.u=null}
   if(q.ty==='ladder'&&typeof tacClearAerialBy==='function')tacClearAerialBy(B,q.u);
