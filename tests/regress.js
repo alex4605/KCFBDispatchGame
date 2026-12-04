@@ -216,7 +216,7 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
     for(let i=0;i<8000&&S.units.some(u=>u.temp);i++)run();
     const L=S.sday.log[0];out[k]={er,vol,volOn,tc:S.sday.log[0].tc,qk:k==='quake',saveTmp,slow,L,left:S.units.filter(u=>u.temp).length,sev:S.inc.filter(i=>i.sd).length}}
    let fake=0,real=0;S.sday.cur={id:999,k:'outage',lv:0,t0:S.t,t1:S.t+1e9,sp:1e9,prep:{},st:{n:0,ok:0,fail:0,sF:0,sR:0},area:null};
-   for(let i=0;i<40;i++){const inc=sdaySpawn(S.sday.cur);if(!inc)continue;if(inc.k!=='smokerep'){S.inc.splice(S.inc.indexOf(inc),1);continue}
+   for(let i=0;i<150;i++){const inc=sdaySpawn(S.sday.cur);if(!inc)continue;if(inc.k!=='smokerep'){S.inc.splice(S.inc.indexOf(inc),1);continue}
     const n0=inc.need.reduce((a,g)=>a+g.n,0);reveal(inc,{cs:'測試'});const n1=inc.need.reduce((a,g)=>a+g.n,0);
     if(inc.pm.real){if(n1>n0)real++}else if(inc.dur<=6)fake++;S.inc.splice(S.inc.indexOf(inc),1)}
    S.sday.cur=null;SDS=null;

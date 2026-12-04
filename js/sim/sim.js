@@ -21,7 +21,7 @@ function step0(dt){
   S.donT=(S.donT===undefined?105:S.donT)-dt;
   if(S.donT<=0){S.donT=135+rng()*75;if(typeof econTryDonate==='function')econTryDonate(false,false)}
  }
- if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=Math.max(19,42-S.day*3)+rng()*12}
+ if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=spawnGap()}
  if(!TRAIN.inc)S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+rng()*80}
  if(typeof sdayStep==='function')sdayStep(dt);
  for(const u of S.units)stepUnit(u,dt);

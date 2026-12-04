@@ -299,7 +299,7 @@ function tacRtfDrawThreat(g,th,tx,ty,ur,T,spraying,fire){
  g.restore();
  const bw=ur*4.6,bh=3.5,bx=tx-bw/2,by=ty-ur*2.4-6;
  g.fillStyle='rgba(15,23,42,.85)';g.fillRect(bx-1,by-1,bw+2,bh+2);
- g.fillStyle='#ef4444';g.fillRect(bx,by,bw*Math.max(0,th.hp),bh);
+ g.fillStyle='#ef4444';g.fillRect(bx,by,bw*Math.max(0,Math.min(1,th.hp/(th.hpM||1))),bh);
  g.fillStyle='#fecaca';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';
  g.fillText(th.stunT>0?'⚡震懾中!':spraying?'噴灑滅火器!':th.state==='pinned'?(th.knife?'持刀(壓制)':'武裝威脅(壓制)'):th.knife?'持刀攻擊者!':'武裝威脅!',tx,by-2);
  g.restore()}
@@ -348,7 +348,7 @@ function tacRtfDrawBrawler(g,th,tx,ty,ur,T){
  g.restore();
  const bw=ur*4,bh=3,bx=tx-bw/2,by=ty-ur*2.2-6;
  g.fillStyle='rgba(15,23,42,.85)';g.fillRect(bx-1,by-1,bw+2,bh+2);
- g.fillStyle=F.edge;g.fillRect(bx,by,bw*Math.max(0,th.hp),bh);
+ g.fillStyle=F.edge;g.fillRect(bx,by,bw*Math.max(0,Math.min(1,th.hp/(th.hpM||1))),bh);
  g.fillStyle=F.tag;g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';
  g.fillText(th.stunT>0?'⚡電擊制止':th.state==='pinned'?F.nm+'·遭壓制':F.nm+'·持'+th.wpn+(fight?'揮砍!':''),tx,by-2);
  g.restore()}

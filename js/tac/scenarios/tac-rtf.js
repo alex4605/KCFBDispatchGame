@@ -5,13 +5,16 @@ Object.assign(TACK,{
  tactical:{f:[2,4],lay:'corridor',k:[3,3],b:0,nofire:1,sc:'rtf',rmode:'standoff'}});
 Object.assign(TAC_TASK,{rtf:'編成 RTF'});
 
-// ===== 高危情境難度（0～3 級）：隨遊戲天數提高；複合式恐怖攻擊至少 2 級；訓練關卡固定 0 級 =====
-// 難度越高：樓層越多、每層空間越多（K 越寬）；恐攻攻擊者越多、火力越強（fp：開火頻率與命中率倍率）
+// ===== 高危情境威脅等級（0～3 級）：每案依機率抽定，不隨遊戲天數提高；訓練關卡固定 0 級 =====
+// 一般（維持原機率）70%、升高（少見）20%、嚴重（罕見）8%、極嚴重（非常罕見）2%
+// 等級越高：樓層越多、每層空間越多（K 越寬）；恐攻攻擊者越多、火力越強（fp：開火頻率與命中率倍率）
+const TAC_RTF_LVW=[.70,.20,.08,.02];
 function tacRtfLv(inc){
  if(inc.train)return 0;
- const d=S.day||1;let lv=d<3?0:d<5?1:d<8?2:3;
- if(inc.k==='terror')lv=Math.min(3,Math.max(2,lv+1));
- return lv}
+ if(inc.rlv===undefined){   // 同一案件只抽一次（tacVar 會被多次呼叫）
+  let u=rng(),lv=0;while(lv<3&&u>=TAC_RTF_LVW[lv]){u-=TAC_RTF_LVW[lv];lv++}
+  inc.rlv=lv}
+ return inc.rlv}
 const TAC_RTF_LAY={
  lonewolf:[{f:[1,2],k:[3,4]},{f:[2,2],k:[4,4]},{f:[2,3],k:[4,5]},{f:[3,4],k:[5,6],st:2}],
  tactical:[{f:[2,4],k:[3,3]},{f:[3,4],k:[3,4]},{f:[3,5],k:[4,4]},{f:[4,6],k:[4,5]}],
@@ -263,9 +266,9 @@ function tacRtfInit(inc,B,T,put){
   if(mode==='brawl')tacRtfBrawlInit(B,T,scored,threats,t0);
   // 複合式恐怖攻擊：2～3 名持長槍、著防彈背心的武裝恐怖分子分散據點，同步隨機攻擊
   else if(T.terror){
-   // 攻擊者為複數：2 級 3 人、3 級 3～4 人（三層以上再加 1 人），分散在不同樓層據點；難度越高火力越強（步槍＋手榴彈）
-   const lv=T.rlv||2,fp=lv>=3?1.7:1.4;
-   const n=Math.min(5,(lv>=3?tacRint(3,4):3)+(B.F>=3&&lv>=3?1:0));
+   // 攻擊者為複數：一般 2 人、升高 2～3 人、嚴重 3 人、極嚴重 3～4 人（三層以上再加 1 人），分散在不同樓層據點；等級越高火力越強（步槍＋手榴彈）
+   const lv=T.rlv||0,fp=[1.2,1.3,1.4,1.7][lv];
+   const n=Math.min(5,[2,tacRint(2,3),3,tacRint(3,4)][lv]+(B.F>=3&&lv>=3?1:0));
    threats[0].nm=lv>=3?'武裝恐怖分子（步槍・手榴彈）':'武裝恐怖分子（步槍）';threats[0].hp=2.6+(lv-2)*.4;threats[0].fireT=1.1;threats[0].armor=1;threats[0].fp=fp;
    const used=[t0];
    for(let j=1;j<n;j++){
@@ -280,6 +283,7 @@ function tacRtfInit(inc,B,T,put){
   else if(mode==='active'&&inc.train!==6&&B.F>=2&&R()<.25+(T.rlv||0)*.1&&scored.length>4){
    const t1=scored[Math.min(scored.length-1,3)],pt1=tacRtfCellPt(B,t1.c);
    threats.push({id:2,nm:'持械共犯',f:t1.f,c:t1.c,vf:t1.f,vgx:pt1[0],vgy:pt1[1],ang:Math.PI,hp:.85,state:'active',mvT:18,atkT:12,fireT:1.8,mobile:1})}
+  for(const th of threats)th.hpM=Math.max(1,th.hp);   // 血條以初始血量為滿格（恐攻分子血量 >1）
   B.rtf={mode,threats,pol:[],maxPol:mode==='brawl'?7:T.terror?12:8,terror:!!T.terror,polSeq:0,nextPolT:16,wave:2,zones:{},cleared:0,t0:S.t,
    swept:new Set(),locks:new Set(),smokes:[],sprays:[],flashes:[],marks:[],dust:new Map(),srchd:new Map(),phase:'cordon',intel:0,alarmT:0,sweepTot:reachRooms.length||B.cells.filter(x=>x.ty==='room'&&!(N[x.c]&&N[x.c].court)).length,sweepDone:0,shots:[],polRepCnt:0,lastComT:0,
    civs:[],civEscaped:0,civWounded:0,polWounded:0,ffWounded:0,maxPolInj:2};
