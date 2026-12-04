@@ -38,8 +38,8 @@ function tacRescTask(inc,B,q,k,cl,dt){
 const tacExtrRate=q=>(q.usar?1/12:q.ty==='resc'?1/18:1/35)*(q.vcfg?q.vcfg.extrMult||1:1);
 function tacExtrStep(inc,B,q,cl,dt){
  if(!cl.stab&&!cl.rub&&!q.ex0){q.ex0=1;const R=rng();
-  if(R<.25){cl.vh=Math.max(.05,(cl.vh||.6)-.15);q.hp-=.1;radio(inc,'安全官',tacNm(B,q.f,q.c)+'車輛沒先穩固，破壞時車體晃動，受困者與隊員受傷！');tacEvt(inc,B,'warn','未先穩固車輛（'+q.cs+'）');(B.viol||(B.viol={})).noStab=1}
-  else if(R<.45&&!cl.ab){cl.ab=1;cl.vh=Math.max(.05,(cl.vh||.6)-.1);q.hp-=.15;radio(inc,'安全官',tacNm(B,q.f,q.c)+'未爆的安全氣囊突然爆開，隊員受傷！破壞前要先穩固、斷電（拔鑰匙、斷電瓶）。');tacEvt(inc,B,'warn','未爆氣囊爆開（'+q.cs+'）');(B.viol||(B.viol={})).airbag=1}}
+  if(R<.25){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;cl.vh=Math.max(.05,(cl.vh||.6)-.15);q.hp-=.1*hm;radio(inc,'安全官',tacNm(B,q.f,q.c)+'車輛沒先穩固，破壞時車體晃動，受困者與隊員受傷！');tacEvt(inc,B,'warn','未先穩固車輛（'+q.cs+'）');(B.viol||(B.viol={})).noStab=1}
+  else if(R<.45&&!cl.ab){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;cl.ab=1;cl.vh=Math.max(.05,(cl.vh||.6)-.1);q.hp-=.15*hm;radio(inc,'安全官',tacNm(B,q.f,q.c)+'未爆的安全氣囊突然爆開，隊員受傷！破壞前要先穩固、斷電（拔鑰匙、斷電瓶）。');tacEvt(inc,B,'warn','未爆氣囊爆開（'+q.cs+'）');(B.viol||(B.viol={})).airbag=1}}
  const n=B.sq.filter(y=>y.task==='extr'&&y.f===q.f&&y.c===q.c&&!y.down).length;
  cl.exP=(cl.exP||0)+dt*tacExtrRate(q)/(cl.rub?1.3:1)*(cl.kidc?4:1);
  if(n>1&&!cl.coW){cl.coW=1;radio(inc,q.cs,'兩組協同破壞救援'+tacNm(B,q.f,q.c)+'，一組撐開、一組剪切，進度加快。')}

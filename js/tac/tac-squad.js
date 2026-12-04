@@ -207,7 +207,7 @@ function tacSquadMove(inc,B,q,inside,dt,eff){
   if(dk!==null&&ns[0]===pf&&!tacHasDoor(B,pf,pc,ns[1])&&farCel&&!farCel.cSwp&&!tacOpenAir(B,farCel)&&q.ty!=='robot'&&q.task!=='exit'){
    const risk=(farCel.char||0)>=.2||farCel.h>=.35||(B.dmg||0)>=.4||!!farCel.rub;
    if(risk&&rng()<.28){
-    farCel.cSwp=1;farCel.cSwpT=S.t;q.hp=Math.max(.2,q.hp-.12*(gsM&&q.ty==='resc'?gsM.rescue.dmgMult:1));
+    farCel.cSwp=1;farCel.cSwpT=S.t;q.hp=Math.max(.2,q.hp-.12*(typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1));
     radio(inc,q.cs,'注意！'+tacNm(B,farCel.f,farCel.c)+'上方燒損天花板掉落物砸中人員（未先水線掃射天花板）！');
     if(q.hp<.3)tacDown(inc,B,q,'遭天花板掉落物砸傷')}}
   q.f=ns[0];q.c=ns[1];

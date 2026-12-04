@@ -169,7 +169,19 @@ function tacSideHTML(inc){
  const epaBtn=!inc.epa
   ?'<button data-tepa="1" title="環境部／高雄毒化災應變隊（集結約 5～8 分鐘，自備 A/B/C 級防護與偵檢止漏裝備）">☣️ 呼叫毒化災應變隊</button>'
   :'<span class="sub" style="padding:4px 6px">☣️ 毒化災應變隊：'+(inc.epa===1?'集結中 '+tacRF(inc.epaT):inc.epa===2?'前往中 '+tacRS(inc.epaT):'<b style="color:var(--grn)">已到場</b>')+'</span>';
- h+='<div class="hd mt">請求增援</div><div class="tords">'+TAC_REQ.map(r=>{const n=S.units.filter(u=>u.st==='idle'&&r[2].indexOf(u.code)>=0).length;
+ h+='<div class="hd mt">請求增援</div>';
+ if(!nf&&!inc.train){
+  const al=inc.al|0;
+  let lvH='<div class="tords" style="margin-bottom:4px">';
+  if(al>=3)lvH+='<span class="sub" style="padding:3px 6px;color:var(--amb)">🔥 目前已達三級火警編組</span>';
+  else{
+   for(const to of[2,3]){
+    if(to<=al)continue;
+    const av=tacLvAvail(inc,to);
+    lvH+='<button data-tlv="'+to+'" style="border-color:var(--amb)"'+(av[0]>0?'':' disabled')+' title="於戰術畫面直接升級至'+LVN[to]+'火警並加派對應編組車輛">▲ 升級'+LVN[to]+'火警 <span class="sub">'+av[0]+'/'+av[1]+'</span></button>'}
+   if(al>=1)lvH+='<span class="sub" style="padding:3px 4px">目前：'+LVN[al]+'</span>'}
+  h+=lvH+'</div>'}
+ h+='<div class="tords">'+TAC_REQ.map(r=>{const n=S.units.filter(u=>u.st==='idle'&&r[2].indexOf(u.code)>=0).length;
   return'<button data-treq="'+r[0]+'"'+(n?'':' disabled')+'>'+r[1]+' <span class="sub">'+n+'</span></button>'}).join('')+epaBtn+'</div>';
  // ===== 分頁：水線 =====
  h+='\u0001wt';

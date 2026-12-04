@@ -1,4 +1,4 @@
-// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|tac|handoff|school|wall|sday|sec|mci|save|soak]
+// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|rules|tac|handoff|school|wall|sday|sec|mci|save|soak]
 // 需要可 require('playwright') 的環境；直接開啟 index.html，不需要伺服器
 // 亂數固定種子（預設 1，可用 SEED=123 指定），同一種子每次結果相同；失敗時會印出重現指令
 // soak：每個戰術案類跑多個種子（SEEDS=5），統計各案類結案率，用來找出「看運氣」的案類
@@ -13,10 +13,10 @@ const SEED=Number(process.env.SEED||1);
 async function page(b,seed=SEED){const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];
  p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
  await p.goto(URL+'?seed='+seed+'&pause=1');await p.waitForTimeout(300);return{p,errs}}
-// 戰術案類：原有 44 種，加上 sc7 的 11 種
-const TAC_KINDS=['mfire','hifire','fact','tinfire','nursing','skyscraper','wastefire','mfire','carfire','truckfire','tanker','gas','co','sewer','confined','tunnel','ship','cargo','collapse','forced','odor','lift',
- 'chem','schoollab','pileup','buscrash','crane','drainfall','train','sinkhole','height','balcony','airlanding','elec','crowd','rtc','kidcar','machine','fall','powerline','foodpois','tentfire','lonewolf','tactical',
- 'derail','flood','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','scaffold','nightmkt','subchem','nh3leak','dustexp','psych'];
+// 戰術案類：涵蓋火警、救助、化災、軌道、水域、RTF、CIT 與複合大傷代表場景（去重後 68 種）
+const TAC_KINDS=['mfire','hifire','fact','tinfire','nursing','skyscraper','wastefire','carfire','truckfire','tanker','gas','co','sewer','confined','tunnel','ship','cargo','collapse','forced','odor','lift',
+ 'chem','schoollab','pileup','hiway','buscrash','crane','drainfall','train','transit','sinkhole','slide','height','balcony','airlanding','elec','crowd','rtc','kidcar','machine','fall','powerline','foodpois','tentfire','lonewolf','tactical',
+ 'derail','flood','drown','swift','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','evfire','solarfire','forest','majorind','scaffold','nightmkt','subchem','nh3leak','dustexp','psych','crisis'];
 // 已知戰術 AI 還無法自行結案的案類（場景本身可玩，缺的是 AI 指揮邏輯）：只警告不算失敗；修好後從清單移除
 const TAC_KNOWN_OPEN={
  hazmat:'爆裂物：AI 不會請求機器人／化災車做化物辨識，停在「等待專業小組」',
@@ -61,7 +61,21 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
  const miss=[...used].filter(k=>!handled.has(k)&&!SECONDARY.includes(k));
  ok('按鈕屬性都有點擊處理',!miss.length,miss);
  const rnd=Object.keys(src).filter(f=>f!=='js/core/rng.js'&&/Math\.random\b/.test(src[f]));
- ok('模擬亂數一律用 rng()（不直接用 Math.random）',!rnd.length,rnd)}
+ ok('模擬亂數一律用 rng()（不直接用 Math.random）',!rnd.length,rnd);
+ const dupTac=TAC_KINDS.filter((k,i)=>TAC_KINDS.indexOf(k)!==i);
+ ok('TAC_KINDS 無重複案類',!dupTac.length,dupTac);
+ const tackKeys=new Set();
+ for(const [rel,code] of Object.entries(src)){
+  if(!rel.startsWith('js/tac/'))continue;
+  for(const block of code.matchAll(/(?:const TACK=|Object\.assign\(TACK,)\{([\s\S]*?)\}\)?;/g))
+   for(const km of block[1].matchAll(/(?:^|[,\n\s])([a-z0-9_]+):\{/g))tackKeys.add(km[1])}
+ const badTacK=TAC_KINDS.filter(k=>!tackKeys.has(k));
+ const emsSrc=src['js/tac/tac-ems.js']||'';
+ const emsKinds=[];
+ for(const m of emsSrc.matchAll(/const TAC_EMS_(?:FULL|COND)=new Set\(\[([^\]]*)\]\)/g))
+  for(const k of m[1].matchAll(/'([a-z0-9_]+)'/g))emsKinds.push(k[1]);
+ const badEms=emsKinds.filter(k=>!tackKeys.has(k));
+ ok('TAC_KINDS 與 EMS 編組白名單皆對應有效 TACK 案類',!badTacK.length&&!badEms.length,{badTacK,badEms})}
 (async()=>{if(which==='all'||which==='lint')lint();
  if(which==='lint'){console.log(fail?fail+' 項失敗':'全部通過');process.exit(fail?1:0)}
  const {chromium}=require('playwright');
@@ -218,4 +232,74 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    m.forest.includes('tnw')&&!m.forest.includes('tn')&&m.mci.includes('tne')&&m.mci.includes('pte')&&m.collapse.includes('tnr')&&m.collapse.includes('nfa')&&
    !m.hifire.length&&m.hifire3.includes('tn')&&m.hifire3.includes('pt')&&!m.hifire3.includes('tne')&&m.buscrash.includes('tne')&&m.buscrash.includes('ptr'),m);
   ok('停電疑似火警：多數為發電機白煙、少數真火警增派',r.fake>=10&&r.real>=1&&r.fake>r.real*2,{fake:r.fake,real:r.real});await p.close()}
+ if(which==='all'||which==='rules'){const {p,errs}=await page(b);
+  // 規則與裝備聯動快測：大車窄巷防呆、軌道傷患分流、戰術頁二／三級火警升級、救護編組與頭盔防護、抽水幫浦聯動、ADAS 特殊日聯動
+  const r=await p.evaluate(()=>{
+   const badPoolB=[];
+   for(const z in POOLB)for(const lv in POOLB[z])for(const k of POOLB[z][lv])if(kindNeedsBig(k))badPoolB.push(z+':'+lv+':'+k);
+   const bigCell=SPOT[0].x;let seq=9000;
+   const mkInc=(k,extra)=>Object.assign({id:++seq,k,n:KIND[k].n,addr:'測試路1號',x:bigCell[0],y:bigCell[1],ax:bigCell[0],ay:bigCell[1],z:'city',bigOK:true,rev:1,al:0,need:[],pm:{},log:[],t:S.t,dur:60,work:0},extra||{});
+   let heightOk=0;
+   for(let i=0;i<20;i++){const inc=mkInc('height');tacInit(inc);const B=inc.tac;const o=B&&B.L.N[B.oc];if(o&&o.wins&&o.wins.some(w=>B.sd[w]&&B.sd[w].road&&B.sd[w].big))heightOk++}
+   const railStats=k=>{const inc=mkInc(k);tacInit(inc);const B=inc.tac;
+    const carVic=B.cells.filter(c=>{const n=B.L.N[c.c];return n&&(n.kind==='rcar'||n.kind==='loco')}).reduce((a,c)=>a+c.vic,0);
+    return{vtot:B.vtot,carVic}};
+   const mrt=railStats('transit'),lrt=railStats('train'),sub=railStats('subchem'),der=railStats('derail');
+   // 戰術頁內直接升級二／三級火警
+   S.inc=[];const incF=mkInc('mfire',{rev:1,al:0});S.inc.push(incF);sendLv(incF,1);reindex();
+   const n1=onScene(incF).length;
+   tacInit(incF);tacOpen(incF);
+   const btn2=document.querySelector('[data-tlv="2"]');if(btn2)btn2.click();
+   const al2=incF.al,n2=onScene(incF).length;
+   const btn3=document.querySelector('[data-tlv="3"]');if(btn3)btn3.click();
+   const al3=incF.al,n3=onScene(incF).length;
+   tacClose();
+   // 救護編組白名單與頭盔防護
+   const fullOk=['mrescue','search'].every(k=>TAC_EMS_FULL.has(k));
+   const condOk=['tactical','hiway','train','transit','derail','forced','lift','kidcar','machine','stuck','airlanding','crane','majorind'].every(k=>TAC_EMS_COND.has(k));
+   const gs=hqGearStore(),prevEmsH=gs.ems.helmet,prevResH=gs.rescue.helmet;
+   const rubCell=shore=>({s:0,h:0,gh:0,hz:0,o2:21,fuel:0,rub:1,shore});
+   gs.ems.helmet='cap';
+   const capDmg=tacHelmetDmgMult({ty:'ems'},false),capShored=tacEmsSafe(rubCell(1));
+   gs.ems.helmet='abs';
+   const absBluntDmg=tacHelmetDmgMult({ty:'ems'},false),absBladeDmg=tacHelmetDmgMult({ty:'ems'},true),absBluntHit=tacHelmetHitMult({ty:'ems'},false);
+   const absShored=tacEmsSafe(rubCell(1)),absUnshored=tacEmsSafe(rubCell(0));
+   gs.rescue.helmet='pchdpe';const pcDmg=tacHelmetDmgMult({ty:'resc'},false);
+   gs.rescue.helmet='kevlar';const kevDmg=tacHelmetDmgMult({ty:'resc'},false);
+   gs.ems.helmet=prevEmsH;gs.rescue.helmet=prevResH;
+   // 抽水幫浦與淹水地下道／豪雨聯動
+   const incFl=mkInc('flood');S.inc.push(incFl);
+   const u11=S.units.find(u=>u.code==='11'),u61=S.units.find(u=>u.code==='61');
+   const c11=vehCloneCfg(u11.cfg),c61=vehCloneCfg(u61.cfg);
+   const setBody=(u,patch)=>{const c=vehFactoryCfg(u.code);Object.assign(c.body,patch);vehApplyToUnit(u,c)};
+   u11.inc=incFl.id;u11.st='work';u61.inc=null;u61.st='idle';reindex();
+   setBody(u11,{subpump:'none'});const drainBase=tacFloodDrainMult(incFl,{vcfg:u11.vstats});
+   setBody(u11,{subpump:'elec'});const drainElec=tacFloodDrainMult(incFl,{vcfg:u11.vstats});
+   u61.inc=incFl.id;u61.st='work';setBody(u61,{subpump61:'elec'});reindex();
+   const drainWith61=tacFloodDrainMult(incFl,{vcfg:u11.vstats});
+   if(!S.sday)S.sday={cur:null};
+   S.sday.cur={k:'rain'};const drainRain=tacFloodDrainMult(incFl,{vcfg:u11.vstats});
+   S.sday.cur=null;vehApplyToUnit(u11,c11);vehApplyToUnit(u61,c61);
+   u11.inc=null;u11.st='idle';u61.inc=null;u61.st='idle';reindex();
+   // 主動安全（ADAS／V2X）與特殊日減速／事故率聯動
+   const mkU=safety=>{const c=vehFactoryCfg('11');c.body.safety_md=safety;return{code:'11',cfg:c,vstats:vehEval('11',c).stats}};
+   const uStd=mkU('std'),uAdas=mkU('adas'),uPro=mkU('adas_pro');
+   SDS=new Float32Array(N*N).fill(1);const tk=K(bigCell[0],bigCell[1]);
+   S.sday.cur={k:'rain'};SDS[tk]=.5;
+   const rainSlow=[sdayUnitSlow(uStd,tk),sdayUnitSlow(uAdas,tk),sdayUnitSlow(uPro,tk)];
+   const rainCrash=[sdayCrashFactor(uStd),sdayCrashFactor(uAdas),sdayCrashFactor(uPro)];
+   S.sday.cur={k:'outage'};SDS[tk]=.8;
+   const outSlow=[sdayUnitSlow(uStd,tk),sdayUnitSlow(uAdas,tk),sdayUnitSlow(uPro,tk)];
+   const outCrash=[sdayCrashFactor(uStd),sdayCrashFactor(uAdas),sdayCrashFactor(uPro)];
+   S.sday.cur={k:'quake'};SDS[tk]=.3;
+   const quakeSlow=[sdayUnitSlow(uStd,tk),sdayUnitSlow(uPro,tk)];
+   S.sday.cur=null;SDS=null;
+   return{badPoolB,heightOk,mrt,lrt,sub,der,al2,al3,n1,n2,n3,fullOk,condOk,capDmg,capShored,absBluntDmg,absBladeDmg,absBluntHit,absShored,absUnshored,pcDmg,kevDmg,drainBase,drainElec,drainWith61,drainRain,rainSlow,rainCrash,outSlow,outCrash,quakeSlow}});
+  ok('窄巷與雲梯大車防呆（POOLB 無大車案、height 20/20 可架梯）',!r.badPoolB.length&&r.heightOk===20,{badPoolB:r.badPoolB,heightOk:r.heightOk});
+  ok('軌道傷患分流（捷運／平交道車廂無傷，出軌／毒化保留群傷）',r.mrt.vtot===1&&r.mrt.carVic===0&&r.lrt.vtot>=1&&r.lrt.vtot<=2&&r.lrt.carVic===0&&r.sub.carVic>0&&r.der.carVic>0,{mrt:r.mrt,lrt:r.lrt,sub:r.sub,der:r.der});
+  ok('戰術頁面直接升級二／三級火警並派車',r.al2===2&&r.al3===3&&r.n2>r.n1&&r.n3>r.n2,{al2:r.al2,al3:r.al3,n1:r.n1,n2:r.n2,n3:r.n3});
+  ok('EMS 編組擴充與頭盔防護（ABS／PC／凱弗拉減傷與瓦礫區權限）',r.fullOk&&r.condOk&&r.capDmg===1&&!r.capShored&&r.absBluntDmg<1&&r.absBladeDmg===1&&r.absBluntHit<1&&r.absShored&&!r.absUnshored&&r.pcDmg<1&&r.kevDmg<r.pcDmg,{fullOk:r.fullOk,condOk:r.condOk,capDmg:r.capDmg,absBluntDmg:r.absBluntDmg,absBladeDmg:r.absBladeDmg,absBluntHit:r.absBluntHit,absShored:r.absShored,absUnshored:r.absUnshored,pcDmg:r.pcDmg,kevDmg:r.kevDmg});
+  ok('抽水幫浦與淹水地下道／61並聯／豪雨特殊日聯動',r.drainBase===1&&r.drainElec>r.drainBase&&r.drainWith61>r.drainElec&&r.drainRain>r.drainWith61,{drainBase:r.drainBase,drainElec:r.drainElec,drainWith61:r.drainWith61,drainRain:r.drainRain});
+  ok('主動安全（ADAS／V2X）特殊日降速緩解與事故率降低',r.rainSlow[0]<r.rainSlow[1]&&r.rainSlow[1]<r.rainSlow[2]&&r.rainCrash[0]===1&&r.rainCrash[1]<1&&r.rainCrash[2]<r.rainCrash[1]&&r.outSlow[0]<r.outSlow[1]&&r.outSlow[1]<r.outSlow[2]&&r.outCrash[0]===1&&r.outCrash[2]<r.outCrash[1]&&r.quakeSlow[0]===r.quakeSlow[1]&&!errs.length,{rainSlow:r.rainSlow,rainCrash:r.rainCrash,outSlow:r.outSlow,outCrash:r.outCrash,quakeSlow:r.quakeSlow,errs:errs.slice(0,3)});
+  await p.close()}
  await b.close();console.log(fail?fail+' 項失敗':'全部通過');process.exit(fail?1:0)})();

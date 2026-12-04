@@ -29,7 +29,7 @@ function spawn(o){
  const fb=getF(probe,1);
  let bigOK=false;
  for(let i=0;i<S.nst;i++)if(fb.D[K(SPOT[i].x[0],SPOT[i].x[1])]!==INF){bigOK=true;break}
- if(o){const k=!bigOK&&KIND[o.k].big?'ems':o.k;return makeInc(k,c,a,z,bigOK,probe,k===o.k?o.ov:null)}
+ if(o){const k=!bigOK&&kindNeedsBig(o.k)?'ems':o.k;return makeInc(k,c,a,z,bigOK,probe,k===o.k?o.ov:null)}
  const lv=S.day<3?0:S.day<5?1:S.day<8?2:3;
  const pool=((bigOK?POOL:POOLB)[z]||POOL.city)[lv]||['ems'];
  if(!pool.length)return;

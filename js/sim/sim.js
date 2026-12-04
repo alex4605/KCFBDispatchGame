@@ -104,7 +104,8 @@ function stepUnit(u,dt){
   if(u.path.length){
    if(typeof econStepCrash==='function'&&econStepCrash(u,dt))return;
    const t=u.path[0],tk=K(t[0],t[1]),tc=t[2]?4:(kcls(tk,modeOf(u.code))||(HWL[tk]?4:2));
-   const sp=CODE[u.code].s*MULT[tc]*(u.vstats?u.vstats.speedMult:1)*(SDS&&modeOf(u.code)!==2?SDS[tk]:1)*dt;
+   const sdMul=typeof sdayUnitSlow==='function'?sdayUnitSlow(u,tk):(SDS&&modeOf(u.code)!==2?SDS[tk]:1);
+   const sp=CODE[u.code].s*MULT[tc]*(u.vstats?u.vstats.speedMult:1)*sdMul*dt;
    const dx=t[0]-u.x,dy=t[1]-u.y,d=Math.hypot(dx,dy);
    if(d<=sp){u.x=t[0];u.y=t[1];u.path.shift()}
    else{u.x+=dx/d*sp;u.y+=dy/d*sp}

@@ -72,7 +72,7 @@ const HQ_GEAR_LINES={
   items:[
    {k:'helmet',label:'頭部防護',tiers:[
     {id:'cap',n:'救護便帽',short:'救護便帽',c:0,desc:'預設標配勤務救護便帽'},
-    {id:'abs',n:'ABS 救護岩盔',short:'ABS 救護岩盔',c:720,desc:'全市 1,200 頂抗衝擊 ABS 救護安全岩盔（附頭燈扣）：車禍與災區頭部防護強化，現場救護處置 +6%（全市救護員改戴白色岩盔）'}
+    {id:'abs',n:'ABS 救護岩盔',short:'ABS 救護岩盔',c:720,desc:'全市 1,200 頂抗衝擊 ABS 救護安全岩盔（附頭燈扣）：現場救護處置 +6%、CIT 鈍器與約束衝擊命中 -25%／傷害 -35%、救助落物與撞擊傷害 -35%，並可安全進入已支撐瓦礫區處置（全市救護員改戴白色岩盔）'}
    ]},
    {k:'vest',label:'勤務背心',tiers:[
     {id:'std',n:'救護背心',short:'救護背心',c:0,desc:'預設標配基礎勤務救護背心'},
@@ -99,8 +99,8 @@ const HQ_GEAR_LINES={
   items:[
    {k:'helmet',label:'救助頭盔',tiers:[
     {id:'abs',n:'ABS 救護岩盔',short:'ABS 救護岩盔',c:0,desc:'預設標配通用型白色 ABS 安全岩盔'},
-    {id:'pchdpe',n:'PC/HDPE 救助盔',short:'PC/HDPE 救助盔',c:580,desc:'全市 450 頂耐高溫高衝擊 PC/HDPE 專業救助盔（附護目鏡）：破拆／支撐／搜救作業 +8%、落物傷害 -15%（全市救助員改戴橘紅救助盔）'},
-    {id:'kevlar',n:'凱弗拉救助盔',short:'凱弗拉救助盔',c:1150,desc:'全市 450 頂凱弗拉芳綸複合專業救助盔（附雙軌頭燈）：救助作業 +16%、坍塌與高危落物傷害 -30%（全市救助員改戴霧黑凱弗拉盔＋頭燈）'}
+    {id:'pchdpe',n:'PC/HDPE 救助盔',short:'PC/HDPE 救助盔',c:580,desc:'全市 450 頂耐高溫高衝擊 PC/HDPE 專業救助盔（附護目鏡）：破拆／支撐／搜救作業 +8%，二次崩塌、氣爆／粉塵爆／BLEVE 破片、未爆氣囊、車體晃動與 CIT 鈍器衝擊傷害 -15%（全市救助員改戴橘紅救助盔）'},
+    {id:'kevlar',n:'凱弗拉救助盔',short:'凱弗拉救助盔',c:1150,desc:'全市 450 頂凱弗拉芳綸複合專業救助盔（附雙軌頭燈）：救助作業 +16%，坍塌落物、氣爆／粉塵爆／BLEVE 破片、未爆氣囊、後方來車衝擊與 CIT／RTF 鈍器傷害 -30%（全市救助員改戴霧黑凱弗拉盔＋頭燈）'}
    ]},
    {k:'suit',label:'救助服',tiers:[
     {id:'nomex',n:'諾美絲救助服',short:'諾美絲救助服',c:0,desc:'預設標配阻燃諾美絲單層救助服'},
@@ -151,16 +151,32 @@ function hqGearStats(){
    loadMult:e.boots==='comp'?.92:1.0,
    stairMult:e.boots==='comp'?.94:1.0,
    stabHitMult:e.stabVest==='stab'?.30:1.0,
-   stabDmgMult:e.stabVest==='stab'?.40:1.0
+   stabDmgMult:e.stabVest==='stab'?.40:1.0,
+   helmetDmgMult:e.helmet==='abs'?.65:1.0,
+   bluntHitMult:e.helmet==='abs'?.75:1.0
   },
   rescue:{
    helmet:r.helmet,suit:r.suit,
    workMult:r.helmet==='kevlar'?1.16:r.helmet==='pchdpe'?1.08:1.0,
    dmgMult:r.helmet==='kevlar'?.70:r.helmet==='pchdpe'?.85:1.0,
+   bluntHitMult:r.helmet==='kevlar'?.75:r.helmet==='pchdpe'?.88:1.0,
    moveMult:r.suit==='goretex'?.92:1.0,
    fatMult:r.suit==='goretex'?.82:1.0
   }
  }}
+// 頭盔對撞擊／落物／爆炸破片／鈍器傷害的減傷倍率（ABS 救護岩盔、PC/HDPE 與凱弗拉救助盔共用）
+function tacHelmetDmgMult(q,isBlade){
+ if(!q||q.ty==='robot'||isBlade)return 1.0;
+ const gs=hqGearStats();
+ if(q.ty==='resc'||q.usar)return gs.rescue.dmgMult;
+ if(q.ty==='ems')return gs.ems.helmetDmgMult;
+ return 1.0}
+function tacHelmetHitMult(q,isBlade){
+ if(!q||q.ty==='robot'||isBlade)return 1.0;
+ const gs=hqGearStats();
+ if(q.ty==='resc'||q.usar)return gs.rescue.bluntHitMult;
+ if(q.ty==='ems')return gs.ems.bluntHitMult;
+ return 1.0}
 
 function hqBuyGear(lineKey,itemKey,tierId){
  const line=HQ_GEAR_LINES[lineKey];if(!line)return false;

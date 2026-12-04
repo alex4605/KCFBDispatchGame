@@ -51,7 +51,7 @@ Object.assign(KIND,{
   base:[GB('ems',1,1)],dur:12,pay:1100,pen:12,q:'他是幾點發現不對勁的？嘴巴有沒有歪？',
   close:'請記下症狀開始的時間，不要給他吃喝，救護車已經出發。',
   dlgm:[['媽媽突然講話口齒不清，右手拿不住東西','嘴角有點歪，大概二十分鐘前開始'],['阿公走路突然偏一邊，說話含糊','他有高血壓，現在坐在椅子上']]},
- balcony:{n:'幼童受困陽台外',ch:'陽',t:170,col:C.cmd,lv:1,z:'city',cls:'救助',
+ balcony:{n:'幼童受困陽台外',ch:'陽',t:170,col:C.cmd,lv:1,big:1,z:'city',cls:'救助',
   base:[GB('aerial',1),GB('manpower',1)],dur:12,pay:1500,pen:14,q:'孩子現在在哪裡？有沒有抓住東西？',
   close:'請你站在門口安撫他，不要拉他，消防車馬上到。',
   dlg:[['小孩爬到陽台外的冷氣架上，不敢動','我們在三樓，他一直哭'],['孩子卡在陽台欄杆外面，雙腳懸空','我抓著他的手，不敢放開']]},
@@ -138,6 +138,8 @@ PHX.polinj=['現場安全','接觸傷患','傷口處置','搬運上車','車內�
 PHX.polrtc=['現場管制','接觸傷患','頸椎固定','搬運上車','車內照護','到院交接'];
 PHX.polesc=['與警方確認','戒護上車','車內照護','到院交接'];
 const ZN=['city','forest','water','hiway','port','airport'],POOL={},POOLB={};
+// 案類是否需要大型車可達（明確標註 big，或基礎派遣任一組全是大型車）
+const kindNeedsBig=k=>{const d=KIND[k];if(!d)return false;if(d.big)return true;return!!(d.base&&d.base.some(g=>g.c&&g.c.length&&g.c.every(c=>BIG[c])))};
 (function(){
  const keys=Object.keys(KIND);
  for(const z of ZN){POOL[z]=[];POOLB[z]=[];
@@ -145,7 +147,7 @@ const ZN=['city','forest','water','hiway','port','airport'],POOL={},POOLB={};
    const a=[],b=[];
    for(const k of keys){const d=KIND[k];
     if(d.lv>lv||(d.z!==z&&d.z!=='any'))continue;
-    a.push(k);if(!d.big)b.push(k)}
+    a.push(k);if(!kindNeedsBig(k))b.push(k)}
    if(z==='city'){const ex=['ems','ems','ems','mfire','rtc','carfire'];a.push(...ex);b.push(...ex)}
    POOL[z][lv]=a;POOLB[z][lv]=b}}
  // 鄉間：沿用市區案類，但去掉高樓、百貨、捷運等都會型案件，加入雜草火與鐵皮屋
@@ -153,9 +155,9 @@ const ZN=['city','forest','water','hiway','port','airport'],POOL={},POOLB={};
  // 工業區：化工、工廠、工安、儲槽與管線相關案件
  const IND=['chemfire','fact','majorind','dustexp','nh3leak','warehouse','bessfire','tanker','gas','gasblast','confined','fall','machine','electro','burn','hazmat','fact','chemfire','ems','ems'];
  POOL.industry=[];POOLB.industry=[];
- for(let lv=0;lv<=3;lv++){const ok=k=>KIND[k]&&KIND[k].lv<=lv;POOL.industry[lv]=IND.filter(ok);POOLB.industry[lv]=IND.filter(k=>ok(k)&&!KIND[k].big);
+ for(let lv=0;lv<=3;lv++){const ok=k=>KIND[k]&&KIND[k].lv<=lv;POOL.industry[lv]=IND.filter(ok);POOLB.industry[lv]=IND.filter(k=>ok(k)&&!kindNeedsBig(k));
   if(!POOL.industry[lv].length)POOL.industry[lv]=['ems'];if(!POOLB.industry[lv].length)POOLB.industry[lv]=['ems']}
  POOL.rural=[];POOLB.rural=[];
  for(let lv=0;lv<=3;lv++){const f=k=>NORURAL.indexOf(k)<0,add=['grassfire','grassfire','tinfire','ems','moto'];
-  POOL.rural[lv]=POOL.city[lv].filter(f).concat(add);POOLB.rural[lv]=POOLB.city[lv].filter(f).concat(add)}
+  POOL.rural[lv]=POOL.city[lv].filter(f).concat(add);POOLB.rural[lv]=POOLB.city[lv].filter(f).concat(add.filter(k=>!kindNeedsBig(k)))}
 })();

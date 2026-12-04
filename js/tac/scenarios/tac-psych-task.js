@@ -331,13 +331,17 @@ function tacPsychTask(inc,B,q,k,cl,dt){
     q.wk=0;q.task='exit';q.tf=-1;q.tc=0;
     tacPsychEscalateRTF(inc,B,noPol?'無警力戒護下強行約束引發激烈暴力反抗':'未充分降階即強行約束引發激烈暴力反抗');
     return true}
-   const hitP=Math.min(.92,(noPol?.80:.45)*(emsG?emsG.stabHitMult:1));
+   const hHitM=typeof tacHelmetHitMult==='function'?tacHelmetHitMult(q,false):1;
+   const hDmgM=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q,false):1;
+   const helmOn=hDmgM<1,vestOn=!!(emsG&&emsG.stabVest);
+   const hitP=Math.min(.92,(noPol?.80:.45)*(emsG?emsG.stabHitMult:1)*hHitM);
    if(rng()<hitP){
-    const dmg=(noPol?.26+rng()*.18:.18+rng()*.14)*(emsG?emsG.stabDmgMult:1);
+    const dmg=(noPol?.26+rng()*.18:.18+rng()*.14)*(emsG?emsG.stabDmgMult:1)*hDmgM;
     q.hp=Math.max(noPol?.22:.35,q.hp-dmg);q.inj=1;
-    radio(inc,q.cs,emsG&&emsG.stabVest
-     ?'約束過程中患者掙扎衝撞'+(noPol?'（無警力協同壓制）':'')+'，防刺背心吸收衝擊，救護員穩定完成壓制！'
-     :'約束過程中患者劇烈掙扎'+(noPol?'（現場缺乏警力保護）':'')+'，未穿防刺背心導致救護員負傷！');
+    const pLbl=vestOn&&helmOn?'防刺背心與 ABS 救護岩盔吸收衝擊':vestOn?'防刺背心吸收衝擊':helmOn?'ABS 救護岩盔護住頭部緩衝衝撞':'';
+    radio(inc,q.cs,pLbl
+     ?'約束過程中患者掙扎衝撞'+(noPol?'（無警力協同壓制）':'')+'，'+pLbl+'，救護員穩定完成壓制！'
+     :'約束過程中患者劇烈掙扎'+(noPol?'（現場缺乏警力保護）':'')+'，未穿防刺背心與岩盔導致救護員負傷！');
     if(q.hp<.3&&typeof tacDown==='function'){tacDown(inc,B,q,'無警力戒護下強制約束遭患者反抗重傷');return true}}}
   if(q.wk>=need){
    q.wk=0;q._resChk=0;P.restrained=1;P.pat.state='restrained';

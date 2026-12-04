@@ -289,3 +289,21 @@ function sdayHQHTML(){
   for(const r of s.log){h+='<div class="sec-lr"><span>第 '+r.day+' 日 '+SDAY[r.k].ic+' '+sdayName(r.k,r.lv)+(r.man?'（演練）':'')+' · 處理 '+r.ok+'/'+(r.ok+r.fail)+(r.k==='outage'?' · 疑似火警 '+(r.sF+r.sR)+'（真 '+r.sR+'）':'')+(r.tc?' · T-CERT '+r.tc:'')+'</span><span class="mono">'+r.grade+' · +'+fmtMoney(r.money)+(r.rep?' · 評鑑 +'+r.rep:'')+'</span></div>'}
   h+='</div>'}
  return h}
+// 特殊日道路減速（豪雨／颱風視線不良與停電號誌停擺）：具 AEB 環景或 V2X 智慧防撞的車輛可減緩部分行車降速（地震橋檢不減免）
+function sdayUnitSlow(u,tk){
+ if(!SDS||modeOf(u.code)===2)return 1;
+ const raw=SDS[tk];if(!(raw<1))return raw;
+ const cur=S.sday&&S.sday.cur;
+ if(!cur||(cur.k!=='rain'&&cur.k!=='typhoon'&&cur.k!=='outage'))return raw;
+ const st=u.vstats&&u.vstats.safetyTier;
+ if(st==='adas_pro')return raw+(1-raw)*(cur.k==='outage'?.55:.45);
+ if(st==='adas')return raw+(1-raw)*.25;
+ return raw}
+// 特殊日豪雨／颱風／停電號誌停擺之額外行車事故防護係數（具備 AEB／V2X 於惡劣天候與號誌停擺時額外降低事故機率）
+function sdayCrashFactor(u){
+ const cur=S.sday&&S.sday.cur;
+ if(!cur||(cur.k!=='outage'&&cur.k!=='typhoon'&&cur.k!=='rain'))return 1;
+ const st=u.vstats&&u.vstats.safetyTier;
+ if(st==='adas_pro')return cur.k==='outage'?.45:.55;
+ if(st==='adas')return .75;
+ return 1}

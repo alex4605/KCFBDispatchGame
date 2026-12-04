@@ -242,7 +242,7 @@ function tacClick(inc,B,hit,e,x,y){
 const TAC_CLICK=[
  'tdec','tall','tpow','tdcm','tdcs','tdw','tsop','tunsop','tsug','tsugall','tidle',
  'tbmin','tfin','tsys','troe','troeopen','tfl','ttab','tsq','tord','tpause','texit',
- 'thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma','tpg','trbrief','tsec','tsecmv'];
+ 'thand','tamb','tstn','trole','task','treq','tlv','telev','tspd','tap','tepa','tma','tpg','trbrief','tsec','tsecmv'];
 const TAC_CLICK_SEL=TAC_CLICK.map(k=>'[data-'+k+']').join(',');
 document.getElementById('tac').addEventListener('click',e=>{
  const b=e.target.closest(TAC_CLICK_SEL);if(!b)return;
@@ -253,6 +253,7 @@ document.getElementById('tac').addEventListener('click',e=>{
   if(D.tsys)tacSysTog(ic,B,D.tsys);
   if(D.task)tacAsk(ic,B,D.task);
   if(D.treq)tacReinf(ic,B,D.treq);
+  if(D.tlv)tacUpgradeLv(ic,B,+D.tlv);
   if(D.tepa)epaCall(ic);
   if(D.tma)maCall(ic,D.tma);
   if(D.tsec!==undefined){tacSecSwitch(ic,+D.tsec);tacUI();return}
