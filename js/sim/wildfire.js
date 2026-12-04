@@ -24,10 +24,16 @@ function wfInit(inc){
   crew:{st:0,t:0,n:0,sec:'head'},thr:new Set(),hit:new Set(),lost:0,mop:0,done:0,t0:S.t};
  if(W.wind.v<.3){W.wind.v=.4;W.wind.ms=3;W.wind.nm=W.wind.nm.replace(/\d+ m/,'3 m')}
  wfIgn(W,o[0],o[1],.6);
- // 到場前已燒了一段時間：依通報面積先擴展
- const n=10+Math.round((inc.pm.area||80)/20);
+ // 到場前已燒了一段時間：依通報面積先擴展。若先前以抽象進度處理（玩家沒開作戰圖），依經過時間放大火場、
+ // 依已完成進度把內圈轉為已燒毀，讓接手時的火場與先前進度一致
+ const p=inc.dur?Math.min(.9,(inc.work||0)/inc.dur):0,grow=inc.wfAbs?1+Math.min(1.5,(S.t-inc.t0)/500):1;
+ const n=Math.round((10+Math.round((inc.pm.area||80)/20))*grow);
  for(let i=0;i<n*3&&W.F.size<n;i++){const ks=[...W.F.keys()],k=ks[Math.floor(rng()*ks.length)],x=(k/N)|0,y=k%N,d=pick(WF_D8);wfIgn(W,x+d[0],y+d[1],.3+rng()*.4)}
- radio(inc,'受理','山林火警啟動山火作戰圖：起火點在'+inc.addr+'附近林地，'+W.wind.nm+'，火頭往'+wfDirN(W.wind.d)+'延燒。')}
+ if(inc.wfAbs&&p>0){const L=[...W.F].sort((a,b)=>Math.hypot(a[1].x-o[0],a[1].y-o[1])-Math.hypot(b[1].x-o[0],b[1].y-o[1]));
+  for(const[k]of L.slice(0,Math.floor(L.length*p))){W.F.delete(k);W.B.add(k)}
+  const e=wfEdges(W).E.length;W.peak=Math.max(1,Math.round(e/Math.max(.1,1-p)))}
+ radio(inc,'受理',inc.wfAbs?'開啟山火作戰圖：目前燃燒約 '+W.F.size+' 公頃、已燒毀 '+W.B.size+' 公頃，'+W.wind.nm+'，火頭往'+wfDirN(W.wind.d)+'延燒。':
+  '山林火警啟動山火作戰圖：起火點在'+inc.addr+'附近林地，'+W.wind.nm+'，火頭往'+wfDirN(W.wind.d)+'延燒。')}
 function wfDirN(d){const a=Math.atan2(d[1],d[0])*180/Math.PI;return['東','東南','南','西南','西','西北','北','東北'][((Math.round(a/45)%8)+8)%8]}
 function wfIgn(W,x,y,h){const k=K(x,y);if(W.prot&&W.prot.has(k))return false;if(x<0||y<0||x>=N||y>=N||W.F.has(k)||W.B.has(k)||W.BK.has(k))return false;const fu=wfFu(x,y);if(fu<=0)return false;
  W.F.set(k,{x,y,h,fu,f0:fu,wet:0});return true}
@@ -46,7 +52,8 @@ function wfEdges(W){
 function wfReach(x,y){for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++){const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<N&&b<N&&RD[K(a,b)])return true}return false}
 // 每秒：燃燒、延燒、壓制、防火線、直升機、外部人力、威脅民宅
 // 陣風、飛火開關（測試用）
-const WF_OPT={gust:1,spot:1};
+// abs：玩家沒開作戰圖時用抽象進度（測試可關掉以強制跑作戰圖）
+const WF_OPT={gust:1,spot:1,abs:1};
 function wfStep(inc,dt){
  const W=inc.wf;W.acc=(W.acc||0)+dt;if(W.acc<1)return;const s=W.acc;W.acc=0;
  const night=wfNight(),wd=W.wind,wOK=waterOK(inc)||onScene(inc).some(u=>u.code==='61'&&u.st==='work');
@@ -86,9 +93,9 @@ function wfStep(inc,dt){
  const{E}=wfEdges(W);W.E=E;W.peak=Math.max(W.peak,E.length);
  const bySec={};for(const k of WF_SECK)bySec[k]=E.filter(c=>c.sec===k).sort((a,b)=>b.h-a.h);
  if(W.auto)wfAuto(inc,W,bySec);
- // 火線持續擴大、現場水箱車不足時，現場指揮主動請求增派（每 2 分鐘最多一次；兵力上限隨火場大小）
- {const pumps=onScene(inc).filter(u=>wfPump(u)).length,want=Math.min(10,3+Math.floor(W.F.size/25));
-  if(W.F.size>=25&&pumps<want&&!inc.req&&!(W.reqT>S.t)){W.reqT=S.t+120;
+ // 火線持續擴大、現場水箱車不足時，現場指揮主動請求增派（每 2 分鐘最多一次；兵力上限隨火場大小，最多 16 輛）
+ {const pumps=onScene(inc).filter(u=>wfPump(u)).length,want=Math.min(16,3+Math.floor(W.F.size/15));
+  if(W.F.size>=20&&pumps<want&&!inc.req&&!(W.reqT>S.t)){W.reqT=S.t+120;
    const thr=W.thr&&W.thr.size;
    inc.req={t:'need',s:'火線已擴大到約 '+W.F.size+' 公頃'+(thr?'、逼近民宅':'')+'，現場水線不足，請求增派水箱車支援。',c:'11',als:0,cs:'現場指揮'};inc.reqT=22;
    radio(inc,'現場指揮',inc.req.s)}}
@@ -98,9 +105,9 @@ function wfStep(inc,dt){
   // 地面水線：先打逼近民宅的火線（建物防護），再打最猛的
   if(a.task==='water'&&wfPump(u)){const thr=c=>WF_D8.some(v=>wfUrban(c.x+v[0],c.y+v[1]))?1:0,rc=L.filter(c=>wfReach(c.x,c.y)).sort((a,b)=>thr(b)-thr(a)||b.h-a.h).slice(0,1);
    for(const c of rc){c.h=Math.max(0,c.h-s*.02*(wOK?1:.4)*(u.code==='57'?1.2:1));c.wet=Math.max(c.wet,4)}}
-  else if(a.task==='brk')wfBreak(W,L,s/30)}
+  else if(a.task==='brk')(a.ahead&&a.sec==='head'?wfBreakAhead:wfBreak)(W,L,s/30)}
  // 外部人力（林務署、國軍）：開設防火線
- if(W.crew.st===2)for(let i=0;i<W.crew.n;i++)wfBreak(W,bySec[W.crew.sec]||[],s/22);
+ if(W.crew.st===2)for(let i=0;i<W.crew.n;i++)(W.auto&&!W.crew.man&&W.crew.sec==='head'?wfBreakAhead:wfBreak)(W,bySec[W.crew.sec]||[],s/22);
  // 直升機（白天才能飛）：每 40 秒一趟，灑在分區最猛的火線
  const H=W.heli;
  if(H.st===1){H.t-=s;if(H.t<=0){H.st=2;H.n=2;radio(inc,'空勤','空勤總隊 2 架直升機抵達，開始吊桶灑水（夜間停飛）。')}}
@@ -115,16 +122,37 @@ function wfBreak(W,L,rate){
  for(const c of L.slice(0,6))for(const v of WF_D8){const x=c.x+v[0]*2,y=c.y+v[1]*2,k=K(x,y);
   if(wfFu(x,y)<=0||W.F.has(k)||W.B.has(k)||W.BK.has(k))continue;const d=-(W.bp[k]||0);if(d<bd){bd=d;tgt=k}}
  if(tgt===null)return;W.bp[tgt]=(W.bp[tgt]||0)+rate;if(W.bp[tgt]>=1){W.BK.add(tgt);delete W.bp[tgt]}}
-// 自動分派：幫浦車打可及的火線（火頭與威脅民宅優先），其他車組開防火線；火大時請求直升機與林務署
+// 自動分派（AI 指揮）：
+// - 幫浦車依「可及火線數 × 分區權重 ÷（已派車數+1）」分散到各分區：火頭最優先，兩翼次之（從側翼包夾火頭），逼近民宅的分區加權
+// - 所有分區都沒有可及火線的幫浦車，改去開防火線，不閒置
+// - 非幫浦車（與改派的幫浦車）在火頭下風處 3～4 格預開防火線，攔截火頭；火頭沒有火線時改到最長的分區
+// - 每 30 秒重新評估一次自動派的車；手動指定的不動
+// - 火場 6 公頃以上申請直升機，10 公頃以上或有道路到不了的火線就請地面班
+const WF_SW={head:2,left:1.3,right:1.3,tail:.6};
 function wfAuto(inc,W,bySec){
- const reach=k=>bySec[k].filter(c=>wfReach(c.x,c.y)).length;
- for(const u of onScene(inc)){if(u.st!=='work'||u.code==='91'||u.code==='41'||u.code==='61')continue;
-  // 已手動指定的不動；自動派的分區沒有火線了就改派
-  const a=W.as[u.id];if(a&&(a.man||bySec[a.sec].length))continue;
-  if(wfPump(u)){const best=WF_SECK.filter(k=>reach(k)>0).sort((a,b)=>reach(b)*(b==='head'?2:1)-reach(a)*(a==='head'?2:1))[0];W.as[u.id]={sec:best||'head',task:'water'}}
-  else W.as[u.id]={sec:bySec.head.length?'head':WF_SECK.filter(k=>bySec[k].length).sort((a,b)=>bySec[b].length-bySec[a].length)[0]||'head',task:'brk'}}
- if(W.F.size>=10&&!W.heli.st)wfHeli(inc,1);
- if(W.F.size>=16&&!W.crew.st)wfCrew(inc,1)}
+ const reach={},thr={};for(const k of WF_SECK){const L=bySec[k].filter(c=>wfReach(c.x,c.y));reach[k]=L.length;thr[k]=L.some(c=>WF_D8.some(v=>wfUrban(c.x+v[0],c.y+v[1])))?1:0}
+ const re=!(W.aiT>S.t);if(re)W.aiT=S.t+30;
+ const cnt={head:0,left:0,right:0,tail:0},us=onScene(inc).filter(u=>u.st==='work'&&u.code!=='91'&&u.code!=='41'&&u.code!=='61');
+ for(const u of us){const a=W.as[u.id];if(a&&a.task==='water'&&(a.man||!re)&&bySec[a.sec].length)cnt[a.sec]++}
+ const longest=()=>WF_SECK.filter(k=>bySec[k].length).sort((a,b)=>bySec[b].length-bySec[a].length)[0]||'head';
+ for(const u of us){const a=W.as[u.id];if(a&&a.man)continue;
+  if(a&&!re&&bySec[a.sec].length&&(a.task!=='water'||reach[a.sec]))continue;
+  let sec=null;
+  if(wfPump(u))sec=WF_SECK.filter(k=>reach[k]>0).sort((x,y)=>reach[y]*WF_SW[y]*(1+thr[y])/(cnt[y]+1)-reach[x]*WF_SW[x]*(1+thr[x])/(cnt[x]+1))[0];
+  if(sec){cnt[sec]++;W.as[u.id]={sec,task:'water'}}
+  else W.as[u.id]={sec:bySec.head.length?'head':longest(),task:'brk',ahead:1}}
+ if(W.crew.st===2&&!W.crew.man)W.crew.sec=bySec.head.length?'head':longest();
+ if(W.heli.st&&!W.heli.man){const nr=WF_SECK.filter(k=>bySec[k].length&&!reach[k]);W.heli.sec=bySec.head.length&&!reach.head?'head':nr.sort((a,b)=>bySec[b].length-bySec[a].length)[0]||(bySec.head.length?'head':longest())}
+ const far=W.E&&W.E.some(c=>!wfReach(c.x,c.y));
+ if(W.F.size>=6&&!W.heli.st)wfHeli(inc,1);
+ if((W.F.size>=10||far&&W.F.size>=4)&&!W.crew.st)wfCrew(inc,1)}
+// 火頭前方防火線：在火頭火線順風 3～4 格、橫向 ±2 格的範圍挑可燃格，優先接續已開工的格子、其次靠近道路（以道路為錨點）
+function wfBreakAhead(W,L,rate){
+ if(!L.length)return;const d=W.wind.d,px=-d[1],py=d[0];let tgt=null,bd=-1e9;
+ for(const c of L.slice(0,8))for(const f of[3,4])for(let l=-2;l<=2;l++){const x=Math.round(c.x+d[0]*f+px*l),y=Math.round(c.y+d[1]*f+py*l),k=K(x,y);
+  if(wfFu(x,y)<=0||W.F.has(k)||W.B.has(k)||W.BK.has(k))continue;
+  const sc=(W.bp[k]||0)*10+(wfReach(x,y)?1:0)-Math.abs(l)*.2+(WF_D8.some(v=>W.BK.has(K(x+v[0],y+v[1])))?2:0);if(sc>bd){bd=sc;tgt=k}}
+ if(tgt===null)return wfBreak(W,L,rate);W.bp[tgt]=(W.bp[tgt]||0)+rate;if(W.bp[tgt]>=1){W.BK.add(tgt);delete W.bp[tgt]}}
 function wfHeli(inc,ai){const H=inc.wf.heli;if(H.st)return;H.st=1;H.t=280+rng()*120;
  radio(inc,'受理',(ai?'（自動）':'')+'已向空勤總隊申請直升機吊桶灑水，預估 '+Math.ceil(H.t/60)+' 分鐘後抵達。')}
 function wfCrew(inc,ai){const C=inc.wf.crew;if(C.st)return;C.st=1;C.t=360+rng()*150;
@@ -255,8 +283,8 @@ function wfClick(inc,D){
  if(D.wfpri){W.pri=+D.wfpri;return true}
  if(D.wfheli){wfHeli(inc);return true}
  if(D.wfcrew){wfCrew(inc);return true}
- if(D.wfhs){W.heli.sec=D.wfhs;return true}
- if(D.wfcs){W.crew.sec=D.wfcs;return true}
+ if(D.wfhs){W.heli.sec=D.wfhs;W.heli.man=1;return true}
+ if(D.wfcs){W.crew.sec=D.wfcs;W.crew.man=1;return true}
  if(D.wfu){const id=+D.wfu,a=W.as[id]||(W.as[id]={sec:'head',task:'brk'});a.man=1;const u=S.units.find(x=>x.id===id);
   if(D.wfs)a.sec=D.wfs;
   if(D.wft&&u&&wfPump(u))a.task=a.task==='water'?'brk':'water';
