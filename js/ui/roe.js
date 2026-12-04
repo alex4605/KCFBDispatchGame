@@ -51,6 +51,13 @@ function saveRoe(){try{localStorage.setItem(ROE_KEY,JSON.stringify(ROE_GLOBAL))}
 function tacRoe(B){
  if(!B)return ROE_GLOBAL;
  if(!B.roeCfg){B.roeCfg=roeClone(ROE_GLOBAL);if(B.roe)B.roeCfg.entryMode=B.roe;else B.roe=B.roeCfg.entryMode}
+ // 玩家沒在這個案件的戰術畫面（AI 指揮官接手）：「鎖門待機回報／敲門無人應門待機」與「禁用泡沫」都要等指揮官下令，
+ // AI 不會下這種令，會讓小組在上鎖房門前反覆待機、油類火勢打不熄，案件卡在殘火處理無法結案；改為破鎖、依火種自動泡沫
+ if(!(typeof TAC!=='undefined'&&TAC.open&&TAC.B===B)&&(B.roeCfg.doorLock==='hold'||B.roeCfg.doorLock==='knock'||B.roeCfg.foamPolicy==='off')){
+  const c=B.roeCfg,ai=B._roeAI&&B._roeAI.src===c&&B._roeAI.v===c.doorLock+c.foamPolicy+c.entryMode+c.doorPass+c.hotAutoDctrl?B._roeAI.cfg:null;
+  if(ai)return ai;
+  const cfg=Object.assign({},c,{doorLock:c.doorLock==='hold'||c.doorLock==='knock'?'lock':c.doorLock,foamPolicy:c.foamPolicy==='off'?'auto':c.foamPolicy});
+  B._roeAI={src:c,v:c.doorLock+c.foamPolicy+c.entryMode+c.doorPass+c.hotAutoDctrl,cfg};return cfg}
  return B.roeCfg}
 // 依 ROE 決定具備泡沫／CAFS 系統之車輛是否啟用泡沫瞄（不再由單組指令手動切換）
 function tacFoamUse(B,q,cl){

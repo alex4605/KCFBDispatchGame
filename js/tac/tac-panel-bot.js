@@ -265,7 +265,7 @@ function tacCmdInfo(B,qs,why){
   return sel+'<div class="tidesc"><span class="sub">'+tip+'</span>'+sg+'</div>'}
  const on2=B.out&&TAC_OUTN[k],d=tacDescF(on2?on2[1]:o[3]),f=(l,v)=>v?'<span><i>'+l+'</i>'+esc(v)+'</span>':'';
  const goTxt=k==='guide'
-  ?(TAC.guideTgt?'▶ ② 已選定【'+esc(TAC.guideTgt.label)+'】，請點選目標房間或屋外安全區（Esc 取消）':'▶ ① 請先點選畫布或右側欄之引導對象：患者／家屬／員警（Esc 取消）')
+  ?(TAC.guideTgt?'▶ ② 已選定【'+esc(TAC.guideTgt.label)+'】，請點選目標房間或屋外安全區'+(TAC.guideTgt.kind==='pol'?'；直接點激化／敵意家屬即可讓員警就近牽制':'')+'（Esc 取消）':'▶ ① 請先點選畫布或右側欄之引導對象：患者／家屬／員警（Esc 取消）')
   :'▶ 請點畫面上的目標（Esc 取消）';
  const head=(TAC.ord===k&&!TAC.hord?'<b class="go">'+goTxt+'</b>':'')+'<b>'+(TAC_EMO[k]||'')+' '+(on2?on2[0]:o[1])+'</b>'+(o[2]?' <span class="key">'+o[2]+'</span>':'')+
   ' <span class="sub">'+(TAC_NEEDT[k]?'◎ 需點目標':'⚡ 立即執行')+'</span>';

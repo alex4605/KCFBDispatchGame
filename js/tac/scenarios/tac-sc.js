@@ -257,6 +257,8 @@ function tacSc1AI(inc,B,free,take){
   const r=free.find(q=>(q.ty==='resc'||q.ty==='pump')&&!tacIn(q)&&(q.ppe||'F')==='F'&&!q.line);if(r&&tacPPE(inc,B,r,'B',1))take(r)}}
 // 現場民眾的說法（非火災情境）
 function tacSc1Civ(inc,B,k){
+ // 只回答本模組負責的情境；其他情境（航空器、列車、群眾事故…）交給各自模組，避免答非所問（例如航空器事故回答泳池加氯機外洩）
+ if(!B.sc||!['car','truck','tanker','gas','co','pit','pool'].includes(B.sc.k))return undefined;
  const sc=B.sc.k,vr=B.cells.filter(x=>x.vic>0),nm=x=>tacNm(B,x.f,x.c);
  if(k==='open')return sc==='car'?['是'+tacNm(B,0,B.oc)+'先燒起來的，人都離開了。','旁邊還停了一排車，騎樓裡面是店面。']:
   sc==='truck'?['我是駕駛，'+(B.oc===B.L.N.find(n=>n.kind==='cab').c?'車頭先冒煙':'後面貨斗先冒煙')+'，我就停在外側車道跑下來了。','後面載的是'+B.sc.cargo+'，大概十幾噸。']:
@@ -268,7 +270,7 @@ function tacSc1Civ(inc,B,k){
  if(k==='who'){for(const x of vr)if(rng()<.8)x.rep=1;const r=vr.filter(x=>x.rep);
   return r.length?'還有人在'+[...new Set(r.map(nm))].join('、')+'！':sc==='gas'?'這層的人應該都下來了，那戶沒人在。':'人應該都出來了。'}
  if(k==='fire'){B.ocKnown=1;return sc==='car'||sc==='truck'?'是從'+tacNm(B,0,B.oc)+'燒起來的。':sc==='pit'?'他們是從那個人孔下去的。':
-  (sc==='gas'?'味道是從':sc==='co'?'熱水器在':'漏的是')+tacNm(B,B.leak.f,B.leak.c)+(sc==='gas'?'那戶傳出來的。':sc==='co'?'。':'的加氯設備。')}
+  (sc==='gas'?'味道是從':sc==='co'?'熱水器在':'漏的是')+tacNm(B,B.leak.f,B.leak.c)+(sc==='gas'?'那戶傳出來的。':sc==='co'?'。':sc==='tanker'?'，閥件跟破口一直在漏。':'的加氯設備。')}
  if(k==='gas')return sc==='car'?(tacCel(B,0,B.oc).li?'那台是電動車，電池在底盤。':'是汽油車，油箱在後面。'):sc==='truck'?'油箱在車頭下面兩側，大概還有半桶。':
   sc==='tanker'?(B.chem.fuel?'載的是汽油，滿載。':'槽車上面有菱形的危險標示，我看不懂。'):sc==='gas'?(B.chem.lpg||/桶裝/.test(B.chem.n)?'他家用桶裝瓦斯，放在廚房。':'這棟是天然氣，瓦斯表在門外。'):
   sc==='pool'?'機房裡面有氯錠跟加氯機，還有鹽酸桶。':'沒有，就是那個味道。';

@@ -65,7 +65,8 @@ const TAC_VAR={
  lonewolf:[[/車站|捷運/,{kinds:['lobby','lobby','shop','food','store']}],[/百貨/,{kinds:['shop','shelf','food','lobby','office']}],[/市集|市場/,{kinds:['stall','stall','food','store','lobby']}]],
  mci:[[/遊覽車/,{yard:'hwy',sc:'mvc',mci:0,nv:[2,3],bus:1}],[/對撞|追撞/,{yard:'hwy',sc:'mvc',mci:0,nv:[3,5],city:1}]],
  ship:[[/漁船/,{f:[2,2],k:[2,2]}],[/貨船|貨輪/,{f:[4,5],k:[3,4]}]],
- psych:[[/路口|車道|街頭/,{f:[1,1],lay:'yard',yard:'road',k:[3,3],out:1,nofire:1,sc:'psych',vic:[0,0]}]]};
+ psych:[[/路口|車道|街頭/,{f:[1,1],lay:'yard',yard:'road',k:[3,3],out:1,nofire:1,sc:'psych',vic:[0,0]}],
+  [/頂樓|欄杆/,{f:[4,6],lay:'corridor',k:[2,2],b:0,nofire:1,sc:'psych',vic:[0,0]}]]};
 /** @param {Incident} inc */
 const tacTxt=inc=>{const sc=inc.pm&&inc.pm.sc;return Array.isArray(sc)?sc.slice(0,2).join(' '):''};
 /** @param {Incident} inc */

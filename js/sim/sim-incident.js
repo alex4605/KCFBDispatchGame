@@ -17,7 +17,10 @@ function stepIncident(i,dt){
   stepAgencies(inc,Kd,dt,first);
   // 已進入戰術指揮的建物火災：進度由 tactics.js 的樓層平面模型決定
   // 山林火警：到場後由山火作戰圖（wildfire.js）決定進度；建物防護戰術場景同時進行
-  if(inc.k==='forest'&&inc.rev){wfIncident(inc,dt,first);if(inc.tac)tacIncident(inc,dt,first,flow)}
+  // 玩家沒選過這件山火（沒開過作戰圖）時，與其他案件一樣用需求滿足的抽象進度，保證 AI 能收尾；
+  // 一旦選取即接手為作戰圖模擬（依當下進度產生火場），之後維持作戰圖
+  if(inc.k==='forest'&&inc.rev&&!inc.wf&&!inc.tac&&sel!==inc.id&&WF_OPT.abs)inc.wfAbs=1;
+  if(inc.k==='forest'&&inc.rev&&(inc.wf||inc.tac||sel===inc.id||!WF_OPT.abs)){wfIncident(inc,dt,first);if(inc.tac)tacIncident(inc,dt,first,flow)}
   else if(inc.tac)tacIncident(inc,dt,first,flow);
   else{
   const waitPol=Kd.pol&&inc.pol<2&&inc.ph>=1,waitPow=Kd.pow&&inc.pow<2&&inc.ph>=1;

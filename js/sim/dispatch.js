@@ -323,13 +323,13 @@ function release(inc,ok){
 function parkArms(inc){
  if(inc.pk)return inc.pk;
  const seen=new Set([K(inc.ax,inc.ay)]),Q=[[inc.ax,inc.ay,0]],spots=[],par=new Map();let qi=0;
- while(qi<Q.length&&spots.length<30){
+ while(qi<Q.length&&spots.length<80){
   const [x,y,dd]=Q[qi++];
   if(dd>0){
    const hz=cls(x+1,y)||cls(x-1,y),vt=cls(x,y+1)||cls(x,y-1);
    const dir=(hz&&!vt)?[1,0]:(!hz&&vt)?[0,1]:(Math.abs(x-inc.x)>=Math.abs(y-inc.y)?[1,0]:[0,1]);
    spots.push({x,y,dir,d:dd,key:x+','+y})}
-  if(dd>=7)continue;
+  if(dd>=12)continue;
   for(const dv of DIR){
    const nx=x+dv[0],ny=y+dv[1],k2=K(nx,ny),cc=cls(nx,ny);
    if(seen.has(k2)||!cc||cc===4||cc===7)continue;
@@ -339,8 +339,8 @@ function parkArms(inc){
  return inc.pk}
 function stagePark(u){
  const inc=S.inc.find(i=>i.id===u.inc);if(!inc)return false;
- const pk=parkArms(inc),used=new Set(),m=modeOf(u.code);
- for(const v of S.units)if(v!==u&&v.inc===inc.id&&v.arm)used.add(v.arm);
+ const pk=parkArms(inc),used=new Set(),occ=new Map(),m=modeOf(u.code);
+ for(const v of S.units)if(v!==u&&v.inc===inc.id&&v.arm){used.add(v.arm);occ.set(v.arm,(occ.get(v.arm)||0)+1)}
  const dx=Math.round(Math.cos(u.hd||0)),dy=Math.round(Math.sin(u.hd||0));
  const ux=Math.round(u.x),uy=Math.round(u.y);
  const okSpot=p=>canEnter(kcls(K(p.x,p.y),m),m);
@@ -350,12 +350,17 @@ function stagePark(u){
   const back=(p.x-inc.ax)*dx+(p.y-inc.ay)*dy<0?0:.4;
   const v2=p.d+Math.abs(p.x-ux)*.15+Math.abs(p.y-uy)*.15+back;
   if(v2<bv){bv=v2;best=p}}
- if(!best)best=pk.spots.find(okSpot)||pk.spots[pk.spots.length-1];
+ // 車位都滿了：挑停最少車、離現場最近的路段，沿道路前後排開（不再全部疊在同一點）
+ let slot=0;
+ if(!best){let bo=1e9;for(const p of pk.spots){if(!okSpot(p))continue;const o=(occ.get(p.key)||0)*3+p.d;if(o<bo){bo=o;best=p}}
+  if(best)slot=occ.get(best.key)||0}
  if(!best||!okSpot(best))return false;
- u.arm=best.key;u.slot=0;
+ u.arm=best.key;u.slot=slot;
  const perp=[best.dir[1],best.dir[0]];
  let side=Math.sign(perp[0]*(inc.x-best.x)+perp[1]*(inc.y-best.y));if(!side)side=-1;
- u.ox=perp[0]*side*.26;u.oy=perp[1]*side*.26;
+ // 同格第 2 台起：交替停在道路另一側，並沿道路方向前後錯開
+ const sd2=slot%2?-side:side,al=slot?(Math.ceil(slot/2)*.3*(slot%4<2?1:-1)):0;
+ u.ox=perp[0]*sd2*.26+best.dir[0]*al;u.oy=perp[1]*sd2*.26+best.dir[1]*al;
  const face=Math.sign(best.dir[0]*(inc.x-best.x)+best.dir[1]*(inc.y-best.y))||1;
  u.hd=Math.atan2(best.dir[1]*face,best.dir[0]*face);
  // 由停車點沿 BFS 父節點回溯到進場口，再反轉成行進路徑

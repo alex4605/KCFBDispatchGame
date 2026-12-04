@@ -7,7 +7,9 @@ function carries(u){
  if(u.cfg&&typeof vehSupports==='function'&&vehSupports(u.code)){
   const drop=k=>{const idx=a.indexOf(k);if(idx>=0)a.splice(idx,1)};
   const add=k=>{if(a.indexOf(k)<0)a.push(k)};
-  const rep=(oldK,newK)=>{const idx=a.indexOf(oldK);if(idx>=0)a[idx]=newK;else add(newK)};
+  // 改裝把通用品項換成特定型號時，自動登記向上相容（否則改裝後的車不再滿足案件的器材需求，例如雲梯車體規格取代「雲梯與工作平台」）
+  const rep=(oldK,newK)=>{if(oldK!==newK){const al=EQ_COMPAT[newK]||(EQ_COMPAT[newK]=[]);if(al.indexOf(oldK)<0)al.push(oldK)}
+   const idx=a.indexOf(oldK);if(idx>=0)a[idx]=newK;else add(newK)};
   const cls=VEH_CLASSES[u.code],b=u.cfg.body,itOf=s=>u.cfg.items.find(x=>x.slot===s);
   const inFac=s=>cls.factory.items.some(x=>x.slot===s);
   if(cls.bodyKeys.includes('pump')&&b.pump==='elec_ctrl')add('電腦穩壓幫浦');

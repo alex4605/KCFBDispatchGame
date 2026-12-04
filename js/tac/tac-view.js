@@ -252,7 +252,7 @@ tcv.addEventListener('pointerdown',e=>{
  const hit=TAC.hits.find(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h);
  if(e.pointerType==='touch'){TAC.hov={x,y,pin:1}}
  if(hit&&hit.t==='flr'){TAC.vf=hit.f;TAC.pin=null;TAC.hov=null;return}
- if(hit&&hit.t==='psychAct'&&TAC.ord==='guide'&&e.button!==2){
+ if(hit&&hit.t==='psychAct'&&TAC.ord==='guide'&&e.button!==2&&!(TAC.guideTgt&&TAC.guideTgt.kind==='pol'&&hit.kind==='fam')){
   TAC.guideTgt={kind:hit.kind,id:hit.id,label:hit.label};
   msg='已選定引導對象【'+hit.label+'】，請點選目標房間或屋外安全區';tBotH=tSideH='';tacUI();return}
  if(hit&&hit.t==='sq'&&e.button!==2){if(e.shiftKey||e.ctrlKey||e.metaKey)tacToggle(B,hit.id);else tacSel(B,hit.id);tBotH='';tacUI();return}
@@ -280,7 +280,8 @@ function tacClick(inc,B,hit,e,x,y){
  if(!q){if(hit&&hit.t==='cell'){TAC.pin={f:hit.f,c:hit.c,x,y};TAC.hov={x,y,pin:1}}return}
  // 精神急症「引導移動」兩步驟流程：先選對象（患者／家屬／員警），再點目的地（房間或屋外安全區）
  if(TAC.ord==='guide'&&e.button!==2){
-  if(hit&&hit.t==='psychAct'){
+  if(hit&&hit.t==='psychAct'&&TAC.guideTgt&&TAC.guideTgt.kind==='pol'&&hit.kind==='fam'){TAC.guideTgt.holdFam=hit.id}
+  else if(hit&&hit.t==='psychAct'){
    TAC.guideTgt={kind:hit.kind,id:hit.id,label:hit.label};
    msg='已選定引導對象【'+hit.label+'】，請點選目標房間或屋外安全區';tBotH=tSideH='';tacUI();return}
   if(!TAC.guideTgt){
@@ -316,7 +317,7 @@ function tacClick(inc,B,hit,e,x,y){
 const TAC_CLICK=[
  'tdec','tall','tpow','tdcm','tdcs','tdw','tsop','tunsop','tsug','tsugall','tidle',
  'tbmin','tfin','tsys','troe','troeopen','tfl','ttab','tsq','tord','tpause','texit',
- 'thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma','tpg'];
+ 'thand','tamb','tstn','trole','task','treq','telev','tspd','tap','tepa','tma','tpg','trbrief'];
 const TAC_CLICK_SEL=TAC_CLICK.map(k=>'[data-'+k+']').join(',');
 document.getElementById('tac').addEventListener('click',e=>{
  const b=e.target.closest(TAC_CLICK_SEL);if(!b)return;
@@ -369,6 +370,7 @@ document.getElementById('tac').addEventListener('click',e=>{
   if(D.tpow)tacPowReq(ic,B);
   if(D.tpg&&B.psych&&typeof tacPsychPickGuide==='function'){tacPsychPickGuide(B,D.tpg)}}
  if(D.ttab){TAC.tab=D.ttab;tacUI();return}
+ if(D.trbrief!==undefined){trainFold(D.trbrief);tacUI();return}
  if(D.tfl){const ic=S.inc.find(i=>i.id===TAC.id);if(ic&&ic.tac){tacFloor(ic.tac,+D.tfl);tacUI()}return}
  if(D.texit){tacClose();return}
  if(D.thand){const ic=S.inc.find(i=>i.id===TAC.id);if(ic&&ic.tac)tacHandoff(ic,ic.tac);return}

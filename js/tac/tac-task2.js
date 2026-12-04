@@ -148,11 +148,14 @@ function tacTgtOK(B,q,k,f,c){
   case'trv':return!!B.water&&!!(n.bar||n.tetra)&&!x.rope;
   case'rtf':return!!B.rtf&&!B.rtf.cleared&&tacRtfZone(B,f,c)==='warm';
   case'gas':return true;
+  case'deesc':case'assess':case'restrain':return!!B.psych&&B.psych.pat.f===f&&B.psych.pat.c===c;
+  case'guide':return!!(B.psych&&TAC.guideTgt)&&n.ty!=='stair';
   default:return false}}
 function tacTgtSet(B,qs,k,vf){
  const q=(typeof tacOrdWhy==='function'&&qs.find(x=>!tacOrdWhy(B,x,k)))||qs[0];
  const ln=(B.ladders||[]).length;
- const C=TAC.tgC;if(C&&C.k===k&&C.vf===vf&&C.q===q.u&&C.ln===ln&&S.t-C.t<.5&&C.B===B)return C;
+ const gk=k==='guide'&&TAC.guideTgt?TAC.guideTgt.kind+TAC.guideTgt.id:'';
+ const C=TAC.tgC;if(C&&C.k===k&&C.vf===vf&&C.q===q.u&&C.ln===ln&&C.gk===gk&&S.t-C.t<.5&&C.B===B)return C;
  const cells=new Set(),sides=[],wins=[],ck=k==='cover'&&B.out?'guard':k;
  const isLadCmd=k==='pitchlad'||k==='aeriallad'||k==='ladder'||k==='veis';
  if(vf<B.F)for(const n of B.L.N){
@@ -169,7 +172,8 @@ function tacTgtSet(B,qs,k,vf){
      wins.push({c:n.c,side:w,hasBar:!!(bar&&bar.type==='flat'&&!bar.cut)})}}}}
  if(k==='cover'||k==='guard')for(const s of ['n','s','w','e'])if(B.exp&&B.exp[s]!==undefined)sides.push(s);
  if(k==='force'||k==='dctrl')for(const e of B.ents||[])if((k==='force'?e.lock:(e.lock||!e.open))&&!e.free&&!(k==='dctrl'&&e.gate))sides.push(e.side);
- return TAC.tgC={k,vf,q:q.u,ln,t:S.t,B,cells,sides,wins}}
+ if(k==='guide'&&TAC.guideTgt&&B.psych)sides.push(B.arr||'s');
+ return TAC.tgC={k,vf,q:q.u,ln,gk,t:S.t,B,cells,sides,wins}}
 function tacTgtDraw(g,G,B,vf,T,qs){
  const k=TAC.ord;if(!k||!qs.length||k==='move'||k==='truck')return;
  const C=tacTgtSet(B,qs,k,vf),a=.55+.35*Math.sin(T*4),pu=.5+.5*Math.sin(T*5);
@@ -197,7 +201,9 @@ function tacTgtDraw(g,G,B,vf,T,qs){
  g.restore();
  if(!C.cells.size&&!C.sides.length){
   let tip='本層沒有可執行「'+(tacTN(B,k)||k)+'」的目標';
-  if(k==='pitchlad'&&(vf<B.bf||vf-B.bf>2))tip='雙節梯僅能架設於 1F～3F 面向道路的窗口，請切換樓層';
+  if(k==='guide'&&B.psych&&!TAC.guideTgt)tip='① 請先點選要引導的對象（患者／家屬／員警，或右側欄的引導鈕）';
+  else if((k==='deesc'||k==='assess'||k==='restrain')&&B.psych&&B.psych.pat.f!==vf)tip='患者在 '+tacNm(B,B.psych.pat.f,B.psych.pat.c)+'，請切換到該樓層';
+  else if(k==='pitchlad'&&(vf<B.bf||vf-B.bf>2))tip='雙節梯僅能架設於 1F～3F 面向道路的窗口，請切換樓層';
   else if(k==='aeriallad'&&vf<B.bf)tip='地下室無法架設雲梯通道，請切換至地面以上樓層';
   g.fillStyle='rgba(233,161,59,.95)';g.font='600 12px '+FONT;g.textAlign='center';g.textBaseline='top';g.fillText(tip,G.bx+G.bw/2,G.by+6)}}
 // ===== 排煙時的煙流箭頭 =====

@@ -35,7 +35,17 @@ function tacMan(g,x,y,r,col,a,opt){
  }else if(role==='ems'&&!isHaz){
   const vTier=gs?gs.ems.vest:'std';
   const hasStab=!!(opt.stabVest||(gs&&gs.ems.stabVest));
-  g.fillStyle='#e5e7eb';g.beginPath();g.ellipse(0,0,r*.84,r*1.18,0,0,TAU);g.fill();
+  // 手臂：深藍制服袖＋藍色丁腈手套；依動作（言語降階攤掌／評估蹲檢／約束壓制／搬運）擺出不同姿勢
+  const pose=opt.pose||'',sw=opt.step?opt.step*.3:0;
+  const arm=(x0,y0,x1,y1)=>{g.strokeStyle='#1e3a5f';g.lineWidth=Math.max(1.4,r*.34);g.lineCap='round';g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
+   g.fillStyle='#60a5fa';g.beginPath();g.arc(x1,y1,r*.19,0,TAU);g.fill()};
+  if(pose==='deesc'){arm(0,-r*.8,r*1.05,-r*.62);arm(0,r*.8,r*1.05,r*.62)}
+  else if(pose==='assess'){arm(0,-r*.8,r*1.25,-r*.22);arm(0,r*.8,r*1.25,r*.22)}
+  else if(pose==='restrain'){arm(0,-r*.8,r*1.45,-r*.1);arm(0,r*.8,r*1.45,r*.1)}
+  else if(pose==='carry'){arm(0,-r*.8,r*1.2,-r*.85);arm(0,r*.8,r*1.2,r*.85)}
+  else{arm(0,-r*.82,r*(.4+sw),-r*.98);arm(0,r*.82,r*(.4-sw),r*.98)}
+  g.lineCap='butt';
+  g.fillStyle='#1f2a44';g.beginPath();g.ellipse(0,0,r*.84,r*1.18,0,0,TAU);g.fill();
   g.fillStyle=vTier==='hiviz'?'#bef264':vTier==='molle'?'#1e3a5f':'#2563eb';
   g.beginPath();g.ellipse(0,0,r*.72,r*1.02,0,0,TAU);g.fill();
   if(vTier==='molle'){
@@ -54,6 +64,19 @@ function tacMan(g,x,y,r,col,a,opt){
    g.fillStyle='#38bdf8';
    g.fillRect(-r*.48,-r*.24,r*.16,r*.48);
    g.fillRect(r*.32,-r*.24,r*.16,r*.48)}
+  else{
+   // 背後反光條＋生命之星（俯視可見的肩背標示）
+   g.fillStyle='rgba(226,232,240,.85)';g.fillRect(-r*.5,-r*.9,r*.12,r*1.8);
+   g.fillStyle='#f8fafc';g.beginPath();g.arc(-r*.2,0,r*.3,0,TAU);g.fill();
+   g.strokeStyle='#1d4ed8';g.lineWidth=Math.max(.8,r*.12);g.beginPath();
+   for(let k=0;k<3;k++){const an=k*Math.PI/3;g.moveTo(-r*.2+Math.cos(an)*r*.22,Math.sin(an)*r*.22);g.lineTo(-r*.2-Math.cos(an)*r*.22,-Math.sin(an)*r*.22)}
+   g.stroke()}
+  // 隨身器材（依組員分工）：0 急救包、1 AED／心電監視器、2 氧氣瓶、3 長背板
+  const kit=opt.kit;
+  if(kit===0){g.fillStyle='#dc2626';scRR(g,-r*.35,r*.92,r*.9,r*.5,r*.12);g.fill();g.fillStyle='#f8fafc';g.fillRect(r*.02,r*1.04,r*.16,r*.26);g.fillRect(-r*.05,r*1.11,r*.3,r*.12)}
+  else if(kit===1){g.fillStyle='#facc15';scRR(g,-r*.3,-r*1.42,r*.72,r*.52,r*.1);g.fill();g.fillStyle='#16a34a';g.fillRect(-r*.15,-r*1.32,r*.42,r*.3)}
+  else if(kit===2){g.fillStyle='#16a34a';scRR(g,-r*1.08,-r*.2,r*.36,r*.9,r*.16);g.fill();g.fillStyle='#e5e7eb';g.fillRect(-r*1.02,-r*.34,r*.24,r*.16)}
+  else if(kit===3){g.fillStyle='#f97316';scRR(g,-r*1.15,-r*.55,r*.3,r*1.1,r*.1);g.fill()}
  }else{
   g.fillStyle=opt.coat||'#1e2c52';g.beginPath();g.ellipse(0,0,r*.85,r*1.2,0,0,TAU);g.fill()}
  // SCBA 背架與輕量化肺力閥外觀
@@ -78,10 +101,13 @@ function tacMan(g,x,y,r,col,a,opt){
   else{g.fillStyle='rgba(0,0,0,.3)';g.fillRect(r*.35,-r*.25,r*.26,r*.5)}
  }else if(role==='ems'&&!isHaz&&gs){
   const eh=gs.ems.helmet;
-  g.fillStyle=eh==='abs'?'#f8fafc':'#1d4ed8';
-  g.beginPath();g.arc(r*.1,0,r*(eh==='abs'?.6:.54),0,TAU);g.fill();
-  if(eh==='abs'){g.fillStyle='#38bdf8';g.beginPath();g.arc(r*.56,0,r*.14,0,TAU);g.fill()}
-  else{g.fillStyle='#1e3a8a';g.fillRect(r*.4,-r*.34,r*.3,r*.68)}
+  g.fillStyle=eh==='abs'?'#f8fafc':'#e2e8f0';
+  g.beginPath();g.arc(r*.1,0,r*(eh==='abs'?.5:.46),0,TAU);g.fill();
+  if(eh==='abs'){g.fillStyle='#38bdf8';g.beginPath();g.arc(r*.5,0,r*.12,0,TAU);g.fill()}
+  else{g.fillStyle='#1e3a8a';g.fillRect(r*.36,-r*.24,r*.18,r*.48)}
+  g.strokeStyle='rgba(15,23,42,.45)';g.lineWidth=.6;g.beginPath();g.arc(r*.1,0,r*(eh==='abs'?.5:.46),0,TAU);g.stroke();
+  // 頭盔頂部紅十字
+  g.fillStyle='#dc2626';g.fillRect(r*.02,-r*.07,r*.18,r*.14);g.fillRect(r*.04,-r*.2,r*.14,r*.4);g.fillRect(-r*.02,-r*.05,r*.26,r*.1)
  }else{
   g.fillStyle=col;g.beginPath();g.arc(r*.1,0,r*.62,0,TAU);g.fill();
   g.fillStyle='rgba(0,0,0,.35)';g.fillRect(r*.35,-r*.25,r*.3,r*.5);
