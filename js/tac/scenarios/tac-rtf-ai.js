@@ -135,6 +135,10 @@ function tacRtfReinforce(inc,B,R,dt){
  if(R.pol.length>=R.maxPol)return;
  R.nextPolT-=dt;if(R.nextPolT>0)return;
  const w=R.wave=(R.wave||2)+1;
+ // 互毆沒有槍械：先由轄區員警陸續增援，霹靂小組較晚才到（且不出動 NPASOG）
+ if(R.mode==='brawl'){
+  tacRtfSpawnPol(inc,B,w<=5?'patrol':'swat',false);
+  R.nextPolT=w<=4?16:w===5?34:22;return}
  tacRtfSpawnPol(inc,B,w<=3?'patrol':w===4?'swat':w===5?(R.mode==='active'?'swat':'patrol'):w===6?'swat':'npasog',false);
  R.nextPolT=w<=4?16:w<=6?18:20}
 
@@ -173,14 +177,15 @@ function tacRtfThreatAI(inc,B,R,activeT,dt){
      tacRtfHurtCiv(inc,B,R,t,tgtCiv,tgtCiv.state==='hiding'?'hiding':tgtCiv.role==='fight'?'fight':'exposed')}}
    else t.atkCivT=1.4}
   // 對正在對峙／交火的警組開槍還擊（非常低機率造成警員負傷）
-  const opp=R.pol.find(p=>p.f===t.f&&(p.state==='engage'||p.state==='standoff')&&p.tgtC===t.c&&(R.mode!=='brawl'||p.c===t.c||B.L.N[t.c].nb.includes(p.c)));
+  const opp=R.pol.find(p=>p.f===t.f&&(p.state==='engage'||p.state==='standoff')&&p.tgtC===t.c&&(R.mode!=='brawl'&&!t.knife||p.c===t.c||B.L.N[t.c].nb.includes(p.c)));
   if(opp){
    t.fireT=(t.fireT||1.2)-dt;
    if(t.fireT<=0){
     t.fireT=t.state==='pinned'?(1.05+rng()*1.15):(.65+rng()*.75);
     const tp=tacRtfPos(B,t),pp=tacRtfPos(B,opp);
-    R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(rng()-.5)*.16,y1:pp[1]+(rng()-.5)*.16,fromPol:0,tier:'threat',t:.28,maxT:.28});
-    tacRtfHurtPol(inc,B,R,opp,false)}}}
+    R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(rng()-.5)*.16,y1:pp[1]+(rng()-.5)*.16,fromPol:0,tier:'threat',melee:t.knife?1:0,t:t.knife?.35:.28,maxT:t.knife?.35:.28});
+    if(t.knife){t.ang=Math.atan2(pp[1]-tp[1],pp[0]-tp[0]);t.swT=.35}
+    tacRtfHurtPol(inc,B,R,opp,false,t)}}}
  return dirty}
 
 function tacRtfThreatMove(inc,B,R,t,dt){
@@ -353,7 +358,7 @@ function tacRtfHunt(inc,B,R,p,cfg,activeT,hasSpec,dmg,dt){
    p.recT=.12;p.recI=mi;
    if(S.t-(R.lastComT||0)>=14){
     R.lastComT=S.t;
-    radio(inc,p.cs,standoff?'與'+bestT.nm+'於'+tacNm(B,bestT.f,bestT.c)+'外持槍對峙警戒中，已封鎖通道待特勤到場！':R.mode==='brawl'?'於'+tacNm(B,bestT.f,bestT.c)+'以盾牌隔開雙方，警棍、電擊槍壓制'+bestT.nm+'中！':'於'+tacNm(B,bestT.f,bestT.c)+'與'+bestT.nm+'駁火壓制中，持續火力牽制！')}}
+    radio(inc,p.cs,standoff?'與'+bestT.nm+'於'+tacNm(B,bestT.f,bestT.c)+'外持槍對峙警戒中，已封鎖通道待特勤到場！':bestT.knife?'於'+tacNm(B,bestT.f,bestT.c)+'持槍喝令'+bestT.nm+'放下刀械，保持安全距離，必要時開槍制止！':R.mode==='brawl'?'於'+tacNm(B,bestT.f,bestT.c)+'以盾牌隔開雙方，警棍、電擊槍壓制'+bestT.nm+'中！':'於'+tacNm(B,bestT.f,bestT.c)+'與'+bestT.nm+'駁火壓制中，持續火力牽制！')}}
   return}
  p.brT=0;p.state='advance';
  if(bestP&&bestP.length){p.mt-=dt;if(p.mt<=0){p.f=bestP[0][0];p.c=bestP[0][1];p.mt=cfg.spd}}}
@@ -387,10 +392,11 @@ function tacRtfFound(inc,B,R,p,t){
  if(rng()<(p.tier==='patrol'?.45:.22)){
   p.supT=2.5;
   const pp=tacRtfPos(B,p);
-  for(let i=0;i<3;i++)R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(rng()-.5)*.2,y1:pp[1]+(rng()-.5)*.2,fromPol:0,tier:'threat',t:.22+i*.1,maxT:.22+i*.1});
-  radio(inc,p.cs,'遭突襲！'+t.nm+'躲在'+tacNm(B,t.f,t.c)+(t.hideSpot||'')+(R.mode==='brawl'?'突然衝出揮砍，組員舉盾格擋！':'突然開火，組員就掩蔽回擊！'));
-  tacRtfHurtPol(inc,B,R,p,true)}
- else radio(inc,p.cs,'搜索發現'+t.nm+'躲藏於'+tacNm(B,t.f,t.c)+(t.hideSpot||'')+(R.mode==='brawl'?'！喝令放下器械、上銬壓制中！':'！持槍喝令壓制中！'));
+  const mel=R.mode==='brawl'||t.knife;
+  for(let i=0;i<(mel?1:3);i++)R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:pp[0]+(rng()-.5)*.2,y1:pp[1]+(rng()-.5)*.2,fromPol:0,tier:'threat',melee:mel?1:0,t:.22+i*.1+(mel?.13:0),maxT:.22+i*.1+(mel?.13:0)});
+  radio(inc,p.cs,'遭突襲！'+t.nm+'躲在'+tacNm(B,t.f,t.c)+(t.hideSpot||'')+(R.mode==='brawl'?'突然衝出揮砍，組員舉盾格擋！':t.knife?'突然持刀衝出，組員後退拉開距離持槍喝令！':'突然開火，組員就掩蔽回擊！'));
+  tacRtfHurtPol(inc,B,R,p,true,t)}
+ else radio(inc,p.cs,'搜索發現'+t.nm+'躲藏於'+tacNm(B,t.f,t.c)+(t.hideSpot||'')+(R.mode==='brawl'?'！喝令放下器械、上銬壓制中！':t.knife?'！持槍喝令放下刀械壓制中！':'！持槍喝令壓制中！'));
  tacEvt(inc,B,'milestone','警方搜出躲藏的嫌犯')}
 
 // 結算警方火力對威脅的壓制與排除

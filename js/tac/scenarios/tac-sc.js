@@ -37,7 +37,7 @@ function tacSc1Lay(T,K,L,add,room,cuts,R){
  const lanes=(x0,x1,y0,y1,o)=>{if(x1-x0<.05)return;const hs=cuts(x0,x1,1,1.6);for(let i=0;i<hs.length-1;i++)lane(hs[i],y0,hs[i+1]-hs[i],y1-y0,o)};
  const pk=a=>a[Math.floor(R()*a.length)];
  if(T.yard==='pit'){ // 侷限空間：工區旁人孔／路中人孔／化糞池（污水池），下方只能經人孔進出
-  const v=L.var=/化糞池|污水池|清淤/.test(T.txt||'')?'tank':T.sc==='pit'&&/人孔|下水道/.test(T.txt||'')?pk(['site','road']):pk(['site','road','tank']);
+  const tx=T.txt||'',v=L.var=/化糞池|污水池|清淤/.test(tx)?'tank':/水溝|路面|馬路|騎士|人孔旁/.test(tx)?'road':/施工|作業|工人|師傅/.test(tx)?'site':/人孔|下水道/.test(tx)?pk(['site','road']):pk(['site','road','tank']);
   L.varN={site:'工區人孔',road:'路中人孔',tank:'污水池'}[v];
   L.GW=3.6+K*.35;L.GH=3;const y1=.6,y2=1.35;
   lanes(0,L.GW,0,y1);

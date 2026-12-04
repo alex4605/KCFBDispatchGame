@@ -242,6 +242,8 @@ function tacRtfInit(inc,B,T,put){
   const pt0=tacRtfCellPt(B,t0.c);
   const threats=[{id:1,nm:mode==='active'?'持械攻擊者':'武裝持槍嫌犯',f:t0.f,c:t0.c,vf:t0.f,vgx:pt0[0],vgy:pt0[1],ang:Math.PI,hp:mode==='brawl'?.65:1,state:'active',mvT:mode==='brawl'?15:mode==='active'?14:26,atkT:mode==='brawl'?13:10,fireT:mode==='brawl'?2.2:1.4,mobile:mode==='standoff'?0:1}];
   if(mode==='brawl')tacRtfBrawlInit(B,T,scored,threats,t0);
+  // 孤狼多半持槍，少數是持刀隨機砍人（只能近身攻擊，警方仍持槍喝令制止）
+  else if(mode==='active'&&inc.train!==6&&(/刀|砍/.test(T.txt||'')||!/槍/.test(T.txt||'')&&R()<.2)){threats[0].knife=1;threats[0].nm='持刀攻擊者'}
   else if(mode==='active'&&inc.train!==6&&B.F>=2&&R()<.25&&scored.length>4){
    const t1=scored[Math.min(scored.length-1,3)],pt1=tacRtfCellPt(B,t1.c);
    threats.push({id:2,nm:'持械共犯',f:t1.f,c:t1.c,vf:t1.f,vgx:pt1[0],vgy:pt1[1],ang:Math.PI,hp:.85,state:'active',mvT:18,atkT:12,fireT:1.8,mobile:1})}
@@ -272,7 +274,7 @@ function tacRtfInit(inc,B,T,put){
   B.sc.brief=(mode==='brawl'
    ?'持械互毆多傷患（RTF 聯合救護）：甲乙兩派共 '+threats.length+' 人（甲方 '+threats.filter(x=>!x.fac).length+'、乙方 '+threats.filter(x=>x.fac).length+' 人）手持'+[...new Set(threats.map(x=>x.wpn))].join('、')+'仍在互毆，'+vt+' 名刀傷／鈍傷倒地傷患散落各區！雙方未持槍，但器械近身揮砍危險；紅色熱區嚴禁消防單獨進入；警方快打部隊（員警／霹靂小組）將進場壓制清場，暖區傷患可下達「編成 RTF」隨警進入止血後送。'
    :mode==='active'
-   ?'孤狼攻擊（RTF 聯合救護）：現場有 '+threats.length+' 名移動中的持械威脅，約 '+vt+' 名倒地傷患散落各區，另有 '+B.rtf.civs.length+' 名可行動民眾正逃生／躲藏（跑離 '+cR+'、躲藏 '+cH+(cF?'、反擊 '+cF:'')+'）。紅色熱區嚴禁消防進入；警力（員警／霹靂小組／NPASOG，最多 8 組）將自主增援壓制並即時通報倒地傷患位置。對黃色暖區傷患可下達「編成 RTF」隨警進入急救；威脅排除後特勤將逐室清場，員警同步協助急救搬運傷患。'
+   ?'孤狼攻擊（RTF 聯合救護）：現場有 '+threats.length+' 名移動中的'+(threats[0].knife?'持刀攻擊者（無槍械，近身砍人）':'持械威脅')+'，約 '+vt+' 名倒地傷患散落各區，另有 '+B.rtf.civs.length+' 名可行動民眾正逃生／躲藏（跑離 '+cR+'、躲藏 '+cH+(cF?'、反擊 '+cF:'')+'）。紅色熱區嚴禁消防進入；警力（員警／霹靂小組／NPASOG，最多 8 組）將自主增援壓制並即時通報倒地傷患位置。對黃色暖區傷患可下達「編成 RTF」隨警進入急救；威脅排除後特勤將逐室清場，員警同步協助急救搬運傷患。'
    :'高危情境戒護（RTF 聯合救護）：武裝嫌犯據守 '+tacNm(B,t0.f,t0.c)+'，現場共 '+vt+' 名傷患／人質，建物內另有 '+B.rtf.civs.length+' 名民眾避難中（躲藏 '+cH+'、跑離 '+cR+(cF?'、反擊 '+cF:'')+'）。初期員警先行持槍對峙封控，待霹靂小組與 NPASOG 到場攻堅壓制，過程中警方會持續通報指揮中心傷患位置；暖區可下達「編成 RTF」隨警急救，威脅排除後特勤將逐室清場、員警協助急救搬運。')+(mode==='brawl'?'':'嫌犯多半沒有制式煙霧彈，常就地取用建物滅火器噴灑乾粉遮蔽視線、按下火警發信機干擾，並躲藏在桌下、櫃內等死角；警方須到最後目擊位置（LKP）逐室搜索。');
   return true}
 
@@ -340,7 +342,7 @@ function tacRtfCivPath(B,R,activeT,f0,c0,ef,ec){
  out.reverse();return out}
 
 // 警員交火負傷檢定（非常低機率；負傷員警改以倒地傷患等待 RTF／警消急救送醫）
-function tacRtfHurtPol(inc,B,R,p,ambush){
+function tacRtfHurtPol(inc,B,R,p,ambush,t){
  if(!p||p.n<=1||(R.polWounded||0)>=(R.maxPolInj||2))return false;
  const prob=ambush?(p.tier==='patrol'?TAC_RTF_HIT.pol.ambushPatrol:TAC_RTF_HIT.pol.ambushSpec):(TAC_RTF_HIT.pol[p.tier]||TAC_RTF_HIT.pol.patrol);
  if(rng()>=prob)return false;
@@ -353,7 +355,7 @@ function tacRtfHurtPol(inc,B,R,p,ambush){
   x.polInj=(x.polInj||0)+1;x.polRep=1;x.rep=1;x.srch=Math.max(x.srch,1)}
  const pp=tacRtfPos(B,p);
  R.marks.push({f:p.f,x:pp[0],y:pp[1],txt:'🩸警員負傷',t:7,maxT:7});
- radio(inc,p.cs,R.mode==='brawl'?'緊急通報！'+tacNm(B,p.f,p.c)+' 一名警員遭器械砍傷倒地，隊友掩護止血，請求 RTF／救護接應！':'緊急通報！交火中 '+tacNm(B,p.f,p.c)+' 一名警員中彈負傷倒地，隊友掩護止血，請求 RTF／救護接應！');
+ radio(inc,p.cs,R.mode==='brawl'||(t&&t.knife)?'緊急通報！'+tacNm(B,p.f,p.c)+' 一名警員遭'+(t&&t.knife?'刀械':'器械')+'砍傷倒地，隊友掩護止血，請求 RTF／救護接應！':'緊急通報！交火中 '+tacNm(B,p.f,p.c)+' 一名警員中彈負傷倒地，隊友掩護止血，請求 RTF／救護接應！');
  tacEvt(inc,B,'danger','警員交火負傷（'+tacNm(B,p.f,p.c)+'）');
  return true}
 
@@ -373,11 +375,11 @@ function tacRtfHurtFire(inc,B,R,t,q){
   R.ffWounded=(R.ffWounded||0)+1;
   const dmg=(inc.train===6?(.24+rng()*.12):(.34+rng()*.22))*(1-armor*.5);
   q.hp=Math.max(inc.train===6?.34:.22,q.hp-dmg);q.inj=1;
-  const mel=R.mode==='brawl';
+  const mel=R.mode==='brawl'||t.knife,who=t.knife?'持刀攻擊者':'滋事者',wp=t.wpn||(t.knife?'刀':'器械');
   R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:armor>0?'🦺防護衣緩衝負傷':mel?'🩸消防員遭砍傷':'🩸消防員中彈負傷',t:7,maxT:7});
-  radio(inc,q.cs,(wasShift?(mel?'熱區突變撤退途中遭滋事者持'+(t.wpn||'器械')+'攻擊！':'熱區突變撤退途中遭武裝嫌犯開火擊中！'):mel?'遭滋事者持'+(t.wpn||'器械')+'攻擊！':'遭武裝嫌犯攻擊！')+tacNm(B,q.f,q.c)+(armor>0?'防彈背心吸收部分衝擊，隊員輕傷急撤回冷區！':'隊員負傷，緊急撤回冷區！'));
+  radio(inc,q.cs,(wasShift?(mel?'熱區突變撤退途中遭'+who+'持'+wp+'攻擊！':'熱區突變撤退途中遭武裝嫌犯開火擊中！'):mel?'遭'+who+'持'+wp+'攻擊！':'遭武裝嫌犯攻擊！')+tacNm(B,q.f,q.c)+(armor>0?'防彈背心吸收部分衝擊，隊員輕傷急撤回冷區！':'隊員負傷，緊急撤回冷區！'));
   tacEvt(inc,B,'danger','消防人員遭攻擊負傷（'+q.cs+'）');
-  if(q.hp<.3){if(q.rtfLock)tacRtfUnlock(inc,B,q,'',true);tacDown(inc,B,q,mel?'遭滋事者持'+(t.wpn||'器械')+'擊傷倒地':'遭武裝嫌犯攻擊倒地')}
+  if(q.hp<.3){if(q.rtfLock)tacRtfUnlock(inc,B,q,'',true);tacDown(inc,B,q,mel?'遭'+who+'持'+wp+'擊傷倒地':'遭武裝嫌犯攻擊倒地')}
   else{if(q.rtfLock)q.rtfPh='retreat';else q.task='exit';q.tf=-1;q.tc=0}
   return true}
  if(!(q._rtfMissW>S.t)){q._rtfMissW=S.t+10;radio(inc,q.cs,(wasShift?'熱區突變急撤途中遭嫌犯開火！幸未擊中，全速撤回冷區！':'遭嫌犯開火威脅，幸未擊中！立即撤回冷區掩蔽！'))}

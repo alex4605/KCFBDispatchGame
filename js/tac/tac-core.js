@@ -47,6 +47,12 @@ const TAC_VAR={
  alarm:[[/燒焦味/,{hoax:0,cook:1,away:1}],[/沒看到煙/,{hoax:0,nofire:1,elder:1}],[/煎魚/,{smk:1}]],
  gasblast:[[/公寓/,{ok:1}]],
  grassfire:[[/河堤/,{river:1}]],
+ // 報案內容決定現場：月台／平交道／軌道旁；輕軌路口；演唱會散場出口／跨年廣場；道路上的大量傷病患改為車禍現場
+ train:[[/月台/,{mrt:1,tra:1}],[/平交道/,{rvar:'cross'}],[/鐵軌旁/,{rvar:'line'}]],
+ transit:[[/路口|機車/,{mrt:0,lrt:1,rvar:'cross'}]],
+ crowd:[[/演唱會|散場|樓梯口/,{pvar:'stadium'}],[/跨年|晚會/,{pvar:'crowd'}]],
+ lonewolf:[[/車站|捷運/,{kinds:['lobby','lobby','shop','food','store']}],[/百貨/,{kinds:['shop','shelf','food','lobby','office']}],[/市集|市場/,{kinds:['stall','stall','food','store','lobby']}]],
+ mci:[[/遊覽車/,{yard:'hwy',sc:'mvc',mci:0,nv:[2,3],bus:1}],[/對撞|追撞/,{yard:'hwy',sc:'mvc',mci:0,nv:[3,5],city:1}]],
  ship:[[/漁船/,{f:[2,2],k:[2,2]}],[/貨船|貨輪/,{f:[4,5],k:[3,4]}]]};
 /** @param {Incident} inc */
 const tacTxt=inc=>{const sc=inc.pm&&inc.pm.sc;return Array.isArray(sc)?sc.slice(0,2).join(' '):''};

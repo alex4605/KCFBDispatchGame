@@ -107,7 +107,7 @@ function tacRtfOverlay(g,G,B,vf,t){
   let [x0,y0]=toPx(s.x0,s.y0);const [x1,y1]=toPx(s.x1,s.y1);
   const mp=s.fromPol&&memPx.get(s.pid);if(mp&&mp[s.mi||0]){x0=mp[s.mi||0][0];y0=mp[s.mi||0][1]}
   // 持械互毆：沒有槍火——滋事者是近身揮砍弧，警方近身用警棍、稍遠用電擊槍
-  if(R.mode==='brawl'){tacRtfMeleeFx(g,s,x0,y0,x1,y1,frac,ur);continue}
+  if(R.mode==='brawl'||s.melee){tacRtfMeleeFx(g,s,x0,y0,x1,y1,frac,ur);continue}
   const ang=Math.atan2(y1-y0,x1-x0),mx=x0+Math.cos(ang)*ur*1.9,my=y0+Math.sin(ang)*ur*1.9;
   g.save();
   g.strokeStyle=s.fromPol?'rgba(253,224,71,'+(frac*.95).toFixed(2)+')':'rgba(251,113,133,'+(frac*.95).toFixed(2)+')';
@@ -188,6 +188,7 @@ function tacRtfSpray(g,sp,pt,ur,T){
 
 // 俯視單一警員（已平移、旋轉到該員位置與朝向；+x 為面向）
 function tacRtfOfficer(g,tier,ur,o){
+ if(o.bv)tier='patrol';   // 互毆的霹靂小組：穿巡邏制服外罩防彈背心
  const L=TAC_POL_LOOK[tier]||TAC_POL_LOOK.patrol,k=o.kneel||0,bs=1-k*.16,rc=(o.rec||0)*ur*.4;
  g.fillStyle='rgba(0,0,0,.34)';g.beginPath();g.ellipse(ur*.2,ur*.25,ur*1.12,ur*.95*bs,0,0,TAU);g.fill();
  // 腳：蹲姿單膝前伸；行走時左右腳交替
@@ -205,7 +206,9 @@ function tacRtfOfficer(g,tier,ur,o){
  g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=.7;g.stroke();
  if(tier==='patrol'){
   g.fillStyle=L.vest2;g.fillRect(-ur*.5,-ur*1.0*bs,ur*.14,ur*2.0*bs);                 // 背後反光條
-  g.fillStyle='#111827';g.fillRect(-ur*.2,-ur*1.05*bs,ur*.32,ur*.24)}                 // 肩上無線電
+  g.fillStyle='#111827';g.fillRect(-ur*.2,-ur*1.05*bs,ur*.32,ur*.24);                // 肩上無線電
+  if(o.bv){g.fillStyle='#1f2937';scRR(g,-ur*.55,-ur*.82*bs,ur*1.05,ur*1.64*bs,ur*.25);g.fill();        // 外罩防彈背心
+   g.fillStyle='#e5e7eb';g.fillRect(-ur*.38,-ur*.32,ur*.2,ur*.64);g.fillStyle='#facc15';g.fillRect(ur*.2,-ur*.4,ur*.18,ur*.8)}}
  else{g.fillStyle=L.vest2;for(let j=-1;j<=1;j++)g.fillRect(ur*.24,j*ur*.5-ur*.16,ur*.26,ur*.32)}  // 彈匣袋
  // 手臂與裝備
  g.lineCap='round';
@@ -275,7 +278,7 @@ function tacRtfDrawPol(g,B,R,p,px,py,ur,T){
   const step=p.mv>.05?Math.sin(p.walk+i*1.9)*p.mv:0;
   const light=!busy&&gun!=='shield'&&(srch||(st==='advance'&&i<2)||(st==='breach'&&i<2));
   g.save();g.translate(ox,oy);g.rotate(a+(busy&&aid?(i?0:Math.PI):m.a));
-  tacRtfOfficer(g,p.tier,ur,{step:busy&&aid?0:step,kneel:m.k,gun,hands:busy,light,
+  tacRtfOfficer(g,p.tier,ur,{step:busy&&aid?0:step,kneel:m.k,gun,hands:busy,light,bv:R.mode==='brawl'&&p.tier==='swat',
    laser:p.tier==='npasog'&&aiming&&i<3,rec:p.recT>0&&(p.recI||0)===i?p.recT/.12:0});
   g.restore()}
  // 進度環：急救／清場／搜索／破門
@@ -329,8 +332,13 @@ function tacRtfDrawThreat(g,th,tx,ty,ur,T,spraying){
   g.fillStyle='#dc2626';scRR(g,ur*.55,-ur*.45,ur*1.25,ur*.9,ur*.4);g.fill();          // 滅火器鋼瓶
   g.strokeStyle='#111';g.lineWidth=ur*.2;g.beginPath();g.moveTo(ur*1.8,0);g.lineTo(ur*2.3,-ur*.15);g.stroke()}
  else{
+  if(th.knife){   // 持刀：單手前伸握刀，另一手護身
+   const sw=th.swT>0?Math.sin(T*22)*.6:0;
+   g.beginPath();g.moveTo(ur*.2,ur*.65);g.lineTo(ur*.95,ur*.45);g.moveTo(ur*.2,-ur*.65);g.lineTo(ur*.6,-ur*.85);g.stroke();
+   g.save();g.translate(ur*.6,ur*.45);g.rotate(sw-.15);tacRtfWeapon(g,'西瓜刀',ur*.9);g.restore()}
+  else{
   g.beginPath();g.moveTo(ur*.2,-ur*.65);g.lineTo(ur*1.15,0);g.moveTo(ur*.2,ur*.65);g.lineTo(ur*1.15,0);g.stroke();
-  g.strokeStyle='#fecaca';g.lineWidth=2;g.beginPath();g.moveTo(ur*.95,0);g.lineTo(ur*2.05,0);g.stroke()}
+  g.strokeStyle='#fecaca';g.lineWidth=2;g.beginPath();g.moveTo(ur*.95,0);g.lineTo(ur*2.05,0);g.stroke()}}
  g.lineCap='butt';
  g.fillStyle='#18181b';g.beginPath();g.arc(ur*.1,0,ur*.68,0,TAU);g.fill();
  g.restore();
@@ -338,7 +346,7 @@ function tacRtfDrawThreat(g,th,tx,ty,ur,T,spraying){
  g.fillStyle='rgba(15,23,42,.85)';g.fillRect(bx-1,by-1,bw+2,bh+2);
  g.fillStyle='#ef4444';g.fillRect(bx,by,bw*Math.max(0,th.hp),bh);
  g.fillStyle='#fecaca';g.font='700 9px '+FONT;g.textAlign='center';g.textBaseline='bottom';
- g.fillText(th.stunT>0?'⚡震懾中!':spraying?'噴灑滅火器!':th.state==='pinned'?'武裝威脅(壓制)':'武裝威脅!',tx,by-2);
+ g.fillText(th.stunT>0?'⚡震懾中!':spraying?'噴灑滅火器!':th.state==='pinned'?(th.knife?'持刀(壓制)':'武裝威脅(壓制)'):th.knife?'持刀攻擊者!':'武裝威脅!',tx,by-2);
  g.restore()}
 
 // 互毆滋事者：甲方紅衣、乙方黑綠衣（工地多戴工程帽），手持各自的器械；揮砍時器械掃過一個弧
@@ -453,7 +461,7 @@ function tacRtfDrawPerimeter(g,G,B,R,T){
   const dx=van?-len*.05:len*.02,dy=bSide*(wid*.5+(van?ur*1.8:wid*.32));   // 員警蹲在開啟車門與車身之間
   const gx=cx+dx*Math.cos(rot)-dy*Math.sin(rot),gy=cy+dx*Math.sin(rot)+dy*Math.cos(rot);
   g.save();g.translate(gx,gy);g.rotate(ga);
-  tacRtfOfficer(g,van?p.tier:'patrol',ur,{kneel:van?0:1,gun:van?'rifle':'pistol',light:false});
+  tacRtfOfficer(g,van?p.tier:'patrol',ur,{kneel:van?0:1,gun:van?(R.mode==='brawl'?'baton':'rifle'):'pistol',light:false,bv:van&&R.mode==='brawl'});
   g.restore()}
  // 5) 冷區消防／救護集結點（消防車輛停於畫面外）
  if(typeof tacCorners==='function'){
