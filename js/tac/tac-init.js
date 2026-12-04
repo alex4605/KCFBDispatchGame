@@ -50,7 +50,7 @@ function tacInit(inc){
  // 化工廠：約三分之二有化學品洩漏（起火層的廠區或倉庫）
  if(inc.k==='chemfire'&&(inc.train===4||rng()<.65)){B.chem=pick(TAC_CHEM);const ks=rooms.filter(c=>/machine|store/.test(L.N[c].kind));B.leak={f:of,c:ks.length?pick(ks):oc,on:1}}
  const prog=Math.min(.8,inc.work/inc.dur);
- const nIgn=T.hoax||T.nofire?0:T.cook||T.ext||T.roofF?1:T.blast||T.wui?2:Math.max(1,Math.min(R,Math.round((inc.pm.area||60)/100)));
+ const nIgn=T.hoax||T.nofire||T.roofF?0:T.cook||T.ext?1:T.blast||T.wui?2:Math.max(1,Math.min(R,Math.round((inc.pm.area||60)/100)));
  const cand=[];
  for(let f=of;f<Math.min(F,of+2);f++)for(const c of rooms)cand.push([tacGd(B,c,oc)+(f-of)*1.6+(L.N[c].win===L.N[oc].win?0:.5),f,c]);
  cand.sort((a,b)=>a[0]-b[0]);
@@ -60,7 +60,7 @@ function tacInit(inc){
   if(T.cook){x.h=.3+rng()*.25;x.s=.8;x.o2=17}
   // 離火未熄：門窗緊閉的悶燒，含氧低、煙濃，開門有爆燃風險
   if(T.away){x.h=.25+rng()*.1;x.s=.95;x.o2=12.5;for(const o of L.N[cand[i][2]].nb)if(!tacOpn(B,cand[i][2],o))B.cd.add(tacDK(B,cand[i][1],cand[i][2],o))}
-  if(T.ext||T.roofF){x.h=.12;x.s=.4}
+  if(T.ext){x.h=.12;x.s=.4}
   if(T.li&&i===0)x.li=1}
  // 住警器（煎魚）：廚房有點煙，沒有火
  if(T.smk){const x=tacCel(B,of,oc);x.s=.3}
@@ -136,7 +136,7 @@ function tacInit(inc){
  else if(B.sc)radio(inc,'受理','指揮中心接管現場戰術指揮：'+B.sc.brief);
  else if(T.nofire)radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，通報位置 '+tacNm(B,of,oc)+(trap&&B.hint>=0?'，現場研判 '+tacFlr(B,B.hint)+' 有人待援':'')+'。');
  else if(B.out&&B.L.varN)radio(inc,'受理','指揮中心接管現場戰術指揮：現場為'+B.L.varN+'，起火點 '+tacNm(B,of,oc)+(trap&&B.hint>=0?'，報案人表示場內有人受困':'')+'。');
- else radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，起火點 '+tacNm(B,of,oc)+
+ else radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，起火點 '+(T.roofF?'屋頂太陽能光電板（RF）':tacNm(B,of,oc))+
   (trap&&B.hint>=0?'，報案人表示 '+tacFlr(B,B.hint)+' 有人受困':'')+(B.roofV?'，有民眾逃往屋頂':'')+(bf?'；本建物有地下室（B1），地下室沒有對外窗，只能經樓梯排煙':'')+'。');
  const showW=!tacNoFire(B)||!!(B.chem&&!B.chem.nochem);
  radio(inc,'受理','周邊：'+TAC_SIDES.map(x=>TAC_SDN[x]+'側'+B.sd[x].nm+(B.sd[x].road&&!B.sd[x].big?'（大型車禁入）':'')).join('、')+

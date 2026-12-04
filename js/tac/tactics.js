@@ -178,8 +178,8 @@ function tacExtFire(inc,B,dt){
    if(x.fu>0)x.h=Math.min(1,Math.max(x.h,.02)+dt*.005*E.h);
    if(E.f+1<B.F){const up=tacCel(B,E.f+1,E.c);if(up.fu>0&&E.h>.3)up.h=Math.min(1,Math.max(up.h,.01)+dt*.003*(E.h-.3))}}}
  const R=B.rf;
- if(R&&R.h>0){R.fu=(R.fu===undefined?1:R.fu)-dt*.0012*R.h;R.h=R.fu<=0?Math.max(0,R.h-dt*.01):Math.min(1,R.h+dt*.0015*(inc.pow>=2?.5:1));
-  // 頂樓入室小組帶水線上屋頂射水（帶電時效果有限）
+ if(R&&R.h>0&&!B.rfCells){R.fu=(R.fu===undefined?1:R.fu)-dt*.0012*R.h;R.h=R.fu<=0?Math.max(0,R.h-dt*.01):Math.min(1,R.h+dt*.0015*(inc.pow>=2?.5:1));
+  // 頂樓入室小組帶水線上屋頂射水（無獨立屋頂分區時的相容邏輯）
   for(const q of B.sq)if(q.task==='attack'&&q.line&&q.pf>0&&q.f===B.F-1&&!q.down)R.h=Math.max(0,R.h-dt*.012*q.pf*(inc.pow>=2?1:.3));
   for(const x of B.cells)if(x.f===B.F-1&&x.ty==='room'&&x.c%2===0&&x.fu>0&&R.h>.3)x.h=Math.min(1,Math.max(x.h,.01)+dt*.002*(R.h-.3))}
  const G=B.gasL;

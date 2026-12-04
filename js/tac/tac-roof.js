@@ -13,10 +13,24 @@ function tacRoofInit(inc,B){
  const rooms=L.N.filter(n=>n.ty==='room'&&!n.court).map(n=>n.c);
  const pool=rooms.slice().sort(()=>rng()-.5);
  const assign={};
- // 太陽能板：solarfire 必配多區並起火；一般建物約 55% 設有太陽能陣列
- const hasSolar=!!(B.T&&B.T.roofF)||rng()<.55;
- const nSolar=hasSolar?Math.min(Math.max(1,Math.floor(pool.length*.45)),(B.T&&B.T.roofF)?3:2):0;
- for(let i=0;i<nSolar&&pool.length;i++)assign[pool.shift()]='solar';
+ // 太陽能板：以相鄰分區連成陣列（solarfire 必配光電陣列；一般建物約 55% 設有太陽能陣列）
+ const isSolF=!!(B.T&&B.T.roofF);
+ const hasSolar=isSolF||rng()<.55;
+ const nSolar=hasSolar?Math.min(pool.length,isSolF?Math.max(2,Math.min(4,Math.ceil(pool.length*.55))):Math.min(2,Math.max(1,Math.floor(pool.length*.45)))):0;
+ const solOrder=[];
+ if(nSolar>0&&pool.length){
+  const roomSet=new Set(pool);
+  const seed=pool.shift();
+  assign[seed]='solar';solOrder.push(seed);roomSet.delete(seed);
+  while(solOrder.length<nSolar&&pool.length){
+   // 優先挑選與現有光電區相鄰的屋頂空間，形成連貫陣列
+   const cand=[];
+   for(const sc of solOrder)for(const nb of tacRoofNb(B,sc))if(roomSet.has(nb)&&!cand.includes(nb))cand.push(nb);
+   const pickC=cand.length?cand[Math.floor(rng()*cand.length)]:pool[0];
+   const idx=pool.indexOf(pickC);
+   if(idx>=0)pool.splice(idx,1);
+   roomSet.delete(pickC);
+   assign[pickC]='solar';solOrder.push(pickC)}}
  // 空調機組／冷卻水塔（可燃機電負載）
  const nAc=Math.min(pool.length,rooms.length>=4?2:1);
  for(let i=0;i<nAc&&pool.length;i++)assign[pool.shift()]='ac';
@@ -29,10 +43,15 @@ function tacRoofInit(inc,B){
   rf.push({f:B.F,c:n.c,ty:n.ty==='stair'?'stair':'roof',rfKind:rk,elec:!!def.elec,shield:!!def.shield,
    sl:1,s2:1,hid:0,o2:20.9,emb:0,fk:def.fk,h:0,gh:0,fu:def.fu,s:0,v:1,vic:0,vh:1,srch:1,fl:0,wet:0,char:0,soot:0,wmark:0});
  }
- // 若為屋頂光電板火警（B.rf），將初始火勢同步佈設至太陽能板分區
- if(B.rf&&B.rf.h>0){
-  const sols=rf.filter(x=>x.rfKind==='solar');
-  sols.forEach((x,i)=>{x.h=i===0?B.rf.h:Math.max(.18,B.rf.h*.45);x.s=Math.min(.75,x.h*.85)});
+ // 若為屋頂光電板火警（B.rf）：僅起火 1 處主要光電板分區（35% 機率已微幅延燒至 1 處相鄰光電板），絕不整面屋頂同時全面起火
+ if(B.rf&&B.rf.h>0&&solOrder.length){
+  const p0=rf[solOrder[0]];
+  if(p0){
+   p0.h=B.rf.h;p0.s=Math.min(.75,p0.h*.85);
+   const adjSol=tacRoofNb(B,p0.c).map(c=>rf[c]).filter(x=>x&&x.rfKind==='solar'&&x!==p0);
+   if(adjSol.length&&rng()<.35){
+    const p1=adjSol[Math.floor(rng()*adjSol.length)];
+    p1.h=.14+rng()*.10;p1.s=Math.min(.45,p1.h*.85)}}
  }
  B.rfCells=rf}
 // 屋頂分區鄰接（屋頂為開放平臺，相鄰分區以 nb＋wl 皆可步行連通，但水塔區繞行較慢）
@@ -45,6 +64,8 @@ function tacRoofNb(B,c){
 function tacRoofStep(inc,B,dt){
  if(!B.rfCells||B.out)return;
  const rf=B.rfCells,topF=B.F-1;
+ // 鐵皮屋頂（單層／低層開放倉庫）導熱較快；RC 鋼筋混凝土樓板（公寓／多層建物）具厚樓板隔熱，向下延燒極慢
+ const thinRoof=!!(B.thin||(B.T&&B.T.lay==='open'&&B.F-B.bf<=2));
  let maxSolarH=0,anySolarFire=false;
  for(const x of rf){
   x.o2=20.9;
@@ -62,7 +83,7 @@ function tacRoofStep(inc,B,dt){
   // 燃燒動態（太陽能板／空調機組）
   if(x.h>.02){
    if(x.fu>0){
-    const grow=x.rfKind==='solar'?(inc.pow>=2?.0012:.0026):.0032;
+    const grow=x.rfKind==='solar'?(inc.pow>=2?.0010:.0022):.0030;
     x.fu=Math.max(0,x.fu-dt*.0018*x.h);
     if(!x.wet)x.h=Math.min(1,x.h+dt*grow*(x.fk||1));
     x.s=Math.min(.9,Math.max(x.s,x.h*(x.rfKind==='ac'?.85:.65)));
@@ -71,18 +92,31 @@ function tacRoofStep(inc,B,dt){
     x.h=Math.max(0,x.h-dt*.025);
     if(x.h<.04&&x.h>0){x.h=0;x.emb=1;x.embT=150}
    }
-   // 屋頂相鄰分區延燒（水塔區為不燃隔熱屏障，不燃燒亦阻擋橫向延燒）
-   if(x.h>.32){
+   // 屋頂相鄰分區延燒（水塔區為不燃隔熱屏障，不燃燒亦阻擋橫向延燒；只逐步延燒至相鄰分區）
+   if(x.h>.34){
     for(const o of tacRoofNb(B,x.c)){
      const nb=rf[o];if(!nb||nb.shield||nb.fu<=0||nb.wet||nb.h>.08)continue;
-     nb.pre=(nb.pre||0)+dt*.028*(x.h-.25);
-     if(nb.pre>=1){nb.pre=0;nb.h=.16;radio(inc,'安全官','屋頂火勢延燒至'+TAC_RFK[nb.rfKind].n+'！')}}
-    // 屋頂火往下烤穿頂樓（非水塔區）
-    if(top&&top.ty==='room'&&top.fu>0&&x.h>.45&&!top.wet){
-     top.h=Math.min(1,Math.max(top.h,.02)+dt*.0018*(x.h-.35))}}
+     nb.pre=(nb.pre||0)+dt*.018*(x.h-.30);
+     if(nb.pre>=1){nb.pre=0;nb.h=.16;radio(inc,'安全官','屋頂火勢延燒至相鄰的'+TAC_RFK[nb.rfKind].n+'！')}}
+    // 屋頂火向下熱傳導／燒穿直下層：需先累積樓板蓄熱（rfPre）達 100% 才會引燃直下層，不直接秒燒
+    const thr=thinRoof?.48:.58;
+    if(top&&top.ty==='room'&&top.fu>0&&top.h<.04&&!top.wet&&!x.wet&&x.h>thr){
+     const rate=thinRoof?.014*(x.h-.42):.0024*(x.h-.52);
+     top.rfPre=(top.rfPre||0)+dt*rate;
+     if(top.rfPre>=.5&&!top.rfWarn){
+      top.rfWarn=1;top.s=Math.max(top.s,.18);
+      radio(inc,'安全官','屋頂'+TAC_RFK[x.rfKind].n+'持續高溫，直下層'+tacNm(B,topF,x.c)+'天花板開始升溫冒煙，請儘速降溫防範向下延燒！')}
+     if(top.rfPre>=1){
+      top.rfPre=0;top.h=.14;top.s=Math.max(top.s,.45);
+      radio(inc,'安全官','⚠ 屋頂火勢'+(thinRoof?'燒穿鐵皮屋頂':'高溫熱傳導')+'，引燃直下層'+tacNm(B,topF,x.c)+'！');
+      tacEvt(inc,B,'warn','屋頂火勢延燒至直下層（'+tacNm(B,topF,x.c)+'）')}}
+    else if(top&&top.rfPre>0&&(top.wet||x.wet||x.h<=thr)){
+     top.rfPre=Math.max(0,top.rfPre-dt*.018);
+     if(top.rfPre<.25)top.rfWarn=0}}
   }else{
-   // 露天自然散煙
+   // 露天自然散煙，並冷卻直下層蓄熱
    x.s=Math.max(0,x.s-dt*.12);
+   if(top&&top.rfPre>0){top.rfPre=Math.max(0,top.rfPre-dt*.025);if(top.rfPre<.25)top.rfWarn=0}
   }
   if(x.rfKind==='solar'&&x.h>.02){maxSolarH=Math.max(maxSolarH,x.h);anySolarFire=true}
   x.wet=0}
@@ -90,7 +124,7 @@ function tacRoofStep(inc,B,dt){
  if(anySolarFire){
   if(!B.rf)B.rf={h:maxSolarH};
   else{
-   // 若雲梯已壓低 B.rf.h，回寫到太陽能分區；否則取太陽能分區最大火勢
+   // 若雲梯已壓低 B.rf.h，回寫到燃燒中的太陽能分區；否則取太陽能分區最大火勢
    if(B.rf.h<maxSolarH-.05){for(const x of rf)if(x.rfKind==='solar'&&x.h>B.rf.h)x.h=Math.max(0,B.rf.h)}
    else B.rf.h=maxSolarH}}
  else if(B.rf&&B.rf.h>0){B.rf.h=0}}

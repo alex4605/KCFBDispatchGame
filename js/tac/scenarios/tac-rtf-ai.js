@@ -140,6 +140,7 @@ function tacRtfReinforce(inc,B,R,dt){
   tacRtfSpawnPol(inc,B,w<=5?'patrol':'swat',false);
   R.nextPolT=w<=4?16:w===5?34:22;return}
  if(R.mode==='psych'){
+  if(inc.pol<2)return;
   tacRtfSpawnPol(inc,B,'patrol',false);
   R.nextPolT=14;return}
  tacRtfSpawnPol(inc,B,w<=3?'patrol':w===4?'swat':w===5?(R.mode==='active'?'swat':'patrol'):w===6?'swat':'npasog',false);

@@ -147,7 +147,7 @@ function dExternal(inc){
  if(EPA_K(inc.k)&&!inc.epa)h+='<span class="sub">建議呼叫毒化災應變隊（集結約 5～8 分鐘，精通化物辨識、止漏與除污）</span>';
  if(Kx.defl&&!inc.defl)h+='<button data-defl="1">轉報'+Kx.defl+'</button>';
  if(Kx.police)h+='<span class="sub">本案由警方轉報，現場已有警力</span>';
- if(inc.rev&&Kx.pol&&inc.pol<2)h+='<span class="sub" style="color:var(--amb)">此類案件須警方到場才能繼續處置</span>';
+ if(inc.rev&&Kx.pol&&inc.pol<2)h+='<span class="sub" style="color:var(--amb)">'+(inc.k==='psych'?'警方未到場前可先行進入戰術指揮，但缺乏警力保護遇攻擊受傷風險大增；警方到場時衛生局將同步抵達':'此類案件須警方到場才能繼續處置')+'</span>';
  if(inc.rev&&Kx.pow&&inc.pow<2)h+='<span class="sub" style="color:var(--amb)">未確認斷電前不得射水</span>';
  const deadCase=inc.pm.cc!==undefined&&MED[inc.pm.cc]&&MED[inc.pm.cc].dead;
  if(!inc.dai){

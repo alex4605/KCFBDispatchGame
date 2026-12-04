@@ -8,7 +8,7 @@ function tacAI(inc,B,dt,M){
  const take=q=>{const i=free.indexOf(q);if(i>=0)free.splice(i,1)};
  // 已知遇水反應的化學品所在：AI 不射水（改由化災 AI 乾砂覆蓋）
  const wrX=B.chemK&&B.chem&&tacCP(B.chem).wr;
- const burning=B.cells.filter(x=>x.h>.05&&!(wrX&&(x.cz||0)>.12&&!x.cover&&!x.neu)).sort((a,b)=>(a.ty==='stair'?1:0)-(b.ty==='stair'?1:0)||a.f-b.f||b.h-a.h);
+ const burning=(B.rfCells?B.cells.concat(B.rfCells):B.cells).filter(x=>x.h>.05&&!(wrX&&(x.cz||0)>.12&&!x.cover&&!x.neu)).sort((a,b)=>(a.ty==='stair'?1:0)-(b.ty==='stair'?1:0)||a.f-b.f||b.h-a.h);
  // 站點（AI 指揮）：指揮站、氣瓶充填區、後勤照護區、聯訪處、集結區
  if(M.stn){
   if(!B.st.icp)tacStnOpen(inc,B,'icp',1);
@@ -130,7 +130,7 @@ function tacAI(inc,B,dt,M){
  for(const q of free.slice()){
   // 殘火處理（AI）：同層沒有火點了，就翻搜有餘燼的房間
   if(M.attack&&q.ty!=='ladder'&&q.ty!=='robot'&&q.ty!=='boat'){
-   const em=B.cells.filter(x=>x.emb&&x.h<.05&&!B.sq.some(y=>y!==q&&y.task==='overhaul'&&y.tf===x.f&&y.tc===x.c))
+   const em=(B.rfCells?B.cells.concat(B.rfCells):B.cells).filter(x=>x.emb&&x.h<.05&&!B.sq.some(y=>y!==q&&y.task==='overhaul'&&y.tf===x.f&&y.tc===x.c))
     .sort((a,b)=>Math.abs(a.f-(q.f<0?B.bf:q.f))-Math.abs(b.f-(q.f<0?B.bf:q.f)));
    const fireOnFloor=q.f>=0&&burning.some(x=>x.f===q.f);
    if(em.length&&!fireOnFloor&&(q.ty!=='pump'||!burning.length||q.task==='hold')&&tacOrder(inc,q,'overhaul',em[0].f,em[0].c,1))continue}
@@ -148,7 +148,7 @@ function tacAI(inc,B,dt,M){
   if(M.attack&&(q.ty==='pump'||q.ty==='robot'||(q.sk==='volp'&&(tacVolPump(B)||(B.sp&&B.sp.on))))&&(spare>0||q.line)&&(entryOK||tacIn(q))){
    // 有受困者的空間優先壓制（先救人：把通往受困者的火打掉）
    const nearV=x=>B.cells.some(y=>y.f===x.f&&y.vic>0&&(y.srch>=1||y.rep||y.rub)&&(y.c===x.c||B.L.N[x.c].nb.includes(y.c)))?0:1;
-   const allB=burning.slice().sort((a,b)=>(q.ty==='robot'?((b.hz||0)-(a.hz||0)):0)||nearV(a)-nearV(b)).filter(x=>!B.sq.some(y=>y!==q&&y.task==='attack'&&y.tf===x.f&&y.tc===x.c));
+   const allB=burning.filter(x=>q.ty!=='robot'||x.f<B.F).sort((a,b)=>(q.ty==='robot'?((b.hz||0)-(a.hz||0)):0)||nearV(a)-nearV(b)).filter(x=>!B.sq.some(y=>y!==q&&y.task==='attack'&&y.tf===x.f&&y.tc===x.c));
    const ts=q.ty==='robot'?allB:allB.filter(x=>!((x.hz||0)>=2&&(q.ppe||'F')==='F'));
    // 化災起火點：先由屋外砲塔／過渡射水壓制火勢（不讓人員暴露在熱區內）
    const extT=allB.find(x=>(x.hz||0)>=2&&x.h>.22)||ts[0];

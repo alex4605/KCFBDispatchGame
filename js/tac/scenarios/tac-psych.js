@@ -3,22 +3,31 @@
 
 const TAC_PSYCH_FAM_META={
  hostile:{nm:'敵意家屬',badge:'敵意爭吵',col:'#ef4444',
-  lines:['你每次都這樣鬧，丟不丟臉！','警察直接把他抓走啦，我受夠了！','講也講不聽，每天都在發脾氣！','鄰居都在看了，你還要鬧多久！','我上輩子欠你的是不是！']},
- agitate:{nm:'激化家屬',badge:'沉默施壓',col:'#f59e0b',
-  lines:[]}, // 激化型家屬不會說話，以緊盯／逼近／無言施壓持續推高患者情緒溫度
+  lines:['你每次都這樣鬧，丟不丟臉！','警察直接把他抓走啦，我受夠了！','講也講不聽，每天都在發脾氣！','鄰居都在看了，你還要鬧多久！','我上輩子欠你的是不是！','不要再演了，快點跟他走！','家裡被你搞得烏煙瘴氣！']},
+ agitate:{nm:'激化家屬',badge:'說教幫倒忙',col:'#f59e0b',
+  lines:['你不要想那麼多啦，放寬心就好了！','你就是太鑽牛角尖，出去走走曬太陽不就沒事了？','大驚小怪，哪有你講得那麼嚴重！','比你慘的人一大堆，你已經很幸福了知不知道？','你就是抗壓性太差，以前我們還不是這樣撐過來的！','你就是閒著沒事才會整天胡思亂想啦！','叫救護車幹嘛？睡一覺就好了，不要小題大作！','大家都是為你好，你怎麼都聽不進去？','看開一點啦，哪有人像你這樣一直走不出來的？']},
  soothe:{nm:'安撫家屬',badge:'安撫陪伴',col:'#34d399',
-  lines:['沒事的，我在你旁邊，慢慢深呼吸…','救護人員是來幫忙的，別害怕。','手給我，我陪你一起去醫院看醫生。','先坐下來喝口水，大家都在聽你說。','你不是一個人，我們都在。']}
+  lines:['沒事的，我在你旁邊，慢慢深呼吸…','救護人員是來幫忙的，別害怕。','手給我，我陪你一起去醫院看醫生。','先坐下來喝口水，大家都在聽你說。','你不是一個人，我們都在。','不急，你想講的時候再慢慢講。','放心，去醫院我也會一直陪著你。'],
+  walkLines:['慢慢走沒關係，我一直都在你旁邊。','我陪你一起上救護車，別害怕。','手牽著，我們一起去看醫生。']}
 };
 
 const TAC_PSYCH_POL_META={
  watch:{nm:'警戒員警',badge:'外圍警戒',col:'#60a5fa',
-  lines:['我們在一旁警戒，現場先交由救護人員主導溝通。','保持警戒視線，不主動刺激患者。','門口已管制，閒雜人等先退開。','（無線電）現場安全，救護正在溝通中。']},
+  lines:['我們在一旁警戒，現場先交由救護人員主導溝通。','保持警戒視線，不主動刺激患者。','門口已管制，閒雜人等先退開。','（無線電）現場安全，救護正在溝通中。','保持安全距離戒護，有需要隨時支援。'],
+  outLines:['門口已實施人員管制，救護與公衛可安心作業。','外圍警戒正常，路過民眾請勿圍觀。','（無線電）門外戒護中，室內由救護組主導溝通。','已於出入口外戒備，若有突發衝突立即進場處置。']},
  escalate:{nm:'昇階員警',badge:'⚠ 昇階刺激',col:'#f97316',
-  lines:['喂！冷靜一點，手給我放下來！','再大吼大叫我就要上銬強制帶走了！','站好別動！不要讓我重複第二次！','你是不是又沒吃藥？','鬧夠了沒？跟我們走！']},
+  lines:['喂！冷靜一點，手給我放下來！','再大吼大叫我就要上銬強制帶走了！','站好別動！不要讓我重複第二次！','你是不是又沒吃藥？','鬧夠了沒？跟我們走！','再不配合我就直接壓制了喔！']},
  deesc:{nm:'CIT 員警',badge:'CIT 協助降階',col:'#38bdf8',
-  lines:['放輕鬆，我們退後兩步，不逼你。','你有什麼委屈慢慢跟救護人員說，我們保護你安全。','我們不會上銬，只是想確定大家都平安。']},
+  lines:['放輕鬆，我們退後兩步，不逼你。','你有什麼委屈慢慢跟救護人員說，我們保護你安全。','我們不會上銬，只是想確定大家都平安。','我們都把裝備收好，慢慢談，不急。','你安全最重要，我就在旁邊陪你。'],
+  walkLines:['我陪你一起走出去，外面很安全，放心。','慢慢走，我幫你擋開旁邊圍觀的人。','我們一起上救護車，有我在別擔心。']},
  hold:{nm:'牽制員警',badge:'牽制家屬',col:'#a78bfa',
-  lines:['先生，我們到旁邊談，讓救護人員處理。','請你先站在這裡，不要再靠過去了。','我知道你擔心，但你一直盯著他只會更糟。','麻煩先跟我在門外等，有消息馬上告訴你。']}
+  lines:['先生，我們到旁邊談，讓救護人員處理。','請你先站在這裡，不要再靠過去了。','我知道你是為他好，但現在一直說教只會讓他更激動，先跟我到旁邊吧。','麻煩先跟我在門外等，有消息馬上告訴你。','一直唸只會幫倒忙刺激他，先跟我到旁邊冷靜一下。']}
+};
+
+const TAC_PSYCH_NURSE_LINES={
+ wait:['衛生局公衛師在場：已調閱就醫與用藥紀錄，隨時可進場會同評估。','建議先隔離爭吵家屬，讓救護人員一對一穩步降階！','救護人員啟動「身體評估」時，我會進來一起判定是否帶走就醫。','已聯繫責任醫院急診精神科待命，確認送醫需求後即可轉銜。'],
+ assess:['我進來會同救護組確認病史、認知功能與強制就醫要件！','核對過往用藥與自殺防治關懷紀錄中…','依精神衛生法與現場生命徵象，共同評估是否需要帶走就醫。','放輕鬆，我是衛生局護理師，跟救護人員一起幫你看看身體狀況。'],
+ done:['會同評估完成，已同步通報責任醫院急診準備收治。','已協調家屬與醫療端窗口，準備協助後續就醫轉銜。','送醫文件與公衛關懷紀錄已建檔完成。']
 };
 
 const TAC_PSYCH_ORG=[
@@ -28,15 +37,36 @@ const TAC_PSYCH_ORG=[
  {id:'delirium',nm:'物質／酒癮急性譫妄',alsTxt:'心跳 128/分、冒汗震顫、定向感喪失（急性譫妄／戒斷），需保護性約束送醫！',blsTxt:'心跳偏快、定向感混亂，疑似急性譫妄需送醫處置！'}
 ];
 
-function tacPsychCellPt(B,f,c){
+function tacPsychCellPt(B,f,c,outSlot){
  if(f<0){
   const sd=B.arr||'s';
-  if(sd==='n')return[B.L.GW/2,-.7];
-  if(sd==='s')return[B.L.GW/2,B.L.GH+.7];
-  if(sd==='w')return[-.7,B.L.GH/2];
-  return[B.L.GW+.7,B.L.GH/2]}
+  const ent=B.ents&&B.ents.find(e=>e.side===sd);
+  const ex=ent&&ent.pt?ent.pt[0]:(sd==='n'||sd==='s'?B.L.GW/2:sd==='w'?0:B.L.GW);
+  const ey=ent&&ent.pt?ent.pt[1]:(sd==='w'||sd==='e'?B.L.GH/2:sd==='n'?0:B.L.GH);
+  const nx=sd==='w'?-1:sd==='e'?1:0,ny=sd==='n'?-1:sd==='s'?1:0;
+  const tx=sd==='n'||sd==='s'?1:0,ty=sd==='w'||sd==='e'?1:0;
+  const lat=outSlot||0,outD=.26;
+  return[ex+nx*outD+tx*lat,ey+ny*outD+ty*lat]}
  const n=B.L.N[c];if(!n)return[B.L.GW/2,B.L.GH/2];
  return[n.gx+n.gw/2,n.gy+n.gh/2]}
+
+function tacPsychCompanions(B,P){
+ if(!P||!P.pat)return{fams:[],pol:[]};
+ return{
+  fams:P.fams.filter(f=>f.type==='soothe'&&!f.boarded&&f.f===P.pat.f&&f.c===P.pat.c),
+  pol:P.pol.filter(p=>p.behavior==='deesc'&&p.holdFam==null&&!p.boarded&&p.f===P.pat.f&&p.c===P.pat.c)}}
+
+function tacPsychStartNurseAssess(inc,B,P){
+ if(!P||!P.health||P.health.coDone||P.phase==='rtf')return;
+ const h=P.health;
+ h.f=P.pat.f;h.c=P.pat.c;h.coAssess=1;h.sayCd=4.5;
+ const scNurse=(TAC_PSYCH_SCN[P.scn]||{}).nurse;
+ h.speech=scNurse&&!h._coAnn?'我進來會同評估！'+scNurse:'我進來會同救護組一起評估是否需送醫！';
+ h.speechT=4.2;
+ if(!h._coAnn){
+  h._coAnn=1;
+  radio(inc,h.nm,'收到，我進來'+tacNm(B,P.pat.f,P.pat.c)+'會同救護人員共同進行身體與精神評估，確認是否需要帶走送醫。');
+  tacEvt(inc,B,'milestone','衛生局公衛護理師進場會同評估')}}
 
 function tacPsychSameOrAdj(B,a,b){
  if(!a||!b||a.f<0||b.f<0||a.f!==b.f)return 0;
@@ -54,6 +84,10 @@ function tacPsychGuideTarget(B,tgt){
 function tacPsychPickGuide(B,code){
  const P=B.psych;if(!P)return;
  const [kind,id]=String(code).split(':');
+ if(kind==='callpol'){
+  const inc=S.inc.find(i=>i.id===TAC.id);
+  if(inc&&inc.pol===0&&typeof callPol==='function'){callPol(inc);msg='已轉報 110，警方與衛生局公衛護理師將同步趕赴現場'}
+  return}
  if(kind==='hold'){tacPsychPickHold(B,id);return}
  let label='';
  if(kind==='pat'){label='精神急症患者'}
@@ -135,7 +169,7 @@ function tacPsychInit(inc,B,T){
   paceT:2,paceOx:0,paceOy:0,seed:11+Math.floor(R()*80),look:TAC_PSYCH_SCN[scn].look||{}
  };
 
- // 1～3 名家屬（敵意型／激化型沉默／安撫型）
+ // 1～3 名家屬（敵意型／說教激化型／安撫型）
  const fams=[];
  const adjCells=patNode.nb&&patNode.nb.length?patNode.nb:[patC];
  const nearC=adjCells[0]!==undefined?adjCells[0]:patC;
@@ -147,7 +181,7 @@ function tacPsychInit(inc,B,T){
   fams.push({
    id:idx,nm:famNames[idx%famNames.length],type,
    f:pf,c:fc,vgx:fp[0]+ox,vgy:fp[1]+oy,ang:Math.atan2(pt0[1]-(fp[1]+oy),pt0[0]-(fp[0]+ox)),
-   ox,oy,isolated:0,heldBy:null,driftT:0,driftAt:22+R()*16,speech:'',speechT:0,sayCd:type==='agitate'?9999:(2+idx*2.4),seed:40+idx*19
+   ox,oy,isolated:0,heldBy:null,accompanying:0,boarded:0,driftT:0,driftAt:22+R()*16,speech:'',speechT:0,sayCd:2+idx*2.2,seed:40+idx*19
   })};
 
  if(isTrain7){
@@ -166,38 +200,71 @@ function tacPsychInit(inc,B,T){
    addFam(i,ty,fc,Math.cos(a)*.27,Math.sin(a)*.23)}
  }
 
- // 自主警力（多數警戒不介入，少數昇階或協助降階）
- const pol=[];
+ // 自主警力（多數門外／外圍警戒不介入，少數昇階或協助降階）
+ const polPlan=[];
  const polHomeC=halls.length?halls[0].c:nearC;
- const addPol=(idx,behavior,fc,ox,oy)=>{
-  const pp=tacPsychCellPt(B,pf,fc);
-  pol.push({
+ const addPol=(idx,behavior,ff,fc,ox,oy,outSlot)=>{
+  const pp=tacPsychCellPt(B,ff,fc,outSlot);
+  polPlan.push({
    id:idx,cs:'巡邏警網 '+(idx+1),n:2,behavior,origBehavior:behavior,
-   f:pf,c:fc,vgx:pp[0]+ox,vgy:pp[1]+oy,ang:0,ox,oy,
-   guided:0,holdFam:null,speech:'',speechT:0,sayCd:behavior==='watch'?5:2.5
+   f:ff,c:ff<0?0:fc,vgx:pp[0]+ox,vgy:pp[1]+oy,ang:0,ox,oy,outSlot:outSlot||0,
+   guided:0,holdFam:null,accompanying:0,boarded:0,speech:'',speechT:0,sayCd:behavior==='watch'?5:2.5
   })};
 
  if(isTrain7){
-  addPol(0,'watch',polHomeC,-.2,.15);
-  addPol(1,'escalate',patC,.26,.22);
+  addPol(0,'watch',-1,0,0,0,-.36);
+  addPol(1,'escalate',pf,patC,.26,.22,0);
  }else{
-  const polCnt=R()<.55?2:1;
+  const polCnt=R()<.62?2:1;
+  let outPolN=0;
   for(let i=0;i<polCnt;i++){
    const pr=R();
-   // 多數（65%）為警戒不介入，少數（20%）昇階，少數（15%）協助降階
-   const beh=pr<.65?'watch':pr<.85?'escalate':'deesc';
-   const fc=beh==='escalate'?patC:polHomeC;
-   addPol(i,beh,fc,(i-.5)*.28,.2)}
+   // 多數（62%）為警戒不介入（且多數於門外警戒），少數（20%）昇階，少數（18%）CIT 協助降階
+   const beh=pr<.62?'watch':pr<.82?'escalate':'deesc';
+   const putOut=beh==='watch'&&(outPolN===0||R()<.55);
+   if(putOut){
+    const slot=outPolN===0?-.36:.36;outPolN++;
+    addPol(i,beh,-1,0,0,0,slot)}
+   else{
+    const fc=beh==='escalate'?patC:beh==='deesc'&&R()<.35?patC:polHomeC;
+    addPol(i,beh,pf,fc,(i-.5)*.26,.2,0)}}
  }
 
- // 衛生局公衛護理師／關懷訪視員（CIT 警消衛聯合訓練必駐場，一般案件低機率會同到場）
- let health=null;
- if(isTrain7||R()<.28){
-  const hp=tacPsychCellPt(B,pf,polHomeC);
-  health={
-   nm:'衛生局公衛護理師',f:pf,c:polHomeC,vgx:hp[0]+.24,vgy:hp[1]-.2,ang:0,
-   speech:'',speechT:0,sayCd:4
+ // 衛生局公衛護理師／關懷訪視員（與警方同步抵達；CIT 警消衛聯合訓練必駐場，一般案件中高機率會同到場）
+ let healthPlan=null;
+ if(isTrain7||R()<.58){
+  const waitNode=halls.find(x=>x.c!==patC)||rooms.find(x=>x.c!==patC)||null;
+  const hf=waitNode?pf:-1,hc=waitNode?waitNode.c:0,hSlot=.54;
+  const hp=tacPsychCellPt(B,hf,hc,hf<0?hSlot:0);
+  healthPlan={
+   nm:'衛生局公衛護理師',f:hf,c:hc,homeF:hf,homeC:hc,outSlot:hSlot,
+   vgx:hp[0]+(hf<0?0:.22),vgy:hp[1]+(hf<0?0:-.18),ox:hf<0?0:.22,oy:hf<0?0:-.18,ang:0,
+   coAssess:0,coDone:0,_coAnn:0,speech:'',speechT:0,sayCd:3.6
   }}
+
+ // 門外市道已停放之警用車輛（巡邏車／巡邏機車皆有機會出現）與衛生局一般民用公務車（隨警衛同步到場）
+ const vehsPlan=[];
+ if(isTrain7){
+  vehsPlan.push({kind:'patrol',id:1},{kind:'moto',id:2});
+ }else if(polPlan.length>=2){
+  const vr=R();
+  if(vr<.55)vehsPlan.push({kind:'patrol',id:1},{kind:'moto',id:2});
+  else if(vr<.8)vehsPlan.push({kind:'patrol',id:1},{kind:'patrol',id:2});
+  else vehsPlan.push({kind:'moto',id:1},{kind:'moto',id:2});
+ }else{
+  vehsPlan.push({kind:R()<.55?'patrol':'moto',id:1});
+ }
+ if(healthPlan){
+  const civCols=['#e2e8f0','#cbd5e1','#94a3b8','#f8fafc'];
+  vehsPlan.push({kind:'health',id:9,col:civCols[Math.floor(R()*civCols.length)]});
+ }
+
+ // 第七關訓練預設警消衛已同步就位；一般案件允許在警方尚未到場前即進入戰術模式，待 110 到場時警方與衛生局同步抵達
+ if(isTrain7&&inc.pol<2)inc.pol=2;
+ const polHere=isTrain7||inc.pol>=2;
+ const pol=polHere?polPlan:[];
+ const health=polHere?healthPlan:null;
+ const vehs=polHere?vehsPlan:[];
 
  B.psych={
   emo,cog,viol,emo0:emo,cog0:cog,viol0:viol,
@@ -206,23 +273,53 @@ function tacPsychInit(inc,B,T){
   imp:0,impWarn:0,
   assessed:0,deescN:0,guidedAny:0,sootheMoved:0,
   escalated:0,cuffed:0,handedOver:0,
-  restrained:0,transported:0,resolution:'',
+  restrained:0,transported:0,resolution:'',accompanied:[],
   phase:'active', // active | rtf | handover | done
-  pat,fams,pol,health,
+  pat,fams,pol,health,vehs,
+  polArrived:polHere?1:0,polPlan,healthPlan,vehsPlan,
   isTrain7:isTrain7?1:0,
   lastWarnT:-99,outbreakGrace:isTrain7?6:3
  };
 
  B.of=pf;B.oc=patC;B.vtot=1;B.resc=0;
- // 警方到場旗標同步
- if(inc.pol<2)inc.pol=2;
 
- const famSummary=fams.map(f=>f.nm+'（'+TAC_PSYCH_FAM_META[f.type].nm+'）').join('、');
- const polSummary=pol.map(p=>p.cs+'（'+TAC_PSYCH_POL_META[p.behavior].badge+'）').join('、');
+ const famSummary=fams.length?fams.map(f=>f.nm+'（'+TAC_PSYCH_FAM_META[f.type].nm+'）').join('、'):'無家屬在場';
+ const polSummary=pol.map(p=>p.cs+'（'+TAC_PSYCH_POL_META[p.behavior].badge+(p.f<0?'・門外':'')+'）').join('、');
  B.sc.brief=(isTrain7
-  ?'【CIT 警消衛聯合演訓】室內有一名急性情緒失控患者（'+tacNm(B,pf,patC)+'），家屬包含'+famSummary+'，警方'+polSummary+'與衛生局公衛護理師已會同到場！請善用「引導移動」隔離敵意／激化家屬與昇階員警（切勿帶走安撫家屬），執行「言語降階」穩定情緒，完成「身體評估（醫療鑑別＋強制就醫要件）」後，依認知功能引導自願或強制約束安全送醫！'
-  :'精神急症現場（'+TAC_PSYCH_SCN[scn].nm+'・'+tacNm(B,pf,patC)+'）：情緒溫度 '+emo+'、認知功能 '+cog+'、暴力傾向 '+viol+'。現場家屬：'+famSummary+'；自主警力：'+polSummary+(health?'；衛生局公衛護理師會同到場':'')+'。請以救護人員主導言語降階、引導隔離干擾源（激化家屬可引導員警牽制）與身體評估，避免暴力昇階失控！');
+  ?'【CIT 警消衛聯合演訓】室內有一名急性情緒失控患者（'+tacNm(B,pf,patC)+'），家屬包含'+famSummary+'，警方'+polSummary+'與衛生局公衛護理師已會同到場！請善用「引導移動」隔離敵意／激化家屬與昇階員警（安撫家屬留身旁可隨同移動並陪同就醫），執行「言語降階」穩定情緒，啟動「身體評估」由衛生局公衛師入室會同判定是否送醫！'
+  :polHere
+   ?'精神急症現場（'+TAC_PSYCH_SCN[scn].nm+'・'+tacNm(B,pf,patC)+'）：情緒溫度 '+emo+'、認知功能 '+cog+'、暴力傾向 '+viol+'。現場家屬：'+famSummary+'；自主警力：'+polSummary+(health?'；衛生局公衛護理師已到場待命會同評估':'')+'。請以救護人員主導言語降階、引導隔離干擾源（激化家屬可派員警牽制；友善家屬／CIT 員警留身旁會隨行陪同就醫）與身體評估！'
+   :'精神急症現場（'+TAC_PSYCH_SCN[scn].nm+'・'+tacNm(B,pf,patC)+'）：情緒溫度 '+emo+'、認知功能 '+cog+'、暴力傾向 '+viol+'。現場家屬：'+famSummary+'。⚠ 警方與衛生局尚未到場！救護人員可先行接觸降階，但缺乏警力保護若遭患者暴力攻擊受傷機率將大幅提高；待 110 警方到場時，衛生局公衛護理師將同步抵達。');
  return true}
+
+// 警方與衛生局同步抵達現場（進入戰術時若警方未到，待 inc.pol===2 時呼叫）
+function tacPsychArrivePolHealth(inc,B){
+ const P=B.psych;if(!P||P.polArrived)return;
+ P.polArrived=1;
+ P.pol=P.polPlan||[];
+ P.health=P.healthPlan||null;
+ P.vehs=P.vehsPlan||[];
+ const ent0=(B.ents&&B.ents.find(e=>e.side===B.arr))||(B.ents&&B.ents[0]);
+ const entF=B.bf||0,entC=ent0&&ent0.c!==undefined?ent0.c:P.pat.c;
+ if(P.phase==='rtf'&&B.rtf&&!B.rtf.cleared){
+  if(P.health){P.health.coAssess=0;P.health.f=-1;P.health.c=0;P.health.speech='衝突昇階中，公衛人員先於門外安全區待命！';P.health.speechT=4}
+  let seq=B.rtf.polSeq||0;
+  for(const op of P.pol){
+   seq++;
+   const sf=entF,sc2=entC,pp=tacPsychCellPt(B,sf,sc2);
+   B.rtf.pol.push({
+    id:seq,cs:op.cs,tier:'patrol',n:op.n||2,
+    f:sf,c:sc2,vf:sf,vgx:pp[0],vgy:pp[1],
+    ang:0,state:'advance',mt:.35,fireT:.6,tgtF:P.pat.f,tgtC:P.pat.c,tgtK:null,rtfQ:null,carry:0,cvh:.75,aidT:0,brT:0,srT:0,swT:0,blindT:0,supT:0
+   })}
+  B.rtf.polSeq=seq;B.rtf.wave=B.rtf.pol.length;B.rtf.waitPol=0;B.rtf.nextPolT=10;
+  if(B.rtf.pol.length<2&&typeof tacRtfSpawnPol==='function')tacRtfSpawnPol(inc,B,'patrol',true);
+  radio(inc,'警方指揮','警方巡邏警網'+(P.health?'與衛生局公衛護理師':'')+'已同步趕抵現場！員警立即衝入壓制失控患者上銬，公衛人員於門外安全區待命！');
+  tacEvt(inc,B,'milestone','警力趕抵接手 RTF 壓制'+(P.health?'（衛生局同步到場）':''))}
+ else{
+  const polSummary=P.pol.map(p=>p.cs+'（'+TAC_PSYCH_POL_META[p.behavior].badge+(p.f<0?'・門外':'')+'）').join('、');
+  radio(inc,'警方指揮','警方'+polSummary+(P.health?'與衛生局公衛護理師':'')+'已同步抵達現場！'+(P.health?'（啟動身體評估時公衛護理師將入室會同評估）':''));
+  tacEvt(inc,B,'milestone','警方'+(P.health?'與衛生局公衛護理師':'')+'同步抵達現場')}}
 
 function tacPsychEscalateRTF(inc,B,reason){
  const P=B.psych;if(!P||P.escalated)return;
@@ -241,49 +338,67 @@ function tacPsychEscalateRTF(inc,B,reason){
  };
  const rtfPol=[];
  let seq=0;
+ const ent0=(B.ents&&B.ents.find(e=>e.side===B.arr))||(B.ents&&B.ents[0]);
+ const entF=B.bf||0,entC=ent0&&ent0.c!==undefined?ent0.c:pc;
  for(const op of P.pol){
   seq++;
-  const pp=tacPsychCellPt(B,op.f>=0?op.f:pf,op.f>=0?op.c:pc);
+  const sf=op.f>=0?op.f:entF,sc2=op.f>=0?op.c:entC;
+  const pp=tacPsychCellPt(B,sf,sc2);
   rtfPol.push({
    id:seq,cs:op.cs,tier:'patrol',n:op.n||2,
-   f:op.f>=0?op.f:pf,c:op.f>=0?op.c:pc,vf:pf,
-   vgx:op.vgx!==undefined?op.vgx:pp[0],vgy:op.vgy!==undefined?op.vgy:pp[1],
+   f:sf,c:sc2,vf:sf,
+   vgx:op.f>=0&&op.vgx!==undefined?op.vgx:pp[0],vgy:op.f>=0&&op.vgy!==undefined?op.vgy:pp[1],
    ang:0,state:'advance',mt:.4,fireT:.6,tgtF:pf,tgtC:pc,tgtK:null,rtfQ:null,carry:0,cvh:.75,aidT:0,brT:0,srT:0,swT:0,blindT:0,supT:0
   })}
+ if(P.health){P.health.coAssess=0;P.health.f=-1;P.health.c=0;P.health.speech='衝突昇階，公衛人員退往門外安全區！';P.health.speechT=3.5}
+ const noPol=!P.polArrived||!P.pol.length||inc.pol<2;
+ if(noPol&&inc.pol===0&&typeof callPol==='function'){
+  callPol(inc);
+  if(inc.pol===1)inc.polT=Math.min(inc.polT||25,20)}
  B.rtf={
   mode:'psych',threats:[threat],pol:rtfPol,maxPol:3,polSeq:seq,nextPolT:10,wave:rtfPol.length,
+  waitPol:noPol?1:0,
   zones:{},cleared:0,t0:S.t,swept:new Set(),locks:new Set(),smokes:[],sprays:[],flashes:[],marks:[],
   dust:new Map(),srchd:new Map(),phase:'assault',intel:100,alarmT:0,
   sweepTot:reachRooms.length||1,sweepDone:0,shots:[],polRepCnt:0,lastComT:0,
   civs:[],civEscaped:0,civWounded:0,polWounded:0,ffWounded:0,maxPolInj:1
  };
- if(rtfPol.length<2&&typeof tacRtfSpawnPol==='function')tacRtfSpawnPol(inc,B,'patrol',true);
+ if(!noPol&&rtfPol.length<2&&typeof tacRtfSpawnPol==='function')tacRtfSpawnPol(inc,B,'patrol',true);
  if(typeof tacRtfZones==='function')tacRtfZones(B,true);
 
- // 室內的救護人員若與患者同室，立即進行突發攻擊判定（防刺背心大幅減傷減機率）並撤退至安全區
+ // 室內的救護人員若與患者同室（或無警力保護時處於相鄰空間），立即進行突發攻擊判定（無警力保護時受傷機率與傷害大幅提高）
  const emsG=typeof hqGearStats==='function'?hqGearStats().ems:null;
  for(const q of B.sq){
   if(q.down||q.f<0)continue;
-  if(q.f===pf&&q.c===pc){
+  const rel=tacPsychSameOrAdj(B,q,P.pat);
+  if(rel===2||(noPol&&rel===1)){
    const w=tacPsychWpn(P),vest=!!(emsG&&emsG.stabVest);
-   const hitP=.55*w.hit*(vest?emsG.stabHitMult:1);
+   const baseHit=rel===2?(noPol?.88:.55):.42;
+   const vestHitM=vest?(noPol?Math.min(1,emsG.stabHitMult*1.18):emsG.stabHitMult):1;
+   const hitP=Math.min(.95,baseHit*w.hit*vestHitM);
    if(rng()<hitP){
-    const dmg=(.2+rng()*.14)*w.dmg*(vest?w.vest:1)*(emsG?emsG.stabDmgMult:1);
+    const baseDmg=rel===2?(noPol?.30+rng()*.18:.20+rng()*.14):(.18+rng()*.12);
+    const dmg=baseDmg*w.dmg*(vest?w.vest:1)*(emsG?emsG.stabDmgMult:1);
     q.hp=Math.max(P.isTrain7?.45:.12,q.hp-dmg);q.inj=1;
+    const noPolTag=noPol?'（現場無警力保護！）':'';
     radio(inc,q.cs,vest
-     ?'患者突然以'+w.nm+'攻擊！防刺背心'+(w.blade?'擋下刀刃':'吸收部分衝擊')+'，隊員'+(q.hp<.45?'仍受傷':'僅輕微擦傷')+'，立即撤出交由警方制伏！'
-     :'患者突然以'+w.nm+'攻擊！未配發防刺背心，隊員遭'+(w.blade?'割傷':'擊傷')+'負傷，緊急撤出交由警方接手！');
-    tacEvt(inc,B,'danger',q.cs+' 遭失控患者以'+w.nm+'攻擊負傷');
+     ?'患者突然以'+w.nm+'攻擊'+noPolTag+'！防刺背心'+(w.blade?'擋下刀刃':'吸收部分衝擊')+'，隊員'+(q.hp<.45?'仍受傷':'僅輕微擦傷')+'，立即撤出'+(noPol?'等待警方到場！':'交由警方制伏！')
+     :'患者突然以'+w.nm+'攻擊'+noPolTag+'！未配發防刺背心，隊員遭'+(w.blade?'割傷':'擊傷')+'負傷，緊急撤出'+(noPol?'等待警方馳援！':'交由警方接手！'));
+    tacEvt(inc,B,'danger',q.cs+' 遭失控患者以'+w.nm+'攻擊負傷'+(noPol?'（無警力保護）':''));
     q.psyHitT=S.t+8;
     if(q.hp<.3&&typeof tacDown==='function'){tacDown(inc,B,q,'遭失控患者以'+w.nm+'攻擊重傷');continue}}
    else{
     radio(inc,q.cs,emsG&&emsG.stabVest
-     ?'患者突發暴力行為！防刺背心有效防護，本組平安撤離熱區交由警方壓制上銬！'
-     :'患者突發暴力行為！本組緊急拉開距離退往安全區，由警方接手壓制！')}}
+     ?'患者突發暴力行為！防刺背心有效防護，本組平安撤離熱區'+(noPol?'，等待 110 警方到場壓制！':'交由警方壓制上銬！')
+     :'患者突發暴力行為！本組緊急拉開距離退往安全區'+(noPol?'，急待 110 警方到場接手！':'，由警方接手壓制！'))}}
   q.task='exit';q.tf=-1;q.tc=0;q.wk=0;q.psychTgt=null}
 
- radio(inc,'警方指揮','【暴力昇階・切換 RTF 控場模式】'+(reason||'患者暴力傾向破表並出現攻擊行為')+'！警方立即全面接手現場壓制上銬，救護人員請暫退安全區待警方交接後再行強制約束！');
- tacEvt(inc,B,'danger','暴力爆發！警方接手切換 RTF 模式壓制上銬',1)}
+ if(noPol){
+  radio(inc,'現場警告','【無警力保護・暴力爆發】'+(reason||'患者暴力傾向破表並出現攻擊行為')+'！警方與衛生局尚未到場，現場缺乏警力保護、救護人員受傷風險大增，請全員撤離至屋外安全區等待 110 警力趕抵接手壓制！');
+  tacEvt(inc,B,'danger','無警力保護下暴力爆發！急待 110 警方到場壓制',1)}
+ else{
+  radio(inc,'警方指揮','【暴力昇階・切換 RTF 控場模式】'+(reason||'患者暴力傾向破表並出現攻擊行為')+'！警方立即全面接手現場壓制上銬，救護人員請暫退安全區待警方交接後再行強制約束！');
+  tacEvt(inc,B,'danger','暴力爆發！警方接手切換 RTF 模式壓制上銬',1)}}
 
 // 患者手上的器械（決定暴力昇階時救護／警員的受傷機率與嚴重度）
 function tacPsychWpn(P){return TAC_PSYCH_WPN[P&&P.wpn]||TAC_PSYCH_WPN.fists}
@@ -314,6 +429,8 @@ function tacPsychImpulse(inc,B){
 
 function tacPsychStep(inc,B,dt){
  const P=B.psych;if(!P||P.transported)return;
+ // 警方到場時，巡邏警網與衛生局公衛護理師同步抵達現場（包含暴力爆發等待警力時）
+ if(!P.polArrived&&inc.pol>=2)tacPsychArrivePolHealth(inc,B);
  const pat=P.pat;
  // 現場已無可用救護組（例如唯一的救護車人員負傷報停返隊）：自動向指揮中心請求增派救護車
  if(!B.sq.some(q=>q.ty==='ems'&&!q.down)){
@@ -338,14 +455,36 @@ function tacPsychStep(inc,B,dt){
   if(P.injT>90&&!P.injLate){P.injLate=1;S.rep=Math.max(0,S.rep-2);radio(inc,'現場警告','自傷患者出血超過 90 秒未止血，意識逐漸模糊（評鑑 -2）！請盡快派救護組止血急救！')}}
  if(P.phase==='injured'&&!pat.carried){pat.ang=pat.ang||0;return}
 
- // 患者已被約束並隨救護搬運撤出中
+ // 患者已被約束並隨救護搬運／自願步出撤出中（身旁的友善家屬與 CIT 員警同步隨行陪同就醫）
  if(pat.state==='restrained'||pat.state==='walking'||pat.carried){
   const escQ=B.sq.find(q=>q.psychCarry||(q.task==='guide'&&q.psychTgt&&q.psychTgt.kind==='pat'));
   if(escQ&&escQ.f>=0){pat.carried=1;
    const qp=tacPsychCellPt(B,escQ.f,escQ.c);
    pat.f=escQ.f;pat.c=escQ.c;
    pat.vgx+=(qp[0]+.18-pat.vgx)*Math.min(1,dt*6);
-   pat.vgy+=(qp[1]+.14-pat.vgy)*Math.min(1,dt*6)}
+   pat.vgy+=(qp[1]+.14-pat.vgy)*Math.min(1,dt*6);
+   let fi=0;
+   for(const f of P.fams){
+    if(f.speechT>0)f.speechT=Math.max(0,f.speechT-dt);
+    if(!f.accompanying||f.boarded)continue;
+    f.f=pat.f;f.c=pat.c;
+    const fx=pat.vgx-.22-fi*.12,fy=pat.vgy+.16;fi++;
+    f.vgx+=(fx-f.vgx)*Math.min(1,dt*6);f.vgy+=(fy-f.vgy)*Math.min(1,dt*6);
+    f.ang=Math.atan2(pat.vgy-f.vgy,pat.vgx-f.vgx);
+    f.sayCd-=dt;
+    if(f.sayCd<=0){f.sayCd=5.5+rng()*3;const wl=TAC_PSYCH_FAM_META.soothe.walkLines;f.speech=wl[Math.floor(rng()*wl.length)];f.speechT=3.2}}
+   let pi=0;
+   for(const p of P.pol){
+    if(p.speechT>0)p.speechT=Math.max(0,p.speechT-dt);
+    if(!p.accompanying||p.boarded)continue;
+    p.f=pat.f;p.c=pat.c;
+    const px=pat.vgx+.24+pi*.12,py=pat.vgy+.18;pi++;
+    p.vgx+=(px-p.vgx)*Math.min(1,dt*6);p.vgy+=(py-p.vgy)*Math.min(1,dt*6);
+    p.ang=Math.atan2(pat.vgy-p.vgy,pat.vgx-p.vgx);
+    p.sayCd-=dt;
+    if(p.sayCd<=0){p.sayCd=5.5+rng()*3;const wl=TAC_PSYCH_POL_META.deesc.walkLines;p.speech=wl[Math.floor(rng()*wl.length)];p.speechT=3.2}}}
+  if(pat.speechT>0)pat.speechT=Math.max(0,pat.speechT-dt);
+  if(P.health&&P.health.speechT>0)P.health.speechT=Math.max(0,P.health.speechT-dt);
   return}
 
  // 1) 計算環境對情緒溫度與暴力傾向的動態影響
@@ -435,7 +574,7 @@ function tacPsychStep(inc,B,dt){
   const back=nb.length&&rng()<.6?nb[Math.floor(rng()*nb.length)]:pat.c;
   f.f=pat.f;f.c=back;f.isolated=0;
   const op=f.ox||0;f.ox=(rng()-.5)*.5;f.oy=(rng()-.5)*.44;void op;
-  radio(inc,'現場回報',f.nm+'（激化家屬）又悄悄走回'+tacNm(B,f.f,f.c)+'緊盯患者施壓！可用「引導移動」選取員警，再點這名家屬，讓員警就近牽制。');
+  radio(inc,'現場回報',f.nm+'（激化家屬）又跑回'+tacNm(B,f.f,f.c)+'想「開導」患者，一直說教幫倒忙反而刺激情緒！可用「引導移動」選取員警，再點這名家屬，讓員警就近牽制。');
   tacEvt(inc,B,'warn','激化家屬（'+f.nm+'）再度靠近患者')}
  // 牽制中的員警跟著家屬移動（家屬被引導到哪裡，員警就陪到哪裡）
  for(const p of P.pol){
@@ -462,55 +601,90 @@ function tacPsychStep(inc,B,dt){
  if(pat.sayCd<=0){
   pat.sayCd=6.5+rng()*4.5;
   const sc=TAC_PSYCH_SCN[P.scn]||TAC_PSYCH_SCN.psychosis;
-  const agiStare=P.fams.some(f=>f.type==='agitate'&&f.heldBy==null&&tacPsychSameOrAdj(B,f,pat)===2);
-  const lines=P.phase==='handover'?['不要拉我！手銬很緊…','我不是壞人…為什麼要銬我…']
-   :agiStare&&P.emo>=55&&rng()<.4?['你一直看我幹嘛！叫他出去！','不要用那種眼神看我！','他站在那邊我沒辦法講話！']
-   :P.emo>=75?sc.hi.concat(['不要再逼我了！你們全部出去！'])
-   :P.emo>=45?sc.mid.concat(['我只是很煩，你們不要一直盯著我…'])
-   :sc.lo.concat(['謝謝你們願意聽我講話…']);
+  const confused=P.scn==='dementia'||P.scn==='diabetic'||P.scn==='drunk';
+  const agiNear=P.fams.some(f=>f.type==='agitate'&&f.heldBy==null&&tacPsychSameOrAdj(B,f,pat)===2);
+  const hosNear=P.fams.some(f=>f.type==='hostile'&&f.heldBy==null&&tacPsychSameOrAdj(B,f,pat)===2);
+  const escNear=P.pol.some(p=>p.behavior==='escalate'&&tacPsychSameOrAdj(B,p,pat)===2);
+  const hasComp=tacPsychCompanions(B,P);
+  const withFriendly=hasComp.fams.length+hasComp.pol.length>0;
+  const lines=P.phase==='handover'?['不要拉我！手銬很緊…','我不是壞人…為什麼要銬我…','手好痛…放開我啦…']
+   :P.health&&P.health.coAssess&&rng()<.4?(confused
+    ?['你們要幫我量血壓喔…','頭好暈…不要太大力…','這是什麼夾在手指上的？']
+    :['你是衛生局的護理師嗎…？','量一下血氧跟血糖可以，但不要隨便關我…','你們真的只是來幫忙評估的嗎…'])
+   :escNear&&P.emo>=55&&rng()<.38?(confused
+    ?['警察幹嘛這麼兇！我又沒偷東西！','叫那個大聲的出去！']
+    :['警察不要靠近我！我又沒有犯罪！','你再兇我就真的不配合了！','叫警察退開，我只跟救護人員講！'])
+   :agiNear&&P.emo>=50&&rng()<.45?(confused
+    ?['不要一直在那邊唸了！我頭很痛！','你講的我都聽不懂啦，吵死了！']
+    :['你根本不懂我有多痛苦！別再叫我「不要想那麼多」了！','什麼叫大驚小怪？！叫他閉嘴！','就是你每次都在說教，我才更崩潰！','不要再講大道理了，我如果能想開早就想開了！','叫他出去！我不想再聽他說「都是為我好」！'])
+   :hosNear&&P.emo>=55&&rng()<.35?(confused
+    ?['你不要一直罵我啦！好吵！','不要兇我！']
+    :['都是你在逼我！不要再罵了！','叫他走開，我一句都不想跟他吵！','每次都只會怪我，你們乾脆讓我走算了！'])
+   :P.emo>=75?sc.hi.concat(confused?[]:['不要再逼我了！你們全部退後！'])
+   :P.emo>=45?sc.mid.concat(confused?[]:['我腦袋很亂…先讓我喘口氣好不好…'])
+   :sc.lo.concat(confused?(withFriendly?['有你在旁邊我比較不怕了…']:[]):(withFriendly?['謝謝你們願意聽我講…','有你在旁邊陪我，我安心多了…']:['謝謝你們沒有一直唸我…','好，我試著慢慢冷靜下來…']));
   pat.speech=lines[Math.floor(rng()*lines.length)];pat.speechT=3.4}
 
- // 家屬位置平滑與對話（注意：激化型 agitate 永遠不說話！）
+ // 家屬位置平滑與對話（敵意爭吵／說教幫倒忙／安撫陪伴皆會依情境說話）
+ let outFamSlot=0;
  for(const f of P.fams){
-  const fb=tacPsychCellPt(B,f.f,f.c);
-  const tx=fb[0]+(f.ox||0),ty=fb[1]+(f.oy||0);
+  if(f.boarded)continue;
+  const slot=f.f<0?(outFamSlot++%2===0?-.78:.78):0;
+  const fb=tacPsychCellPt(B,f.f,f.c,slot);
+  const tx=fb[0]+(f.f<0?0:(f.ox||0)),ty=fb[1]+(f.f<0?0:(f.oy||0));
   f.vgx+=(tx-f.vgx)*Math.min(1,dt*4.5);f.vgy+=(ty-f.vgy)*Math.min(1,dt*4.5);
   if(f.f===pat.f&&f.c===pat.c)f.ang=Math.atan2(pat.vgy-f.vgy,pat.vgx-f.vgx);
   if(f.speechT>0)f.speechT=Math.max(0,f.speechT-dt);
-  if(f.type==='agitate'){f.speech='';f.speechT=0;continue} // 嚴格不說話
   f.sayCd-=dt;
   if(f.sayCd<=0&&tacPsychSameOrAdj(B,f,pat)>0){
    f.sayCd=7.5+rng()*5;
    const scf=(TAC_PSYCH_SCN[P.scn]||{}).fam||{};
-   const arr=f.heldBy!=null&&f.type==='hostile'?['好啦…我不講了，你們處理。','我只是氣他不聽話…']:(scf[f.type]||[]).concat(scf[f.type]||[],TAC_PSYCH_FAM_META[f.type].lines);
+   const arr=f.heldBy!=null&&f.type==='hostile'?['好啦…我不講了，你們處理。','我只是氣他不聽話…']
+    :f.heldBy!=null&&f.type==='agitate'?['警察先生，我是在開導他欸，怎麼叫我出來…','好啦我不講了，我只是怕他想不開嘛…','我真的是為他好啊，現在怎麼說不得…']
+    :(scf[f.type]||[]).concat(scf[f.type]||[],TAC_PSYCH_FAM_META[f.type].lines);
    if(arr.length){f.speech=arr[Math.floor(rng()*arr.length)];f.speechT=3.2}}}
 
- // 自主警力位置平滑與偶發提示
+ // 自主警力位置平滑與偶發提示（門外警戒員警會面向入口／街道並顯示門外戒護對話）
  for(const p of P.pol){
-  const pb=tacPsychCellPt(B,p.f,p.c),hf0=p.holdFam!=null&&P.fams.find(x=>x.id===p.holdFam);
+  if(p.boarded)continue;
+  const pb=tacPsychCellPt(B,p.f,p.c,p.f<0?(p.outSlot||-.36):0),hf0=p.holdFam!=null&&P.fams.find(x=>x.id===p.holdFam);
   // 牽制中：站在家屬與患者之間（擋住視線），其餘依所在空間定位
-  let tx=pb[0]+(p.ox||0),ty=pb[1]+(p.oy||0);
+  let tx=pb[0]+(p.f<0?0:(p.ox||0)),ty=pb[1]+(p.f<0?0:(p.oy||0));
   if(hf0&&hf0.f===p.f){const dx=pat.f===hf0.f?pat.vgx-hf0.vgx:0,dy=pat.f===hf0.f?pat.vgy-hf0.vgy:1,dl=Math.hypot(dx,dy)||1,st=Math.min(.3,dl*.38);tx=hf0.vgx+dx/dl*st;ty=hf0.vgy+dy/dl*st}
   p.vgx+=(tx-p.vgx)*Math.min(1,dt*4.5);p.vgy+=(ty-p.vgy)*Math.min(1,dt*4.5);
   const hf=p.holdFam!=null&&P.fams.find(x=>x.id===p.holdFam);
   if(hf)p.ang=Math.atan2(hf.vgy-p.vgy,hf.vgx-p.vgx);
   else if(p.f===pat.f)p.ang=Math.atan2(pat.vgy-p.vgy,pat.vgx-p.vgx);
+  else if(p.f<0){const sd=B.arr||'s';p.ang=sd==='n'?Math.PI/2:sd==='s'?-Math.PI/2:sd==='w'?0:Math.PI}
   if(p.speechT>0)p.speechT=Math.max(0,p.speechT-dt);
   p.sayCd-=dt;
   if(p.sayCd<=0){
-   p.sayCd=p.behavior==='escalate'?7+rng()*4:12+rng()*6;
-   const arr=TAC_PSYCH_POL_META[p.behavior].lines;
-   if(arr.length&&(p.behavior!=='watch'||rng()<.45)&&(p.f<0||p.f===pat.f)){
+   p.sayCd=p.behavior==='escalate'?7+rng()*4:11+rng()*6;
+   const pm=TAC_PSYCH_POL_META[p.behavior];
+   const arr=p.f<0&&p.behavior==='watch'&&pm.outLines?pm.outLines:pm.lines;
+   if(arr.length&&(p.behavior!=='watch'||rng()<.55)&&(p.f<0||p.f===pat.f)){
     p.speech=arr[Math.floor(rng()*arr.length)];p.speechT=3.2}}}
 
- // 衛生局公衛護理師
+ // 衛生局公衛護理師：平滑移動（身體評估時走入患者身旁會同評估）與狀態對話
  if(P.health){
   const h=P.health;
+  let htx,hty;
+  if(h.coAssess&&h.f===pat.f&&h.c===pat.c){
+   htx=pat.vgx-.26;hty=pat.vgy+.22}
+  else{
+   const hb=tacPsychCellPt(B,h.f,h.c,h.f<0?(h.outSlot||.54):0);
+   htx=hb[0]+(h.f<0?0:(h.ox||0));hty=hb[1]+(h.f<0?0:(h.oy||0))}
+  h.vgx+=(htx-h.vgx)*Math.min(1,dt*4.5);h.vgy+=(hty-h.vgy)*Math.min(1,dt*4.5);
+  if(h.f===pat.f&&h.c===pat.c)h.ang=Math.atan2(pat.vgy-h.vgy,pat.vgx-h.vgx);
+  else if(h.f<0){const sd=B.arr||'s';h.ang=sd==='n'?Math.PI/2:sd==='s'?-Math.PI/2:sd==='w'?0:Math.PI}
   if(h.speechT>0)h.speechT=Math.max(0,h.speechT-dt);
   h.sayCd-=dt;
   if(h.sayCd<=0&&P.phase==='active'){
-   h.sayCd=11+rng()*5;
-   const lines=['衛生局關懷員在場：已調閱就醫與用藥紀錄，可協助聯繫家屬與醫療院所。','建議先隔離爭吵家屬，讓救護人員一對一穩步降階！','若認知受損或有自傷傷人之虞，依精神衛生法評估強制就醫。',(TAC_PSYCH_SCN[P.scn]||{}).nurse||'已聯繫責任醫院急診精神科準備收治。','已聯繫責任醫院急診精神科準備收治。'];
+   h.sayCd=h.coAssess?5.5+rng()*3:10+rng()*5;
+   const scN=(TAC_PSYCH_SCN[P.scn]||{}).nurse;
+   const lines=h.coAssess?TAC_PSYCH_NURSE_LINES.assess.concat(scN?[scN]:[])
+    :h.coDone?TAC_PSYCH_NURSE_LINES.done
+    :TAC_PSYCH_NURSE_LINES.wait.concat(scN?[scN]:[]);
    h.speech=lines[Math.floor(rng()*lines.length)];h.speechT=3.6}}}
 
 function tacPsychCan(B,q,k,f,c){
@@ -570,18 +744,23 @@ function tacPsychOrder(inc,B,q,k,f,c,quiet){
   const destF=f<0?-1:f,destC=f<0?0:c;
   q.prev=null;q.wk=0;q.task='guide';
   q.psychTgt={kind:tgt.kind,id:tgt.id,label:tgt.label,destF,destC,holdFam:tgt.holdFam!=null?tgt.holdFam:null};
-  q.psychNeed=tgt.kind==='pat'?3.2:2.4;
-  q.tf=obj.f>=0?obj.f:P.pat.f;q.tc=obj.f>=0?obj.c:P.pat.c;
-  q.ent=q.f<0?tacBestEnt(B,q.side,q.tf,q.tc,false,q):null;
+  q.psychNeed=tgt.kind==='pat'?3.2:obj.f<0?1.6:2.4;
+  if(obj.f<0){
+   q.tf=q.f>=0?q.f:-1;q.tc=q.f>=0?q.c:0;q.ent=null}
+  else{
+   q.tf=obj.f;q.tc=obj.c;
+   q.ent=q.f<0?tacBestEnt(B,q.side,q.tf,q.tc,false,q):null}
   q._aiGuideTgt=null;
-  if(!quiet)radio(inc,q.cs,'收到，前往引導【'+tgt.label+'】移動至'+(destF<0?'屋外安全區':tacNm(B,destF,destC))+'。');
+  if(!quiet)radio(inc,q.cs,'收到，'+(obj.f<0?'協調門外':'前往引導')+'【'+tgt.label+'】移動至'+(destF<0?'屋外安全區':tacNm(B,destF,destC))+'。');
   return true}
  q.prev=null;q.wk=0;q.task=k;q.tf=P.pat.f;q.tc=P.pat.c;
  q.ent=q.f<0?tacBestEnt(B,q.side,q.tf,q.tc,false,q):null;
  if(k==='deesc')q.psychNeed=q.als?6.2:8.2;
- else if(k==='assess')q.psychNeed=q.als?5.2:7.6;
+ else if(k==='assess'){
+  q.psychNeed=q.als?5.2:7.6;
+  if(P.phase!=='injured')tacPsychStartNurseAssess(inc,B,P)}
  else if(k==='restrain')q.psychNeed=(q.als?5.2:7.8)*(typeof hqGearStats==='function'&&hqGearStats().ems.stabVest?.86:1);
- if(!quiet)radio(inc,q.cs,'收到，前往'+tacNm(B,q.tf,q.tc)+'對患者執行「'+TAC_TASK[k]+'」。');
+ if(!quiet)radio(inc,q.cs,'收到，前往'+tacNm(B,q.tf,q.tc)+'對患者執行「'+TAC_TASK[k]+'」'+(k==='assess'&&P.health&&P.phase!=='injured'?'（衛生局公衛護理師同步入室會同評估）':'')+'。');
  return true}
 
 function tacPsychTask(inc,B,q,k,cl,dt){
@@ -619,8 +798,11 @@ function tacPsychTask(inc,B,q,k,cl,dt){
    tacEvt(inc,B,'milestone','自傷患者止血急救完成，擔架後送')}
   return true}
  if(k==='assess'){
+  if(P.health&&!P.health.coAssess&&!P.health.coDone)tacPsychStartNurseAssess(inc,B,P);
   const need=q.psychNeed||(q.als?5.2:7.6);
-  q.wk=(q.wk||0)+dt*(q.als?1.2:1)*spdMult;
+  const nurseM=P.health&&P.health.coAssess?1.22:1;
+  q.wk=(q.wk||0)+dt*(q.als?1.2:1)*spdMult*nurseM;
+  if(P.health&&P.health.coAssess)P.emo=Math.max(10,P.emo-dt*1.2);
   if(rng()<dt*.35)tacSay(q,'assess');
   if(q.wk>=need){
    q.wk=0;P.assessed=1;q.task='idle';q.tf=q.f;q.tc=q.c;
@@ -636,9 +818,22 @@ function tacPsychTask(inc,B,q,k,cl,dt){
     fixStr=P.organic.id==='hypoglycemia'
      ?(q.als?'已靜脈推注 50% 葡萄糖，':'已給予口服葡萄糖凝膠，')+'數分鐘後意識轉清、躁動明顯緩解，改為陪同自願就醫。'
      :'持續高流量給氧後血氧回升、躁動緩解，改為陪同自願就醫。'}
-   P.assessReport={org:orgStr+(fixStr?' '+fixStr:''),legal:fixStr?'【強制就醫要件：不適用】病因為可逆的器質性急症，已處置改善，情緒穩定後請以「引導移動」陪同患者自願上救護車。':legalStr,byAls:!!q.als};
-   radio(inc,q.cs,'身體評估完成！'+P.assessReport.org+' '+P.assessReport.legal);
-   tacEvt(inc,B,'milestone','完成身體評估（醫療鑑別＋強制就醫要件）')}
+   let nurseStr='';
+   if(P.health){
+    P.health.coAssess=0;P.health.coDone=1;P.health.sayCd=7;
+    if(P.reversed){
+     nurseStr='【衛生局公衛師會同判定】確認屬可逆器質性急症非單純精神發作，處置後已改善，協調陪同自願就醫追蹤。';
+     P.health.speech='確認是身體急症不是單純發作，我們陪同自願送醫！'}
+    else if(P.legalMet){
+     nurseStr='【衛生局公衛師會同判定】綜合精神病史與現場高風險，符合精神衛生法強制護送就醫要件，已通報指定責任醫院急診收治！';
+     P.health.speech='會同判定須強制送醫，已通知責任醫院急診接手！'}
+    else{
+     nurseStr='【衛生局公衛師會同判定】個案仍具溝通與病識感，無須強制約束，建議溫和勸導並安排門急診自願就醫！';
+     P.health.speech='會同評估可自願就醫，已聯繫責任醫院，請陪伴步出上車！'}
+    P.health.speechT=4.5}
+   P.assessReport={org:orgStr+(fixStr?' '+fixStr:''),legal:fixStr?'【強制就醫要件：不適用】病因為可逆的器質性急症，已處置改善，情緒穩定後請以「引導移動」陪同患者自願上救護車。':legalStr,nurse:nurseStr,byAls:!!q.als};
+   radio(inc,q.cs,'身體評估完成'+(P.health?'（衛生局公衛護理師會同）':'')+'！'+P.assessReport.org+' '+P.assessReport.legal+(nurseStr?' '+nurseStr:''));
+   tacEvt(inc,B,'milestone','完成身體評估'+(P.health?'（警消衛會同判定是否送醫）':'（醫療鑑別＋強制就醫要件）'))}
   return true}
 
  if(k==='guide'){
@@ -669,9 +864,9 @@ function tacPsychTask(inc,B,q,k,cl,dt){
    else if(gt.kind==='pol'){
     obj.f=df;obj.c=dc;obj.guided=1;
     const wasEsc=obj.behavior==='escalate';
-    // 目的地有尚未被牽制的激化／敵意家屬：員警就近牽制（不論原本是警戒、昇階或 CIT 員警）
-    const holdF=P.fams.find(x=>(x.type==='agitate'||x.type==='hostile')&&x.heldBy==null&&x.f===df&&(df<0||x.c===dc))
-     ||(gt.holdFam!=null&&P.fams.find(x=>x.id===gt.holdFam&&x.heldBy==null));
+    // 目的地有尚未被牽制的激化／敵意家屬：優先牽制明確指定的 holdFam，其次牽制目標房內的激化／敵意家屬
+    const holdF=(gt.holdFam!=null&&P.fams.find(x=>x.id===gt.holdFam&&x.heldBy==null))
+     ||P.fams.find(x=>(x.type==='agitate'||x.type==='hostile')&&x.heldBy==null&&x.f===df&&(df<0||x.c===dc));
     if(holdF){
      if(obj.holdFam!=null){const of=P.fams.find(x=>x.id===obj.holdFam);if(of)of.heldBy=null}
      obj.holdFam=holdF.id;holdF.heldBy=obj.id;obj.behavior='hold';obj.speech='';obj.speechT=0;obj.sayCd=2;
@@ -686,18 +881,29 @@ function tacPsychTask(inc,B,q,k,cl,dt){
      obj.behavior='watch';P.emo=Math.max(10,P.emo-8);P.viol=Math.max(0,P.viol-9);
      radio(inc,q.cs,'已協調引導 '+obj.cs+' 退至'+(df<0?'屋外外圍':tacNm(B,df,dc))+'警戒，停止言語刺激，由救護人員主導溝通！');
      tacEvt(inc,B,'milestone','成功協調引導昇階員警退居外圍警戒')}
+    else if(obj.behavior==='deesc'&&df===P.pat.f&&dc===P.pat.c){
+     obj.speech='我就在旁邊陪你，放輕鬆。';obj.speechT=3.5;
+     radio(inc,q.cs,'已協調 '+obj.cs+'（CIT 員警）進駐患者身旁協助降階，引導患者移動或送醫時將同步陪同！')}
     else{
-     radio(inc,q.cs,'已協調 '+obj.cs+' 調整警戒位置至'+(df<0?'屋外安全區':tacNm(B,df,dc))+'。')}
+     radio(inc,q.cs,'已協調 '+obj.cs+' 調整警戒位置至'+(df<0?'屋外門外警戒區':tacNm(B,df,dc))+'。')}
     q.task='idle';q.tf=q.f;q.tc=q.c;q.psychTgt=null}
    else if(gt.kind==='pat'){
+    const comp=tacPsychCompanions(B,P);
+    const compNames=[];
     if(df<0){
-     // 自願配合送醫：陪伴步出上救護車
+     // 自願配合送醫：身旁的安撫家屬或友善 CIT 員警同步隨行並陪同就醫
+     for(const cf of comp.fams){cf.accompanying=1;cf.speech='我陪你一起去醫院，別怕。';cf.speechT=4;cf.sayCd=5;compNames.push(cf.nm+'（安撫家屬）')}
+     for(const cp of comp.pol){cp.accompanying=1;cp.speech='我陪你一起走出去上救護車，放心。';cp.speechT=4;cp.sayCd=5;compNames.push(cp.cs+'（CIT 員警）')}
+     if(compNames.length){P.pat.speech='有你陪我去醫院，我比較安心了…';P.pat.speechT=4}
      P.pat.state='walking';
      q.psychCarry=1;q.carry=1;q.escort=1;q.task='exit';q.tf=-1;q.tc=0;q.psychTgt=null;
-     radio(inc,q.cs,'患者同意自願配合就醫！正溫和陪伴步出前往救護車送醫。')}
+     radio(inc,q.cs,'患者同意自願配合就醫！正溫和陪伴步出前往救護車送醫'+(compNames.length?'，'+compNames.join('、')+'同步隨行並陪同就醫！':'。'))}
     else{
      obj.f=df;obj.c=dc;
-     radio(inc,q.cs,'已引導患者移步至'+tacNm(B,df,dc)+'較安靜空間。');
+     for(const cf of comp.fams){cf.f=df;cf.c=dc;cf.isolated=0;cf.speech='我跟你一起過去，別擔心。';cf.speechT=3.6;compNames.push(cf.nm+'（安撫家屬）')}
+     for(const cp of comp.pol){cp.f=df;cp.c=dc;cp.speech='我們一起移步過去，放輕鬆。';cp.speechT=3.6;compNames.push(cp.cs+'（CIT 員警）')}
+     if(compNames.length){P.emo=Math.max(10,P.emo-3);P.pat.speech='好，你跟我一起過去…';P.pat.speechT=3.2}
+     radio(inc,q.cs,'已引導患者移步至'+tacNm(B,df,dc)+'較安靜空間'+(compNames.length?'，身旁的'+compNames.join('、')+'同步隨行陪伴！':'。'));
      q.task='idle';q.tf=q.f;q.tc=q.c;q.psychTgt=null}}}
   return true}
 
@@ -705,24 +911,29 @@ function tacPsychTask(inc,B,q,k,cl,dt){
   const need=q.psychNeed||6.5;
   q.wk=(q.wk||0)+dt*(q.als?1.2:1)*spdMult;
   if(rng()<dt*.4)tacSay(q,'restrain');
-  // 未上銬且情緒仍高時，約束過程中可能遭遇激烈掙扎
+  // 未上銬且情緒仍高時，約束過程中可能遭遇激烈掙扎（無警力保護時反抗與受傷機率大增）
   if(!P.handedOver&&P.emo>62&&!q._resChk&&q.wk>need*.45){
    q._resChk=1;
-   if(P.viol>=72&&rng()<.55){
+   const noPol=!P.polArrived||!P.pol.length||inc.pol<2;
+   if(P.viol>=(noPol?58:72)&&rng()<(noPol?.72:.55)){
     q.wk=0;q.task='exit';q.tf=-1;q.tc=0;
-    tacPsychEscalateRTF(inc,B,'未充分降階即強行約束引發激烈暴力反抗');
+    tacPsychEscalateRTF(inc,B,noPol?'無警力戒護下強行約束引發患者激烈暴力反抗':'未充分降階即強行約束引發激烈暴力反抗');
     return true}
-   const hitP=.45*(emsG?emsG.stabHitMult:1);
+   const hitP=Math.min(.92,(noPol?.80:.45)*(emsG?emsG.stabHitMult:1));
    if(rng()<hitP){
-    const dmg=(.18+rng()*.14)*(emsG?emsG.stabDmgMult:1);
-    q.hp=Math.max(.35,q.hp-dmg);q.inj=1;
+    const dmg=(noPol?.26+rng()*.18:.18+rng()*.14)*(emsG?emsG.stabDmgMult:1);
+    q.hp=Math.max(noPol?.22:.35,q.hp-dmg);q.inj=1;
     radio(inc,q.cs,emsG&&emsG.stabVest
-     ?'約束過程中患者掙扎衝撞，防刺背心吸收衝擊，救護員穩定完成壓制！'
-     :'約束過程中患者劇烈掙扎，未穿防刺背心導致救護員擦挫傷！')}}
+     ?'約束過程中患者掙扎衝撞'+(noPol?'（無警力協同壓制）':'')+'，防刺背心吸收衝擊，救護員穩定完成壓制！'
+     :'約束過程中患者劇烈掙扎'+(noPol?'（現場缺乏警力保護）':'')+'，未穿防刺背心導致救護員負傷！');
+    if(q.hp<.3&&typeof tacDown==='function'){tacDown(inc,B,q,'無警力戒護下強制約束遭患者反抗重傷');return true}}}
   if(q.wk>=need){
    q.wk=0;q._resChk=0;P.restrained=1;P.pat.state='restrained';
+   const comp=tacPsychCompanions(B,P),compNames=[];
+   for(const cf of comp.fams){cf.accompanying=1;cf.speech='我在你旁邊，到醫院就沒事了！';cf.speechT=4;compNames.push(cf.nm+'（安撫家屬）')}
+   for(const cp of comp.pol){cp.accompanying=1;cp.speech='我們隨車護送，確保全程安全。';cp.speechT=4;compNames.push(cp.cs+'（CIT 員警）')}
    q.psychCarry=1;q.carry=1;q.escort=0;q.task='exit';q.tf=-1;q.tc=0;
-   radio(inc,q.cs,'保護性強制約束完成（確認呼吸道與末梢循環正常），擔架搬運患者前往救護車送醫！');
+   radio(inc,q.cs,'保護性強制約束完成（確認呼吸道與末梢循環正常），擔架搬運患者前往救護車送醫'+(compNames.length?'，'+compNames.join('、')+'同步陪同就醫！':'！'));
    tacEvt(inc,B,'milestone','完成保護性強制約束，擔架搬運上車')}
   return true}
 
@@ -731,21 +942,27 @@ function tacPsychTask(inc,B,q,k,cl,dt){
 function tacPsychOutside(inc,B,q){
  const P=B.psych;if(!P||!q.psychCarry)return;
  q.psychCarry=0;q.carry=0;q.escort=0;
+ const acc=[];
+ for(const f of P.fams)if(f.accompanying){f.accompanying=0;f.boarded=1;f.f=-1;acc.push(f.nm+'（安撫家屬）')}
+ for(const p of P.pol)if(p.accompanying){p.accompanying=0;p.boarded=1;p.f=-1;acc.push(p.cs+'（CIT 員警）')}
+ P.accompanied=acc;
  P.transported=1;P.pat.state='boarded';P.pat.f=-1;P.pat.carried=0;
  P.resolution=P.phase==='injured'||P.bleedCtl?'selfharm':P.escalated?'rtf_restraint':P.restrained?'restraint':'voluntary';
  P.phase='done';
  B.resc=1;B.tx=1;
+ const accTxt=acc.length?'（'+acc.join('、')+'隨車陪同就醫）':'';
  const desc=P.resolution==='selfharm'?'自傷患者止血後擔架送醫，已通知醫院急診與精神科會診。':P.resolution==='voluntary'
-  ?'患者情緒平穩自願登上救護車送醫（零約束、高評鑑表現）！'
+  ?'患者情緒平穩自願登上救護車送醫'+accTxt+'（零約束、高評鑑表現）！'
   :P.resolution==='rtf_restraint'
-   ?'警方壓制交接後，救護人員順利完成保護性約束並安全送醫！'
-   :'經完整醫療鑑別與要件評估，救護人員完成保護性約束並安全擔架送醫！';
+   ?'警方壓制交接後，救護人員順利完成保護性約束並安全送醫'+accTxt+'！'
+   :'經完整醫療鑑別與要件評估，救護人員完成保護性約束並安全擔架送醫'+accTxt+'！';
  radio(inc,q.cs,desc);
- tacEvt(inc,B,'victim','患者已安全登上救護車送醫');
- if(P.resolution==='voluntary'&&!P.sootheMoved)S.rep=Math.min(100,S.rep+1)}
+ tacEvt(inc,B,'victim','患者已安全登上救護車送醫'+accTxt);
+ if(P.resolution==='voluntary'&&!P.sootheMoved)S.rep=Math.min(100,S.rep+(acc.length?1.5:1))}
 
 function tacPsychAI(inc,B,free){
  const P=B.psych;if(!P||P.transported||P.phase==='rtf')return;
+ if(!P.polArrived&&inc.pol===0&&typeof callPol==='function')callPol(inc);
  const eq=free.find(q=>q.ty==='ems'&&!q.down);if(!eq)return;
  if(P.phase==='injured'){if(!P.bleedCtl&&!B.sq.some(q=>q.task==='assess'))tacOrder(inc,eq,'assess',P.pat.f,P.pat.c,1);return}
  // 1. 優先隔離同室的敵意家屬、激化家屬或昇階員警
@@ -785,11 +1002,16 @@ function tacPsychSideHTML(inc,B){
  const emoCol=P.emo>=75?'var(--red)':P.emo>=50?'var(--amb)':'var(--grn)';
  const cogCol=P.cog<45?'var(--red)':P.cog<60?'var(--amb)':'var(--grn)';
  const violCol=P.viol>=75?'var(--red)':P.viol>=50?'var(--amb)':'var(--grn)';
- const stTxt=P.resolution==='jump'?'⚠ 患者衝動墜樓（轉為傷患後送）':P.phase==='injured'?'⚠ 患者自傷出血（待止血後送）':P.transported?'已安全送醫':P.phase==='rtf'?'⚠ 暴力失控（警方 RTF 壓制中）':P.phase==='handover'?'警方已上銬交接（待救護強制約束）':P.emo<=42?'情緒趨緩':'情緒激動';
+ const stTxt=P.resolution==='jump'?'⚠ 患者衝動墜樓（轉為傷患後送）':P.phase==='injured'?'⚠ 患者自傷出血（待止血後送）':P.transported?'已安全送醫':P.phase==='rtf'?(!P.polArrived?'⚠ 暴力失控（警方尚未到場！急撤等待 110）':'⚠ 暴力失控（警方 RTF 壓制中）'):P.phase==='handover'?'警方已上銬交接（待救護強制約束）':P.emo<=42?'情緒趨緩':'情緒激動';
  const scm=TAC_PSYCH_SCN[P.scn]||TAC_PSYCH_SCN.psychosis;
  let h='<div class="hd mt">精神急症態勢（CIT 警消衛）</div><div class="twater">';
  h+='<div class="row"><span>病況情境</span><b style="color:#c88fd0">'+scm.nm+'</b></div><div class="sub" style="margin:-2px 0 3px">'+scm.tag+'</div>';
  h+='<div class="row"><span>現場階段</span><b style="color:'+(P.phase==='rtf'?'var(--red)':P.phase==='handover'?'var(--amb)':P.transported?'var(--grn)':'#c88fd0')+'">'+stTxt+'</b></div>';
+ if(!P.polArrived&&!P.transported){
+  h+='<div class="note" style="margin:5px 0;background:rgba(245,158,11,.14);border-left:3px solid #f59e0b;color:var(--fg)">'+
+   (inc.pol===0
+    ?'<b>⚠ 警方與衛生局尚未到場</b><br>現場缺乏警力保護，若患者暴力攻擊救護人員受傷機率大幅提高！<div style="margin-top:4px"><button data-tpg="callpol:0" class="on" style="padding:2px 8px;font-size:11px">📞 轉報 110（通知警方與衛生局同步到場）</button></div>'
+    :'<b>🚔 警方與衛生局趕赴中（約 '+Math.ceil(inc.polT||0)+' 秒）</b><br>警方到場時衛生局公衛護理師將同步抵達；到場前缺乏警力保護，接觸時請特別防範暴力昇階。')+'</div>'}
  h+=bar('情緒溫度',P.emo,emoCol,P.emo<=42?'穩定':P.emo>=75?'高危':'激動');
  h+=bar('認知功能',P.cog,cogCol,P.cog>=45?'可溝通':'受損');
  h+=bar('暴力傾向',P.viol,violCol,P.viol>=80?'逼近爆發':'');
@@ -799,9 +1021,12 @@ function tacPsychSideHTML(inc,B){
  // 身體評估報告
  if(P.assessed&&P.assessReport){
   h+='<div class="note" style="margin:6px 0;background:rgba(56,189,248,.12);border-left:3px solid #38bdf8;color:var(--fg)">'+
-   '<b>🩺 身體評估報告</b><br>'+esc(P.assessReport.org)+'<br>'+esc(P.assessReport.legal)+'</div>'}
+   '<b>🩺 身體評估報告</b><br>'+esc(P.assessReport.org)+'<br>'+esc(P.assessReport.legal)+
+   (P.assessReport.nurse?'<br><span style="color:#5eead4">'+esc(P.assessReport.nurse)+'</span>':'')+'</div>'}
  else if(!P.transported&&P.phase!=='rtf'){
-  h+='<div class="sub" style="margin:4px 0">尚未完成「身體評估」（需先降階至情緒 58 以下，或待警方控場後執行醫療鑑別＋強制就醫要件評估）。</div>'}
+  h+='<div class="sub" style="margin:4px 0">尚未完成「身體評估」（需先降階至情緒 58 以下'+(P.health?'；啟動時衛生局公衛師將入室會同評估是否送醫':!P.polArrived?'；警方到場時衛生局公衛師將同步抵達會同評估':'')+'）。</div>'}
+ if(P.accompanied&&P.accompanied.length){
+  h+='<div class="sub" style="margin:4px 0;color:#6ee7b7">🤝 陪同就醫：'+esc(P.accompanied.join('、'))+'</div>'}
 
  // 現場人員清單與「引導移動」一鍵選取按鈕
  if(!P.transported&&P.phase!=='rtf'){
@@ -810,19 +1035,25 @@ function tacPsychSideHTML(inc,B){
   h+='<div class="row"><span>🧑 <b>精神急症患者</b>（'+esc(tacNm(B,P.pat.f,P.pat.c))+'）</span>'+
    '<button data-tpg="pat:0" class="'+(isSel('pat',0)?'on':'')+'" style="padding:2px 6px;font-size:11px">🧭 引導患者</button></div>';
   for(const f of P.fams){
+   if(f.boarded)continue;
    const m=TAC_PSYCH_FAM_META[f.type];
    const loc=f.f<0?'屋外安全區':tacNm(B,f.f,f.c);
    const held=f.heldBy!=null&&P.pol.find(p=>p.id===f.heldBy);
-   h+='<div class="row"><span><b style="color:'+m.col+'">●</b> '+esc(f.nm)+'（'+m.nm+(f.type==='agitate'?'・不說話':'')+' · '+esc(loc)+(held?' · <span style="color:#a78bfa">'+esc(held.cs)+' 牽制中</span>':'')+'）</span><span style="display:flex;gap:3px">'+
-    ((f.type==='agitate'||f.type==='hostile')&&!held?'<button data-tpg="hold:'+f.id+'" style="padding:2px 6px;font-size:11px" title="派一組員警就近牽制此家屬，避免他再靠近刺激患者">👮 牽制</button>':'')+
+   const compTag=f.accompanying?' · <span style="color:#34d399">陪同就醫中</span>':f.type==='soothe'&&f.f===P.pat.f&&f.c===P.pat.c?' · <span style="color:#6ee7b7">可隨行陪同</span>':'';
+   h+='<div class="row"><span><b style="color:'+m.col+'">●</b> '+esc(f.nm)+'（'+m.nm+(f.type==='agitate'?'・說教幫倒忙':'')+' · '+esc(loc)+(held?' · <span style="color:#a78bfa">'+esc(held.cs)+' 牽制中</span>':'')+compTag+'）</span><span style="display:flex;gap:3px">'+
+    ((f.type==='agitate'||f.type==='hostile')&&!held&&P.pol.length?'<button data-tpg="hold:'+f.id+'" style="padding:2px 6px;font-size:11px" title="派一組員警就近牽制此家屬，避免他再靠近刺激患者">👮 牽制</button>':'')+
     '<button data-tpg="fam:'+f.id+'" class="'+(isSel('fam',f.id)?'on':'')+'" style="padding:2px 6px;font-size:11px">🧭 引導</button></span></div>'}
   for(const p of P.pol){
+   if(p.boarded)continue;
    const m=TAC_PSYCH_POL_META[p.behavior];
-   const loc=p.f<0?'屋外警戒':tacNm(B,p.f,p.c);
-   h+='<div class="row"><span><b style="color:'+m.col+'">★</b> '+esc(p.cs)+'（'+m.badge+' · '+esc(loc)+'）</span>'+
+   const loc=p.f<0?'門外警戒':tacNm(B,p.f,p.c);
+   const compTag=p.accompanying?' · <span style="color:#38bdf8">陪同護送中</span>':p.behavior==='deesc'&&p.f===P.pat.f&&p.c===P.pat.c?' · <span style="color:#7dd3fc">可隨行陪同</span>':'';
+   h+='<div class="row"><span><b style="color:'+m.col+'">★</b> '+esc(p.cs)+'（'+m.badge+' · '+esc(loc)+compTag+'）</span>'+
     '<button data-tpg="pol:'+p.id+'" class="'+(isSel('pol',p.id)?'on':'')+'" style="padding:2px 6px;font-size:11px">🧭 引導</button></div>'}
   if(P.health){
-   h+='<div class="row"><span><b style="color:#2dd4bf">✚</b> '+esc(P.health.nm)+'</span><span class="sub">衛生局會同協助降階</span></div>'}}
+   const hl=P.health.f<0?'門外待命':tacNm(B,P.health.f,P.health.c);
+   const hst=P.health.coAssess?'<span style="color:#2dd4bf">會同評估中</span>':P.health.coDone?'已會同評估':'待命協調（評估時入室）';
+   h+='<div class="row"><span><b style="color:#2dd4bf">✚</b> '+esc(P.health.nm)+'（'+esc(hl)+'）</span><span class="sub">'+hst+'</span></div>'}}
  h+='</div>';
  return h}
 
@@ -831,7 +1062,10 @@ function tacPsychHints(inc,B,add){
  if(P.phase==='injured'){add(1,'患者自傷出血！請派救護組對患者執行「身體評估」止血急救，完成後自動擔架後送。');return}
  if((P.imp||0)>=40)add(1,'⚠ 衝動風險 '+Math.round(P.imp)+'：患者隨時可能'+(P.pat.f>(B.bf||0)?'翻窗墜落':'自傷')+'！立即「言語降階」，同室只留一組救護＋安撫者，昇階員警退開。');
  if(P.phase==='rtf'){
-  add(1,'患者暴力失控，現場已轉為警方主導 RTF 控場模式，請靜待警方壓制上銬後由救護組進場強制約束。');return}
+  add(1,!P.polArrived?'⚠ 患者暴力失控但警方尚未到場！救護人員請立即撤離至屋外安全區，等待 110 警力趕抵接手壓制。':'患者暴力失控，現場已轉為警方主導 RTF 控場模式，請靜待警方壓制上銬後由救護組進場強制約束。');return}
+ if(!P.polArrived){
+  if(inc.pol===0)add(1,'⚠ 警方與衛生局尚未到場（缺乏警力保護，遇攻擊受傷機率大增）：可點右側「📞 轉報 110」通知警衛同步抵達。');
+  else add(0,'🚔 警方與衛生局公衛護理師趕赴中（約 '+Math.ceil(inc.polT||0)+' 秒後同步抵達）；到場前請避免刺激患者或強行約束。')}
  if(P.phase==='handover'){
   add(1,'警方已完成上銬控制並交接，請點選救護組對患者下達「強制約束」並擔架送醫。');return}
  const badF=P.fams.filter(f=>(f.type==='hostile'||f.type==='agitate')&&tacPsychSameOrAdj(B,f,P.pat)>0);
@@ -863,6 +1097,9 @@ registerTacScenario({
  task(inc,B,q,k,cl,dt){
   if(!B.psych)return false;
   return tacPsychTask(inc,B,q,k,cl,dt)},
+ outTask(inc,B,q,k,dt){
+  if(!B.psych||k!=='guide')return false;
+  return tacPsychTask(inc,B,q,k,null,dt)},
  outside(inc,B,q){
   if(B.psych)tacPsychOutside(inc,B,q)},
  ai(inc,B,free){
@@ -881,16 +1118,17 @@ registerTacScenario({
   return Math.min(.95,p)},
  done(B){
   const P=B.psych;if(!P)return undefined;
+  const acc=P.accompanied&&P.accompanied.length?'（'+P.accompanied.join('、')+'陪同就醫）':'';
   if(P.resolution==='jump')return'精神急症處置失敗：患者在處置過程中情緒崩潰、衝動墜樓，已轉為重傷患後送（評鑑扣分）。';
   if(P.resolution==='selfharm')return'精神急症處置不理想：患者衝動自傷出血，經止血急救後擔架送醫（評鑑扣分）。';
-  if(P.resolution==='voluntary')return'精神急症處置完成：成功降階與評估，患者自願配合登上救護車送醫（零約束）。';
-  if(P.resolution==='rtf_restraint')return'精神急症處置完成：暴力昇階由警方壓制上銬交接後，救護組完成保護性約束送醫。';
-  return'精神急症處置完成：完成醫療鑑別與強制就醫要件評估，保護性約束送醫。'},
+  if(P.resolution==='voluntary')return'精神急症處置完成：成功降階與評估，患者自願配合登上救護車送醫'+acc+'（零約束）。';
+  if(P.resolution==='rtf_restraint')return'精神急症處置完成：暴力昇階由警方壓制上銬交接後，救護組完成保護性約束送醫'+acc+'。';
+  return'精神急症處置完成：完成醫療鑑別與強制就醫要件評估，保護性約束送醫'+acc+'。'},
  civ(inc,B,k){
   const P=B.psych;if(!P)return undefined;
   const loc=tacNm(B,P.pat.f,P.pat.c);
-  if(k==='open')return['裡面在'+loc+'有一位情緒非常激動的人，家屬跟警察已經在裡面了！','沒有失火也沒有瓦斯味，但裡面氣氛很緊張，好像快要衝突起來了。'];
-  if(k==='who')return'患者在'+loc+'，旁邊還有 '+P.fams.length+' 位家屬跟員警在場。';
+  if(k==='open')return['裡面在'+loc+'有一位情緒非常激動的人，'+(P.polArrived?'家屬跟警察已經在裡面了！':'家屬還在裡面，警察跟衛生局還沒到！'),'沒有失火也沒有瓦斯味，但裡面氣氛很緊張，好像快要衝突起來了。'];
+  if(k==='who')return'患者在'+loc+'，旁邊還有 '+P.fams.length+' 位家屬'+(P.polArrived?'跟員警在場。':'（警方與衛生局尚未到場）。');
   if(k==='fire')return'沒有起火也沒冒煙，是情緒失控需要救護協助。';
   if(k==='gas')return'沒有危險物品或瓦斯味，主要是情緒與衝突風險。';
   if(k==='lock')return'門沒有鎖，救護人員可以直接進去溝通。';

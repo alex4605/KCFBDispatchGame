@@ -232,7 +232,9 @@ function nearest(inc,codes,als,opt){
 function callPol(inc){
  if(inc.pol!==0)return;
  inc.pol=1;inc.polT=25+rng()*20;
- radio(inc,'受理','已轉報 110，警方預估 '+Math.ceil(inc.polT)+' 秒到場。')}
+ radio(inc,'受理',inc.k==='psych'
+  ?'已轉報 110，警方與衛生局公衛護理師預估 '+Math.ceil(inc.polT)+' 秒同步到場。'
+  :'已轉報 110，警方預估 '+Math.ceil(inc.polT)+' 秒到場。')}
 // 急救先鋒（志願 CPR／AED 人員）：依人口密度決定響應機率與到場時間
 function callPioneer(inc){
  if(!inc||inc.pio!==0)return;

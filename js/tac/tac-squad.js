@@ -179,7 +179,7 @@ function tacSquadMove(inc,B,q,inside,dt,eff){
  if(cdk&&!hasIntDoor&&farCel&&tacCeilSweep(inc,B,q,farCel,cdk,dt,{f:q.f,a:q.c,b:ns[1]}))return true;
  q.frc=0;q.mt+=dt;
  if(q.mt>=tacStepTime(B,q,ns)){q.mt=0;const pc=q.c,pf=q.f,dpDoneK=q.dpDone;q.dpDone=null;q.cSwpDone=null;
-  if(q.f>=0&&ns[0]>q.f&&rng()<.3)tacSay(q,'stair');
+  if(q.f>=0&&ns[0]>q.f&&rng()<.3){const curC=tacCel(B,q.f,q.c);const stSmk=!tacNoFire(B)&&((curC&&curC.s>.12)||(farCel&&farCel.s>.12));tacSay(q,stSmk?'stairSmoke':'stair')}
   if(pf===B.F-1&&ns[0]===B.F&&!B.roof){B.roof=1;radio(inc,q.cs,'開啟頂樓屋頂出入口，登上屋頂分區。')}
   if(q.f<0&&ns[0]>=0&&q.ent){if(!q.ent.open&&!q.ent.isLad){q.ent.open=1;if(!B.out&&!q.ent.free&&!q.ent.gate)tacDoorIn(inc,B,q,farCel,hotHandle||dpDoneK==='E'+q.ent.side?'dctrl':tacEntryMode(B,q))}B.eo[q.ent.side]=S.t;q.inEnt=q.ent;q.inT=S.t;
    tacOnce(inc,B,'entry',(B.out?'首組進場：':'首組入室：')+q.cs+'（'+TAC_SDN[q.ent.side]+'側'+(q.ent.isLad?'架梯窗口':q.ent.gate?(q.ent.gateNm||'閘門'):q.ent.free?'開放邊界':'入口')+'）');
@@ -241,7 +241,15 @@ function tacSquad(inc,B,q,dt,eff){
  if(tacSquadMove(inc,B,q,inside,dt,eff))return;
  q.mt=0;q.cSwpK=null;q.cSwpI=null;q.cSwpDone=null;if(q.task!=='dcool'&&q.task!=='dctrl'){q.dpDone=null;if(q.dpK)tacDPClear(q)}q.nf=q.f;q.nc=q.c;
  const k=q.task;
- if(TAC_SAY[k]&&k!=='search'&&k!=='search2'&&k!=='attack'&&rng()<dt*.05)tacSay(q,q.carry?(q.escort?(q.buddyMask?'buddy':'escort'):'carry'):k==='vent'&&cl&&!tacWinBreakNeed(B,cl,0)?'ventOpen':k);
+ if(TAC_SAY[k]&&k!=='search'&&k!=='search2'&&k!=='attack'&&rng()<dt*.05){
+  const noSmk=tacNoFire(B)||!(cl&&cl.s>.08);
+  const sk=q.carry?(q.escort?(q.buddyMask?'buddy':noSmk?'escortClean':'escort'):'carry')
+   :k==='vent'&&cl&&!tacWinBreakNeed(B,cl,0)?(noSmk?'ventClean':'ventOpen')
+   :k==='exit'&&!q.line?'exitNoLine'
+   :k==='force'&&(noSmk&&!(cl&&cl.h>.08))?'forceClean'
+   :k==='roof'&&noSmk?'roofClean'
+   :k;
+  tacSay(q,sk)}
  if(!inside){tacSquadOutTask(inc,B,q,k,dt,eff);return}
  tacSquadInTask(inc,B,q,k,cl,dt,eff,cmd)}
 
