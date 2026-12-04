@@ -230,6 +230,7 @@ const TAC_ASK=[
  {k:'lock',q:'門有沒有鎖？有鑰匙嗎？'},{k:'layout',q:'樓上住幾戶？樓梯在哪？'}];
 // 依情境調整指揮官提問用語，避免非火災案件問「火是從哪裡燒起來的？」
 function tacAskQ(B,k){
+ {const o=typeof TAC_CIV_KIND!=='undefined'&&TAC_CIV_KIND[B.k];if(o&&o.q&&o.q[k])return o.q[k]}
  if(k==='who')return B.water?'落水／受困大概有幾個人？最後看到在哪裡？':B.rtf?'裡面還有多少人沒出來？有傷患嗎？':B.out?'現場還有多少人受困或受傷？':'裡面還有人嗎？在哪裡？';
  if(k==='fire')return B.water?'落水者最後出現在哪裡？水流往哪邊？':B.rtf?'嫌犯目前在哪裡？持有什麼武器？':B.chem?'是哪裡在洩漏？有聞到什麼氣味嗎？':tacNoFire(B)?'事發位置在哪裡？現場狀況怎麼樣？':'火是從哪裡燒起來的？';
  if(k==='gas')return tacNoFire(B)?'現場有漏氣、漏電或危險物品嗎？':'裡面有瓦斯桶或危險物品嗎？';

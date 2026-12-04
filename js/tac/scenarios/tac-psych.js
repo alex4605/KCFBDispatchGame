@@ -92,13 +92,16 @@ function tacPsychInit(inc,B,T){
  const rooms=N.filter(n=>n.ty==='room'&&!n.court);
  const halls=N.filter(n=>n.ty==='hall'||n.ty==='stair');
  B.lk.clear();B.cd.clear();
- const pf=B.bf||0;
- const patNode=rooms[Math.min(rooms.length-1,Math.max(0,rooms.length>2?1:0))]||N[0];
- const patC=patNode.c;
- const pt0=tacPsychCellPt(B,pf,patC);
  const isTrain7=inc.train===7;
  // 依報案內容挑選病況情境（第七關固定為思覺失調急性發作）
  const scn=isTrain7?'psychosis':tacPsychPickScn(String((inc.pm&&inc.pm.sc&&inc.pm.sc.join?inc.pm.sc.join(''):inc.pm&&inc.pm.sc)||''),R);
+ // 本人來電的自殺危機：人在頂樓（最高樓層）靠窗／欄杆的空間
+ const topCall=scn==='selfcall'&&B.F-(B.bf||0)>1;
+ const pf=topCall?B.F-1:(B.bf||0);
+ const winRooms=rooms.filter(n=>n.wins&&n.wins.length);
+ const patNode=(topCall&&winRooms.length?winRooms[Math.floor(R()*winRooms.length)]:null)||rooms[Math.min(rooms.length-1,Math.max(0,rooms.length>2?1:0))]||N[0];
+ const patC=patNode.c;
+ const pt0=tacPsychCellPt(B,pf,patC);
 
  // 決定個案臨床輪廓（自願配合型 / 認知低強制型 / 器質性譫妄型）
  let emo,cog,viol,organic=null,legalMet=false,selfHarm=false,harmOthers=false;
@@ -153,8 +156,9 @@ function tacPsychInit(inc,B,T){
   addFam(1,'agitate',patC,.28,-.18);
   addFam(2,'soothe',patC,-.22,.24);
  }else{
-  const famCnt=1+Math.floor(R()*3); // 1～3 人
-  const pool=['hostile','agitate','soothe'];
+  const fmax=TAC_PSYCH_SCN[scn].famMax;
+  const famCnt=fmax!==undefined?Math.floor(R()*(fmax+1)):1+Math.floor(R()*3); // 一般 1～3 人；本人來電多半獨自一人
+  const pool=fmax!==undefined?['soothe']:['hostile','agitate','soothe'];
   for(let i=0;i<famCnt;i++){
    const ty=i===0?pool[Math.floor(R()*pool.length)]:pool[(i+Math.floor(R()*2))%pool.length];
    const fc=ty==='soothe'?patC:(R()<.72?patC:nearC);
@@ -198,6 +202,8 @@ function tacPsychInit(inc,B,T){
  B.psych={
   emo,cog,viol,emo0:emo,cog0:cog,viol0:viol,
   scn,organic,legalMet,selfHarm,harmOthers,
+  wpn:isTrain7?'fists':(()=>{const w=TAC_PSYCH_SCN[scn].wpn||['fists'];return w[Math.floor(R()*w.length)]})(),
+  imp:0,impWarn:0,
   assessed:0,deescN:0,guidedAny:0,sootheMoved:0,
   escalated:0,cuffed:0,handedOver:0,
   restrained:0,transported:0,resolution:'',
@@ -231,7 +237,7 @@ function tacPsychEscalateRTF(inc,B,reason){
  const threat={
   id:1,nm:'失控患者（暴力攻擊）',f:pf,c:pc,vf:pf,vgx:P.pat.vgx||pt[0],vgy:P.pat.vgy||pt[1],
   ang:P.pat.ang||0,hp:.52,state:'active',seen:1,seenBy:'contact',lkpF:pf,lkpC:pc,
-  mvT:14,atkT:12,fireT:1.2,mobile:0,knife:0,psych:1
+  mvT:14,atkT:12,fireT:1.2,mobile:0,knife:tacPsychWpn(P).blade?1:0,psych:1,wpn:tacPsychWpn(P).nm,pwk:P.wpn
  };
  const rtfPol=[];
  let seq=0;
@@ -259,14 +265,17 @@ function tacPsychEscalateRTF(inc,B,reason){
  for(const q of B.sq){
   if(q.down||q.f<0)continue;
   if(q.f===pf&&q.c===pc){
-   const hitP=.55*(emsG?emsG.stabHitMult:1);
+   const w=tacPsychWpn(P),vest=!!(emsG&&emsG.stabVest);
+   const hitP=.55*w.hit*(vest?emsG.stabHitMult:1);
    if(rng()<hitP){
-    const dmg=(.26+rng()*.16)*(emsG?emsG.stabDmgMult:1);
-    q.hp=Math.max(P.isTrain7?.45:.25,q.hp-dmg);q.inj=1;
-    radio(inc,q.cs,emsG&&emsG.stabVest
-     ?'患者突發暴力抓扯衝撞！防刺背心發揮防護作用，隊員僅受輕微擦傷，立即撤出交由警方制伏！'
-     :'患者突發暴力攻擊！未配發防刺背心，隊員遭抓傷衝撞負傷，緊急撤出交由警方接手！');
-    tacEvt(inc,B,'danger',q.cs+' 於暴力爆發中遭衝撞負傷')}
+    const dmg=(.2+rng()*.14)*w.dmg*(vest?w.vest:1)*(emsG?emsG.stabDmgMult:1);
+    q.hp=Math.max(P.isTrain7?.45:.12,q.hp-dmg);q.inj=1;
+    radio(inc,q.cs,vest
+     ?'患者突然以'+w.nm+'攻擊！防刺背心'+(w.blade?'擋下刀刃':'吸收部分衝擊')+'，隊員'+(q.hp<.45?'仍受傷':'僅輕微擦傷')+'，立即撤出交由警方制伏！'
+     :'患者突然以'+w.nm+'攻擊！未配發防刺背心，隊員遭'+(w.blade?'割傷':'擊傷')+'負傷，緊急撤出交由警方接手！');
+    tacEvt(inc,B,'danger',q.cs+' 遭失控患者以'+w.nm+'攻擊負傷');
+    q.psyHitT=S.t+8;
+    if(q.hp<.3&&typeof tacDown==='function'){tacDown(inc,B,q,'遭失控患者以'+w.nm+'攻擊重傷');continue}}
    else{
     radio(inc,q.cs,emsG&&emsG.stabVest
      ?'患者突發暴力行為！防刺背心有效防護，本組平安撤離熱區交由警方壓制上銬！'
@@ -275,6 +284,33 @@ function tacPsychEscalateRTF(inc,B,reason){
 
  radio(inc,'警方指揮','【暴力昇階・切換 RTF 控場模式】'+(reason||'患者暴力傾向破表並出現攻擊行為')+'！警方立即全面接手現場壓制上銬，救護人員請暫退安全區待警方交接後再行強制約束！');
  tacEvt(inc,B,'danger','暴力爆發！警方接手切換 RTF 模式壓制上銬',1)}
+
+// 患者手上的器械（決定暴力昇階時救護／警員的受傷機率與嚴重度）
+function tacPsychWpn(P){return TAC_PSYCH_WPN[P&&P.wpn]||TAC_PSYCH_WPN.fists}
+
+// 糟糕結局一：衝動行動（本人來電／自傷危機在情緒失控、被圍逼或失去安撫者時失控）
+// 人在高樓且房間有窗 → 跳樓墜落（轉為屋外紅色傷患）；否則就地自傷（轉為止血急救＋擔架後送）
+function tacPsychImpulse(inc,B){
+ const P=B.psych,pat=P.pat;if(!P||P.transported||P.phase!=='active')return;
+ const nd=B.L.N[pat.c];
+ const high=pat.f>(B.bf||0)&&nd&&nd.wins&&nd.wins.length;
+ const loc=tacNm(B,pat.f,pat.c);
+ P.imp=100;P.emo=Math.max(P.emo,95);
+ if(high){
+  P.transported=1;P.phase='done';P.resolution='jump';pat.state='fallen';pat.f=-1;pat.speech='';
+  B.tx=1;
+  tacPatient(inc,B,.14+rng()*.12,'現場');
+  for(const q of B.sq)if(q.task==='deesc'||q.task==='assess'||q.task==='restrain'||q.task==='guide'){q.task='idle';q.tf=q.f;q.tc=q.c;q.wk=0;q.psychTgt=null}
+  S.rep=Math.max(0,S.rep-4);
+  radio(inc,'現場警告','【緊急】患者情緒崩潰，趁隙從'+loc+'窗邊翻越墜落！樓下已有民眾通報，傷勢危急，救護車立即接手後送（評鑑 -4）！');
+  tacEvt(inc,B,'danger','患者衝動墜樓（'+loc+'）',1);return}
+ P.phase='injured';pat.state='injured';P.injT=0;
+ P.viol=Math.min(P.viol,10);P.emo=Math.min(P.emo,60);
+ for(const q of B.sq)if(q.task==='deesc'||q.task==='restrain'||q.task==='guide'){q.task='idle';q.tf=q.f;q.tc=q.c;q.wk=0;q.psychTgt=null}
+ S.rep=Math.max(0,S.rep-2);
+ const w=tacPsychWpn(P);
+ radio(inc,'現場警告','【緊急】患者在'+loc+'突然以'+(w.blade?w.nm:'身邊物品')+'自傷、大量出血！請救護組立即進行「身體評估」止血急救，再擔架後送（評鑑 -2）！');
+ tacEvt(inc,B,'danger','患者衝動自傷（'+loc+'）',1)}
 
 function tacPsychStep(inc,B,dt){
  const P=B.psych;if(!P||P.transported)return;
@@ -296,11 +332,16 @@ function tacPsychStep(inc,B,dt){
    pat.f=t.f;pat.c=t.c;
    if(t.vgx!==undefined){pat.vgx=t.vgx;pat.vgy=t.vgy}}
   return}
+ // 自傷後：出血等待止血，拖越久評鑑越差
+ if(P.phase==='injured'&&!P.bleedCtl){
+  P.injT=(P.injT||0)+dt;
+  if(P.injT>90&&!P.injLate){P.injLate=1;S.rep=Math.max(0,S.rep-2);radio(inc,'現場警告','自傷患者出血超過 90 秒未止血，意識逐漸模糊（評鑑 -2）！請盡快派救護組止血急救！')}}
+ if(P.phase==='injured'&&!pat.carried){pat.ang=pat.ang||0;return}
 
  // 患者已被約束並隨救護搬運撤出中
- if(pat.state==='restrained'||pat.state==='walking'){
+ if(pat.state==='restrained'||pat.state==='walking'||pat.carried){
   const escQ=B.sq.find(q=>q.psychCarry||(q.task==='guide'&&q.psychTgt&&q.psychTgt.kind==='pat'));
-  if(escQ&&escQ.f>=0){
+  if(escQ&&escQ.f>=0){pat.carried=1;
    const qp=tacPsychCellPt(B,escQ.f,escQ.c);
    pat.f=escQ.f;pat.c=escQ.c;
    pat.vgx+=(qp[0]+.18-pat.vgx)*Math.min(1,dt*6);
@@ -363,9 +404,24 @@ function tacPsychStep(inc,B,dt){
   if(P.viol>=82&&S.t-P.lastWarnT>16){
    P.lastWarnT=S.t;
    radio(inc,'現場警告','患者暴力傾向已升至 '+Math.round(P.viol)+'！請立即以「引導移動」隔離敵意／激化家屬與昇階員警，並進行「言語降階」，否則警方將接手強制上銬！')}
+  const bad=(TAC_PSYCH_SCN[P.scn]||{}).bad||'attack';
+  // 衝動風險：自傷／本人來電型在情緒極高、被圍逼、員警刺激或安撫者被帶走時快速累積；降階與情緒回落時消退
+  if(!P.isTrain7&&(bad==='impulse'||(bad==='both'&&P.selfHarm))){
+   const escNear=P.pol.some(p=>p.behavior==='escalate'&&tacPsychSameOrAdj(B,p,pat)>0);
+   let dImp=P.emo>=85?1.5*(1+(sqHere.length>=2?.7:0)+(escNear?.6:0)+(P.sootheMoved?.5:0)):P.emo>=76?.45*(escNear||sqHere.length>=2?2:1):0;
+   if(activeDeesc)dImp=-5;else if(P.emo<70)dImp-=2.4;
+   P.imp=clamp((P.imp||0)+dImp*dt,0,100);
+   if(P.imp>=60&&!P.impWarn){P.impWarn=1;
+    radio(inc,'現場警告','患者情緒崩潰、出現'+(pat.f>(B.bf||0)?'往窗邊／欄杆移動':'拿起利器比劃自己')+'的衝動徵兆（衝動風險 '+Math.round(P.imp)+'）！請立即派救護組「言語降階」、減少同室人員並讓安撫者留在身旁！');
+    tacEvt(inc,B,'warn','患者出現衝動自傷徵兆')}
+   if(P.imp<35)P.impWarn=0;
+   if(P.imp>=100){tacPsychImpulse(inc,B);return}}
   if(P.viol>=96){
    P.outbreakGrace-=dt;
-   if(P.outbreakGrace<=0){tacPsychEscalateRTF(inc,B,'患者暴力傾向失控並揮舞推撞現場人員');return}}
+   if(P.outbreakGrace<=0){
+    if(bad==='impulse'&&!P.isTrain7){tacPsychImpulse(inc,B);return}
+    const w=tacPsychWpn(P);
+    tacPsychEscalateRTF(inc,B,w.ico+' 患者暴力傾向失控，'+(P.wpn==='fists'?'揮拳推撞現場人員':'抓起'+w.nm+'攻擊現場人員'));return}}
  }
 
  // 1b) 激化型家屬沒有員警牽制時，被隔離後會一再找機會靠回患者身邊持續施壓
@@ -464,6 +520,11 @@ function tacPsychCan(B,q,k,f,c){
   if(k==='rtf')return null;
   if(k==='deesc'||k==='assess'||k==='guide'||k==='restrain')return'患者已暴力失控，警方正壓制上銬中；請退避安全區待警方控場交接後再行強制約束';
   return null}
+ if(P.phase==='injured'&&(k==='deesc'||k==='assess'||k==='guide'||k==='restrain')){
+  if(q.ty!=='ems')return'此指令需由救護人員（91／95 救護組）執行';
+  if(k!=='assess')return'患者已自傷出血，請改以「身體評估」立即止血急救並擔架後送';
+  if(f!==undefined&&(f!==P.pat.f||c!==P.pat.c))return'請點選患者所在位置（'+tacNm(B,P.pat.f,P.pat.c)+'）';
+  return P.bleedCtl?'已完成止血，正擔架後送':''}
  if(k==='deesc'||k==='assess'||k==='guide'||k==='restrain'){
   if(q.ty!=='ems')return'此指令需由救護人員（91／95 救護組）執行';
   if(P.transported)return'患者已安全上救護車送醫';
@@ -548,6 +609,15 @@ function tacPsychTask(inc,B,q,k,cl,dt){
    if(P.emo<=40)tacEvt(inc,B,'milestone','言語降階成功，患者情緒穩定')}
   return true}
 
+ if(k==='assess'&&P.phase==='injured'){
+  q.wk=(q.wk||0)+dt*(q.als?1.25:1)*spdMult;
+  if(rng()<dt*.35)tacSay(q,'assess');
+  if(q.wk>=(q.als?5:6.8)){
+   q.wk=0;P.bleedCtl=1;P.assessed=1;P.pat.state='restrained';
+   q.psychCarry=1;q.carry=1;q.escort=0;q.task='exit';q.tf=-1;q.tc=0;
+   radio(inc,q.cs,'傷口加壓止血包紮完成'+(q.als?'、已建立靜脈輸液':'')+'，生命徵象勉強穩定，擔架搬運送醫！');
+   tacEvt(inc,B,'milestone','自傷患者止血急救完成，擔架後送')}
+  return true}
  if(k==='assess'){
   const need=q.psychNeed||(q.als?5.2:7.6);
   q.wk=(q.wk||0)+dt*(q.als?1.2:1)*spdMult;
@@ -661,10 +731,11 @@ function tacPsychTask(inc,B,q,k,cl,dt){
 function tacPsychOutside(inc,B,q){
  const P=B.psych;if(!P||!q.psychCarry)return;
  q.psychCarry=0;q.carry=0;q.escort=0;
- P.transported=1;P.phase='done';P.pat.state='boarded';P.pat.f=-1;
- P.resolution=P.escalated?'rtf_restraint':P.restrained?'restraint':'voluntary';
+ P.transported=1;P.pat.state='boarded';P.pat.f=-1;P.pat.carried=0;
+ P.resolution=P.phase==='injured'||P.bleedCtl?'selfharm':P.escalated?'rtf_restraint':P.restrained?'restraint':'voluntary';
+ P.phase='done';
  B.resc=1;B.tx=1;
- const desc=P.resolution==='voluntary'
+ const desc=P.resolution==='selfharm'?'自傷患者止血後擔架送醫，已通知醫院急診與精神科會診。':P.resolution==='voluntary'
   ?'患者情緒平穩自願登上救護車送醫（零約束、高評鑑表現）！'
   :P.resolution==='rtf_restraint'
    ?'警方壓制交接後，救護人員順利完成保護性約束並安全送醫！'
@@ -676,6 +747,7 @@ function tacPsychOutside(inc,B,q){
 function tacPsychAI(inc,B,free){
  const P=B.psych;if(!P||P.transported||P.phase==='rtf')return;
  const eq=free.find(q=>q.ty==='ems'&&!q.down);if(!eq)return;
+ if(P.phase==='injured'){if(!P.bleedCtl&&!B.sq.some(q=>q.task==='assess'))tacOrder(inc,eq,'assess',P.pat.f,P.pat.c,1);return}
  // 1. 優先隔離同室的敵意家屬、激化家屬或昇階員警
  const rooms=B.L.N.filter(n=>n.ty==='room'&&n.c!==P.pat.c);
  const isoC=rooms.length?rooms[0].c:0;
@@ -713,7 +785,7 @@ function tacPsychSideHTML(inc,B){
  const emoCol=P.emo>=75?'var(--red)':P.emo>=50?'var(--amb)':'var(--grn)';
  const cogCol=P.cog<45?'var(--red)':P.cog<60?'var(--amb)':'var(--grn)';
  const violCol=P.viol>=75?'var(--red)':P.viol>=50?'var(--amb)':'var(--grn)';
- const stTxt=P.transported?'已安全送醫':P.phase==='rtf'?'⚠ 暴力失控（警方 RTF 壓制中）':P.phase==='handover'?'警方已上銬交接（待救護強制約束）':P.emo<=42?'情緒趨緩':'情緒激動';
+ const stTxt=P.resolution==='jump'?'⚠ 患者衝動墜樓（轉為傷患後送）':P.phase==='injured'?'⚠ 患者自傷出血（待止血後送）':P.transported?'已安全送醫':P.phase==='rtf'?'⚠ 暴力失控（警方 RTF 壓制中）':P.phase==='handover'?'警方已上銬交接（待救護強制約束）':P.emo<=42?'情緒趨緩':'情緒激動';
  const scm=TAC_PSYCH_SCN[P.scn]||TAC_PSYCH_SCN.psychosis;
  let h='<div class="hd mt">精神急症態勢（CIT 警消衛）</div><div class="twater">';
  h+='<div class="row"><span>病況情境</span><b style="color:#c88fd0">'+scm.nm+'</b></div><div class="sub" style="margin:-2px 0 3px">'+scm.tag+'</div>';
@@ -721,6 +793,9 @@ function tacPsychSideHTML(inc,B){
  h+=bar('情緒溫度',P.emo,emoCol,P.emo<=42?'穩定':P.emo>=75?'高危':'激動');
  h+=bar('認知功能',P.cog,cogCol,P.cog>=45?'可溝通':'受損');
  h+=bar('暴力傾向',P.viol,violCol,P.viol>=80?'逼近爆發':'');
+ {const w=tacPsychWpn(P),bad=scm.bad||'attack';
+  h+='<div class="row"><span>手持器械</span><b>'+w.ico+' '+w.nm+'</b></div>';
+  if(!P.transported&&(bad==='impulse'||(bad==='both'&&P.selfHarm))&&!P.isTrain7)h+=bar('衝動風險',P.imp||0,(P.imp||0)>=60?'var(--red)':(P.imp||0)>=30?'var(--amb)':'var(--grn)',(P.imp||0)>=60?'極危險':'自傷／墜落')}
  // 身體評估報告
  if(P.assessed&&P.assessReport){
   h+='<div class="note" style="margin:6px 0;background:rgba(56,189,248,.12);border-left:3px solid #38bdf8;color:var(--fg)">'+
@@ -753,6 +828,8 @@ function tacPsychSideHTML(inc,B){
 
 function tacPsychHints(inc,B,add){
  const P=B.psych;if(!P||P.transported)return;
+ if(P.phase==='injured'){add(1,'患者自傷出血！請派救護組對患者執行「身體評估」止血急救，完成後自動擔架後送。');return}
+ if((P.imp||0)>=40)add(1,'⚠ 衝動風險 '+Math.round(P.imp)+'：患者隨時可能'+(P.pat.f>(B.bf||0)?'翻窗墜落':'自傷')+'！立即「言語降階」，同室只留一組救護＋安撫者，昇階員警退開。');
  if(P.phase==='rtf'){
   add(1,'患者暴力失控，現場已轉為警方主導 RTF 控場模式，請靜待警方壓制上銬後由救護組進場強制約束。');return}
  if(P.phase==='handover'){
@@ -804,6 +881,8 @@ registerTacScenario({
   return Math.min(.95,p)},
  done(B){
   const P=B.psych;if(!P)return undefined;
+  if(P.resolution==='jump')return'精神急症處置失敗：患者在處置過程中情緒崩潰、衝動墜樓，已轉為重傷患後送（評鑑扣分）。';
+  if(P.resolution==='selfharm')return'精神急症處置不理想：患者衝動自傷出血，經止血急救後擔架送醫（評鑑扣分）。';
   if(P.resolution==='voluntary')return'精神急症處置完成：成功降階與評估，患者自願配合登上救護車送醫（零約束）。';
   if(P.resolution==='rtf_restraint')return'精神急症處置完成：暴力昇階由警方壓制上銬交接後，救護組完成保護性約束送醫。';
   return'精神急症處置完成：完成醫療鑑別與強制就醫要件評估，保護性約束送醫。'},
@@ -815,7 +894,7 @@ registerTacScenario({
   if(k==='fire')return'沒有起火也沒冒煙，是情緒失控需要救護協助。';
   if(k==='gas')return'沒有危險物品或瓦斯味，主要是情緒與衝突風險。';
   if(k==='lock')return'門沒有鎖，救護人員可以直接進去溝通。';
-  if(k==='layout')return'就在 1F '+loc+'，旁邊還有其他房間可以把家屬或圍觀者分開。';
+  if(k==='layout')return'就在 '+loc+'，旁邊還有其他房間可以把家屬或圍觀者分開。';
   return''},
  hints(inc,B,add){
   if(B.psych)tacPsychHints(inc,B,add)},

@@ -344,10 +344,19 @@ function tacRtfCivPath(B,R,activeT,f0,c0,ef,ec){
 // 警員交火負傷檢定（非常低機率；負傷員警改以倒地傷患等待 RTF／警消急救送醫）
 function tacRtfHurtPol(inc,B,R,p,ambush,t){
  if(!p||p.n<=1||(R.polWounded||0)>=(R.maxPolInj||2))return false;
- const prob=ambush?(p.tier==='patrol'?TAC_RTF_HIT.pol.ambushPatrol:TAC_RTF_HIT.pol.ambushSpec):(TAC_RTF_HIT.pol[p.tier]||TAC_RTF_HIT.pol.patrol);
+ const pw=R.mode==='psych'&&t&&typeof TAC_PSYCH_WPN!=='undefined'?TAC_PSYCH_WPN[t.pwk]||TAC_PSYCH_WPN.fists:null;
+ const prob=(ambush?(p.tier==='patrol'?TAC_RTF_HIT.pol.ambushPatrol:TAC_RTF_HIT.pol.ambushSpec):(TAC_RTF_HIT.pol[p.tier]||TAC_RTF_HIT.pol.patrol))*(pw?pw.hit*Math.min(1.3,.45+pw.dmg*.5):1);
  if(rng()>=prob)return false;
  p.n=Math.max(1,p.n-1);if(p.mem&&p.mem.length>p.n)p.mem.length=p.n;
  R.polWounded=(R.polWounded||0)+1;
+ if(pw){
+  // 精神急症：員警遭患者手持器械所傷，由同組隊友帶出交救護車後送（不在屋內留下待救受困者）
+  const pp=tacRtfPos(B,p);
+  R.marks.push({f:p.f,x:pp[0],y:pp[1],txt:'🩸警員負傷',t:7,maxT:7});
+  tacPatient(inc,B,pw.blade?.4+rng()*.2:.55+rng()*.25,p.cs);
+  radio(inc,p.cs,'壓制過程中一名警員遭患者以'+pw.nm+(pw.blade?'割傷':'擊傷')+'，'+(pw.blade?'防彈背心未能護住手臂，':'')+'隊友帶出交救護組處置，其餘警力持續控制患者！');
+  tacEvt(inc,B,'danger','警員遭失控患者以'+pw.nm+'所傷（'+tacNm(B,p.f,p.c)+'）');
+  return true}
  const x=tacCel(B,p.f,p.c);
  if(x){
   const vh=.52+rng()*.22;
@@ -362,6 +371,7 @@ function tacRtfHurtPol(inc,B,R,p,ambush,t){
 // 消防員遭威脅攻擊檢定（中機率受傷；遇熱區突變或未擊中亦迫使急撤並同步已知熱區）
 function tacRtfHurtFire(inc,B,R,t,q){
  if(!q||q.down||q.f<0||q.ty==='robot')return false;
+ if(R.mode==='psych'&&q.psyHitT>S.t){if(!q.rtfLock){q.task='exit';q.tf=-1;q.tc=0}return false} // 剛在暴力爆發瞬間受傷撤離中，不重複判定
  const tp=tacRtfPos(B,t),qp=tacRtfCellPt(B,q.c);
  R.shots.push({f:t.f,x0:tp[0],y0:tp[1],x1:qp[0]+(rng()-.5)*.16,y1:qp[1]+(rng()-.5)*.16,fromPol:0,tier:'threat',t:.28,maxT:.28});
  tacRtfRevealZone(B,q.f,q.c);
@@ -372,12 +382,13 @@ function tacRtfHurtFire(inc,B,R,t,q){
  for(const u of onScene(inc))if(u.st==='work'&&u.vstats&&u.vstats.rtfArmor>armor)armor=u.vstats.rtfArmor;
  const emsG=q.ty==='ems'&&typeof hqGearStats==='function'?hqGearStats().ems:null;
  const stabOn=!!(emsG&&emsG.stabVest);
- const prob=(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55)*(stabOn?emsG.stabHitMult:1);
+ const pw=R.mode==='psych'&&typeof TAC_PSYCH_WPN!=='undefined'?TAC_PSYCH_WPN[t.pwk]||TAC_PSYCH_WPN.fists:null;
+ const prob=(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55)*(stabOn?emsG.stabHitMult:1)*(pw?pw.hit:1);
  if(rng()<prob){
   R.ffWounded=(R.ffWounded||0)+1;
-  const dmg=(inc.train===6||inc.train===7?(.22+rng()*.10):(.34+rng()*.22))*(1-armor*.5)*(stabOn?emsG.stabDmgMult:1);
+  const dmg=(inc.train===6||inc.train===7?(.22+rng()*.10):(.34+rng()*.22))*(1-armor*.5)*(stabOn?emsG.stabDmgMult:1)*(pw?pw.dmg*(stabOn?pw.vest:1):1);
   q.hp=Math.max(inc.train===6||inc.train===7?.38:.22,q.hp-dmg);q.inj=1;
-  const mel=R.mode==='brawl'||R.mode==='psych'||t.knife,who=R.mode==='psych'?'失控患者':t.knife?'持刀攻擊者':'滋事者',wp=R.mode==='psych'?'拳腳／抓扯':t.wpn||(t.knife?'刀':'器械');
+  const mel=R.mode==='brawl'||R.mode==='psych'||t.knife,who=R.mode==='psych'?'失控患者':t.knife?'持刀攻擊者':'滋事者',wp=R.mode==='psych'?(t.wpn||'拳腳／抓扯'):t.wpn||(t.knife?'刀':'器械');
   R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:stabOn?'🦺防刺背心緩衝':armor>0?'🦺防護衣緩衝負傷':mel?'🩸人員遭攻擊負傷':'🩸消防員中彈負傷',t:7,maxT:7});
   radio(inc,q.cs,(wasShift?(mel?'撤退途中遭'+who+'以'+wp+'攻擊！':'熱區突變撤退途中遭武裝嫌犯開火擊中！'):mel?'遭'+who+'以'+wp+'攻擊！':'遭武裝嫌犯攻擊！')+tacNm(B,q.f,q.c)+(stabOn?'防刺背心成功吸收主要衝擊，救護員僅輕微擦挫傷，立即退回安全區！':armor>0?'防彈背心吸收部分衝擊，隊員輕傷急撤回冷區！':'隊員負傷，緊急撤回冷區！'));
   tacEvt(inc,B,'danger','現場人員遭攻擊負傷（'+q.cs+'）');

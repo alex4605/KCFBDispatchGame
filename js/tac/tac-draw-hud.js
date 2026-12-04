@@ -189,6 +189,8 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
   const tgt=q.f===q.tf&&q.c===q.tc&&q.f>=0?G.ctr(q.c):null;
   let a=moving?v.a:(q.f>=0?v.a:-Math.PI/2);
   const qun=tacUidN(q.u);
+  // 精神急症：救護組在患者身旁作業時面向患者
+  {const P=B.psych;if(P&&!moving&&P.pat&&P.pat.f===q.f&&P.pat.c===q.c&&P.pat.vgx!==undefined)a=Math.atan2(G.by+P.pat.vgy*G.t-p[1],G.bx+P.pat.vgx*G.t-p[0])}
   if(q.task==='attack'&&q.line&&tgt)a=-Math.PI/2+Math.sin(T*.7+qun)*.9;
   if(sel){g.strokeStyle='#e9a13b';g.lineWidth=2;g.beginPath();g.arc(p[0],p[1],fr*3.2,0,TAU);g.stroke()}
   if(q.down){const pul=.5+.5*Math.sin(T*8);g.fillStyle='rgba(226,86,79,'+(.3+.35*pul).toFixed(2)+')';g.beginPath();g.arc(p[0],p[1],fr*4,0,TAU);g.fill()}
@@ -209,7 +211,7 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
    const col=q.ty==='resc'?'#f6f6f2':(q.ty==='med'||q.ty==='ems')?'#f8fafc':'#f3c43b',coat=q.ty==='resc'?'#c8332c':(q.ty==='med'||q.ty==='ems')?'#2563eb':'#1e2c52';
    const isEms=q.ty==='ems'||q.ty==='med';
    const gsD=typeof hqGearStats==='function'?hqGearStats():null;
-   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'),coat,step:gait,role,stabVest:q.ty==='ems'&&!!(gsD&&gsD.ems.stabVest),haz:!!(q.ppe&&q.ppe!=='F'),down:!!q.down})}
+   tacMan(g,p[0]+ox,p[1]+oy,fr,col,q.down?a+Math.PI/2:a+gait*.18,{scba:!isEms&&(q.f>=0||q.task==='rit'),coat,step:gait,role,stabVest:q.ty==='ems'&&!!(gsD&&gsD.ems.stabVest),kit:isEms?i%4:undefined,pose:isEms?(q.carry||q.psychCarry?'carry':!moving&&(q.task==='deesc'||q.task==='assess'||q.task==='restrain')?q.task:''):'',haz:!!(q.ppe&&q.ppe!=='F'),down:!!q.down})}
   if(q.task==='sky'&&q.line&&q.pf>0&&q.lf===vf){const tp2=TAC.tp&&TAC.tp[q.u],c2=G.ctr(q.lc);
    if(tp2){g.fillStyle='rgba(170,210,245,.6)';for(let k=0;k<12;k++){const ph=(T*2.8+k/12)%1,sp=(k%3-1)*.1;
     const ex=tp2[0]+(c2[0]-tp2[0])*ph,ey=tp2[1]+(c2[1]-tp2[1])*ph-Math.sin(ph*Math.PI)*22;g.beginPath();g.arc(ex+sp*24,ey,2.5+ph*7,0,TAU);g.fill()}}}

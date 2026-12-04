@@ -205,6 +205,7 @@ function tacScHints(inc,B,add){
 
 /** @param {Incident} inc @param {TacticalState} B @param {string} k */
 function tacScCiv(inc,B,k){
+ if(typeof tacCivKind==='function'){const a=tacCivKind(inc,B,k);if(a!==undefined)return a}
  for(const m of TAC_SC_DESC){
   if(!m.civ)continue;
   const a=m.civ(inc,B,k);

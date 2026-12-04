@@ -70,6 +70,11 @@ function tacPsychDrawCiv(g,x,y,r,ang,o){
  // 手持物
  if(o.prop==='glass'){g.fillStyle='#bae6fd';g.beginPath();g.moveTo(r*1.05,r*.62);g.lineTo(r*1.55,r*.5);g.lineTo(r*1.2,r*.95);g.closePath();g.fill();
   g.strokeStyle='#e0f2fe';g.lineWidth=.7;g.stroke()}
+ else if(o.prop==='knife'||o.prop==='blade'){g.strokeStyle='#3f2a1d';g.lineWidth=Math.max(1.4,r*.22);g.beginPath();g.moveTo(r*1.05,r*.9);g.lineTo(r*1.3,r*.9);g.stroke();
+  g.fillStyle='#e5e7eb';g.beginPath();g.moveTo(r*1.3,r*.78);g.lineTo(r*(o.prop==='knife'?2.15:1.75),r*.88);g.lineTo(r*1.3,r*1.02);g.closePath();g.fill()}
+ else if(o.prop==='bat'){g.strokeStyle='#b45309';g.lineCap='round';g.lineWidth=Math.max(1.6,r*.3);g.beginPath();g.moveTo(r*1.0,r*.9);g.lineTo(r*2.2,r*.45);g.stroke()}
+ else if(o.prop==='bottle'){g.fillStyle='#15803d';g.beginPath();g.ellipse(r*1.45,r*.85,r*.42,r*.2,-.2,0,TAU);g.fill();g.fillStyle='#bbf7d0';g.fillRect(r*1.82,r*.72,r*.22,r*.14)}
+ else if(o.prop==='chair'){g.strokeStyle='#64748b';g.lineWidth=Math.max(1,r*.16);g.strokeRect(r*1.0,-r*.5,r*.95,r*1.0);g.beginPath();g.moveTo(r*1.0,-r*.5);g.lineTo(r*1.95,r*.5);g.stroke()}
  else if(o.prop==='baby'){g.fillStyle='#fde68a';g.beginPath();g.ellipse(r*.62,0,r*.42,r*.6,0,0,TAU);g.fill();
   g.fillStyle=skin;g.beginPath();g.arc(r*.66,-r*.22,r*.2,0,TAU);g.fill()}
  // 頭部與髮型（長者白髮、頭頂略禿）
@@ -253,11 +258,15 @@ function tacPsychOverlay(g,G,B,vf,T){
 
   // 人物俯視姿態
   const lk=pat.look||{};
-  if(pat.state==='restrained'||pat.state==='cuffed'){
+  if(pat.state==='injured'){
+   // 自傷倒地：血泊＋側臥
+   g.save();g.fillStyle='rgba(153,27,27,.55)';g.beginPath();g.ellipse(px+r*.5,py+r*.6,r*1.8,r*1.2,.3,0,TAU);g.fill();g.restore();
+   tacVicDraw(g,px,py,r*1.1,pat.ang||0,{pose:'lie',coat:lk.coat||'#7c3aed',seed:pat.seed||13,vh:.4,T})}
+  else if(pat.state==='restrained'||pat.state==='cuffed'){
    tacVicDraw(g,px,py,r*1.1,pat.ang||0,{pose:pat.state==='restrained'?'carry':'crouch',coat:lk.coat||'#7c3aed',seed:pat.seed||13,T})}
   else{
    const pose=pat.state==='walking'?'pace':P.emo>=75?'headhold':pat.state==='calm'?'sit':'pace';
-   tacPsychDrawCiv(g,px,py,r*1.1,pat.ang||0,{pose,coat:lk.coat||'#7c3aed',hair:lk.hair,old:lk.old,prop:P.emo>=45||lk.prop==='baby'?lk.prop:null,seed:pat.seed||13,T,
+   tacPsychDrawCiv(g,px,py,r*1.1,pat.ang||0,{pose,coat:lk.coat||'#7c3aed',hair:lk.hair,old:lk.old,prop:P.emo>=45||lk.prop==='baby'?(lk.prop||(P.wpn&&P.wpn!=='fists'&&P.wpn!=='cane'&&P.viol>=55?P.wpn:null)):null,seed:pat.seed||13,T,
     mark:P.emo>=75?'anger':P.emo>=45?'sweat':null})}
 
   // 上銬標記（警方交接後）
@@ -291,7 +300,7 @@ function tacPsychOverlay(g,G,B,vf,T){
 
   // 患者狀態標籤
   g.save();
-  const stTxt=pat.state==='cuffed'?'🔒警方已上銬・待約束':pat.state==='restrained'?'擔架保護約束中':pat.state==='walking'?'自願步出就醫':P.assessed?(P.cog>=45&&!P.legalMet?'患者(可自願)':'患者(需約束)'):'精神急症患者';
+  const stTxt=pat.state==='injured'?(P.bleedCtl?'止血完成・擔架後送':'🩸自傷出血・待止血'):(P.imp||0)>=60?'⚠ 衝動高危':pat.state==='cuffed'?'🔒警方已上銬・待約束':pat.state==='restrained'?'擔架保護約束中':pat.state==='walking'?'自願步出就醫':P.assessed?(P.cog>=45&&!P.legalMet?'患者(可自願)':'患者(需約束)'):'精神急症患者';
   g.font='700 9.5px '+FONT;const tw=g.measureText(stTxt).width+10;
   g.fillStyle=pat.state==='cuffed'?'rgba(30,58,138,.94)':'rgba(15,18,24,.88)';
   scRR(g,px-tw/2,py+r*2.1,tw,13.5,3);g.fill();

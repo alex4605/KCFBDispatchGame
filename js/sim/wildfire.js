@@ -86,6 +86,12 @@ function wfStep(inc,dt){
  const{E}=wfEdges(W);W.E=E;W.peak=Math.max(W.peak,E.length);
  const bySec={};for(const k of WF_SECK)bySec[k]=E.filter(c=>c.sec===k).sort((a,b)=>b.h-a.h);
  if(W.auto)wfAuto(inc,W,bySec);
+ // 火線持續擴大、現場水箱車不足時，現場指揮主動請求增派（每 2 分鐘最多一次；兵力上限隨火場大小）
+ {const pumps=onScene(inc).filter(u=>wfPump(u)).length,want=Math.min(10,3+Math.floor(W.F.size/25));
+  if(W.F.size>=25&&pumps<want&&!inc.req&&!(W.reqT>S.t)){W.reqT=S.t+120;
+   const thr=W.thr&&W.thr.size;
+   inc.req={t:'need',s:'火線已擴大到約 '+W.F.size+' 公頃'+(thr?'、逼近民宅':'')+'，現場水線不足，請求增派水箱車支援。',c:'11',als:0,cs:'現場指揮'};inc.reqT=22;
+   radio(inc,'現場指揮',inc.req.s)}}
  for(const u of onScene(inc)){if(u.st!=='work')continue;const a=W.as[u.id];if(!a)continue;
   if(inc.tac&&inc.tac.sq.some(q=>q.u===u.id&&q.task!=='idle'))continue; // 正在建物防護戰術場景作業
   const L=bySec[a.sec];if(!L||!L.length)continue;
