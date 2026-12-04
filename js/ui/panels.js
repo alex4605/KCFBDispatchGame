@@ -129,6 +129,6 @@ function rosterHTML(){
  if(ap>=0&&ap<S.nst){const ar=row('機場消防隊',stUs(ap),ap);if(ar)h+='<div class="rg">機場消防隊 <span class="sub">民航局所屬，機場範圍內勤務優先出動，其餘於呼叫機場消防時協力</span></div>'+ar}
  {const trUs=S.units.filter(u=>u.trainee&&!u.gone);const trR=trUs.length?row('🎓 訓中（訓練隊）',trUs,-1):'';
   if(trR)h+='<div class="rg" style="color:#bfaaf0">消防訓練中心 <span class="sub">教學與演練編組</span></div>'+trR}
- {let maH='';for(const k in MA_DEF){const us=S.units.filter(u=>u.ma===k&&!u.gone);if(!us.length)continue;maH+=row(maGrp(k),us,-1)}
+ {let maH='';for(const k in MA_DEF){const us=S.units.filter(u=>u.ma===k&&!u.gone);if(!us.length)continue;maH+=row(MA_DEF[k].t?MA_DEF[k].n:maGrp(k),us,-1)}
   if(maH)h+='<div class="rg" style="color:#9ab8e8">跨縣市支援車隊 <span class="sub">任務完成後自動返防</span></div>'+maH}
  return h}

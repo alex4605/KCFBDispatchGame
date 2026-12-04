@@ -164,7 +164,7 @@ function tacSideHTML(inc){
  // 請求增援
  if(maAny(inc)){h+='<div class="hd mt">跨縣市支援</div><div class="tords">'+Object.keys(MA_DEF).filter(k=>maOK(inc,k)).map(k=>{const D=MA_DEF[k],st=inc.ma&&inc.ma[k],ec=maEffectiveCost(inc,k);
   const cLbl=ec.usesCredit?'抵互助信用':ec.cost>0?'評鑑 -'+ec.cost:'免扣評鑑';
-  return st?'<span class="sub">'+D.cs+'：'+(maStat(inc,k)||'已返隊')+'</span>':'<button data-tma="'+k+'" title="'+esc((D.fx||maName(k))+(ec.note?'｜'+ec.note:''))+'"'+(ec.cost>0&&S.rep-ec.cost<5?' disabled':'')+'>'+D.cs+'（'+cLbl+'）</button>'}).join('')+'</div>'}
+  return st?'<span class="sub">'+maTag(k)+'：'+(maStat(inc,k)||'已返隊')+'</span>':'<button data-tma="'+k+'" title="'+esc((D.fx||maName(k))+(ec.note?'｜'+ec.note:''))+'"'+(ec.cost>0&&S.rep-ec.cost<5?' disabled':'')+'>'+(D.t?maTag(k):D.cs||maName(k))+'（'+cLbl+'）</button>'}).join('')+'</div>'}
  const epaBtn=!inc.epa
   ?'<button data-tepa="1" title="環境部／高雄毒化災應變隊（集結約 5～8 分鐘，自備 A/B/C 級防護與偵檢止漏裝備）">☣️ 呼叫毒化災應變隊</button>'
   :'<span class="sub" style="padding:4px 6px">☣️ 毒化災應變隊：'+(inc.epa===1?'集結中 '+tacRF(inc.epaT):inc.epa===2?'前往中 '+tacRS(inc.epaT):'<b style="color:var(--grn)">已到場</b>')+'</span>';

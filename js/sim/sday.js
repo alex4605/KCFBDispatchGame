@@ -20,7 +20,7 @@ const SDAY={
 // 應變措施（萬元；重大等級 ×1.5）。ev 限定事件類型
 const SDAY_PREP={
  eoc:{n:'開設災害應變中心',c:300,d:'一級開設：本次災害案件處理時限 +30%'},
- vol:{n:'義消待命編組',c:400,d:'增派義消小型幫浦車 4 輛分駐各分隊，災害結束後解編'},
+ vol:{n:'義消待命編組',c:400,d:'本次災害案件首車到場後，在地義消開民車或義消警備車載 2～4 組義消趕到現場，支援人力、照明與交通管制'},
  warn:{n:'細胞廣播預警',c:150,d:'民眾提早避難與自主防災：災害案件進線量 -25%'},
  boat:{n:'預置救生艇與抽水機',c:250,ev:['typhoon','rain'],d:'積水、溪流、落海案件時限 +40%、作業時間 -30%'},
  usar:{n:'特搜隊預備待命',c:300,ev:['quake'],d:'倒塌、氣爆、大傷、電梯受困案件時限 +40%、作業時間 -25%'},
@@ -94,16 +94,28 @@ function sdayPrep(p){
  if(ev.prep[p])return;
  const c=sdayPrepCost(p,ev.lv);if(S.money<c){msg='經費不足：'+P.n+' 需 '+fmtMoney(c);return}
  S.money-=c;ev.prep[p]=1;
- if(p==='vol')sdayVol(ev);
  if(p==='power'&&s.cur){const c2=s.cur;c2.t1=c2.t0+(c2.t1-c2.t0)*.65}
  msg='已啟動：'+P.n+'（-'+fmtMoney(c)+'）'}
-// 義消待命：輪流分駐既有分隊，災害結束後解編（不存檔）
-function sdayVol(ev){
- const reg=[];for(let i=0;i<S.nst;i++)if(!/^特|^機場/.test(SPOT[i].n))reg.push(i);
- if(!reg.length)return;
- for(let i=0;i<4;i++){const si=reg[(i*Math.max(1,Math.floor(reg.length/4))+((S.day|0)%reg.length))%reg.length];
-  const u=addU(si,'16');u.temp=1;u.cs=SPOT[si].n+'義消'+(i+1)}
- reindex()}
+// 義消待命：首車到場後，在地義消從附近（4～9 格外的道路）開民車或義消警備車趕到現場；任務結束就地解散、不存檔
+function sdayVolSend(inc,cur){
+ let a=null;
+ for(let r=4;r<=9&&!a;r++)for(let dx=-r;dx<=r&&!a;dx++){const dy=r-Math.abs(dx);
+  for(const yy of dy?[inc.ay+dy,inc.ay-dy]:[inc.ay]){const xx=inc.ax+dx;if(xx<0||yy<0||xx>=N||yy>=N)continue;const k=K(xx,yy);if(RD[k]&&RD[k]!==4&&RD[k]!==5){a=[xx,yy];break}}}
+ if(!a)return;
+ let si=0,bd=INF;for(let i=0;i<S.nst;i++){const d=Math.abs(SPOT[i].p[0]-inc.x)+Math.abs(SPOT[i].p[1]-inc.y);if(d<bd){bd=d;si=i}}
+ const civ=rng()<.55,g=2+Math.floor(rng()*3);cur.vn=(cur.vn||0)+1;
+ const u=addU(si,'警');u.temp=1;u.vol=1;u.volG=g;u.cs=SPOT[si].n+'義消'+(civ?'民車':'')+cur.vn;u.stn=SPOT[si].n+'義消分隊';
+ u.x=a[0];u.y=a[1];reindex();
+ if(send(inc,u)){u.turn=8+rng()*14;radio(inc,u.cs,'在地義消 '+g+' 組'+(civ?'開自用車':'搭義消警備車')+'趕往現場協助，預計 '+(etaTo(u,inc)+Math.round(u.turn))+' 秒到達。')}
+ else u.gone=1}
+// T-CERT（社區自主防災編組）：災害期間部分案件已有防災士先行處置，爭取時間並提供現場情資
+const SDAY_TCERT={typhoon:.3,rain:.3,quake:.35,outage:.25};
+function sdayTcert(k,real){
+ if(k==='smokerep')return real===undefined?'防災士正在查看冒煙的那一戶':rng()<.9?(real?'防災士說屋內有火光、聞到燒焦味，已經疏散鄰居':'防災士確認是發電機在排煙，屋主已經關機'):(real?'防災士說好像只是發電機，但不太確定':'防災士說屋裡可能有東西在燒，不太確定');
+ return({flood:'防災士已協助一樓住戶撤到二樓，正在堆沙包',swift:'防災士在岸邊拋繩，持續用手電筒照著受困者',tree:'防災士已經拉起封鎖線，指揮車輛改道',powerline:'防災士已拉起警戒線，不讓民眾靠近',
+  lift:'防災士已用對講機確認裡面的人狀況，持續安撫',gas:'防災士已關閉瓦斯總開關，正在疏散整棟住戶',collapse:'防災士已清點住戶，知道還有誰沒出來',slide:'防災士已疏散坡下住戶，正在清點人數',
+  mfire:'防災士已用滅火器初期滅火，協助住戶疏散',homefall:'防災士在旁邊陪伴，幫傷者保暖、不讓他亂動',co:'防災士已打開門窗通風，把人移到戶外',ventpwr:'防災士送來行動電源，暫時讓呼吸器撐住',
+  sinkhole:'防災士已拉起封鎖線、引導車輛繞道',drainfall:'防災士在孔口拋繩，持續跟落水者對話'})[k]||'防災士已在現場維持秩序，等一下會引導消防車進來'}
 // 災害開始：計算影響範圍、道路減速，地震先湧入一波報案
 function sdayBegin(){
  const s=sdayS(),sc=s.sched,E=SDAY[sc.k];s.sched=null;
@@ -130,7 +142,6 @@ function sdayGrid(cur){
 function sdayEnd(){
  const s=sdayS(),cur=s.cur;if(!cur)return;
  s.cur=null;SDS=null;SDIMG=null;cur.tw=S.t;s.wrap=cur;
- for(const u of S.units)if(u.temp){if(u.st==='idle'||u.st==='oos')u.gone=1;else u.tempEnd=1}
  msg=SDAY[cur.k].ic+' '+sdayName(cur.k,cur.lv)+'解除，災害案件收尾中（尚有 '+S.inc.filter(i=>i.sd===cur.id).length+' 件），全部處理完畢後結算'}
 function sdaySettle(){
  const s=sdayS(),cur=s.wrap;if(!cur)return;s.wrap=null;
@@ -139,7 +150,7 @@ function sdaySettle(){
  if(done&&rate>=.9){money+=cur.lv?600:300;rg=repGain(cur.lv?8:4)}
  else if(rate>=.75)rg=repGain(cur.lv?3:1.5);
  S.money+=money;
- const r={k:cur.k,lv:cur.lv,man:cur.man,day:S.day,n:st.n,ok:st.ok,fail:st.fail,sF:st.sF,sR:st.sR,money,rep:Math.round(rg*10)/10,
+ const r={k:cur.k,lv:cur.lv,man:cur.man,day:S.day,n:st.n,ok:st.ok,fail:st.fail,sF:st.sF,sR:st.sR,tc:st.tc||0,money,rep:Math.round(rg*10)/10,
   grade:rate>=.9?'A':rate>=.75?'B':rate>=.5?'C':'D'};
  s.log.unshift(r);s.log.length=Math.min(s.log.length,8);
  msg=SDAY[cur.k].ic+' '+sdayName(cur.k,cur.lv)+'結算：處理 '+st.ok+'/'+done+' 件，評等 '+r.grade+'，中央災害準備金 +'+fmtMoney(money)+(rg?'，評鑑 +'+r.rep:'')}
@@ -164,6 +175,9 @@ function sdaySpawn(cur){
  if(!inc)return null;
  inc.sd=cur.id;cur.st.n++;
  let lm=P.eoc?1.3:1,dm=1;
+ if(rng()<(SDAY_TCERT[cur.k]||0)){inc.tcert=1;lm*=1.2;cur.st.tc=(cur.st.tc||0)+1;
+  const vil=pick(['興中','光華','民權','忠孝','福德','仁愛','中正','復興','大同','和平'])+'里';inc.tcertN=vil;
+  inc.log.push({w:'民',s:'（'+vil+' T-CERT 防災士）'+sdayTcert(k)+'。',t:(inc.log.length?inc.log[inc.log.length-1].t:0)+3})}
  for(const p in SDAY_BOOST)if(P[p]&&SDAY_BOOST[p].includes(k)){lm*=1.4;dm*=p==='boat'?.7:.75}
  if(lm!==1){inc.left=Math.round(inc.left*lm);inc.max=inc.left}
  if(dm!==1)inc.dur=Math.max(4,Math.round(inc.dur*dm));
@@ -172,7 +186,10 @@ function sdaySpawn(cur){
 function sdayStep(dt){
  if(typeof TRAIN!=='undefined'&&TRAIN.inc)return;
  const s=S.sday;if(!s)return;
- for(const u of S.units)if(u.tempEnd&&(u.st==='idle'||u.st==='oos'))u.gone=1;
+ for(const u of S.units){if(u.tempEnd&&(u.st==='idle'||u.st==='oos'))u.gone=1;
+  if(u.vol&&u.st==='work'&&!u.volOn){u.volOn=1;const ic=S.inc.find(i=>i.id===u.inc);
+   if(ic){ic.left=Math.min(ic.max+60,ic.left+12*u.volG);ic.max=Math.max(ic.max,ic.left);ic.dur=Math.max(4,Math.round(ic.dur*.88));
+    radio(ic,u.cs,'義消 '+u.volG+' 組到場，協助人力搬運、照明、交通管制與民眾安置。')}}}
  if(s.wrap&&(S.t-s.wrap.tw>240||!S.inc.some(i=>i.sd===s.wrap.id)))sdaySettle();
  if(s.sched&&S.t>=s.sched.at)sdayBegin();
  const cur=s.cur;if(!cur)return;
@@ -188,6 +205,9 @@ function sdayDone(inc,ok){
  if(ok)cur.st.ok++;else cur.st.fail++}
 // 停電疑似火警首車到場：多數為發電機白煙，少數為真火警需增援
 function sdayReveal(inc,u){
+ if(inc.sd){const s=S.sday,c=s&&(s.cur&&s.cur.id===inc.sd?s.cur:s.wrap&&s.wrap.id===inc.sd?s.wrap:null);
+  if(c&&c.prep.vol&&!inc.volSent&&!u.vol){inc.volSent=1;sdayVolSend(inc,c)}
+  if(inc.tcert&&!inc.tcertR){inc.tcertR=1;radio(inc,inc.tcertN+' T-CERT','我們是社區防災團隊，'+sdayTcert(inc.k,inc.k==='smokerep'?!!inc.pm.real:undefined)+'，現場交給你們指揮。')}}
  if(inc.k!=='smokerep')return false;
  inc.rev=1;
  const s=S.sday,cur=s&&(s.cur&&s.cur.id===inc.sd?s.cur:s.wrap&&s.wrap.id===inc.sd?s.wrap:null),st=cur?cur.st:null;
@@ -250,7 +270,7 @@ function sdayHQHTML(){
  if(ev&&!(ev.hide&&!s.cur)){
   const E=SDAY[ev.k],on=!!s.cur;
   h+='<div class="note" style="border-color:rgba(233,161,59,.45);background:rgba(233,161,59,.08)">'+E.ic+' <b>'+sdayName(ev.k,ev.lv)+'</b> '+
-   (on?'進行中，剩 '+Math.ceil(s.cur.t1-S.t)+' 秒 · 已進線 '+s.cur.st.n+' 件（結案 '+s.cur.st.ok+'、逾時 '+s.cur.st.fail+'）'+(ev.k==='outage'?' · 疑似火警：誤判 '+s.cur.st.sF+'、真火警 '+s.cur.st.sR:''):
+   (on?'進行中，剩 '+Math.ceil(s.cur.t1-S.t)+' 秒 · 已進線 '+s.cur.st.n+' 件（結案 '+s.cur.st.ok+'、逾時 '+s.cur.st.fail+'）'+(ev.k==='outage'?' · 疑似火警：誤判 '+s.cur.st.sF+'、真火警 '+s.cur.st.sR:'')+(s.cur.st.tc?' · T-CERT 先行處置 '+s.cur.st.tc+' 件':''):
     '預計 '+Math.ceil(ev.at-S.t)+' 秒後'+(ev.k==='outage'?'停電':'影響本市'))+
    (ev.man?' <span class="sub">（演練挑戰）</span>':'')+'</div>';
   h+='<div class="buy hqbuy">';
@@ -266,6 +286,6 @@ function sdayHQHTML(){
  h+='</div>';
  if(s.log.length){
   h+='<div class="shopg">歷次災害結算</div><div class="sec-log">';
-  for(const r of s.log){h+='<div class="sec-lr"><span>第 '+r.day+' 日 '+SDAY[r.k].ic+' '+sdayName(r.k,r.lv)+(r.man?'（演練）':'')+' · 處理 '+r.ok+'/'+(r.ok+r.fail)+(r.k==='outage'?' · 疑似火警 '+(r.sF+r.sR)+'（真 '+r.sR+'）':'')+'</span><span class="mono">'+r.grade+' · +'+fmtMoney(r.money)+(r.rep?' · 評鑑 +'+r.rep:'')+'</span></div>'}
+  for(const r of s.log){h+='<div class="sec-lr"><span>第 '+r.day+' 日 '+SDAY[r.k].ic+' '+sdayName(r.k,r.lv)+(r.man?'（演練）':'')+' · 處理 '+r.ok+'/'+(r.ok+r.fail)+(r.k==='outage'?' · 疑似火警 '+(r.sF+r.sR)+'（真 '+r.sR+'）':'')+(r.tc?' · T-CERT '+r.tc:'')+'</span><span class="mono">'+r.grade+' · +'+fmtMoney(r.money)+(r.rep?' · 評鑑 +'+r.rep:'')+'</span></div>'}
   h+='</div>'}
  return h}

@@ -308,7 +308,8 @@ function toHosp(u){
 function home(u){
  unpark(u);u.lead=false;
  // 跨縣市支援車隊：任務結束直接返回原縣市（離開轄區）
- if(u.ma){u.gone=1;u.inc=null;u.st='idle';u.path=[];return}
+ // 特殊日義消車（民車／警備車）：任務結束就地解散
+ if(u.ma||u.vol){u.gone=1;u.inc=null;u.st='idle';u.path=[];return}
  const st=SPOT[u.si],m=modeOf(u.code);
  // 已在分隊原點：直接待命，避免空路徑卡在 back
  if(Math.round(u.x)===st.x[0]&&Math.round(u.y)===st.x[1]){

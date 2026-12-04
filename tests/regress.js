@@ -169,11 +169,11 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
   // 特殊日：四種災害（重大等級）都能預警→發生→額外進線→結算；停電疑似火警有誤判與真火警；義消車不存檔
   const r=await p.evaluate(()=>{const out={};S.day=21;S.money=99999;S.rep=300;
    for(const k of['typhoon','rain','quake','outage']){
-    const er=sdaySchedule(k,1,true);sdayPrep('vol');sdayPrep('eoc');let tmp=S.units.filter(u=>u.temp).length,saveTmp=-1,seen=0,slow=1;
-    const run=()=>{step(.05);if(!TAC.open)stratAI(.05)};let n=0;while((S.sday.sched||S.sday.cur||S.sday.wrap)&&n<30000){run();n++;if(S.sday.cur&&!seen){seen=1;saveTmp=saveSnapshot().units.filter(u=>u.temp).length;
-      slow=Math.min(...SDS)}}
+    const er=sdaySchedule(k,1,true);sdayPrep('vol');sdayPrep('eoc');let vol=0,volOn=0,saveTmp=-1,seen=0,slow=1;
+    const run=()=>{step(.05);if(!TAC.open)stratAI(.05)};let n=0;while((S.sday.sched||S.sday.cur||S.sday.wrap)&&n<30000){run();n++;if(S.sday.cur&&!seen){seen=1;slow=Math.min(...SDS)}
+      if(n%200===0){const vs=S.units.filter(u=>u.vol);vol=Math.max(vol,vs.length);volOn+=vs.filter(u=>u.volOn).length;if(vs.length&&saveTmp<0)saveTmp=saveSnapshot().units.filter(u=>u.temp||u.vol).length}}
     for(let i=0;i<2000&&S.units.some(u=>u.temp);i++)run();
-    const L=S.sday.log[0];out[k]={er,tmp,qk:k==='quake',saveTmp,slow,L,left:S.units.filter(u=>u.temp).length,sev:S.inc.filter(i=>i.sd).length}}
+    const L=S.sday.log[0];out[k]={er,vol,volOn,tc:S.sday.log[0].tc,qk:k==='quake',saveTmp,slow,L,left:S.units.filter(u=>u.temp).length,sev:S.inc.filter(i=>i.sd).length}}
    let fake=0,real=0;S.sday.cur={id:999,k:'outage',lv:0,t0:S.t,t1:S.t+1e9,sp:1e9,prep:{},st:{n:0,ok:0,fail:0,sF:0,sR:0},area:null};
    for(let i=0;i<40;i++){const inc=sdaySpawn(S.sday.cur);if(!inc)continue;if(inc.k!=='smokerep'){S.inc.splice(S.inc.indexOf(inc),1);continue}
     const n0=inc.need.reduce((a,g)=>a+g.n,0);reveal(inc,{cs:'測試'});const n1=inc.need.reduce((a,g)=>a+g.n,0);
@@ -181,7 +181,14 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    S.sday.cur=null;SDS=null;
    return{out,fake,real}});
   const ev=Object.values(r.out);
-  ok('特殊日：颱風／豪雨／地震／停電皆完成並結算',ev.every(e=>!e.er&&e.L&&e.L.n>=5&&e.L.ok>=e.L.n*.6&&e.tmp===(e.qk?0:4)&&e.saveTmp===0&&e.left===0)&&!errs.length,{out:r.out,errs:errs.slice(0,3)});
+  ok('特殊日：颱風／豪雨／地震／停電皆完成並結算',ev.every(e=>!e.er&&e.L&&e.L.n>=5&&e.L.ok>=e.L.n*.6&&(e.qk?e.vol===0:e.vol>0&&e.volOn>0&&e.saveTmp===0)&&e.left===0)&&!errs.length,{out:r.out,errs:errs.slice(0,3)});
+  ok('特殊日：義消到場支援、T-CERT 先行處置',ev.some(e=>e.vol>0)&&ev.reduce((a,e)=>a+(e.L.tc||0),0)>0,ev.map(e=>[e.vol,e.volOn,e.L.tc]));
   ok('特殊日：道路減速（淹水、橋梁檢查、號誌停擺）',ev.every(e=>e.slow<1),ev.map(e=>e.slow));
+  const m=await p.evaluate(()=>{const mk=k=>{const d=KIND[k];return{k,rev:1,pm:{lvl:d.fire?1:undefined},ma:{}}};
+   const ks=['forest','mci','collapse','hifire','buscrash'],r={};for(const k of ks)r[k]=Object.keys(MA_DEF).filter(x=>maOK(mk(k),x));
+   const f3=mk('hifire');f3.pm.lvl=3;r.hifire3=Object.keys(MA_DEF).filter(x=>maOK(f3,x));return r});
+  ok('跨縣市支援分類型：山林→山林火警、大傷→救護量能、倒塌→救助量能、三級火警→大型火警',
+   m.forest.includes('tnw')&&!m.forest.includes('tn')&&m.mci.includes('tne')&&m.mci.includes('pte')&&m.collapse.includes('tnr')&&m.collapse.includes('nfa')&&
+   !m.hifire.length&&m.hifire3.includes('tn')&&m.hifire3.includes('pt')&&!m.hifire3.includes('tne')&&m.buscrash.includes('tne')&&m.buscrash.includes('ptr'),m);
   ok('停電疑似火警：多數為發電機白煙、少數真火警增派',r.fake>=10&&r.real>=1&&r.fake>r.real*2,{fake:r.fake,real:r.real});await p.close()}
  await b.close();console.log(fail?fail+' 項失敗':'全部通過');process.exit(fail?1:0)})();
