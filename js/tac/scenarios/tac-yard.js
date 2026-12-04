@@ -19,6 +19,14 @@ function tacYardLay(T,K,L,add,room,cuts,R){
  if(T.yard==='waste'){ // 資源回收場：中央車道兩側一區區堆置區，一角有辦公室
   L.GH=3;L.GW=3.8+K*.4;const y0=1.05+R()*.4,y1=y0+.5;
   const hs=cuts(0,L.GW,.9,1.4);for(let i=0;i<hs.length-1;i++)lane(hs[i],y0,hs[i+1]-hs[i],y1-y0);
+  L.var=T.wvar||(R()<.35?'dump':'yard');L.varN={yard:'資源回收場',dump:'廢棄物堆置場'}[L.var];
+  if(L.var==='dump'){ // 廢棄物堆置場：大面積混合廢棄物堆（塑膠、紙類、廢家電），入口旁一間鐵皮管理室與一台抓斗貨車
+   const pool=['plastic','plastic','paper','ewaste'];let off=0,trk=0;
+   for(const[ya,yb]of[[0,y0],[y1,L.GH]]){const xs=cuts(0,L.GW,1,1.6);
+    for(let i=0;i<xs.length-1;i++){let k=pool[Math.floor(R()*pool.length)];
+     if(!off&&ya>0&&i===0){k='yoff';off=1}else if(!trk&&ya>0&&i===xs.length-2){k='cargo';trk=1}
+     const n=room(xs[i],ya,xs[i+1]-xs[i],yb-ya,k);if(k==='yoff')wall(n)}}
+   return}
   const pool=['plastic','plastic','paper','paper','metal','ewaste'];let drum=0,cyl=0,off=0;
   for(const[ya,yb]of[[0,y0],[y1,L.GH]]){const xs=cuts(0,L.GW,.75,1.25);
    for(let i=0;i<xs.length-1;i++){let k=pool[Math.floor(R()*pool.length)];
@@ -41,13 +49,15 @@ function tacYardLay(T,K,L,add,room,cuts,R){
      if(!sh&&j===ys.length-2&&i===xs.length-2){k='shack';sh=1}else if(!car&&j===ys.length-2&&i===0){k='cars';car=1}
      const n=room(xs[i],ys[j],xs[i+1]-xs[i],ys[j+1]-ys[j],k);if(k==='shack')wall(n)}}}}
  else{ // 加油站：後排便利商店與地下油槽區，中段遮雨棚下一排加油島，前段車道臨街
-  L.GH=3;L.GW=3.6+K*.35;const yb=.95+R()*.2,yi0=yb+.4,yi1=yi0+.75;
+  const svc=(L.var=T.gvar||(R()<.3?'svc':'city'))==='svc';L.varN=svc?'國道服務區加油站':'市區加油站';
+  // 服務區：場地較寬，後排有小客車停車場，前段多一座大型車（柴油）加油島
+  L.GH=3;L.GW=(svc?4.6:3.6)+K*.35;const yb=.95+R()*.2,yi0=yb+.4,yi1=yi0+.75;
   const mw=1.3+R()*.4;wall(room(0,0,mw,yb,'mart'));
   const tw=.9+R()*.3;room(mw,0,tw,yb,'tank');
-  if(L.GW-mw-tw>.6)room(mw+tw,0,L.GW-mw-tw,yb,'wash');
+  if(L.GW-mw-tw>.6)room(mw+tw,0,L.GW-mw-tw,yb,svc?'cars':'wash');
   lane(0,yb,L.GW,yi0-yb);
-  const ni=2+Math.floor(R()*2),iw=.5,gap=(L.GW-ni*iw)/(ni+1);let x=0;
-  for(let i=0;i<ni;i++){lane(x,yi0,gap,yi1-yi0);x+=gap;const n=room(x,yi0,iw,yi1-yi0,'island');n.isl=1;x+=iw}
+  const ni=2+Math.floor(R()*2)+(svc?1:0),iws=[...Array(ni)].map((_,i)=>svc&&i===ni-1?.85:.5),gap=(L.GW-iws.reduce((a,b)=>a+b,0))/(ni+1);let x=0;
+  for(let i=0;i<ni;i++){const iw=iws[i];lane(x,yi0,gap,yi1-yi0);x+=gap;const n=room(x,yi0,iw,yi1-yi0,'island');n.isl=1;if(iw>.6)n.big=1;x+=iw}
   lane(x,yi0,L.GW-x,yi1-yi0);
   const hs=cuts(0,L.GW,1,1.6);for(let i=0;i<hs.length-1;i++)lane(hs[i],yi1,hs[i+1]-hs[i],L.GH-yi1);
   L.canopy=[0,yi0-.15,L.GW,yi1-yi0+.3]}}
@@ -92,7 +102,7 @@ function tacYardStep(inc,B,dt){
  // 油料外洩：油池擴散到相鄰車道，可被引燃
  if(B.leak&&B.leak.on&&B.chem&&B.chem.fuel)for(const cc of B.L.N[B.leak.c].nb){const y=tacCel(B,0,cc);if(B.L.N[cc].ty==='hall'&&y.fu<.4){y.fu=.4;y.fuel=1;y.pool=1}}}
 // 場區空間名稱：塑膠堆 A、加油島 2、場內車道
-function tacYardNm(B,c){const n=B.L.N[c];if(n.ty==='hall')return tacCel(B,0,c).pool?'車道（油池）':n.levee?'堤頂道路':'場內車道';
+function tacYardNm(B,c){const n=B.L.N[c];if(n.ty==='hall')return tacCel(B,0,c).pool?'車道（油池）':n.levee?'堤頂道路':n.walk?'騎樓人行道':'場內車道';
  const same=B.L.N.filter(m=>m.ty==='room'&&m.kind===n.kind);
  return TAC_RK[n.kind].n+(same.length>1?' '+(n.kind==='island'?same.indexOf(n)+1:String.fromCharCode(65+same.indexOf(n))):'')}
 // 繪製：場區地面與圍籬（僅封閉場區繪製圍籬護欄與立柱，開放式露天區域不畫圍牆）
@@ -111,6 +121,10 @@ function tacYardBase(g,G,B){
 // 繪製：各區（堆置物、化學桶、鋼瓶、辦公室、加油島、油槽、便利商店、車道）
 function tacYardCell(g,G,B,n,x,r,T){
  const t=G.t,ch=x.char||0,burnt=(x.fu<.05||ch>=.8)&&n.ty==='room';
+ if(n.ty==='hall'&&n.walk){ // 騎樓／人行道：地磚
+  g.fillStyle='#45423b';g.fillRect(r[0],r[1],r[2],r[3]);g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=1;
+  const st=Math.max(8,t*.22);g.beginPath();for(let xx=r[0]+st;xx<r[0]+r[2];xx+=st){g.moveTo(xx,r[1]);g.lineTo(xx,r[1]+r[3])}g.stroke();
+  tacScDraw(g,G,B,n,x,r,undefined,false,()=>.5);return}
  if(n.ty==='hall'){g.fillStyle='#33322e';g.fillRect(r[0],r[1],r[2],r[3]);
   g.strokeStyle='rgba(233,200,90,.25)';g.setLineDash([8,8]);g.lineWidth=1.5;g.beginPath();
   if(r[2]>=r[3]){g.moveTo(r[0],r[1]+r[3]/2);g.lineTo(r[0]+r[2],r[1]+r[3]/2)}else{g.moveTo(r[0]+r[2]/2,r[1]);g.lineTo(r[0]+r[2]/2,r[1]+r[3])}g.stroke();g.setLineDash([]);

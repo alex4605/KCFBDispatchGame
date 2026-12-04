@@ -26,6 +26,7 @@ const TAC_SCOK={snatch:1,zone:1,dike:1,neut:1,search:1,search2:1,plug:1,gas:1,ve
 // 版面：場區節點之間的門牆規則（同一輛車的車頭與貨斗相通；人孔只通道路與地下管道）
 function tacScAdj(a,b,door,wall,L){
  if(a.court||b.court){wall(a,b);return true} // 天井、露天作業區：四面是牆
+ if((a.kind==='scoot'&&b.walled&&b.kind==='home')||(b.kind==='scoot'&&a.walled&&a.kind==='home')){door(a,b);return true} // 巷弄民宅：大門開在騎樓（停機車處）
  if((a.xp&&b.ty==='hall')||(b.xp&&a.ty==='hall')){door(a,b);return true}
  if(a.vid&&a.vid===b.vid&&a.kind!=='tankr'&&b.kind!=='tankr'){door(a,b);L.op.add(Math.min(a.c,b.c)*1000+Math.max(a.c,b.c));return true}
  if(a.pipe||b.pipe||a.hole||b.hole){const ab=[a,b];
@@ -75,15 +76,18 @@ function tacSc1Lay(T,K,L,add,room,cuts,R){
   lanes(0,L.GW,y2,y3);{const xs=cuts(0,L.GW,.55,.85);for(let i=0;i<xs.length-1;i++)room(xs[i],y3,xs[i+1]-xs[i],y4-y3,R()<.7?'scoot':'car')}
   homes(y4,L.GH);return true}
  // 市區道路／工業區道路：兩側騎樓店面（或鐵皮廠房）、路邊停車、雙向車道
- const y1=.7,y2=y1+.62,y3=y2+.8,y4=y3+.62;L.GH=y4+.7;
+ // 店面與路邊停車之間有騎樓／人行道（可通行、不在車流中）；槽車翻覆時車道加寬，旁邊留一條可通行的車道
+ const sw=.3,tk=T.sc==='tanker',y0=.7,y1=y0+sw,y2=y1+.62,y3=y2+(tk?1.25:.8),y4=y3+.62,y5=y4+sw;L.GH=y5+.7;
+ const walk=(ya,yb)=>lanes(0,L.GW,ya,yb,{shd:1,walk:1});
  const shops=(ya,yb)=>{const xs=cuts(0,L.GW,v==='ind'?1.2:.9,v==='ind'?1.7:1.3);for(let i=0;i<xs.length-1;i++)room(xs[i],ya,xs[i+1]-xs[i],yb-ya,v==='ind'?'shack':'shopf').walled=1};
  const curb=(ya,yb,mk)=>{const xs=cuts(0,L.GW,.55,.85);for(let i=0;i<xs.length-1;i++)room(xs[i],ya,xs[i+1]-xs[i],yb-ya,mk())};
- shops(0,y1);
+ shops(0,y0);walk(y0,y1);
  curb(y1,y2,()=>v==='ind'?(R()<.5?'car':'bay'):moto||R()<.35?'scoot':'car');
- if(T.sc==='tanker'){const x0=L.GW*(.3+R()*.15);lanes(0,x0,y2,y3);const xe=veh(x0,[y2,y3],[['cab',.55],['tankr',1.6]]);lanes(xe,L.GW,y2,y3)}
+ if(tk){const x0=L.GW*(.3+R()*.15),up=R()<.5,va=up?y2:y2+.45,vb=up?y3-.45:y3;
+  lanes(0,L.GW,up?vb:y2,up?y3:va);lanes(0,x0,va,vb);const xe=veh(x0,[va,vb],[['cab',.55],['tankr',1.6]]);lanes(xe,L.GW,va,vb)}
  else lanes(0,L.GW,y2,y3);
  curb(y3,y4,()=>v==='ind'?(R()<.6?'car':'bay'):R()<.75?'car':'scoot');
- shops(y4,L.GH);
+ walk(y4,y5);shops(y5,L.GH);
  return true}
 // 初始化（sc1 專屬案類）：起火點、氣源、受困者、周邊道路
 function tacSc1Init(inc,B,T,put,seed){

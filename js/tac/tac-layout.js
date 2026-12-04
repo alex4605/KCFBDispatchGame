@@ -257,7 +257,8 @@ function tacLayout(T,K,kind,two){
   else if(a.walled||b.walled)wall(a,b);
   else if(a.ofc||b.ofc){const o=a.ofc?a:b,q=o===a?b:a;   // 倉儲／廠辦辦公室：一扇門通大廠區，其餘隔牆
    if(q.big&&!o.sd&&o.kind==='office'){o.sd=1;door(a,b)}else if(q.ofc&&(q.kind==='office'||o.kind==='office'))door(a,b);else wall(a,b)}
-  else if(open&&!a.small&&!b.small){door(a,b);L.op.add(Math.min(a.c,b.c)*1000+Math.max(a.c,b.c))}
+  // 露天場區：車道與任何物件（含車頭、加油島等窄小物件）之間都是開放的，從路面可直接走到
+  else if(open&&(!a.small&&!b.small||T.lay==='yard'&&(a.ty==='hall'||b.ty==='hall'))){door(a,b);L.op.add(Math.min(a.c,b.c)*1000+Math.max(a.c,b.c))}
   else wall(a,b)}
  // 每間房開一扇門到接觸最長的走廊
  for(const r of N){if(r.ty!=='room'||r.court||(r.nb.length&&!r.uent))continue;

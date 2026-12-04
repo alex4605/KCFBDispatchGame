@@ -54,16 +54,18 @@ function tacBestEnt(B,side,f,c,hose,q){
  const isBot=!!(q&&q.ty==='robot');
  const pOpt=isBot?{ty:'robot'}:hose?{noLad:true}:null;
  const lim=q&&!isBot&&typeof tacHotLim==='function'?tacHotLim(q):.55;
+ const ob=(pf,pc)=>B.out&&pf>=0&&!(pf===f&&pc===c)&&typeof tacObst==='function'&&tacObst(B,pc);
  const pathScore=(f0,c0,p)=>{
   if(hose){
    let sc=p.length;
-   for(const [pf,pc] of p){if(pf===f&&pc===c)continue;const y=tacCel(B,pf,pc);if(y&&y.h>.35)sc+=.6}
+   for(const [pf,pc] of p){if(pf===f&&pc===c)continue;const y=tacCel(B,pf,pc);if(y&&y.h>.35)sc+=.6;if(ob(pf,pc))sc+=4}
    return sc}
   let sc=0,pf=f0;
   const full=[[f0,c0]].concat(p);
   for(let i=0;i<full.length;i++){
    const [cf,cc]=full[i];
    if(i>0){sc+=cf!==pf?2.4:1.8;pf=cf}
+   if(i>0&&i<full.length-1&&ob(cf,cc))sc+=8; // 室外：途中要穿越車輛、建物等實體物件，寧可繞到別側
    const y=tacCel(B,cf,cc);
    if(!y)continue;
    if(q&&!isBot&&typeof tacHx==='function'&&tacHx(B,y)>lim)sc+=80;
@@ -72,7 +74,9 @@ function tacBestEnt(B,side,f,c,hose,q){
  for(const e of B.ents){
   const ef=tacEF(B,e),p=tacPath(B,ef,e.c,f,c,pOpt);
   if(p.length===0&&(ef!==f||e.c!==c))continue;
-  const d=(hose?tacOutLen(side,e.side)+(e.lock?3:0)+(e.ramp?2:0):tacWalk(side,e.side)+(e.free?.9:1.5)+(e.lock?8:0)+(e.ramp?3:0))+pathScore(ef,e.c,p);
+  // 室外開放邊界：入口格本身是車輛／建物等實體物件（又不是目標）時不從那裡切入
+  const ob0=B.out&&e.c!==c&&typeof tacObst==='function'&&tacObst(B,e.c)?12:0;
+  const d=ob0+(hose?tacOutLen(side,e.side)+(e.lock?3:0)+(e.ramp?2:0):tacWalk(side,e.side)+(e.free?.9:1.5)+(e.lock?8:0)+(e.ramp?3:0))+pathScore(ef,e.c,p);
   if(d<bd){bd=d;best=e}}
  if(!isBot&&B.ladders&&B.ladders.length){
   for(const l of B.ladders){

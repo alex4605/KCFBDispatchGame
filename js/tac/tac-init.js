@@ -35,7 +35,7 @@ function tacInit(inc){
  if(T.food)for(const c of rooms)if(!L.N[c].small)use(F-1,c,'food');
  if(T.ofK){const ks=rooms.filter(c=>tacK({cells,W,L},of,c)===T.ofK);if(ks.length)oc=pick(ks)}
  // 場區：加油站起火在加油島（卸油時在油槽區），回收場起火在堆置區
- if(T.yard==='gas'){const is=rooms.filter(c=>L.N[c].isl),tk=rooms.find(c=>L.N[c].kind==='tank');oc=/卸油/.test(tacTxt(inc))&&tk!==undefined?tk:is.length?pick(is):oc}
+ if(T.yard==='gas'){const is=rooms.filter(c=>L.N[c].isl),tk=rooms.find(c=>L.N[c].kind==='tank');const bi=is.filter(c=>L.N[c].big);oc=/卸油/.test(tacTxt(inc))&&tk!==undefined?tk:/大貨車|柴油/.test(tacTxt(inc))&&bi.length?bi[0]:is.length?pick(is):oc}
  if(T.yard==='wui'){const fs=rooms.filter(c=>L.N[c].kind==='forest');if(fs.length)oc=pick(fs)}
  if(T.yard==='grass'){const tn=rooms.filter(c=>L.N[c].kind==='tent'),gs=T.camp&&tn.length?tn:rooms.filter(c=>T.river?L.N[c].riv:L.N[c].kind!=='shack'&&L.N[c].kind!=='cars');if(gs.length)oc=pick(gs)}
  if(T.yard==='waste'){const ps=rooms.filter(c=>!L.N[c].walled&&L.N[c].kind!=='drum'&&L.N[c].kind!=='metal');if(ps.length)oc=pick(ps)}
@@ -135,6 +135,7 @@ function tacInit(inc){
  if(T.hoax)radio(inc,'受理','指揮中心接管現場戰術指揮：報案指稱'+tacFlr(B,of)+'冒煙，現場未見明顯火光，請查證該層各戶。');
  else if(B.sc)radio(inc,'受理','指揮中心接管現場戰術指揮：'+B.sc.brief);
  else if(T.nofire)radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，通報位置 '+tacNm(B,of,oc)+(trap&&B.hint>=0?'，現場研判 '+tacFlr(B,B.hint)+' 有人待援':'')+'。');
+ else if(B.out&&B.L.varN)radio(inc,'受理','指揮中心接管現場戰術指揮：現場為'+B.L.varN+'，起火點 '+tacNm(B,of,oc)+(trap&&B.hint>=0?'，報案人表示場內有人受困':'')+'。');
  else radio(inc,'受理','指揮中心接管現場戰術指揮：地上 '+Fa+' 層'+(bf?'、地下 1 層':'')+'建物、每層 '+R+' 室，起火點 '+tacNm(B,of,oc)+
   (trap&&B.hint>=0?'，報案人表示 '+tacFlr(B,B.hint)+' 有人受困':'')+(B.roofV?'，有民眾逃往屋頂':'')+(bf?'；本建物有地下室（B1），地下室沒有對外窗，只能經樓梯排煙':'')+'。');
  const showW=!tacNoFire(B)||!!(B.chem&&!B.chem.nochem);
@@ -179,6 +180,9 @@ function tacAdj(B,f,c,opt){
  if(f<=B.bf&&B.ents.some(e=>e.c===c&&tacEF(B,e)===f&&!(e.shop&&e.lock)))r.push([-1,0]);
  else if(!noLad&&f>=B.bf&&f<B.F&&typeof tacLadderOpenAt==='function'&&tacLadderOpenAt(B,f,c).length)r.push([-1,0]);
  return r}
+// 室外現場的「實體物件」格（車輛、建物、儲槽、攤位、堆料…）：動線不穿越，只能作為起點或目的地；草地、邊坡、人群、空車格等面狀區域可通行
+const TAC_OBST=new Set(['car','cab','cargo','tankr','bus','rcar','loco','cont','cfs','tank','island','wash','mart','drum','cylz','paper','metal','plastic','ewaste','stall','stallr','cars','shack','home','yoff','proc','tankc','rackp','crane','debris','tent','wing','nose','fuse','tail','stage','sink','store','shopf','hut']);
+const tacObst=(B,c)=>{const n=B.L.N[c];return!!(n&&n.ty==='room'&&TAC_OBST.has(n.kind))};
 // 從 (f0,c0) 到 (tf,tc) 的最短路徑（廣度優先，含拓樸版本快取）；回傳整條路徑，不含起點
 function tacPath(B,f0,c0,tf,tc,opt){
  const key=(f,c)=>f<0?-1:f*B.W+c,goal=key(tf,tc),start=key(f0,c0);
@@ -191,9 +195,14 @@ function tacPath(B,f0,c0,tf,tc,opt){
  const modeTag=isBot?2:noLad?1:0,ck=(start*100003+goal)*4+modeTag,hit=B._pc.get(ck);
  if(hit!==undefined)return hit;
  const adjOpt={ty:isBot?'robot':null,noLad};
- const prev=new Map([[start,null]]),qu=[[f0,c0]];let qi=0;
- while(qi<qu.length){const n=qu[qi++];if(key(n[0],n[1])===goal)break;if(n[0]<0)continue;
-  for(const m of tacAdj(B,n[0],n[1],adjOpt)){const k=key(m[0],m[1]);if(!prev.has(k)){prev.set(k,n);qu.push(m)}}}
+ // 室外先找不穿越實體物件的路線（物件格只能當起點或終點），找不到才退回一般最短路徑
+ const bfs=avoid=>{const prev=new Map([[start,null]]),qu=[[f0,c0]];let qi=0;
+  while(qi<qu.length){const n=qu[qi++],nk=key(n[0],n[1]);if(nk===goal)break;if(n[0]<0)continue;
+   if(avoid&&nk!==start&&tacObst(B,n[1]))continue;
+   for(const m of tacAdj(B,n[0],n[1],adjOpt)){const k=key(m[0],m[1]);if(!prev.has(k)){prev.set(k,n);qu.push(m)}}}
+  return prev};
+ let prev=B.out?bfs(true):null;
+ if(!prev||!prev.has(goal))prev=bfs(false);
  if(!prev.has(goal)){B._pc.set(ck,[]);return[]}
  const out=[];let cur=tf<0?[-1,0]:[tf,tc];
  while(key(cur[0],cur[1])!==start){out.push(cur);cur=prev.get(key(cur[0],cur[1]))}

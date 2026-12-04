@@ -46,6 +46,8 @@ const TAC_VAR={
  solarfire:[[/公寓/,{lay:'corridor',f:[3,6],k:[3,3],st:0,unit:1,kinds:null}]],
  alarm:[[/燒焦味/,{hoax:0,cook:1,away:1}],[/沒看到煙/,{hoax:0,nofire:1,elder:1}],[/煎魚/,{smk:1}]],
  gasblast:[[/公寓/,{ok:1}],[/街道|路面/,{ok:1,lay:'yard',yard:'sink',out:1,sc:'sink',f:[1,1],k:[3,3],unit:0,blast:0,street:1}]],
+ gasstn:[[/服務區|國道|大貨車|聯結車/,{gvar:'svc'}],[/市區|巷口|路口/,{gvar:'city'}]],
+ wastefire:[[/堆置場|悶燒/,{wvar:'dump'}],[/回收場|鋼瓶/,{wvar:'yard'}]],
  chem:[[/槽車/,{yard:'road',sc:'tanker',k:[3,3]}],[/桶子/,{cvar:'drum'}]],
  collapse:[[/三合院/,{lay:'house',f:[1,1]}],[/拆房子/,{f:[2,3]}]],
  height:[[/三樓/,{f:[4,6],ofF:2}]],
