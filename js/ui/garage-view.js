@@ -149,10 +149,7 @@ function garageLeftHTML(code,cls,u,isTpl){
  const don=garageCurDon();
  if(don)return garageDonLeftHTML(don,code);
  const catCodes=garageCatCodes(GAR.cat);
- let h='<div class="gmode">'+
-  '<button data-gmode="unit" class="'+(!isTpl?'on':'')+'">單車獨立改裝</button>'+
-  '<button data-gmode="tpl" class="'+(isTpl?'on':'')+'">車種範本</button>'+
- '</div>';
+ let h='';
  if(isTpl){
   h+='<div class="sub" style="margin:2px 0">選擇本分類車種範本編輯，可設為新購車自動套用，或批次改裝所有待命車。</div><div class="gulist">';
   for(const c of catCodes){
@@ -299,6 +296,7 @@ function garageFootHTML(code,cls,u,ev,isTpl,readOnly){
   const sameTpl=vehSameCfg(VEH_STORE.templates[code],GAR.draft);
   const canBatch=ev.valid&&bs.diffN>0&&S.money>=bs.totCost;
   return h+'<div class="gfoot">'+
+   (sameTpl?'':'<span class="gdirty">● 範本尚未儲存</span>')+
    '<span class="sub">範本估值 <b class="mono">'+fmtMoney(ev.value)+'</b> · 局屬待命 '+cls.short+' '+bs.idleN+'/'+bs.tot+' 輛（待變更 '+bs.diffN+' 輛）</span>'+
    '<span class="sp"></span>'+
    '<button data-gact="savetpl"'+(ev.valid&&!sameTpl?'':' disabled')+' class="gpri">儲存為 '+cls.short+' 範本</button>'+
@@ -308,6 +306,7 @@ function garageFootHTML(code,cls,u,ev,isTpl,readOnly){
  const sameU=u&&u.cfg?vehSameCfg(u.cfg,GAR.draft):true;
  const canApply=!readOnly&&ev.valid&&!sameU&&S.money>=cost;
  return h+'<div class="gfoot">'+
+  (readOnly||sameU?'':'<span class="gdirty">● 未套用變更</span>')+
   '<span class="sub">'+(u?(readOnly?'<b style="color:var(--amb)">'+esc(u.cs)+' 目前非待命狀態，須返隊待命後方可進廠改裝</b>':'改裝對象：<b class="mono">'+esc(u.cs)+'</b>（'+esc(stName(u))+'） · 淨費用 <b class="mono">'+fmtMoney(cost)+'</b>'):'此分類尚無現役車輛可改裝')+'</span>'+
   '<span class="sp"></span>'+
   '<button data-gact="loadtpl"'+(readOnly?' disabled':'')+'>載入車種範本</button>'+
@@ -334,18 +333,21 @@ function garageHTML(){
    '<span class="mono">'+(copay>0?'<b style="color:'+(S.money<copay?'var(--red)':'var(--amb)')+'">局庫補貼 '+fmtMoney(copay)+'</b>':'<b style="color:var(--grn)">預算充足（餘 '+fmtMoney(don.budget-totC)+'）</b>')+'</span>'+
   '</div>'}
  else{
-  topStrip='<div class="gcatbar">'+VEH_CATS.map(ct=>{
+  topStrip='<div class="gnav"><div class="gmode">'+
+   '<button data-gmode="unit" class="'+(!isTpl?'on':'')+'" title="針對單一現役車輛改裝，立即扣款生效">🔧 單車改裝</button>'+
+   '<button data-gmode="tpl" class="'+(isTpl?'on':'')+'" title="編輯車種標準範本，可自動套用新車或批次改裝">📋 車種範本</button>'+
+  '</div><div class="gcatbar">'+VEH_CATS.map(ct=>{
    const cnt=isTpl?garageCatCodes(ct.id).length:garageOwnedUnits(null,ct.id).length;
-   return'<button class="gcattab'+(GAR.cat===ct.id?' on':'')+'" data-gcat="'+ct.id+'">'+ct.label+' <span class="mono">'+cnt+'</span></button>'}).join('')+'</div>'}
+   return'<button class="gcattab'+(GAR.cat===ct.id?' on':'')+'" data-gcat="'+ct.id+'">'+ct.label+' <span class="mono">'+cnt+'</span></button>'}).join('')+'</div></div>'}
  const lvTag=cls.noLvVisual?'專用構型':GAR.prevLv0?'Lv.0 訓練車塗裝':'Lv.'+st.chassisLv;
  const subMeta=cls.noLvVisual?(code==='艇'?(st.boatJet?'噴流推進':'螺旋槳推進'):(st.cafs?'CAFS 泡沫砲':'2.5 吋渦輪瞄')):
   (st.strobe?'LED 爆閃燈':'傳統警燈')+(st.satcom?' · 衛星通訊':st.repeater?' · 中繼天線':'')+(st.ladH?' · '+st.ladH+'m':'');
  const lvToggle=cls.noLvVisual?'':'<button class="glv0'+(GAR.prevLv0?' on':'')+'" data-gact="prevlv0" title="切換檢視訓練中心 Lv.0 舊塗裝與目前改裝 Lv.'+st.chassisLv+' 外觀差異">'+(GAR.prevLv0?'返回 Lv.'+st.chassisLv:'對照 Lv.0')+'</button>';
  const prevBox='<div class="gprev"><canvas id="garPrev" width="236" height="72"></canvas><div class="gprev-m"><b>'+cls.short+' · '+lvTag+'</b><span class="sub">'+subMeta+'</span>'+lvToggle+'</div></div>';
- const perfStrip='<div class="gperf-wrap">'+prevBox+'<div class="gperf">'+garagePerfItems(code,cls,st).join('<span class="gsep">·</span>')+'</div></div>';
+ const perfStrip='<div class="gperf-wrap">'+prevBox+'<div class="gperf">'+garagePerfItems(code,cls,st).map(x=>'<span class="gpi">'+x+'</span>').join('')+'</div></div>';
  return'<div class="gbox">'+
   '<div class="ghd"><div><span class="hd" style="margin:0">'+(isDon?'局本部秘書室 · 受贈車輛規格規劃中心':'局本部 · 全車系客製化改裝中心')+'</span><div class="sub">'+(isDon?'於捐贈預算內自選車體升級與器材櫃裝備；若超出捐贈預算，差額將由局庫經費補貼':'全 20 車系改裝與車種範本 · 2D 器材櫃網格 · 載重／電力硬上限 · Lv.0–Lv.3 俯視圖即時預覽')+'</div></div>'+
-   '<div class="ghdr"><span class="gmoney">局庫經費 <b class="mono">'+fmtMoney(S.money)+'</b></span><button data-gclose="1">關閉</button></div></div>'+
+   '<div class="ghdr">'+mgmtRunBtn()+'<span class="gmoney">局庫經費 <b class="mono">'+fmtMoney(S.money)+'</b></span><button data-gclose="1" class="'+(GAR.closeArm?'garm':'')+'">'+(GAR.closeArm?'放棄變更並關閉':'關閉 (Esc)')+'</button></div></div>'+
   topStrip+garageMetricsHTML(ev,noCh,noGrid)+perfStrip+
   '<div class="gbody'+(noGrid?' nogrid':'')+'">'+
    '<aside class="gleft">'+garageLeftHTML(code,cls,u,isTpl)+'</aside>'+

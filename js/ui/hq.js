@@ -1,7 +1,16 @@
 // 局本部各局處選單（點擊地圖上局本部或頂部「局本部」按鈕於右欄開啟，取代原本採購視窗）
 'use strict';
 const HQ_ID=-9;
-let hqTab='cc',hqSecOpenId=null;
+let hqTab='cc',hqSecOpenId=null,hqLastBuy=null;
+// 管理畫面暫停：秘書室（捐贈）、購車分頁與改裝車庫開著時，預設停止遊戲時間；玩家可切換為「時間持續」並記住設定
+let mgmtRun=false;try{mgmtRun=localStorage.getItem('kcfb.mgmtRun')==='1'}catch{}
+const MGMT_TABS=['sec','ems','rescue'];
+function mgmtOpen(){
+ return (typeof garageOn!=='undefined'&&garageOn)||(typeof sel!=='undefined'&&sel===HQ_ID&&MGMT_TABS.includes(hqTab))}
+function mgmtHeld(){return !mgmtRun&&mgmtOpen()}
+function mgmtToggle(){mgmtRun=!mgmtRun;try{localStorage.setItem('kcfb.mgmtRun',mgmtRun?'1':'0')}catch{}}
+function mgmtRunBtn(){
+ return '<button class="mgmtrun'+(mgmtRun?' on':'')+'" data-mgmtrun="1" title="'+(mgmtRun?'目前管理畫面開著時遊戲時間照常流逝；點擊改為自動暫停':'目前開啟捐贈／購車／改裝畫面時遊戲自動暫停；點擊改為時間持續進行')+'">'+(mgmtRun?'▶ 時間持續進行':'⏸ 管理時自動暫停')+'</button>'}
 
 const HQ_TABS=[
  ['cc','救災救護指揮中心','指揮中心'],
@@ -221,7 +230,11 @@ function hqGearTrackHTML(lineKey,onlyKeys){
 function hqVehGridHTML(kind){
  const si=hqEnsureSt();
  const st=SPOT[si],nm=ST_FULL[st.n]||st.n+'分隊',us=S.ix.bySt[si]||[],cnt=c=>us.filter(u=>u.code===c).length;
- let h='<div class="sub" style="margin-bottom:4px">'+nm+'現有：'+(us.length?us.map(u=>u.cs).join('、'):'無')+'</div>';
+ let h='';
+ const nu=hqLastBuy!=null&&S.units.find(u=>u.id===hqLastBuy);
+ if(nu&&typeof vehSupports==='function'&&vehSupports(nu.code))
+  h+='<div class="hqnew"><span>🚒 已增購 <b class="mono">'+esc(nu.cs)+'</b>（'+CODE[nu.code].n+'）</span><button data-garage="u:'+nu.id+'">立即改裝此車</button></div>';
+ h+='<div class="sub" style="margin-bottom:4px">'+nm+'現有：'+(us.length?us.map(u=>u.cs).join('、'):'無')+'</div>';
  for(const [gn,cs] of hqVehGroups(si,kind)){
   h+='<div class="shopg">'+gn+'</div><div class="buy hqbuy">';
   for(const c of cs){
@@ -388,6 +401,7 @@ function hqHTML(){
  else body=hqMgmtHTML();
  return '<div class="dtop"><div class="row" style="padding:0"><span style="font-size:15px;font-weight:600">🏛️ 高雄市政府消防局 · 局本部</span>'+
   '<span class="mono" style="color:var(--amb)">經費 '+fmtMoney(S.money)+'</span></div>'+
+  (MGMT_TABS.includes(hqTab)?'<div class="mgmtbar">'+mgmtRunBtn()+'<span class="sub">'+(mgmtRun?'時間照常流逝':'畫面開啟期間遊戲已暫停')+'</span></div>':'')+
   '<div class="sub" style="margin-top:2px">'+cur[1]+' · 點選下方各局處切換業務</div>'+
   '<div class="hqtabs">'+HQ_TABS.map(([k,full,short])=>'<button class="hqtab'+(hqTab===k?' on':'')+(k==='sec'&&donN?' has-don':'')+'" data-hqtab="'+k+'" title="'+full+'">'+short+(k==='sec'&&donN?'<span class="hqbdg">'+donN+'</span>':'')+'</button>').join('')+'</div></div>'+
   body}

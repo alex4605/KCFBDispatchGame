@@ -40,6 +40,7 @@ function ui(){
   let fr=0;for(let i=0;i<S.nst;i++)fr+=S.ix.idle[i];
   $('hIdle').textContent=fr+'/'+S.units.length;
   const bh=$('btnHQ');if(bh){bh.textContent=donN?'局本部 ('+donN+')':'局本部';bh.classList.toggle('has-don',donN>0)}}
+ {const hh=$('hHold'),hv=!mgmtHeld();if(hh&&hh.hidden!==hv)hh.hidden=hv}
  const b=callsHTML();if(b!==rh){rh=b;morph($('calls'),b)}
  if(!(document.activeElement&&document.activeElement.id==='note')){
   const c=detailHTML();
@@ -71,7 +72,7 @@ $('calls').addEventListener('pointerenter',()=>{callsHover=true});
 $('calls').addEventListener('pointerleave',()=>{callsHover=false});
 // ↑／↓ 在進線案件間切換；空白鍵暫停／繼續（輸入框內不作用）
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&typeof garageOn!=='undefined'&&garageOn){garageClose();return}
+ if(e.key==='Escape'&&typeof garageOn!=='undefined'&&garageOn){garageTryClose();return}
  if(e.key==='Escape'&&typeof roeOn!=='undefined'&&roeOn){roeClose();return}
  if(typeof garageOn!=='undefined'&&garageOn){
   if((e.key==='r'||e.key==='R')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();garageRotateSel()}
@@ -88,7 +89,7 @@ const MAIN_CLICK=[
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
  'dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
  'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip',
- 'dtab','rf','ru','ruc','ucenter','garage','save'];
+ 'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
  const b=e.target.closest(MAIN_CLICK_SEL);
@@ -96,7 +97,7 @@ document.body.addEventListener('click',e=>{
  msg='';
  const D=b.dataset;
  if(D.dtab){dTab=D.dtab;dirty();ui();return}
- if(D.hqtab){hqTab=D.hqtab;dirty();ui();return}
+ if(D.hqtab){hqTab=D.hqtab;hqLastBuy=null;dirty();ui();return}
  if(D.save){saveAction(D.save);dirty();ui();return}
  if(D.hqgear){const [gk,ik,tk]=String(D.hqgear).split(':');hqBuyGear(gk,ik,tk);dirty();ui();return}
  if(D.donopen){const id=+D.donopen;hqSecOpenId=(hqSecOpenId===id?null:id);dirty();ui();return}
@@ -121,7 +122,8 @@ document.body.addEventListener('click',e=>{
    if(D.cctog==='disp')cc.dispOn=cc.dispOn?0:1;
    if(D.cctog==='nurse')cc.nurseOn=cc.nurseOn?0:1}
   dirty();ui();return}
- if(D.garage){
+ if(D.mgmtrun){mgmtToggle();if(typeof garageOn!=='undefined'&&garageOn)garageRender();dh='';ui();return}
+ if(D.garage){hqLastBuy=null;
   if(typeof garageOpen==='function'){
    const [k,v]=String(D.garage).split(':');
    if(k==='u')garageOpen({unitId:+v});
@@ -132,7 +134,7 @@ document.body.addEventListener('click',e=>{
  if(D.buy){const c=D.buy;
   const tplExtra=(typeof vehSupports==='function'&&vehSupports(c)&&VEH_STORE.autoApply[c])?vehDiffCost(c,vehFactoryCfg(c,false),vehGetTemplate(c)):0;
   const totP=CODE[c].c+tplExtra;
-  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;const u=addU(shopSt,c,true);msg='已增購 '+u.cs+'（'+CODE[c].n+'，-'+fmtMoney(totP)+'）'}dirty();ui();return}
+  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;const u=addU(shopSt,c,true);hqLastBuy=u.id;msg='已增購 '+u.cs+'（'+CODE[c].n+'，-'+fmtMoney(totP)+'）'}dirty();ui();return}
  if(D.newst){if(S.money>=ECON.newStation&&S.nst<SPOT.length){S.money-=ECON.newStation;
   const i=S.nst++;addU(i,'11');addU(i,'91');
   // 鄉間分隊另配越野警備車；其餘車輛由局庫增購或待民間捐贈充實
@@ -317,7 +319,7 @@ function loop(ts){
  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
  try{
   // 戰術畫面開著時整體時間放慢（戰略與戰術共用同一個時鐘）
-  if(!paused)step(dt*(TAC.open?TAC.spd:1));
+  if(!paused&&!mgmtHeld())step(dt*(TAC.open?TAC.spd:1));
   trainStep();
   if(TAC.open)drawTac();
   else{flyStep(ts);draw();if((++frameN&1)===0){drawScene();if(typeof HQ_ID!=='undefined'&&sel===HQ_ID&&hqTab==='cc'&&typeof drawCCView==='function')drawCCView()}}

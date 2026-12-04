@@ -66,7 +66,7 @@ function garageLoadDraft(){
 
 function garageOpen(opt){
  const o=opt||{};
- GAR.notice='';GAR.prevLv0=false;
+ GAR.notice='';GAR.prevLv0=false;GAR.closeArm=false;
  if(o.mode==='donate'&&o.donId){
   const don=(S.donations||[]).find(d=>d.id===o.donId);
   if(!don){msg='找不到該筆捐贈案';return}
@@ -92,8 +92,21 @@ function garageOpen(opt){
  garageOn=true;
  garageRender()}
 
+// 草稿是否有尚未套用（單車）或尚未儲存（範本）的變更
+function garageDirty(){
+ if(!garageOn||!GAR.draft||GAR.mode==='donate')return false;
+ if(GAR.mode==='tpl')return !vehSameCfg(vehGetTemplate(GAR.cls),GAR.draft);
+ const u=garageCurUnit();
+ return !!(u&&u.st==='idle'&&u.cfg&&!vehSameCfg(u.cfg,GAR.draft))}
+// 關閉前若有未套用變更，第一次只提示，再按一次才放棄
+function garageTryClose(){
+ if(garageDirty()&&!GAR.closeArm){
+  GAR.closeArm=true;
+  GAR.notice='尚有未套用的改裝變更：再按一次「關閉」（或 Esc）將放棄這些變更';
+  garageRender();return}
+ garageClose()}
 function garageClose(){
- garageOn=false;GAR.hover=null;
+ garageOn=false;GAR.hover=null;GAR.closeArm=false;
  const el=document.getElementById('garage');
  if(el)el.classList.remove('open')}
 
@@ -255,11 +268,13 @@ function garageRender(){
  el.addEventListener('pointerleave',()=>{
   if(GAR.hover){GAR.hover=null;if(garageOn)garageRender()}});
  el.addEventListener('click',e=>{
-  if(e.target===el){garageClose();return}
-  const b=e.target.closest('[data-gclose],[data-gcat],[data-gmode],[data-gcls],[data-gunit],[data-gfilt],[data-gauto],[data-gbody],[data-gitem],[data-gcell],[data-gslot],[data-gact],[data-gdoncode],[data-gdonst]');
+  if(e.target===el){garageTryClose();return}
+  const b=e.target.closest('[data-mgmtrun],[data-gclose],[data-gcat],[data-gmode],[data-gcls],[data-gunit],[data-gfilt],[data-gauto],[data-gbody],[data-gitem],[data-gcell],[data-gslot],[data-gact],[data-gdoncode],[data-gdonst]');
   if(!b)return;
   const D=b.dataset;
-  if(D.gclose){garageClose();return}
+  if(D.gclose){garageTryClose();return}
+  GAR.closeArm=false;
+  if(D.mgmtrun)return; // 由 main.js 的全域點擊處理切換，避免重複觸發
   if(D.gdoncode){
    const don=garageCurDon();
    if(don&&!don.fixedCode&&don.allowCodes.includes(D.gdoncode)){
