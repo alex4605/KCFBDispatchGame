@@ -791,7 +791,7 @@ registerTacScenario({
  ai(inc,B,free){
   if(B.psych)tacPsychAI(inc,B,free)},
  readyDone(B){
-  if(!B.psych)return false;
+  if(!B.psych)return true; // 非精神急症案件不擋結案（回傳 false 會卡住所有其他案類）
   return!!B.psych.transported&&!B.sq.some(q=>q.down)},
  prog(B){
   const P=B.psych;if(!P)return null;
