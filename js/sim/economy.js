@@ -218,7 +218,7 @@ function econStepCrash(u,dt){
  const hot=u.st==='go'||u.st==='tx'||u.st==='dgo';
  const warm=u.st==='back'||u.st==='fill';
  if(!hot&&!warm)return false;
- const cm=u.vstats&&u.vstats.crashMult!=null?u.vstats.crashMult:1;
+ const cm=(u.vstats&&u.vstats.crashMult!=null?u.vstats.crashMult:1)*(typeof sdayCrashFactor==='function'?sdayCrashFactor(u):1);
  const baseRate=hot?.000072:.000034;
  if(rng()<baseRate*cm*dt){
   econTriggerCrash(u);

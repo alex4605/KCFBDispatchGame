@@ -348,7 +348,8 @@ function tacBackdraft(inc,B,x,dmg,how,extra){
  for(const q of B.sq){
   const near=q===extra||(tacIn(q)&&q.f===x.f&&(q.c===x.c||B.L.N[x.c].nb.includes(q.c)));
   if(near&&q.ty!=='robot'&&!q.down){
-   q.hp=Math.max(.15,q.hp-.35*dmg);
+   const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;
+   q.hp=Math.max(.15,q.hp-.35*dmg*hm);
    if(q.hp<.3)tacDown(inc,B,q,'遭遇爆燃')}}}
 // 開門進入某空間：破壞進入（門的開關不受控制，大量新鮮空氣湧入）在悶燒缺氧的空間很容易爆燃；
 // 門控進入（控制門的開度、慢慢開、先觀察煙況與射水）較慢，但不容易爆燃、受傷也較輕

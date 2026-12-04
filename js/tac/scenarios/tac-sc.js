@@ -216,7 +216,7 @@ function tacScBlast(inc,B,x,why){
  for(const c of near){const y=tacCel(B,f,c);if(y.fu>0)y.h=Math.max(y.h,c===x.c?.7:.3);y.s=Math.max(y.s,.7);
   if(B.L.N[c].win&&f>=B.bf){y.v=1;y.wcr=1}if(y.vic)y.vh-=.45}
  for(const y of B.cells)if(y.f===f)y.cz*=.1;
- for(const q of B.sq)if(tacIn(q)&&q.f===f&&near.includes(q.c)&&q.ty!=='robot'&&!q.down){q.hp-=q.c===x.c?.6:.35;if(q.hp<.3)tacDown(inc,B,q,'氣爆')}
+ for(const q of B.sq)if(tacIn(q)&&q.f===f&&near.includes(q.c)&&q.ty!=='robot'&&!q.down){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;q.hp-=(q.c===x.c?.6:.35)*hm;if(q.hp<.3)tacDown(inc,B,q,'氣爆')}
  B.dmg=Math.max(B.dmg,.35)}
 // 能力限制：機器人不能下人孔；坑道的氣源無法止漏
 function tacSc1Can(B,q,k,f,c){

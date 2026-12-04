@@ -26,16 +26,16 @@ const VEH_BODY={
   label:'抽水幫浦系統',
   tiers:{
    none:{n:'未裝配獨立抽水幫浦',short:'無抽水幫浦',w:0,p:0,cost:0,supplyMult:1.0,desc:'依賴車載主幫浦取水'},
-   mech:{n:'抽水幫浦',short:'抽水幫浦',w:95,p:0,cost:0,supplyMult:1.12,desc:'可攜式／車載機械抽水幫浦：免耗車電，水源佔水與中繼抽水 +12%'},
-   elec:{n:'電動抽水幫浦',short:'電動抽水幫浦',w:65,p:1.2,cost:65,supplyMult:1.35,desc:'高揚程電動抽水幫浦：減重 30 kg、免排廢氣，河川與移動式水槽抽水中繼效率 +35%'}
+   mech:{n:'抽水幫浦',short:'抽水幫浦',w:95,p:0,cost:0,supplyMult:1.12,desc:'可攜式／車載機械抽水幫浦：免耗車電，水源佔水、中繼抽水與積水地下道抽排 +12%'},
+   elec:{n:'電動抽水幫浦',short:'電動抽水幫浦',w:65,p:1.2,cost:65,supplyMult:1.35,desc:'高揚程電動抽水幫浦：減重 30 kg、免排廢氣，河川中繼、積水地下道抽排與豪雨／颱風抽水效率 +35%（豪雨／颱風日額外加成）'}
   },
   order:['none','mech','elec']
  },
  subpump61:{
   label:'抽水幫浦系統',
   tiers:{
-   mech:{n:'抽水幫浦',short:'抽水幫浦',w:95,p:0,cost:0,supplyMult:1.15,desc:'水庫車標配機械抽水幫浦，適合河川／蓄水池取水'},
-   elec:{n:'電動抽水幫浦',short:'電動抽水幫浦',w:65,p:1.2,cost:85,supplyMult:1.42,desc:'高流量電動抽水幫浦：減重 30 kg，水源中繼與大流量供水速度 +42%'}
+   mech:{n:'抽水幫浦',short:'抽水幫浦',w:95,p:0,cost:0,supplyMult:1.15,desc:'水庫車標配機械抽水幫浦：河川／蓄水池取水與積水抽排 +15%，地下道抽水可並聯支援幫浦組'},
+   elec:{n:'電動抽水幫浦',short:'電動抽水幫浦',w:65,p:1.2,cost:85,supplyMult:1.42,desc:'高流量電動抽水幫浦：減重 30 kg，大流量供水、積水地下道並聯抽排與豪雨／颱風抽水 +42%（豪雨／颱風日額外加成）'}
   },
   order:['mech','elec']
  },
@@ -321,8 +321,8 @@ const VEH_BODY={
   label:'行車安全輔助系統（降低出勤車禍風險）',
   tiers:{
    std:{n:'原廠制動與行車紀錄器',short:'標準行車安全',w:0,p:0,cost:0,crashMult:1.0,crashSev:1.0,desc:'出廠標配 ABS 制動與基礎行車紀錄器'},
-   adas:{n:'主動安全輔助（AEB＋盲點＋360° 環景）',short:'AEB＋環景輔助',w:18,p:.4,cost:35,crashMult:.55,crashSev:.78,desc:'自動緊急煞停、側向盲點雷達與 360° 環景影像：出勤車禍機率 -45%、重損報廢率顯著下降'},
-   adas_pro:{n:'智慧防撞＋優先號誌預警（V2X＋低頻警音）',short:'智慧防撞 V2X',w:28,p:.7,cost:75,crashMult:.30,crashSev:.58,desc:'整合路口 V2X 優先號誌預警與低頻穿牆警音（Rumbler）：出勤車禍機率 -70%，大幅降低路口攔腰撞擊報廢風險'}
+   adas:{n:'主動安全輔助（AEB＋盲點＋360° 環景）',short:'AEB＋環景輔助',w:18,p:.4,cost:35,crashMult:.55,crashSev:.78,desc:'自動緊急煞停、側向盲點雷達與 360° 環景影像：出勤車禍機率 -45%、重損率下降；豪雨／颱風／停電日減緩 25% 道路降速並壓低天候事故風險'},
+   adas_pro:{n:'智慧防撞＋優先號誌預警（V2X＋低頻警音）',short:'智慧防撞 V2X',w:28,p:.7,cost:75,crashMult:.30,crashSev:.58,desc:'整合路口 V2X 優先號誌預警與低頻穿牆警音（Rumbler）：出勤車禍機率 -70%；豪雨／颱風減緩 45%、大停電號誌停擺減緩 55% 行車降速並大幅降低路口事故'}
   },
   order:['std','adas','adas_pro']
  },
@@ -330,8 +330,8 @@ const VEH_BODY={
   label:'行車安全輔助系統（降低出勤車禍風險）',
   tiers:{
    std:{n:'原廠氣煞與行車紀錄器',short:'標準行車安全',w:0,p:0,cost:0,crashMult:1.0,crashSev:1.0,desc:'出廠標配商用底盤氣煞與基礎行車紀錄器'},
-   adas:{n:'主動安全輔助（AEB＋盲點＋360° 環景）',short:'AEB＋環景輔助',w:26,p:.5,cost:50,crashMult:.55,crashSev:.78,desc:'大型車盲區雷達、AEB 主動煞停與 360° 環景顯影：出勤車禍機率 -45%、重損報廢率顯著下降'},
-   adas_pro:{n:'智慧防撞＋優先號誌預警（V2X＋低頻警音）',short:'智慧防撞 V2X',w:38,p:.9,cost:105,crashMult:.30,crashSev:.58,desc:'整合路口 V2X 優先號誌預警與低頻穿牆警音（Rumbler）：出勤車禍機率 -70%，大幅降低重大碰撞風險'}
+   adas:{n:'主動安全輔助（AEB＋盲點＋360° 環景）',short:'AEB＋環景輔助',w:26,p:.5,cost:50,crashMult:.55,crashSev:.78,desc:'大型車盲區雷達、AEB 主動煞停與 360° 環景顯影：出勤車禍機率 -45%、重損率下降；豪雨／颱風／停電日減緩 25% 道路降速並壓低天候事故風險'},
+   adas_pro:{n:'智慧防撞＋優先號誌預警（V2X＋低頻警音）',short:'智慧防撞 V2X',w:38,p:.9,cost:105,crashMult:.30,crashSev:.58,desc:'整合路口 V2X 優先號誌預警與低頻穿牆警音（Rumbler）：出勤車禍機率 -70%；豪雨／颱風減緩 45%、大停電號誌停擺減緩 55% 行車降速並大幅降低重大碰撞風險'}
   },
   order:['std','adas','adas_pro']
  },
@@ -339,8 +339,8 @@ const VEH_BODY={
   label:'行車安全輔助系統（降低出勤車禍風險）',
   tiers:{
    std:{n:'原廠重型制動與視野輔助',short:'標準行車安全',w:0,p:0,cost:0,crashMult:1.0,crashSev:1.0,desc:'出廠標配重型商用車制動與基礎視野鏡組'},
-   adas:{n:'重型車主動防撞（AEB＋雙側雷達＋360° 環景）',short:'重車 AEB＋環景',w:36,p:.6,cost:65,crashMult:.55,crashSev:.78,desc:'長軸重車專用主動煞停與雙側防捲雷達環景：出勤車禍機率 -45%、重損報廢率顯著下降'},
-   adas_pro:{n:'重型車 V2X 優先號誌＋智慧防撞＋低頻警音',short:'重車智慧防撞 V2X',w:48,p:1.1,cost:140,crashMult:.30,crashSev:.58,desc:'高價重型特種車頂級防撞整合：出勤車禍機率 -70%，大幅降低雲梯／機場消防車嚴重事故損失'}
+   adas:{n:'重型車主動防撞（AEB＋雙側雷達＋360° 環景）',short:'重車 AEB＋環景',w:36,p:.6,cost:65,crashMult:.55,crashSev:.78,desc:'長軸重車專用主動煞停與雙側防捲雷達環景：出勤車禍機率 -45%、重損率下降；豪雨／颱風／停電日減緩 25% 道路降速並壓低天候事故風險'},
+   adas_pro:{n:'重型車 V2X 優先號誌＋智慧防撞＋低頻警音',short:'重車智慧防撞 V2X',w:48,p:1.1,cost:140,crashMult:.30,crashSev:.58,desc:'高價重型特種車頂級防撞整合：出勤車禍機率 -70%；豪雨／颱風減緩 45%、大停電號誌停擺減緩 55% 行車降速並大幅降低重車事故損失'}
   },
   order:['std','adas','adas_pro']
  }

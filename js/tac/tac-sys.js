@@ -98,7 +98,7 @@ function tacBleve(inc,B){
   if(y.vic>0){B.lost+=y.vic;S.rep-=3*y.vic;radio(inc,'受理',tacNm(B,y.f,y.c)+'受困者 '+y.vic+' 名遭 BLEVE 波及罹難。');y.vic=0;y.hid=0}}
  for(const q of B.sq){if(q.down||q.ty==='robot')continue;
   if(tacIn(q)&&q.f===bv.f&&d(q.c)<=bv.r){q.hp-=.95-d(q.c)/bv.r*.4;if(q.hp<.3)tacDown(inc,B,q,'BLEVE 火球')}
-  else if(!tacIn(q)&&B.out&&!q.wd){q.hp-=bv.big?.5:.25;radio(inc,q.cs,'人員遭 BLEVE 破片與熱輻射波及！');if(q.hp<.3)tacDown(inc,B,q,'BLEVE 破片')}}
+  else if(!tacIn(q)&&B.out&&!q.wd){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;q.hp-=(bv.big?.5:.25)*hm;radio(inc,q.cs,'人員遭 BLEVE 破片與熱輻射波及'+(hm<1?'（頭盔緩衝部分破片衝擊）':'')+'！');if(q.hp<.3)tacDown(inc,B,q,'BLEVE 破片')}}
  if(B.leak&&B.leak.c===bv.c)B.leak.on=0;
  if(B.chem)B.chem.vap=0;B.dmg=Math.max(B.dmg,.4)}
 // ===== 國道後方來車 =====
@@ -110,7 +110,7 @@ function tacTrafStep(inc,B,dt){
  if(blk)return;
  const ex=B.sq.filter(q=>tacIn(q)&&!q.down&&B.L.N[q.c].lane&&!B.L.N[q.c].shd);
  if(ex.length&&!T.w){T.w=1;radio(inc,'安全官','車道上有人員作業，上游（'+TAC_SDN[T.up]+'側）沒有大型車阻擋，請移車到'+TAC_SDN[T.up]+'側防護！')}
- for(const q of ex)if(rng()<.004){q.hp-=.45;radio(inc,'安全官','後方來車衝入作業區，撞及 '+q.cs+'！');tacEvt(inc,B,'danger','後方來車撞入（'+q.cs+'）',1);B.viol.traf=1;if(q.hp<.3)tacDown(inc,B,q,'遭後方來車撞擊');break}}
+ for(const q of ex)if(rng()<.004){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;q.hp-=.45*hm;radio(inc,'安全官','後方來車衝入作業區，撞及 '+q.cs+(hm<1?'（頭盔緩衝頭部衝擊）':'')+'！');tacEvt(inc,B,'danger','後方來車撞入（'+q.cs+'）',1);B.viol.traf=1;if(q.hp<.3)tacDown(inc,B,q,'遭後方來車撞擊');break}}
 // 戰術 AI：BLEVE 冷卻與撤離、國道上游阻擋
 function tacBvAI(inc,B,free,take){
  const bv=B.bv;

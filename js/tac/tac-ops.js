@@ -321,4 +321,4 @@ function tacGas(inc,B){
  B.gasX=1;x.h=1;x.fl=1;
  for(const o of B.L.N[B.gas].nb){const y=tacCel(B,B.gasF,o);y.h=Math.min(1,Math.max(y.h,.4)+.3)}
  radio(inc,'安全官',tacNm(B,B.gasF,B.gas)+'桶裝瓦斯爆炸！');tacEvt(inc,B,'danger',tacNm(B,B.gasF,B.gas)+'瓦斯桶爆炸',1);
- for(const q of B.sq)if(tacIn(q)&&q.f===B.gasF&&(q.c===B.gas||B.L.N[B.gas].nb.includes(q.c))&&q.ty!=='robot'&&!q.down){q.hp=Math.max(.1,q.hp-.45);if(q.hp<.3)tacDown(inc,B,q,'瓦斯爆炸')}}
+ for(const q of B.sq)if(tacIn(q)&&q.f===B.gasF&&(q.c===B.gas||B.L.N[B.gas].nb.includes(q.c))&&q.ty!=='robot'&&!q.down){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;q.hp=Math.max(.1,q.hp-.45*hm);if(q.hp<.3)tacDown(inc,B,q,'瓦斯爆炸')}}

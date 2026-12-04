@@ -703,3 +703,11 @@ interface TacScenarioModule {
   postDraw?: (g: CanvasRenderingContext2D, B: TacticalState, x: Cell, r: number[]) => void;
   overlay?: (g: CanvasRenderingContext2D, G: any, B: TacticalState, vf: number, T: number) => void;
 }
+declare const LVN: string[];
+declare function tacLvAvail(inc: Incident, to: number): [number, number];
+declare function tacUpgradeLv(inc: Incident, B: TacticalState, to: number): boolean;
+declare function kindNeedsBig(k: string): boolean;
+declare function sdayUnitSlow(u: Unit, tk: number): number;
+declare function sdayCrashFactor(u: Unit): number;
+declare function tacHelmetDmgMult(q: Squad, isBlade?: boolean): number;
+declare function tacHelmetHitMult(q: Squad, isBlade?: boolean): number;

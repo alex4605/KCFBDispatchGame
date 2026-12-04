@@ -1,4 +1,4 @@
-# 持續整合（CI）：每次 PR 與推送至 main 自動執行靜態檢查、快速回歸測試與 44 情境戰術 AI 回歸測試
+# 持續整合（CI）：每次 PR 與推送至 main 自動執行靜態檢查、快速回歸測試與戰術 AI 回歸測試
 name: CI
 
 on:
@@ -70,7 +70,7 @@ jobs:
         run: npm run test:fast
 
   playwright-tac:
-    name: Playwright Tactical AI (55 scenarios, fixed seed)
+    name: Playwright Tactical AI (fixed seed)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -259,23 +259,30 @@ function tacPsychEscalateRTF(inc,B,reason){
   const rel=tacPsychSameOrAdj(B,q,tgtObj);
   if(rel===2||(noPol&&rel===1)){
    const w=tacPsychWpn(P),vest=q.ty==='ems'&&!!(emsG&&emsG.stabVest);
+   const hHitM=typeof tacHelmetHitMult==='function'?tacHelmetHitMult(q,!!w.blade):1;
+   const hDmgM=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q,!!w.blade):1;
+   const helmOn=hDmgM<1;
    const baseHit=rel===2?(noPol?.88:.55):.42;
    const vestHitM=vest?(noPol?Math.min(1,emsG.stabHitMult*1.18):emsG.stabHitMult):1;
-   const hitP=Math.min(.95,baseHit*w.hit*vestHitM);
+   const hitP=Math.min(.95,baseHit*w.hit*vestHitM*hHitM);
    if(rng()<hitP){
     const baseDmg=rel===2?(noPol?.30+rng()*.18:.20+rng()*.14):(.18+rng()*.12);
-    const dmg=baseDmg*w.dmg*(vest?w.vest:1)*(vest?emsG.stabDmgMult:1);
+    const dmg=baseDmg*w.dmg*(vest?w.vest:1)*(vest?emsG.stabDmgMult:1)*hDmgM;
     q.hp=Math.max(P.isTrain7?.45:.12,q.hp-dmg);q.inj=1;
     const noPolTag=noPol?'（現場無警力保護！）':'';
-    radio(inc,q.cs,vest
-     ?atkLbl+'突然以'+w.nm+'攻擊'+noPolTag+'！防刺背心'+(w.blade?'擋下刀刃':'吸收部分衝擊')+'，隊員'+(q.hp<.45?'仍受傷':'僅輕微擦傷')+'，立即撤出'+(noPol?'等待警方到場！':'交由警方制伏！')
-     :atkLbl+'突然以'+w.nm+'攻擊'+noPolTag+'！'+(q.ty==='ems'?'未配發防刺背心，':'')+'隊員遭'+(w.blade?'割傷':'擊傷')+'負傷，緊急撤出'+(noPol?'等待警方馳援！':'交由警方接手！'));
+    const protTxt=vest&&helmOn?'防刺背心與'+(q.ty==='ems'?'ABS 救護岩盔':'救助盔')+'吸收主要衝擊'
+     :vest?'防刺背心'+(w.blade?'擋下刀刃':'吸收部分衝擊')
+     :helmOn?(q.ty==='ems'?'ABS 救護岩盔護住頭部大幅緩衝鈍擊':'專業救助盔緩衝頭部與身體衝擊'):'';
+    radio(inc,q.cs,protTxt
+     ?atkLbl+'突然以'+w.nm+'攻擊'+noPolTag+'！'+protTxt+'，隊員'+(q.hp<.45?'仍受傷':'僅輕微擦傷')+'，立即撤出'+(noPol?'等待警方到場！':'交由警方制伏！')
+     :atkLbl+'突然以'+w.nm+'攻擊'+noPolTag+'！'+(q.ty==='ems'?'未配發防刺背心'+(w.blade?'':'與岩盔')+'，':'')+'隊員遭'+(w.blade?'割傷':'擊傷')+'負傷，緊急撤出'+(noPol?'等待警方馳援！':'交由警方接手！'));
     tacEvt(inc,B,'danger',q.cs+' 遭'+atkLbl+'以'+w.nm+'攻擊負傷'+(noPol?'（無警力保護）':''));
     q.psyHitT=S.t+8;
     if(q.hp<.3&&typeof tacDown==='function'){tacDown(inc,B,q,'遭'+atkLbl+'以'+w.nm+'攻擊重傷');continue}}
    else{
-    radio(inc,q.cs,vest
-     ?atkLbl+'突發暴力行為！防刺背心有效防護，本組平安撤離熱區'+(noPol?'，等待 110 警方到場壓制！':'交由警方壓制上銬！')
+    const dodgeTxt=vest&&helmOn?'防刺背心與岩盔有效防護':vest?'防刺背心有效防護':helmOn?(q.ty==='ems'?'ABS 救護岩盔有效擋下鈍擊':'救助盔有效防護'):'';
+    radio(inc,q.cs,dodgeTxt
+     ?atkLbl+'突發暴力行為！'+dodgeTxt+'，本組平安撤離熱區'+(noPol?'，等待 110 警方到場壓制！':'交由警方壓制上銬！')
      :atkLbl+'突發暴力行為！本組緊急拉開距離退往安全區'+(noPol?'，急待 110 警方到場接手！':'，由警方接手壓制！'))}}
   q.task='exit';q.tf=-1;q.tc=0;q.wk=0;q.psychTgt=null}
 

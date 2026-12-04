@@ -27,7 +27,7 @@ function tacStruct(inc,B,dt){
   if(!B.cz.size)B.cz.add(B.of);
   const fl=[...B.cz].map(f=>tacFlr(B,f)).join('、');
   radio(inc,'受理',fl+' 樓板坍塌！該樓層禁止進入。');tacEvt(inc,B,'collapse',fl+' 樓板坍塌',1);
-  for(const q of B.sq)if(tacIn(q)&&B.cz.has(q.f)&&!q.down&&q.ty!=='robot'){q.hp=Math.max(.05,q.hp-.6);tacDown(inc,B,q,'遭坍塌壓困')}
+  for(const q of B.sq)if(tacIn(q)&&B.cz.has(q.f)&&!q.down&&q.ty!=='robot'){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;q.hp=Math.max(.05,q.hp-.6*hm);tacDown(inc,B,q,'遭坍塌壓困')}
   for(const x of B.cells)if(B.cz.has(x.f)&&x.vic){B.lost+=x.vic;S.rep-=3*x.vic;x.vic=0}
   for(const x of B.cells)if(B.cz.has(x.f)&&x.hid){B.lost+=x.hid;x.hid=0}}}
 // ===== 消防專用升降機：消防模式下往返起火層下兩層以下的樓層 =====
@@ -92,6 +92,48 @@ function tacReinf(inc,B,k){
  const u=nearest(inc,r[2],wantA)||nearest(inc,r[2],false);
  if(!u){msg='目前無可用或可進場的'+r[1];return}
  if(send(inc,u,k==='amb'?(wantA&&tpFree(u.si)>0?'ALS':'BLS'):null)){reindex();radio(inc,'受理','現場請求增援'+r[1]+'，'+u.cs+' 出動。');tacEvt(inc,B,'milestone','請求增援 '+u.cs)}}
+// 戰術畫面火警分級升級（直接升至二級或三級火警）
+function tacLvStart(inc){
+ const al=inc.al|0;
+ // 手動單派進入戰術畫面時若已有 >=3 車（現場＋途中），視為具一級規模，避免升級二級時重複派發一級編組
+ if(al<1&&S.units.filter(u=>u.inc===inc.id).length>=3)return 1;
+ return al}
+function tacLvAvail(inc,to){
+ const from=tacLvStart(inc);
+ if(!inc||inc.train||to<=from||to>3)return[0,0];
+ const apInc=isAirportInc(inc),used=new Set();
+ let got=0,need=0;
+ for(let L=from+1;L<=to;L++){
+  const pk=PKG[L-1];if(!pk)continue;
+  const opt={lim:pk.lim,st:pk.st};
+  for(const it of pk.l){
+   const codes=ALT[it[0]]||[it[0]];need+=it[1];
+   let n2=0;
+   for(const u of S.units){
+    if(used.has(u.id)||u.st!=='idle')continue;
+    const arffSub=apInc&&u.code==='機'&&codes.some(c=>c==='11'||c==='16'||c==='57'||c==='51');
+    if(codes.indexOf(u.code)<0&&!arffSub&&!(u.usar&&codes.indexOf('搜')>=0))continue;
+    if(!limOK(u,codes,opt,inc))continue;
+    if(it[2]&&isAmb(u)&&tpFree(u.si)<=0)continue;
+    if(etaTo(u,inc)===null)continue;
+    used.add(u.id);
+    n2+=(u.code==='95'&&codes.indexOf('91')>=0)?Math.min(3,it[1]-n2):1;
+    if(n2>=it[1])break}
+   got+=Math.min(it[1],n2)}}
+ return[got,need]}
+function tacUpgradeLv(inc,B,to){
+ if(!inc||inc.train){msg='訓練關卡僅使用消防學校訓中編組，不派遣外勤火警編組';return false}
+ const al=inc.al|0;
+ if(to<=al){msg='目前已達'+LVN[al]+'火警編組';return false}
+ if(to>3)return false;
+ const start=tacLvStart(inc);
+ if(al<1&&start>=1)inc.al=1;
+ const sent=sendLv(inc,to);
+ if(!sent){msg='目前無可用或可進場的車輛可升級至'+LVN[to]+'火警';return false}
+ reindex();
+ tacEvt(inc,B,'milestone','火警升級至'+LVN[inc.al]+'（加派 '+sent+' 車）');
+ msg='已升級至'+LVN[inc.al]+'火警（出動 '+sent+' 車）';
+ return true}
 // ===== 結案報告 =====
 function tacReport(inc,B){
  const T0=B.t0||0,tm=t=>t===undefined?'—':tacRF(t);

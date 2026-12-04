@@ -77,16 +77,31 @@ function tacSc4Lay(T,K,L,add,room,cuts,R){
 function tacSc4Init(inc,B,T,put,seed){
  const sc=T.sc,R=rng,N=B.L.N,rooms=N.filter(n=>n.ty==='room'&&!n.court),cel=(f,c)=>tacCel(B,f,c),pk=a=>a[Math.floor(R()*a.length)];
  const sides=m=>tacSc3Sides(B,m);
- if(sc==='rail'){B.lk.clear();B.cd.clear();const mrt=B.L.var==='mrt';
+ if(sc==='rail'){B.lk.clear();B.cd.clear();const mrt=B.L.var==='mrt',T4=B.T||{};
   sides({s:{road:2,big:true,nm:mrt?'車站出入口道路':'平交道旁道路'},n:{road:0,big:false,nm:mrt?'車站':'邊坡'},e:{road:0,big:false,nm:'軌道'},w:{road:0,big:false,nm:'軌道'}});
   B.pwScn=1;let pin=0,tot=0;
-  for(const n of rooms.filter(n=>/rcar|loco|car/.test(n.kind))){const x=cel(0,n.c),sc2=B.T&&B.T.secCars,k=n.kind==='rcar'?(sc2?tacRint(n.drl?5:4,n.drl?7:6):tacRint(mrt?4:3,mrt?9:7)):n.kind==='car'?tacRint(1,2):1;
-   put(0,n.c,k,.6+R()*.3,1);tot+=k;const p=B.L.var==='derail'||n.kind==='car'?(R()<(sc2&&!n.drl?.25:.55)?Math.min(k,tacRint(1,2)):0):R()<.2?1:0;if(p){x.pin=p;pin+=p}}
-  if(mrt){const pl=N.filter(n=>n.plat);if(pl.length&&R()<.5){const tk=N.filter(n=>n.trk);put(0,pk(tk).c,1,.5,1);tot++}}
-  B.of=0;B.oc=(rooms.find(n=>n.kind==='loco')||rooms[0]).c;
-  const T4=B.T||{};
-  B.sc.brief=(T4.lrt?'輕軌路口事故':T4.tra&&mrt?'台鐵月台事故':mrt?'捷運／輕軌事故':B.L.var==='cross'?'鐵路平交道事故':B.L.var==='line'?'列車擦撞事故':'列車出軌')+'：'+(T4.lrt?'輕軌列車與路口車輛相撞，':B.L.var==='cross'?'列車撞上平交道上的汽車，':B.L.var==='derail'?'列車出軌，車廂傾斜擋住另一股軌道，':B.L.var==='line'?'列車緊急煞停，軌道旁有人遭擦撞倒地，':'列車緊急煞停、車廂受損，')+'傷患約 '+tot+' 名，其中 '+pin+' 名被夾住。'+
-   (T4.lrt?'輕軌車輛電源（車載超級電容）':mrt&&!T4.tra?'第三軌（750 伏特）':'電車線（2.5 萬伏特）')+'還沒斷電前不能進入軌道：先通知斷電（側欄），再車輛穩固、破壞救援；指派檢傷官分類後送，大量傷病患要加派救護車。';
+  const multiCar=B.L.var==='derail'||!!T4.subchem;
+  if(multiCar){
+   for(const n of rooms.filter(n=>/rcar|loco|car/.test(n.kind))){const x=cel(0,n.c),sc2=T4.secCars,k=n.kind==='rcar'?(sc2?tacRint(n.drl?5:4,n.drl?7:6):tacRint(mrt?4:3,mrt?9:7)):n.kind==='car'?tacRint(1,2):1;
+    put(0,n.c,k,.6+R()*.3,1);tot+=k;const p=B.L.var==='derail'||n.kind==='car'?(R()<(sc2&&!n.drl?.25:.55)?Math.min(k,tacRint(1,2)):0):R()<.2?1:0;if(p){x.pin=p;pin+=p}}}
+  else{
+   // 非出軌／非毒化縱火：車廂內乘客安全疏散，不全部變成傷患；只於實際撞擊處（軌道落軌／軌道旁擦撞／平交道與輕軌路口被撞車輛）配置傷患
+   for(const n of rooms.filter(n=>/rcar|loco/.test(n.kind))){const x=cel(0,n.c);x.sl=2;x.srch=1}
+   if(B.L.var==='cross'){
+    for(const n of rooms.filter(n=>n.kind==='car')){const x=cel(0,n.c),k=T4.lrt?1:tacRint(1,2);
+     put(0,n.c,k,.5+R()*.25,1);tot+=k;const p=T4.lrt?1:Math.min(k,tacRint(1,2));x.pin=p;pin+=p}}
+   else{
+    const rcs=rooms.filter(n=>/rcar|loco/.test(n.kind));
+    const adjTk=N.filter(n=>n.trk&&!(/rcar|loco/.test(n.kind))&&rcs.some(r=>r.nb.includes(n.c)));
+    const tkPool=adjTk.length?adjTk:N.filter(n=>n.trk&&!(/rcar|loco/.test(n.kind)));
+    const spot=tkPool.length?pk(tkPool):rooms[0];
+    const x=cel(0,spot.c);put(0,spot.c,1,.45+R()*.18,1);tot=1;
+    if(mrt||R()<.35){x.pin=1;pin=1}}}
+  B.of=0;B.oc=(B.cells.find(x=>x.vic>0)||{c:(rooms.find(n=>n.kind==='loco')||rooms[0]).c}).c;
+  const pwTxt=(T4.lrt?'輕軌車輛電源（車載超級電容）':mrt&&!T4.tra?'第三軌（750 伏特）':'電車線（2.5 萬伏特）')+'還沒斷電前不能進入軌道：先通知斷電（側欄），';
+  B.sc.brief=(T4.lrt?'輕軌路口事故':T4.tra&&mrt?'台鐵月台事故':mrt?'捷運／輕軌事故':B.L.var==='cross'?'鐵路平交道事故':B.L.var==='line'?'列車擦撞事故':'列車出軌')+'：'+
+   (T4.lrt?'輕軌列車與路口機車／車輛相撞，騎士受困車底（車廂乘客無恙已疏散），':B.L.var==='cross'?'列車撞上平交道上的汽車（車廂乘客無恙），':B.L.var==='derail'?'列車出軌，車廂傾斜擋住另一股軌道，':B.L.var==='line'?'列車緊急煞停，軌道旁有人遭擦撞倒地（車廂乘客無恙），':'月台民眾跌落軌道遭列車撞擊，車廂乘客已由站務員疏散，')+
+   '傷患 '+tot+' 名'+(pin?'，其中 '+pin+' 名受困夾住':'')+'。'+pwTxt+(pin?'再執行車輛穩固、破壞救援；':'再進入軌道接觸搬運；')+(tot>=5?'指派檢傷官分類後送，大量傷病患要加派救護車。':'脫困後由救護車後送。');
   return true}
  if(sc==='sink'){B.lk.clear();const sl=B.L.var==='slide';
   sides({e:{road:2,big:true,nm:sl?'山區道路':'道路'},w:{road:2,big:true,nm:sl?'山區道路':'道路'},n:{road:0,big:false,nm:sl?'邊坡':'騎樓店面'},s:{road:0,big:false,nm:sl?'溪谷':'騎樓店面'}});
@@ -104,7 +119,12 @@ function tacSc4Init(inc,B,T,put,seed){
   return true}
  if(sc==='ledge'){
   const f=T.ofF!==undefined?Math.min(B.F-1,B.bf+T.ofF):Math.max(B.bf+2,B.F-1-tacRint(0,Math.min(3,B.F-B.bf-3))),kid=!!T.kid;
-  const wr=rooms.filter(n=>n.wins&&n.wins.length&&n.wins.some(w=>B.sd[w]&&B.sd[w].road)&&!n.small);const o=pk(wr.length?wr:rooms.filter(n=>n.wins&&n.wins.length));
+  const wrBig=rooms.filter(n=>n.wins&&n.wins.length&&n.wins.some(w=>B.sd[w]&&B.sd[w].road&&B.sd[w].big)&&!n.small);
+  const wr=wrBig.length?wrBig:rooms.filter(n=>n.wins&&n.wins.length&&n.wins.some(w=>B.sd[w]&&B.sd[w].road)&&!n.small);
+  const o=pk(wr.length?wr:rooms.filter(n=>n.wins&&n.wins.length));
+  if(inc.bigOK&&o&&o.wins&&o.wins.length&&!o.wins.some(w=>B.sd[w]&&B.sd[w].road&&B.sd[w].big)){
+   const s=o.wins.find(w=>B.sd[w]&&B.sd[w].road)||o.wins[0];
+   B.sd[s]={road:2,big:true,nm:B.sd[s]&&B.sd[s].road?B.sd[s].nm:'道路'}}
   const x=cel(f,o.c);put(f,o.c,1,kid?.85:.75,1);x.ledge=kid?1:2;if(!kid)x.pin=1;B.ledgeSc=1;B.kid=kid;B.of=f;B.oc=o.c;
   if(kid&&o.u!==undefined){const en=N.find(m=>m.u===o.u&&m.uent);if(en)for(const m of en.nb)if(N[m].ty!=='room'){B.lk.add(tacDK(B,f,en.c,m));B.cd.add(tacDK(B,f,en.c,m))}}
   for(const y of B.cells)if(y.ty==='room'&&!(y.f===f&&y.c===o.c)){y.sl=2;y.srch=1}
@@ -158,7 +178,7 @@ function tacSc4Step(inc,B,dt){
  if(sc==='elec'&&B.ebx!==undefined){const x=tacCel(B,0,B.ebx);if(B.pwOn&&x.fu>0&&!(x.co2T>S.t))x.h=Math.max(x.h,.3)}
  if(sc==='sink'&&B.L.var==='slide'){B.slT=(B.slT||0)-dt;if(B.slT<=0){B.slT=1;
   if(rng()<.0012){const tg=B.cells.filter(x=>x.rub&&!x.shore);if(tg.length){radio(inc,'安全官','邊坡又滑落一波土石！');tacEvt(inc,B,'danger','二次崩塌',1);
-   for(const q of B.sq)if(tacIn(q)&&!q.down&&tg.some(x=>x.f===q.f&&x.c===q.c)){q.hp-=.3;if(q.hp<.3)tacDown(inc,B,q,'二次崩塌')}}}}}}
+   for(const q of B.sq)if(tacIn(q)&&!q.down&&tg.some(x=>x.f===q.f&&x.c===q.c)){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;q.hp-=.3*hm;if(q.hp<.3)tacDown(inc,B,q,'二次崩塌')}}}}}}
 // ===== 拒絕：帶電、人群 =====
 function tacSc4Refuse(B,q,k,f,c,rt){
  const sc=B.sc&&B.sc.k;if(!sc||k==='exit')return'';
@@ -220,7 +240,8 @@ function tacSc4AI(inc,B,free,take){
 // ===== 現場民眾 =====
 function tacSc4Civ(inc,B,k){
  const sc=B.sc&&B.sc.k;if(!/^(rail|sink|ledge|air|elec|crowd)$/.test(sc||''))return undefined;
- const C={rail:{who:'車廂裡還有人出不來，有人被卡住！',fire:'沒有起火。',gas:'沒有聞到怪味。',lock:'車門變形打不開。',layout:'列車停在軌道上，'+(B.L.var==='mrt'?'月台在旁邊。':'旁邊是平交道。')},
+ const rWho=B.L.var==='derail'||(B.T&&B.T.subchem)?'車廂裡還有人出不來，有人被卡住！':B.T&&B.T.lrt?'輕軌跟機車在路口撞上，騎士卡在車底！車廂乘客都安全下車了。':B.L.var==='cross'?'平交道上有汽車被列車撞到，車裡的人出不來！列車乘客沒事。':B.L.var==='line'?'軌道旁邊有人被列車擦撞倒在地上！列車乘客沒事。':'有人從月台掉進軌道被列車撞到了！車廂裡的乘客站務員都已經疏散到月台。';
+ const C={rail:{who:rWho,fire:'沒有起火。',gas:'沒有聞到怪味。',lock:B.L.var==='derail'?'車門變形打不開。':'月台與軌道目前封鎖中。',layout:'列車停在軌道上，'+(B.L.var==='mrt'?'月台在旁邊。':'旁邊是平交道。')},
   sink:{who:'有'+(B.L.var==='slide'?'車子跟房子被土埋了！':'車子掉進坑裡了！'),fire:'沒有起火。',gas:'好像有水管破掉在噴水。',lock:'—',layout:'洞的邊緣還一直在掉。'},
   ledge:{who:B.kid?'是我鄰居的小孩，大人好像不在家！':'是洗窗戶的工人，吊籠卡住了！',fire:'沒有起火。',gas:'沒有。',lock:B.kid?'門鎖著，我們進不去！':'大樓管理員有鑰匙。',layout:'在 '+tacFlr(B,B.of)+' 外面，靠馬路這邊。'},
   air:{who:'機艙裡還有人沒出來！',fire:B.cells.some(x=>x.h>.05)?'機翼在燒！':'沒有起火，但一直在漏油。',gas:'很濃的燃油味。',lock:'有幾個逃生門打不開。',layout:'大家都從滑梯下來跑到草坪。'},
@@ -229,7 +250,7 @@ function tacSc4Civ(inc,B,k){
  return(C[sc]||{})[k]}
 // 軌道電源名稱：輕軌（高雄環狀輕軌為車載超級電容）、捷運第三軌、台鐵電車線
 const tacRailPw=B=>B.T&&B.T.lrt?'輕軌車輛電源':B.L.var==='mrt'&&!(B.T&&B.T.tra)?'第三軌':'電車線';
-const tacSc4Done=B=>({rail:'受困乘客都已救出、傷患後送完畢',sink:'受困者都已救出',ledge:'受困者已救下',air:'火勢撲滅、乘客都已救出後送',elec:'變電箱火勢撲滅',crowd:'傷患都已救出、後送完畢'})[B.sc&&B.sc.k]||'';
+const tacSc4Done=B=>({rail:'受困者都已救出、傷患後送完畢',sink:'受困者都已救出',ledge:'受困者已救下',air:'火勢撲滅、乘客都已救出後送',elec:'變電箱火勢撲滅',crowd:'傷患都已救出、後送完畢'})[B.sc&&B.sc.k]||'';
 // ===== 繪製 =====
 function tacSc4Draw(g,G,B,n,x,r,k,dark){
  const t=G.t;
@@ -255,7 +276,7 @@ function tacSc4Draw(g,G,B,n,x,r,k,dark){
 function tacSc4LedgeDraw(g,G,B,vf,T){
  if(!B.ledgeSc||vf>=B.F)return;
  for(const n of B.L.N){const x=tacCel(B,vf,n.c);if(!x.ledge||!(x.vic>0)||!n.wins||!n.wins.length)continue;
-  const sd=n.wins.find(w=>B.sd[w]&&B.sd[w].road)||n.wins[0],w=tacWinPt(G,n.c,sd),dv=TAC_SDV[sd],px=w[0]+dv[0]*14,py=w[1]+dv[1]*14,sw=Math.sin(T*3)*2;
+  const sd=n.wins.find(w=>B.sd[w]&&B.sd[w].road&&B.sd[w].big)||n.wins.find(w=>B.sd[w]&&B.sd[w].road)||n.wins[0],w=tacWinPt(G,n.c,sd),dv=TAC_SDV[sd],px=w[0]+dv[0]*14,py=w[1]+dv[1]*14,sw=Math.sin(T*3)*2;
   if(x.ledge===2){g.strokeStyle='#9a958a';g.lineWidth=1.5;g.strokeRect(px-9+dv[1]*4,py-6+dv[0]*4,18,12)}
   tacMan(g,px+sw*dv[1],py+sw*dv[0],5,'#ff8a6a',Math.atan2(-dv[1],-dv[0]),{});
   g.fillStyle='#ff8a6a';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(x.ledge===2?'外牆受困':'陽台外',px+dv[0]*26,py+dv[1]*18+(dv[1]?0:-12))}}

@@ -181,7 +181,10 @@ function stepProgress(inc,dt,first,got,tot,cmd,bon,flow,wo,held,atH){
      if(warmKind&&st.warmthLv>=2)rm*=1.06;
      if(rm>vMul)vMul=rm}
     else if(/火警/.test(kCls)){const fm=Math.max(st.pumpMult||1,(st.foamPow||1)*(st.foamChemMult||1),st.arffPow||1,st.ventMult||1,st.mistPow||1,st.chainMult||1,st.roboVent?1.18:1);if(fm>vMul)vMul=fm}
-    else if(/化災|毒|洩漏/.test(kCls)){const hm=Math.max(st.detMult||1,st.identMult||1,st.deconMult||1,st.foamChemMult||1);if(hm>vMul)vMul=hm}}
+    else if(/化災|毒|洩漏/.test(kCls)){const hm=Math.max(st.detMult||1,st.identMult||1,st.deconMult||1,st.foamChemMult||1);if(hm>vMul)vMul=hm}
+    if(inc.k==='flood'&&(st.supplyMult||1)>1){
+     const storm=(S.sday&&S.sday.cur&&(S.sday.cur.k==='rain'||S.sday.cur.k==='typhoon'))?1.12:1;
+     const dm=st.supplyMult*storm;if(dm>vMul)vMul=dm}}
    if(gsP){
     if(kCls==='救護')vMul*=gsP.ems.spdMult/(gsP.ems.loadMult*gsP.ems.stairMult);
     else if(kCls==='救助'||kCls==='車禍')vMul*=gsP.rescue.workMult;

@@ -384,14 +384,18 @@ function tacRtfHurtFire(inc,B,R,t,q){
  const stabOn=!!(emsG&&emsG.stabVest);
  const pw=R.mode==='psych'&&typeof TAC_PSYCH_WPN!=='undefined'?TAC_PSYCH_WPN[t.pwk]||TAC_PSYCH_WPN.fists:null;
  const noPolP=R.mode==='psych'&&(!R.pol||!R.pol.length);
- const prob=Math.min(.94,(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55)*(stabOn?emsG.stabHitMult:1)*(pw?pw.hit:1)*(noPolP?1.65:1));
+ const isBlunt=(R.mode==='brawl'||R.mode==='psych')&&!t.knife&&!(pw&&pw.blade);
+ const hHitM=isBlunt&&typeof tacHelmetHitMult==='function'?tacHelmetHitMult(q,false):1;
+ const hDmgM=isBlunt&&typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q,false):1;
+ const helmOn=hDmgM<1;
+ const prob=Math.min(.94,(q.rtfLock?TAC_RTF_HIT.fire.rtf:TAC_RTF_HIT.fire.unescorted)*(1-armor*.55)*(stabOn?emsG.stabHitMult:1)*hHitM*(pw?pw.hit:1)*(noPolP?1.65:1));
  if(rng()<prob){
   R.ffWounded=(R.ffWounded||0)+1;
-  const dmg=(inc.train===6||inc.train===7?(.22+rng()*.10):(.34+rng()*.22))*(1-armor*.5)*(stabOn?emsG.stabDmgMult:1)*(pw?pw.dmg*(stabOn?pw.vest:1):1)*(noPolP?1.25:1);
+  const dmg=(inc.train===6||inc.train===7?(.22+rng()*.10):(.34+rng()*.22))*(1-armor*.5)*(stabOn?emsG.stabDmgMult:1)*hDmgM*(pw?pw.dmg*(stabOn?pw.vest:1):1)*(noPolP?1.25:1);
   q.hp=Math.max(inc.train===6||inc.train===7?.38:.22,q.hp-dmg);q.inj=1;
   const mel=R.mode==='brawl'||R.mode==='psych'||t.knife,who=R.mode==='psych'?'失控患者':t.knife?'持刀攻擊者':'滋事者',wp=R.mode==='psych'?(t.wpn||'拳腳／抓扯'):t.wpn||(t.knife?'刀':'器械');
-  R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:stabOn?'🦺防刺背心緩衝':armor>0?'🦺防護衣緩衝負傷':mel?'🩸人員遭攻擊負傷':'🩸消防員中彈負傷',t:7,maxT:7});
-  radio(inc,q.cs,(wasShift?(mel?'撤退途中遭'+who+'以'+wp+'攻擊！':'熱區突變撤退途中遭武裝嫌犯開火擊中！'):mel?'遭'+who+'以'+wp+'攻擊'+(noPolP?'（無警力保護）':'')+'！':'遭武裝嫌犯攻擊！')+tacNm(B,q.f,q.c)+(stabOn?'防刺背心成功吸收主要衝擊，救護員僅輕微擦挫傷，立即退回安全區！':armor>0?'防彈背心吸收部分衝擊，隊員輕傷急撤回冷區！':'隊員負傷，緊急撤回冷區！'));
+  R.marks.push({f:q.f,x:qp[0],y:qp[1],txt:stabOn&&helmOn?'🦺防刺衣＋岩盔緩衝':stabOn?'🦺防刺背心緩衝':helmOn?'⛑️頭盔緩衝鈍擊':armor>0?'🦺防護衣緩衝負傷':mel?'🩸人員遭攻擊負傷':'🩸消防員中彈負傷',t:7,maxT:7});
+  radio(inc,q.cs,(wasShift?(mel?'撤退途中遭'+who+'以'+wp+'攻擊！':'熱區突變撤退途中遭武裝嫌犯開火擊中！'):mel?'遭'+who+'以'+wp+'攻擊'+(noPolP?'（無警力保護）':'')+'！':'遭武裝嫌犯攻擊！')+tacNm(B,q.f,q.c)+(stabOn&&helmOn?'防刺背心與頭盔有效吸收衝擊，僅輕微擦挫傷，立即退回安全區！':stabOn?'防刺背心成功吸收主要衝擊，救護員僅輕微擦挫傷，立即退回安全區！':helmOn?(q.ty==='ems'?'ABS 救護岩盔護住頭部緩衝鈍擊，輕傷退回安全區！':'專業救助盔緩衝頭部衝擊，輕傷退回安全區！'):armor>0?'防彈背心吸收部分衝擊，隊員輕傷急撤回冷區！':'隊員負傷，緊急撤回冷區！'));
   tacEvt(inc,B,'danger','現場人員遭攻擊負傷（'+q.cs+'）');
   if(q.hp<.3){if(q.rtfLock)tacRtfUnlock(inc,B,q,'',true);tacDown(inc,B,q,mel?'遭'+who+'擊傷倒地':'遭武裝嫌犯攻擊倒地')}
   else{if(q.rtfLock)q.rtfPh='retreat';else q.task='exit';q.tf=-1;q.tc=0}

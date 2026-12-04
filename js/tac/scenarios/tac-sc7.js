@@ -289,13 +289,28 @@ function tacSc7Refuse(B,q,k,f,c,rt){
 function tacSc7Order(inc,B,q,k,f,c,quiet){
  if(k==='drain'){
   q.prev=null;q.wk=0;q.task='drain';q.tf=-1;q.tc=0;q.ent=null;
-  if(!quiet)radio(inc,q.cs,'收到，於道路側架設抽水幫浦對積水地下道執行抽水排水！');
+  const dm=tacFloodDrainMult(inc,q);
+  if(!quiet)radio(inc,q.cs,'收到，於道路側架設'+(dm>=1.3?'高流量電動抽水幫浦（效率 ×'+dm.toFixed(2)+'）':dm>1.05?'車載抽水幫浦（效率 ×'+dm.toFixed(2)+'）':'抽水幫浦')+'對積水地下道執行抽水排水！');
   return true}
  if(k==='zone'&&B.eod){
   q.prev=null;q.wk=0;q.task='zone';q.tf=-1;q.tc=0;q.ent=null;
   if(!quiet)radio(inc,q.cs,'收到，建立爆裂物安全警戒線與人員管制區。');
   return true}
  return null}
+
+// 地下道抽水倍率：採用本組車輛抽水幫浦（subpump）與在場 61 水庫車抽水幫浦（subpump61）之最佳供水倍率；61 同場支援並聯再額外加成
+function tacFloodDrainMult(inc,q){
+ let m=q&&q.vcfg&&q.vcfg.supplyMult?q.vcfg.supplyMult:1;
+ let tank61=1;
+ for(const u of onScene(inc)){
+  if(u.st!=='work'||!u.vstats)continue;
+  const sm=u.vstats.supplyMult||1;
+  if(u.code==='61'&&sm>tank61)tank61=sm;
+  if(sm>m)m=sm}
+ // 61 水庫車在場並聯移動式抽水幫浦額外 +12% 排量；豪雨／颱風特殊日改裝高流量抽水幫浦發揮額外優勢
+ if(tank61>1)m*=1.12;
+ if(m>1.05&&S.sday&&S.sday.cur&&(S.sday.cur.k==='rain'||S.sday.cur.k==='typhoon'))m*=1.10;
+ return+m.toFixed(2)}
 
 function tacSc7Task(inc,B,q,k,cl,dt){
  // 抽水排水（屋外）
@@ -304,7 +319,7 @@ function tacSc7Task(inc,B,q,k,cl,dt){
   if(B.pwOn){
    if(!(q._pwWarn>S.t)){q._pwWarn=S.t+18;radio(inc,q.cs,'積水地下道配電箱仍帶電，抽水作業暫緩，等待台電斷電（側欄）！')}
    return true}
-  const supM=q.vcfg&&q.vcfg.supplyMult?q.vcfg.supplyMult:1;
+  const supM=tacFloodDrainMult(inc,q);
   const prev=B.water.floodLv;
   B.water.floodLv=Math.max(0,B.water.floodLv-dt*.018*supM);
   if(prev>.25&&B.water.floodLv<=.25){
@@ -455,11 +470,12 @@ function tacSc7Civ(inc,B,k){
 function tacSc7HTML(inc,B){
  if(B.water&&B.water.mode==='flood'){
   const lv=Math.round((B.water.floodLv||0)*100);
-  const draining=B.sq.filter(q=>q.task==='drain'&&!q.down).length;
+  const drainQs=B.sq.filter(q=>q.task==='drain'&&!q.down);
+  const bestM=drainQs.length?Math.max(...drainQs.map(q=>tacFloodDrainMult(inc,q))):tacFloodDrainMult(inc,null);
   let h='<div class="tac-box" style="border-color:#0284c7"><div class="tac-bh" style="color:#7dd3fc">🌊 積水抽水態勢</div>';
   h+='<div class="sub">地下道積水深度：<b style="color:'+(lv>25?'#fbbf24':'#86efac')+'">'+lv+'%</b>'+(lv<=25?'（已達人員可涉水救援深度）':'（水位過深，須先抽水）')+'</div>';
   if(B.pwOn)h+='<div class="sub" style="color:#fca5a5">⚡ 配電箱帶電中（抽水暫停，請通知台電斷電）</div>';
-  else if(draining)h+='<div class="sub" style="color:#86efac">🌀 抽水幫浦運轉中（'+draining+' 組）</div>';
+  else if(drainQs.length)h+='<div class="sub" style="color:#86efac">🌀 抽水幫浦運轉中（'+drainQs.length+' 組'+(bestM>1.05?' · 排量 ×'+bestM.toFixed(2):'')+'）</div>';
   h+='</div>';return h}
  if(B.eod){
   const E=B.eod,cLeft=B.cells.filter(x=>(x.crowd||0)>.3).length;

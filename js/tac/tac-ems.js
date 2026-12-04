@@ -5,8 +5,8 @@
 //   或 RTF 警方護衛下，執行先期醫療處置（care）與傷患搬運；不執行穩固、破拆、支撐、滅火等救助作業
 // - 救護車開始裝載傷患送醫時，該車的救護組自動移出現場小組清單（人員回車上），避免同一輛車同時在場內作業又在後送
 'use strict';
-const TAC_EMS_FULL=new Set(['foodpois','mci','crowd','hypothermia']);
-const TAC_EMS_COND=new Set(['rtc','pileup','buscrash','fall','armedfight','lonewolf']);
+const TAC_EMS_FULL=new Set(['foodpois','mci','crowd','hypothermia','mrescue','search']);
+const TAC_EMS_COND=new Set(['rtc','pileup','buscrash','fall','armedfight','lonewolf','tactical','hiway','train','transit','derail','forced','lift','kidcar','machine','stuck','airlanding','crane','majorind']);
 /** @param {string} k @returns {'full'|'cond'|null} */
 const tacEmsKind=k=>TAC_EMS_FULL.has(k)?'full':TAC_EMS_COND.has(k)?'cond':null;
 // 這件案件的 91／95 是否下車編成救護組
@@ -15,8 +15,10 @@ const tacEmsSqOn=(inc,B)=>!!(B.psych||tacIsCitKind(inc.k)||tacEmsKind(inc.k));
 const tacAmbLoading=u=>u.load>0||!!(u.carryP&&u.carryP.length);
 // 救護組是否正在作業（不能叫回來裝載）；處置完待命中的救護組可直接收隊上車
 const tacEmsBusy=q=>!!q&&(((q.task!=='idle'&&q.task!=='hold'&&q.task!=='station')||q.carry>0)&&!q.down);
-// 救護組的安全區：無煙、無熱、無化災、氧氣正常（tacSafe），且不在油料外洩或結構危險處
-const tacEmsSafe=x=>!!x&&tacSafe(x)&&!(x.fuel>0&&x.h>0)&&!x.rub;
+// 是否配發 ABS 救護岩盔（可安全進入已支撐的瓦礫邊緣執行先期醫療處置）
+const tacEmsHasHelm=()=>typeof hqGearStats==='function'&&hqGearStats().ems.helmet==='abs';
+// 救護組的安全區：無煙、無熱、無化災、氧氣正常（tacSafe），且不在起火油區或未支撐瓦礫處（配戴 ABS 岩盔可進已支撐瓦礫）
+const tacEmsSafe=x=>!!x&&tacSafe(x)&&!(x.fuel>0&&x.h>0)&&(!x.rub||(tacEmsHasHelm()&&!!x.shore));
 // 能否下令；'' 表示交給其他檢查，非空字串為拒絕原因
 function tacEmsCan(B,q,k,f,c){
  if(q.ty!=='ems'||B.psych)return'';
@@ -28,10 +30,12 @@ function tacEmsCan(B,q,k,f,c){
   if(z==='hot')return'拒絕：紅色熱區仍在交火，救護編組不得進入（待警方排除威脅）';
   if(z==='warm'&&k!=='rtf'&&!q.rtfLock)return'拒絕：黃色暖區要先「編成 RTF」由警方護衛才能進入'}
  const x=tacCel(B,f,c);
- if(!tacEmsSafe(x))return'拒絕：'+tacNm(B,f,c)+'不是安全區（有煙、熱、化學危害或結構危險），救護編組沒有個人防護裝備，由救助／幫浦組先處理';
+ if(!tacEmsSafe(x)){
+  if(x&&x.rub&&x.shore&&!tacEmsHasHelm())return'拒絕：'+tacNm(B,f,c)+'為已支撐瓦礫區，須配發「ABS 救護岩盔」或由救助組先救出';
+  return'拒絕：'+tacNm(B,f,c)+'不是安全區（有煙、熱、化學危害或未支撐瓦礫），救護編組沒有個人防護裝備，由救助／幫浦組先處理'}
  if(md==='cond'&&tacRoute(B,q,f,c).some(p=>!tacEmsSafe(tacCel(B,p[0],p[1]))))return'拒絕：前往'+tacNm(B,f,c)+'的路線經過非安全區';
- if(k==='care'&&md==='cond'&&x.pin>0&&!B.rtf&&!B.sq.some(y=>y!==q&&y.tf===f&&y.tc===c&&/stab|extr|shore/.test(y.task)&&!y.down)&&!x.stab)
-  return'拒絕：受困車輛／機具尚未穩固，請先派救助組「車輛穩固」，救護編組再進入醫療處置';
+ if(k==='care'&&md==='cond'&&x.pin>0&&!B.rtf&&!B.sq.some(y=>y!==q&&y.tf===f&&y.tc===c&&/stab|extr|shore/.test(y.task)&&!y.down)&&!x.stab&&!x.shore)
+  return'拒絕：受困車輛／結構尚未穩固或支撐，請先派救助組穩固／支撐，救護編組再進入醫療處置';
  return''}
 // 救護車開始裝載：場內作業中的救護組不叫回；可以裝載時把該車的救護組移出清單
 function tacEmsLoadOK(inc,B,u){

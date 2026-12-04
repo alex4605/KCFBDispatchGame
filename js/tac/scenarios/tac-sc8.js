@@ -68,7 +68,7 @@ function tacDustBlast(inc,B,x,why){
  S.rep-=5;B.viol.dust=1;if(S.rep<=0){S.rep=0;S.over=true}
  for(const c of near){const y=tacCel(B,f,c);if(y.fu>0)y.h=Math.max(y.h,c===x.c?.75:.35);y.s=Math.max(y.s,.75);
   if(B.L.N[c].win&&f>=B.bf){y.v=1;y.wcr=1}if(y.vic)y.vh-=.4}
- for(const q of B.sq)if(tacIn(q)&&q.f===f&&near.includes(q.c)&&q.ty!=='robot'&&!q.down){q.hp-=q.c===x.c?.65:.35;if(q.hp<.3)tacDown(inc,B,q,'粉塵爆炸')}
+ for(const q of B.sq)if(tacIn(q)&&q.f===f&&near.includes(q.c)&&q.ty!=='robot'&&!q.down){const hm=typeof tacHelmetDmgMult==='function'?tacHelmetDmgMult(q):1;q.hp-=(q.c===x.c?.65:.35)*hm;if(q.hp<.3)tacDown(inc,B,q,'粉塵爆炸')}
  B.dmg=Math.max(B.dmg||0,.5)}
 
 // 拒絕：積塵還沒打濕前不准對粉塵區直線射水
