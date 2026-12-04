@@ -38,7 +38,7 @@ function tacGear(B,q){
  if(q.ty==='ladder'||q.ty==='robot'||q.ty==='boat')return'';
  if(q.ty==='ems'){
   const gs=typeof hqGearStats==='function'?hqGearStats().ems:null;
-  const eg=[q.als?'ALS 進階急救包':'BLS 基礎救護包','血糖血氧機','保護性約束帶'];
+  const eg=[q.als?'ALS 進階急救包':'BLS 基礎救護包','血糖血氧機'].concat(B.psych?['保護性約束帶']:['長背板','頸圈']);
   if(gs&&gs.stabVest)eg.unshift('防刺背心');
   return eg.join('、')}
  const uObj=typeof S!=='undefined'&&S.units?S.units.find(x=>x.id===q.u):null;

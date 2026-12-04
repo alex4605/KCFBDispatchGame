@@ -153,6 +153,8 @@ function tacDefault(B,q,f,c){
  if(B.rtf&&!B.rtf.cleared){
   if(tacRtfZone(B,f,c)==='warm'&&can('rtf'))return'rtf';
   if(tacRtfZone(B,f,c)==='cold'&&can('search'))return'search'}
+ // 救護編組（醫療大傷場與條件式案類）：受困者先醫療處置，其餘傷患搬運
+ if(q.ty==='ems'&&!B.psych){if(x.vic>0&&x.pin>0&&can('care'))return'care';if(x.vic>0&&can('search'))return'search';return'move'}
  if(B.psych){
   const P=B.psych;
   const onPat=P.pat&&f===P.pat.f&&(c===P.pat.c||(P.doorLocked&&P.lockAdj&&P.lockAdj.includes(c)));
