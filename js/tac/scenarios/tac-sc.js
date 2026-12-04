@@ -323,7 +323,10 @@ function tacSc1Draw(g,G,B,n,x,r,k,dark,rnd){
  else if(k==='pipe'){g.fillStyle='#14130f';g.fillRect(r[0],r[1],r[2],r[3]);g.strokeStyle='rgba(125,179,232,.35)';g.lineWidth=2;g.setLineDash([8,5]);g.strokeRect(r[0]+4,r[1]+4,r[2]-8,r[3]-8);g.setLineDash([]);
   g.fillStyle='rgba(60,80,70,.5)';g.fillRect(r[0]+6,r[1]+r[3]*.62,r[2]-12,r[3]*.3);
   g.fillStyle='rgba(236,234,227,.45)';g.font='10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('地下（只能經人孔進出）',r[0]+r[2]/2,r[1]+r[3]*.28)}
- if(x.foam>S.t){g.fillStyle='rgba(240,240,235,.35)';for(let i=0;i<14;i++){g.beginPath();g.arc(r[0]+r[2]*rnd(),r[1]+r[3]*rnd(),t*.05,0,TAU);g.fill()}}}
+ if(x.foam>S.t){g.fillStyle='rgba(240,240,235,.35)';for(let i=0;i<14;i++){g.beginPath();g.arc(r[0]+r[2]*rnd(),r[1]+r[3]*rnd(),t*.05,0,TAU);g.fill()}}
+ // 受鄰近火勢烤灼：焦黑漸層；變形後加註
+ if((x.hd||0)>.12&&x.h<.3&&TAC_VEHK.has(k)){g.fillStyle='rgba(40,22,10,'+Math.min(.55,x.hd*.9).toFixed(2)+')';g.fillRect(r[0]+2,r[1]+2,r[2]-4,r[3]-4);
+  if(x.dfm){g.fillStyle='rgba(255,170,90,.85)';g.font='600 10px '+FONT;g.textAlign='center';g.textBaseline='top';g.fillText('受熱變形',r[0]+r[2]/2,r[1]+3)}}}
 
 registerTacScenario({
  id:'sc1',priority:10,

@@ -145,6 +145,7 @@ function tacFire(inc,B,dt){
       else dh[uj]+=dt*.001*(x.h-.55)*srcW*upW}
      else{ // 無窗室內樓板：一般 RC 鋼筋混凝土樓板極慢；鐵皮／木造夾層較快
       dh[uj]+=dt*(thinWall?.0024:.00035)*(x.h-.5)*srcW*upW}}}}}
+ if(B.out)tacRadiant(inc,B,dt,dh); // 露天輻射熱（tac-out.js）
  for(let i=0;i<dh.length;i++)if(dh[i]>0){const x=B.cells[i];
   // 未起火空間需先累積預熱達燃點門檻（室外有牆建物門檻較高，射水會降溫）
   if(x.h<.02){x.pre=(x.pre||0)+dh[i]*(x.wet?.2:(x.wmark||0)>.4?.55:1);if(x.pre<(B.out&&B.L.N[x.c].walled?.08:.05))continue}

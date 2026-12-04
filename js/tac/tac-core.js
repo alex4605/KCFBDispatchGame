@@ -382,7 +382,7 @@ function tacParam(B,x){
  const n=B.L.N[x.c],area=Math.round(n.gw*n.gh*25);
  // temp：煙層（天花板附近）溫度，火勢強度的主要指標；tlow：腰部（約 1 公尺，人員蹲低前進的高度）溫度，
  // 煙層越低越接近煙層溫度（閃燃時整個空間都是高溫）；露天沒有煙層，就是火焰附近的溫度
- const temp=Math.round(Math.max(25+x.h**1.15*870,25+(x.gh||0)*580,25+x.s*180)),lay=tacLayV(x);
+ const temp=Math.round(Math.max(25+x.h**1.15*870,25+(x.gh||0)*580,25+x.s*180,25+(x.rad||0)*230)),lay=tacLayV(x);
  const tlow=tacOpenAir(B,x)?temp:Math.round(25+(temp-25)*(x.fl?.9:.12+.75*Math.pow(1-lay,1.5)));
  const vis=x.s<.02?30:Math.max(.2,30*(1-x.s)**2.6);
  return{temp,tlow,vis:vis>=10?Math.round(vis):+vis.toFixed(1),area,burn:x.h>.05&&x.fu>0?Math.min(area,Math.round(area*Math.min(1,x.h*1.25))):0,o2:+x.o2.toFixed(1)}}
