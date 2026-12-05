@@ -64,7 +64,8 @@ function tacFire(inc,B,dt){
   // 含氧量：火燒與濃煙消耗，開口與通風路徑越多回復越快（8% 以下幾乎無法燃燒）
   const op=x.v||x.vv||npv.has(idx);
   const onFP=fp.hotNodes.has(idx);
-  const sealed=!op&&x.ty==='room'&&tacNb(B,x.f,x.c).every(o=>tacShut(B,x.f,x.c,o)||B.lk.has(tacDK(B,x.f,x.c,o)));
+  // 無火無煙時 tg 恆為 20.9，不必判斷房間是否密閉
+  const sealed=(x.h>0||x.s>0)&&!op&&x.ty==='room'&&tacNb(B,x.f,x.c).every(o=>tacShut(B,x.f,x.c,o)||B.lk.has(tacDK(B,x.f,x.c,o)));
   const oa=tacOpenAir(B,x); // 露天：空氣隨時補充，含氧量不會下降
   const tg=oa?20.9:Math.max(8,20.9-(sealed?x.h*10.5+x.s*8:(x.h*7+x.s*7)*(op?.32:onFP?.55:1)));
   x.o2+=(tg-x.o2)*Math.min(1,dt*(onFP?.45:.3));
@@ -91,7 +92,7 @@ function tacFire(inc,B,dt){
   if(x.h>.9&&!x.v&&x.wcr&&nd.win&&x.f>=B.bf&&rng()<dt*.014){x.v=1;radio(inc,'安全官',tacNm(B,x.f,x.c)+'窗戶受熱爆裂，濃煙火舌竄出窗外！')}
   if(x.fu>0&&x.h>.02){
    let ox=.45+.55*x.v+(x.v&&pset.has(idx)?.6:0)+(x.vv?.2:0)+(onFP&&!x.v?.32:0)-(x.s>.85&&!x.v&&!onFP?.2:0);
-   if(tacNb(B,x.f,x.c).some(o=>dcN.has(x.f*W+o)))ox-=.3;
+   if(dcN.size&&tacNb(B,x.f,x.c).some(o=>dcN.has(x.f*W+o)))ox-=.3;
    ox=Math.max(.05,ox)*Math.max(.15,Math.min(1.15,(x.o2-9)/11));
    // 燃料衰退曲線：殘餘燃料 < 20% 時火勢上限自然平緩衰退至悶燒焦炭
    const fcap=x.fu<.2?Math.max(.18,x.fu/.2):1;
@@ -157,6 +158,7 @@ function tacFire(inc,B,dt){
  const stk=B.out?0:tacStack(B),midF=B.bf+(F-B.bf)/2;
  for(let f=0;f<F;f++)for(const n of B.L.N)for(const cc of tacNb(B,f,n.c)){if(cc<n.c)continue;
   const ia=f*W+n.c,ib=f*W+cc,a=B.cells[ia],b=B.cells[ib];
+  if(a.s===b.s&&(a.gh||0)===(b.gh||0))continue;   // 兩側煙與熱煙氣相同：交換量為 0，略過門窗狀態查詢
   const opA=tacOpn(B,n.c,cc,f),sh=!opA&&tacShut(B,f,n.c,cc),lc=!opA&&!sh&&tacLeakC(B,f,n.c,cc);
   let k=opA?.42:sh?.035:lc?.14:.25;
   if(stk&&f>=midF){const sa=n.ty==='stair',sb=B.L.N[cc].ty==='stair';if((sa&&a.s>b.s)||(sb&&b.s>a.s))k*=1+stk*.85}
@@ -201,7 +203,7 @@ function tacFire(inc,B,dt){
   if(x.ty==='stair'&&x.f===F-1&&B.roof)out+=.25;
   if(x.vv)out+=.3;
   if(npv.has(idx)){out+=.35*npvM;if(npvCool){if(x.h>.04)x.h=Math.max(.02,x.h-dt*.022);x.gh=Math.max(0,(x.gh||0)-dt*.055)}}
-  else if(tacNb(B,x.f,x.c).some(o=>npv.has(x.f*W+o)&&!tacShut(B,x.f,x.c,o)))out+=.1*npvM;
+  else if(npv.size&&tacNb(B,x.f,x.c).some(o=>npv.has(x.f*W+o)&&!tacShut(B,x.f,x.c,o)))out+=.1*npvM;
   // 餘燼：燒過、撲滅後還有可燃物，沒做殘火處理就留著；沒人在場時偶爾復燃
   if(x.ty==='room'){
    if(x.bd&&x.h<.02&&x.fu>.1&&!x.ovh&&!x.emb){x.emb=1;x.embT=x.li?420:x.deep?300:x.gr?30:150}

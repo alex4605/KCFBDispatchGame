@@ -11,6 +11,9 @@ function siteTruck(x,y,a,L,W,col,u){
  ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(-L/2+L*.08,-W*.12,L*.6,W*.24);
  ctx.restore()}
 // 分隊：一格。屋舍在後、車庫門朝向臨路側，待命車停在車庫前坪；旗桿與隊名
+// 車庫優先序：主力救災車在前
+const ST_BAY=['11','16','57','21','31','71','61','搜','51','75','91','99','41','指','43','警','95','機','艇','履'];
+const stBayPri=u=>{const k=ST_BAY.indexOf(u.code);return k<0?99:k};
 function stationSite(s,i,c){
  const cx=(s.p[0]+.5)*c,cy=(s.p[1]+.5)*c,ax=s.x[0]-s.p[0],ay=s.x[1]-s.p[1];
  const a=Math.atan2(ay,ax)-Math.PI/2;      // 旋轉後 +y 朝向道路
@@ -18,29 +21,23 @@ function stationSite(s,i,c){
  ctx.save();ctx.translate(cx,cy);ctx.rotate(a);
  const h=c/2;
  ctx.fillStyle='#3a3833';ctx.fillRect(-h,-h,c,c);                        // 場區鋪面
- ctx.fillStyle=s.n==='機場'?'#6a5a2a':'#7a3428';ctx.fillRect(-h*.92,-h*.92,c*.92,c*.5);   // 屋頂
- ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(-h*.92,-h*.92,c*.92,c*.08);
- // 車庫門與前坪車位：每輛配屬車一門一位（依編制順序），在隊的車停在車位上，出勤中的車位空著、車庫門開著
+ // 車庫：挑幾台主力車（幫浦、雲梯、救助、救護…依編制優先序）各佔一個車庫，在隊時車頭露出車庫門，出勤時車庫門關上
  const at=u=>u.st==='idle'||u.st==='oos';
- const list=us.slice().sort((a,b)=>a.id-b.id),N=Math.max(1,list.length),dw=c*.86/N;
- for(let k=0;k<N;k++){const u=list[k],open=!u||!at(u);
-  const x0=-h*.86+k*dw+dw*.08,y0=-h*.92+c*.5-c*.06;
-  ctx.fillStyle=open?'#14120f':'#8a8a84';ctx.fillRect(x0,y0,dw*.84,c*.06);
-  if(!open&&dw>6){ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;for(let j=1;j<3;j++){ctx.beginPath();ctx.moveTo(x0,y0+j*c*.02);ctx.lineTo(x0+dw*.84,y0+j*c*.02);ctx.stroke()}}}
- // 前坪：一排或兩排，車頭朝路；車身依真實車長等比例（與戰術畫面同一套繪製，反映車種、底盤世代與改裝）
- const rows=N>5?2:1,per=Math.ceil(N/rows),sw=c*.86/per,top=-h*.92+c*.5+c*.02,depth=h-top-c*.02,rowD=depth/rows;
- const mpx=Math.min(rowD*.92/12,sw*.8/2.6);   // 每公尺像素：最長車（約 12 公尺）放得進一排、最寬車放得進一格
- list.forEach((u,k)=>{const r=Math.floor(k/per),col=k%per,cx2=-h*.86+col*sw+sw/2,cy2=top+r*rowD+rowD/2;
-  // 車位標線
-  ctx.strokeStyle='rgba(233,231,224,.22)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx2-sw/2,cy2-rowD*.46);ctx.lineTo(cx2-sw/2,cy2+rowD*.46);ctx.stroke();
-  if(!at(u)){if(c>=60){ctx.fillStyle='rgba(233,231,224,.35)';ctx.font=Math.max(8,Math.min(11,sw*.22))+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.save();ctx.translate(cx2,cy2);ctx.rotate(-a);ctx.fillText('出勤',0,0);ctx.restore()}return}
+ const n=Math.max(2,Math.min(4,Math.ceil(us.length/2))),dw=c*.86/n,doorY=-h*.92+c*.5;
+ const bay=us.slice().sort((a,b)=>stBayPri(a)-stBayPri(b)||a.id-b.id).slice(0,n);
+ const mpx=dw*.72/2.5;   // 每公尺像素：最寬車（約 2.5 公尺）剛好進車庫門
+ bay.forEach((u,k)=>{if(!at(u))return;const bx=-h*.86+k*dw+dw/2;
   if(typeof tacVeh==='function'&&typeof tacVehDim==='function'){
-   const [L,W]=tacVehDim(u.code,mpx,0,u);
-   ctx.save();ctx.translate(cx2,cy2);ctx.rotate(Math.PI/2);tacVeh(ctx,u,S.t,Math.min(L,rowD*.94),Math.min(W*1.0,sw*.8),0);ctx.restore()}
-  else siteTruck(cx2,cy2,Math.PI/2,rowD*.8,sw*.6,u.code==='91'?'#efefe9':'#c8332c',u);
-  if(u.st==='oos'){ctx.fillStyle='rgba(20,20,20,.55)';ctx.fillRect(cx2-sw*.42,cy2-rowD*.46,sw*.84,rowD*.92);
-   ctx.font=Math.max(9,sw*.4)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.save();ctx.translate(cx2,cy2);ctx.rotate(-a);ctx.fillText('🔧',0,0);ctx.restore()}});
+   const [L,W]=tacVehDim(u.code,mpx,0,u),out=Math.min(L*.4,h-doorY-c*.04);   // 車頭露出約四成
+   ctx.save();ctx.translate(bx,doorY+out-L/2);ctx.rotate(Math.PI/2);tacVeh(ctx,u,S.t,L,Math.min(W,dw*.8),0);ctx.restore()}
+  else siteTruck(bx,doorY,Math.PI/2,c*.34,Math.min(dw*.7,c*.16),u.code==='91'?'#efefe9':'#c8332c',u)});
+ ctx.fillStyle=s.n==='機場'?'#6a5a2a':'#7a3428';ctx.fillRect(-h*.92,-h*.92,c*.92,c*.5);   // 屋頂（蓋住車身後段）
+ ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(-h*.92,-h*.92,c*.92,c*.08);
+ for(let k=0;k<n;k++){const u=bay[k],x0=-h*.86+k*dw+dw*.08,y0=doorY-c*.06;
+  if(u&&at(u)){ctx.fillStyle='#14120f';ctx.fillRect(x0,y0,dw*.84,c*.015)}   // 捲門捲起
+  else{ctx.fillStyle='#8a8a84';ctx.fillRect(x0,y0,dw*.84,c*.06);ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;
+   for(let j=1;j<3;j++){ctx.beginPath();ctx.moveTo(x0,y0+j*c*.02);ctx.lineTo(x0+dw*.84,y0+j*c*.02);ctx.stroke()}}
+  if(u&&u.st==='oos'){ctx.font=Math.max(9,dw*.3)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.save();ctx.translate(-h*.86+k*dw+dw/2,doorY+c*.08);ctx.rotate(-a);ctx.fillText('🔧',0,0);ctx.restore()}}
  // 旗桿
  ctx.fillStyle='#ddd';ctx.fillRect(h*.82,-h*.2,c*.015,c*.3);ctx.fillStyle='#c8332c';ctx.fillRect(h*.83,-h*.2,c*.08,c*.05);
  ctx.restore();
