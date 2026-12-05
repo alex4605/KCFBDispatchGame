@@ -1,0 +1,94 @@
+// 火災調查科（日後併入「火災預防科」的一個業務區塊）：
+// 社會矚目（重大火災、有人罹難、地標）或涉及法律責任歸屬（列管場所、工廠、機構、疑似縱火）的火災結案後立案調查。
+// 玩家派員（警備車）到現場勘查，返隊後撰寫鑑定報告 1 日；逾期未完成扣評鑑。
+// 完成調查後可選一項預防宣導活動，短期內降低火場周邊特定案類的發生或傷亡。
+'use strict';
+const FI_DUE=4;          // 立案後須完成調查的天數
+const FI_LAB=1;          // 現場勘查後撰寫鑑定報告天數
+const FI_ACT_D=2;        // 完成調查後選擇宣導活動的期限（日）
+const FI_FX_R=10;        // 宣導活動影響半徑（格）
+// 宣導活動：k 影響案類；cut 發生率降低比例；dur 處置時間倍率；esc 戰術畫面受困者自行避難機率
+const FI_ACT={
+ smoke:{n:'住警器宣導安裝',ic:'🔔',d:7,cost:12,k:['mfire','cook','cookodor','hifire','alarm'],cut:.4,dur:.8,fx:'周邊住宅火警、煮食不慎減少 40%，發生時因早期偵知處置時間 -20%'},
+ heater:{n:'強制排氣熱水器宣導',ic:'♨',d:10,cost:15,k:['co'],cut:.7,fx:'周邊一氧化碳中毒減少 70%'},
+ escape:{n:'火場逃生宣導',ic:'🏃',d:7,cost:8,k:['mfire','hifire','dorm','nursing','skyscraper','cook'],esc:.4,fx:'周邊火警的受困者有 40% 依宣導自行避難'},
+ elec:{n:'用電安全與電動車充電宣導',ic:'🔌',d:7,cost:10,k:['evfire','solarfire','mfire'],cut:.35,fx:'周邊電動車／儲能、太陽能板與住宅火警減少 35%'}};
+// 責任歸屬類案件（工廠、倉儲、機構等）
+const FI_LIAB=['fact','warehouse','wastefire','gasstn','chemfire','farmfire','nursing','dorm','hospfire','deptfire','market','gasblast','evfire','solarfire','tunnel','cargo','ship'];
+function fiEnsure(){if(!S.fi)S.fi={cases:[],fx:[],log:[],nDone:0,nFail:0};return S.fi}
+function fiLog(t){const F=fiEnsure();F.log.unshift({day:S.day,s:t});if(F.log.length>20)F.log.length=20}
+// 立案理由（不使用模擬亂數：以案件編號雜湊決定，避免影響亂數序列）
+function fiWhy(inc){
+ const Kd=KIND[inc.k];if(!Kd||Kd.cls!=='火警'||Kd.hoax)return null;
+ const B=inc.tac,h=((inc.id*2654435761)>>>0)/4294967296,w=[];
+ if(B&&B.lost>0)w.push('火災致 '+B.lost+' 人罹難');
+ if(B&&B.lodd>0)w.push('消防人員殉職');
+ if((Kd.lv||0)>=3)w.push('重大火災，社會矚目');
+ if(inc.lm)w.push('地標建物起火，媒體關注');
+ if(inc.hzSite)w.push('列管場所，涉公共危險物品管理責任');
+ else if(FI_LIAB.includes(inc.k)&&h<.55)w.push('涉及業者／管理權人責任歸屬');
+ if(!w.length&&(inc.k==='mfire'||inc.k==='hifire'||inc.k==='carfire')&&h<.08)w.push('疑似人為縱火，需會同警方鑑定');
+ return w.length?w:null}
+// 結案時呼叫：符合條件即立案
+function fiOnClose(inc){
+ if(TRAIN.inc&&TRAIN.inc===inc.id)return;
+ const w=fiWhy(inc);if(!w)return;
+ const F=fiEnsure(),hi=w.some(x=>/罹難|殉職|矚目|媒體/.test(x));
+ F.cases.push({id:uid++,n:(inc.nm||KIND[inc.k].n),k:inc.k,addr:inc.addr,x:inc.x,y:inc.y,ax:inc.ax,ay:inc.ay,day:S.day,due:S.day+FI_DUE,why:w,hi:hi?1:0,st:'open',rdy:0,act:''});
+ msg+='；火災調查科已立案調查（'+w[0]+'）'}
+const fiCase=id=>(S.fi&&S.fi.cases.find(c=>c.id===id))||null;
+// 派員勘查：局本部警備車優先，其次最近的警備車、指揮車；回傳錯誤訊息，成功回傳 ''
+function fiInvestigate(id){
+ const c=fiCase(id);if(!c)return'找不到調查案件';
+ if(c.st!=='open')return c.n+' 已完成現場勘查';
+ if(S.duties.some(d=>d.fi===id))return c.n+' 調查人員已出發';
+ const d=/** @type {Duty} */({id:uid++,n:'火災調查：'+c.n,code:'警',dur:70,rep:.5,sc:30,x:c.x,y:c.y,ax:c.ax,ay:c.ay,left:1e9,unit:null,run:0,addr:c.addr,fi:id});
+ const hq=S.units.filter(u=>u.hq&&u.code==='警'&&u.st==='idle');
+ let u=null;
+ if(hq.length){const p=hq.map(x=>[x,chase(getF(d,modeOf(x.code)),x)]).find(a=>a[1]);if(p){u=p[0];u._dp=p[1]}}
+ if(!u)u=dutyNearest(d,['警','41']);
+ if(!u)return'沒有可派遣的待命警備車或指揮車';
+ dutyAssign(d,u);return''}
+// 勘查完成 → 撰寫鑑定報告
+function fiDutyDone(d){
+ const c=fiCase(d.fi);if(!c||c.st!=='open')return;
+ c.st='lab';c.rdy=S.day+FI_LAB;fiLog(c.n+'：現場勘查完成，採證送鑑定，第 '+c.rdy+' 日完成報告')}
+// 每日：報告完成、逾期、宣導活動到期
+function fiDaily(){
+ const F=S.fi;if(!F)return;
+ for(const c of F.cases){
+  if(c.st==='lab'&&S.day>=c.rdy){c.st='act';c.actDue=S.day+FI_ACT_D;F.nDone++;const g=repGain(c.hi?2:1.2);
+   fiLog(c.n+'：鑑定報告完成，起火原因與責任歸屬已釐清（評鑑 +'+g.toFixed(1)+'）');msg='火災調查完成：'+c.n+'，可選擇預防宣導活動'}
+  else if(c.st==='open'&&S.day>c.due){c.st='fail';F.nFail++;const p=c.hi?4:2;S.rep-=p;
+   fiLog(c.n+'：逾期未完成調查，遭議會與媒體質疑（評鑑 -'+p+'）');msg='火災調查逾期：'+c.n+'（評鑑 -'+p+'）'}
+  else if(c.st==='act'&&S.day>c.actDue){c.st='done';fiLog(c.n+'：未辦理宣導活動，結案')}}
+ if(S.rep<=0){S.rep=0;S.over=true}
+ F.fx=F.fx.filter(f=>S.day<=f.until);
+ F.cases=F.cases.filter(c=>!(c.st==='done'||c.st==='fail')||S.day-c.day<12)}
+// 選擇宣導活動；回傳訊息
+function fiAct(id,a){
+ const c=fiCase(id),A=FI_ACT[a];if(!c||!A||c.st!=='act')return'';
+ if(S.money<A.cost)return'經費不足（需 '+A.cost+' 萬）';
+ S.money-=A.cost;acctLog('prev',-A.cost);
+ c.st='done';c.act=a;
+ fiEnsure().fx.push({a,x:c.x,y:c.y,until:S.day+A.d,src:c.n});
+ fiLog(c.n+'：於周邊辦理「'+A.n+'」，為期 '+A.d+' 日');
+ return'已於 '+c.addr+' 周邊辦理'+A.n+'（-'+A.cost+' 萬，'+A.d+' 日）'}
+// 宣導效果：位置 (x,y) 上對案類 k 有效的活動
+function fiFx(k,x,y){
+ const F=S.fi;if(!F||!F.fx.length)return[];
+ return F.fx.filter(f=>FI_ACT[f.a].k.includes(k)&&Math.abs(f.x-x)+Math.abs(f.y-y)<=FI_FX_R)}
+// 進線時：宣導範圍內的案類有機率不發生（spawn 呼叫，回傳 true 表示取消）
+function fiCut(k,c){
+ const fs=fiFx(k,c[0],c[1]);if(!fs.length)return false;
+ const cut=Math.max(...fs.map(f=>FI_ACT[f.a].cut||0));
+ return cut>0&&rng()<cut}
+// 案件建立後：早期偵知縮短處置、逃生宣導標記
+function fiOnSpawn(inc){
+ const fs=fiFx(inc.k,inc.x,inc.y);if(!fs.length)return;
+ for(const f of fs){const A=FI_ACT[f.a];if(A.dur)inc.dur*=A.dur;if(A.esc)inc.fiEsc=A.esc}}
+// 戰術畫面：受困者依宣導自行避難
+function fiTacInit(inc,B){
+ if(!inc.fiEsc)return;let n=0;
+ for(const x of B.cells){const v=x.vic||0;for(let i=0;i<v;i++)if(rng()<inc.fiEsc){x.vic--;n++}}
+ if(n){B.vtot=Math.max(0,(B.vtot||0)-n);B.esc=(B.esc||0)+n;radio(inc,'受理','報案人表示：社區日前辦理火場逃生宣導，已有 '+n+' 名住戶依「小火快逃、濃煙關門」自行避難。')}}

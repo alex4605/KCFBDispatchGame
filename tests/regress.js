@@ -1,4 +1,4 @@
-// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|rules|tac|handoff|school|wall|sday|haz|sec|mci|save|soak]
+// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|rules|tac|handoff|school|wall|sday|haz|fi|sec|mci|save|soak]
 // 需要可 require('playwright') 的環境；直接開啟 index.html，不需要伺服器
 // 亂數固定種子（預設 1，可用 SEED=123 指定），同一種子每次結果相同；失敗時會印出重現指令
 // soak：每個戰術案類跑多個種子（SEEDS=5），統計各案類結案率，用來找出「看運氣」的案類
@@ -206,22 +206,72 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    for(const s of H.sites)s.comp=.95;out.hi=hazKindMult('chemfire');
    for(const s of H.sites)s.comp=.2;out.lo=hazKindMult('chemfire');out.plain=hazKindMult('ems');
    const s=H.sites[0];s.comp=.05;out.err=hazInspect(s.id);out.dup=hazInspect(s.id);
+   const dd=S.duties.find(d=>d.haz===s.id),du=dd&&S.units.find(u=>u.id===dd.unit);out.code=du?du.code:'';
    let n=0;while(S.duties.some(d=>d.haz===s.id)&&n<20000){step(.05);n++}
+   for(const g of H.dlg.slice())hazDecide(g.id,'law');
    out.done={n,last:s.last,nInsp:s.nInsp,re:s.re,comp:s.comp,fine:(S.acct&&S.acct.tot.fine)||0,log:H.log.length};
    const cs=H.sites.filter(x=>x.t==='chem');for(const c of cs){c.comp=.95;c.last=S.day}let inc=null;
    for(let i=0;i<60&&!inc;i++)inc=hazSpawn('chemfire');
    out.inc=inc?{site:cs.some(c=>c.id===inc.hzSite),info:inc.hzInfo,log:inc.log.some(l=>/列管/.test(l.s))}:null;
    if(inc){tacInit(inc);const B=inc.tac;out.tac={chem:!!B.chem,known:B.chemK}}
+   // 自動排程：到期複查的場所會自動派警備車
+   const s2=H.sites[1];s2.re=S.day+1;s2.last=S.day-2;H.q={day:S.day,n:0};H.nextT=0;
+   n=0;while(!S.duties.some(d=>d.haz===s2.id)&&n<4000){step(.05);n++}
+   const d2=S.duties.find(d=>d.haz===s2.id);out.auto=d2?(S.units.find(u=>u.id===d2.unit)||{code:''}).code:'';
+   // 兩難事項：關說從輕 → 日後出事曝光扣分；寬限期間出事扣分；依法裁處收罰鍰；逾期未裁示依法處理
+   const s3=H.sites[2];S.rep=200;const f0=H.fineTot;
+   hazDlg('lobby',s3,9,'測試關說');out.dlgN=H.dlg.length;hqTab='haz';out.dlgHtml=/data-hzdlg/.test(hqHazHTML());
+   hazDecide(H.dlg[H.dlg.length-1].id,'soft');const r0=S.rep;hazBlame({log:[]},s3);out.lob={soft:H.fineTot===f0,pen:r0-S.rep,clear:!s3.lob};
+   hazDlg('grace',s3,7,'測試寬限');hazDecide(H.dlg[H.dlg.length-1].id,'grace');const r1=S.rep;hazBlame({log:[]},s3);out.grace=r1-S.rep;
+   hazDlg('grace',s3,7,'測試駁回');hazDecide(H.dlg[H.dlg.length-1].id,'law');out.law={fine:H.fineTot-f0,shut:s3.shut>0,mult:hazRisk(s3)};
+   hazDlg('lobby',s3,9,'測試逾期');S.day+=HAZ_DLG_D;hazDaily();out.exp={left:H.dlg.length,fine:H.fineTot-f0};
    const sv=saveSnapshot();out.saved=!!(sv.s.hz&&sv.s.hz.sites.length===H.sites.length);
    hqTab='haz';out.html=hqHazHTML().length;
    return out});
+  // 警備車：每個分隊一輛（局本部三輛：廂型、轎車、休旅），第二輛呼號為「分隊名警2」
+  const fl=await p.evaluate(()=>{const pv=S.units.filter(u=>u.code==='警'&&!u.temp);
+   const miss=[];for(let i=2;i<14;i++)if(!pv.some(u=>u.si===i&&!u.hq))miss.push(SPOT[i].n);
+   const hq=pv.filter(u=>u.hq);const si=SNAME.indexOf('苓雅'),u2=addU(si,'警');
+   return{miss,hq:hq.map(u=>u.cs),hqPv:[...new Set(hq.map(u=>u.pv))].length,allPv:pv.every(u=>PV_KEYS.includes(u.pv)),cs2:u2.cs,dim:tacVehDim('警',10,0,{pv:'van'})[0]>tacVehDim('警',10,0,{pv:'sedan'})[0]}});
+  ok('警備車：各分隊一輛、局本部三輛、第二輛呼號警2、三種外型',!fl.miss.length&&fl.hq.join()==='局本部警1,局本部警2,局本部警3'&&fl.hqPv===3&&fl.allPv&&fl.cs2==='苓雅警2'&&fl.dim,fl);
   const r2=await p.evaluate(()=>{reset(S.seed);return hazEnsure().sites.map(s=>s.x+','+s.y).join(' ')});
   ok('危險物品：列管場所依種子固定',r.n>=8&&r2===r.pos,{n:r.n,same:r2===r.pos});
   ok('危險物品：合規率影響發生權重',r.hi<.6&&r.lo>1.3&&r.plain===1,{hi:r.hi,lo:r.lo,plain:r.plain});
-  ok('危險物品：檢查派車、不重複派、完成後記錄',r.err===''&&/檢查中/.test(r.dup)&&r.done.last>0&&r.done.nInsp===1&&r.done.log>0&&(r.done.re>0?r.done.fine>0:r.done.comp>.3),r.done);
+  ok('危險物品：檢查派警備車、不重複派、完成後記錄',r.err===''&&r.code==='警'&&/檢查中/.test(r.dup)&&r.done.last>0&&r.done.nInsp===1&&r.done.log>0&&(r.done.re>0?r.done.fine>0:r.done.comp>.3),r.done);
   ok('危險物品：案件導向列管場所並帶入列管資料',!!r.inc&&r.inc.site&&r.inc.info===1&&r.inc.log,r.inc);
   ok('危險物品：近期合格場所戰術免化物辨識',!r.tac||!r.tac.chem||r.tac.known===1,r.tac);
+  ok('危險物品：自動排程派警備車複查',r.auto==='警',{auto:r.auto});
+  ok('危險物品：關說從輕免罰、出事曝光扣分',r.dlgN>0&&r.dlgHtml&&r.lob.soft&&r.lob.pen===8&&r.lob.clear,{dlgN:r.dlgN,html:r.dlgHtml,lob:r.lob});
+  ok('危險物品：寬限期間出事扣分、駁回寬限罰鍰並停工',r.grace===5&&r.law.fine===7&&r.law.shut&&r.law.mult<.2,{grace:r.grace,law:r.law});
+  ok('危險物品：逾期未裁示依法處理',r.exp.left===0&&r.exp.fine===16,r.exp);
   ok('危險物品：存檔與頁面',r.saved&&r.html>500&&!errs.length,{saved:r.saved,html:r.html,errs:errs.slice(0,3)});
+  await p.close()}
+ if(which==='all'||which==='fi'){const {p,errs}=await page(b);
+  // 火災調查科：矚目火災結案立案 → 派局本部警備車勘查 → 鑑定報告 → 選宣導活動 → 周邊案類減少；逾期扣評鑑
+  const r=await p.evaluate(()=>{const out={};S.money=9999;S.rep=200;
+   const inc=spawn({k:'market'});out.made=!!inc;if(!inc)return out;
+   closeIncident(inc,S.inc.indexOf(inc));
+   const F=fiEnsure(),c=F.cases[F.cases.length-1];out.case=c?{hi:c.hi,why:c.why.join('、'),st:c.st}:null;if(!c)return out;
+   const small=spawn({k:'ems'});if(small){closeIncident(small,S.inc.indexOf(small));out.noEms=F.cases.length===1}
+   out.err=fiInvestigate(c.id);const d=S.duties.find(x=>x.fi===c.id),u=d&&S.units.find(x=>x.id===d.unit);out.unit=u?u.cs:'';
+   let n=0;while(c.st==='open'&&n<30000){step(.05);n++}out.lab=c.st;
+   S.day=c.rdy;fiDaily();out.act=c.st;hqTab='fi';out.html=hqFiHTML();
+   out.msg=fiAct(c.id,'heater');out.fx=F.fx.length;
+   let cut=0;for(let i=0;i<400;i++)if(fiCut('co',[c.x,c.y]))cut++;out.cut=cut;
+   let far=0;for(let i=0;i<50;i++)if(fiCut('co',[c.x+40,c.y+40]))far++;out.far=far;out.other=fiCut('ems',[c.x,c.y]);
+   // 逃生宣導：戰術畫面受困者自行避難
+   F.fx.push({a:'escape',x:c.x,y:c.y,until:S.day+5,src:'測試'});
+   const B={cells:[{vic:20},{vic:20}],vtot:40,esc:0};fiTacInit({fiEsc:.4,log:[]},B);out.esc={vtot:B.vtot,esc:B.esc};
+   // 逾期
+   F.cases.push({id:uid++,n:'測試案',k:'fact',addr:'測試路',x:c.x,y:c.y,ax:c.ax,ay:c.ay,day:S.day,due:S.day+FI_DUE,why:['測試'],hi:1,st:'open',rdy:0,act:''});
+   const r0=S.rep;S.day+=FI_DUE+1;fiDaily();out.fail=r0-S.rep;
+   const sv=saveSnapshot();out.saved=!!(sv.s.fi&&sv.s.fi.cases.length);
+   return out});
+  ok('火災調查：矚目火災結案立案（一般救護不立案）',r.made&&!!r.case&&r.case.hi===1&&r.case.st==='open'&&r.noEms!==false,{case:r.case,noEms:r.noEms});
+  ok('火災調查：派局本部警備車勘查、鑑定報告後可選宣導',r.err===''&&/^局本部警/.test(r.unit)&&r.lab==='lab'&&r.act==='act'&&/data-fiact/.test(r.html||''),{err:r.err,unit:r.unit,lab:r.lab,act:r.act});
+  ok('火災調查：宣導只減少範圍內對應案類',r.fx===1&&r.cut>220&&r.cut<340&&r.far===0&&r.other===false,{fx:r.fx,cut:r.cut,far:r.far,other:r.other});
+  ok('火災調查：逃生宣導受困者自行避難',r.esc&&r.esc.esc>0&&r.esc.vtot===40-r.esc.esc,r.esc);
+  ok('火災調查：逾期扣評鑑、存檔',r.fail===4&&r.saved&&!errs.length,{fail:r.fail,saved:r.saved,errs:errs.slice(0,3)});
   await p.close()}
  if(which==='all'||which==='sday'){const {p,errs}=await page(b);
   // 特殊日：四種災害（重大等級）都能預警→發生→額外進線→結算；停電疑似火警有誤判與真火警；義消車不存檔

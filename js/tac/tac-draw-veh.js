@@ -7,10 +7,12 @@ const TAC_VSTYLE={
  '75':'fan','41':'cmd','指':'cmd','51':'hazmat','91':'amb','99':'amb','95':'bus','機':'arff','履':'robot','艇':'boat','警':'util','43':'util4'};
 // 依真實車長寬比例換算俯視繪製尺寸，供戰略現場與地圖同步使用（支援 21/31 雲梯高度動態車長）
 function tacVehDim(code,scale,minW,u){
- const vl=(u&&u.vstats&&u.vstats.ladLen)||(typeof TAC_VLEN!=='undefined'&&TAC_VLEN[code])||8;
- const vw=(typeof TAC_VWID!=='undefined'&&TAC_VWID[code])||2.5;
+ const pv=u&&u.pv&&typeof PV_T!=='undefined'?PV_T[u.pv]:null;
+ const vl=(pv&&pv.len)||(u&&u.vstats&&u.vstats.ladLen)||(typeof TAC_VLEN!=='undefined'&&TAC_VLEN[code])||8;
+ const vw=(pv&&pv.wid)||(typeof TAC_VWID!=='undefined'&&TAC_VWID[code])||2.5;
  return[vl*scale,Math.max(vw*scale*1.12,minW||0)]}
 function tacVeh(g,u,T,L,W,mv){
+ if(u.code==='警'&&u.pv){tacPvCar(g,u,T,L,W,mv);return}
  const c=u.code,st=TAC_VSTYLE[c]||'pump',hl=L/2,hw=W/2,old=!!u.trainee;
  const cfg=u.cfg&&u.cfg.body?u.cfg.body:null;
  const noLv=st==='robot'||st==='boat';
@@ -403,3 +405,35 @@ function tacSideLights(g,xs,hw,W,ph,col2,hi){
    g.fillStyle=gr;g.beginPath();g.arc(x,sy*hw,rad,0,TAU);g.fill()}
   g.fillStyle=lit?col:dim;g.fillRect(x-lw/2,y-lh/2,lw,lh);
   if(lit&&hi){g.fillStyle='#fff';g.fillRect(x-lw*.25,y-lh*.35,lw*.5,lh*.7)}}}
+// 警備車：民用廂型車／轎車／休旅車加裝車頂紅色警示燈條（執行公務檢查時不開警示燈）
+const PV_PAINT=['#ecebe6','#b4b9bf','#5b6168','#1b1d21','#22324a'];
+function tacPvCar(g,u,T,L,W,mv){
+ const hl=L/2,hw=W/2,t=u.pv,body=PV_PAINT[(u.id*3+(u.si||0))%PV_PAINT.length],dark=body==='#1b1d21'||body==='#22324a';
+ const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+ const glass=dark?'#4b5f74':'#2a3644',roofC=dark?'#2a2d33':t==='van'?body:'rgba(0,0,0,.08)';
+ // 車身比例：[車頭蓋長, 前擋, 車頂長, 後擋]（佔車長比例）
+ const P=t==='van'?[.13,.1,.66,.05]:t==='suv'?[.22,.12,.46,.08]:[.27,.13,.3,.11];
+ const rad=t==='van'?W*.16:W*.3;
+ g.fillStyle='rgba(0,0,0,.38)';scRR(g,-hl+1.5,-hw+2,L,W,rad);g.fill();
+ g.fillStyle='#0b0d10';for(const x of [hl-L*.2,-hl+L*.2]){g.fillRect(x-W*.17,-hw-W*.05,W*.34,W*.12);g.fillRect(x-W*.17,hw-W*.07,W*.34,W*.12)}
+ g.fillStyle=body;scRR(g,-hl,-hw,L,W,rad);g.fill();
+ g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=.7;g.stroke();
+ let x=hl-L*P[0];
+ g.strokeStyle='rgba(0,0,0,.22)';g.lineWidth=.5;g.beginPath();g.moveTo(hl-L*.03,-hw*.5);g.lineTo(x,-hw*.6);g.moveTo(hl-L*.03,hw*.5);g.lineTo(x,hw*.6);g.stroke();   // 引擎蓋壓線
+ const ws=L*P[1];g.fillStyle=glass;g.beginPath();g.moveTo(x,-hw*.82);g.lineTo(x-ws,-hw*.74);g.lineTo(x-ws,hw*.74);g.lineTo(x,hw*.82);g.closePath();g.fill();   // 前擋
+ x-=ws;const rl=L*P[2];
+ R(x-rl,-hw*.74,rl,W*.74,roofC);
+ R(x-rl,-hw*.9,rl,W*.08,glass);R(x-rl,hw*.82,rl,W*.08,glass);   // 側窗
+ if(t==='suv'||t==='van'){R(x-rl*.92,-hw*.66,rl*.84,W*.05,'#9aa1a9');R(x-rl*.92,hw*.61,rl*.84,W*.05,'#9aa1a9')}   // 車頂行李架
+ if(t==='van')for(let k=1;k<4;k++){g.strokeStyle='rgba(0,0,0,.16)';g.beginPath();g.moveTo(x-rl*k/4,-hw*.7);g.lineTo(x-rl*k/4,hw*.7);g.stroke()}
+ const rw=L*P[3];g.fillStyle=glass;g.fillRect(x-rl-rw,-hw*.7,rw,W*.7);   // 後擋
+ // 後照鏡
+ const mx=hl-L*P[0]-ws*.2;R(mx-W*.06,-hw-W*.12,W*.12,W*.12,body);R(mx-W*.06,hw,W*.12,W*.12,body);
+ // 車頂紅色警示燈條（前擋後方）；公務檢查途中不開
+ const quiet=u.st==='dgo'||u.st==='duty'||u.st==='idle'&&!mv,bw=Math.max(1.6,L*.07),bx=x-bw-L*.02,on=((T*2.6+u.id*.37)%1)<.5;
+ g.fillStyle='#1f2937';scRR(g,bx-.4,-hw*.86,bw+.8,hw*1.72,Math.min(1,bw*.3));g.fill();
+ for(const sy of [-1,1]){const lit=!quiet&&(sy<0?on:!on);g.fillStyle=lit?'#ff2d26':'#7a1c1c';g.fillRect(bx,sy<0?-hw*.82:hw*.06,bw,hw*.76);
+  if(lit){const gl=g.createRadialGradient(bx+bw/2,sy*hw*.4,0,bx+bw/2,sy*hw*.4,W*.8);gl.addColorStop(0,'rgba(255,45,38,.26)');gl.addColorStop(1,'rgba(255,45,38,0)');g.fillStyle=gl;g.beginPath();g.arc(bx+bw/2,sy*hw*.4,W*.8,0,TAU);g.fill()}}
+ // 頭燈／尾燈
+ R(hl-1,-hw*.8,1,W*.16,'#fff7d6');R(hl-1,hw*.64,1,W*.16,'#fff7d6');
+ const br=mv>0?'#ff2d20':'#7f1d1d';R(-hl,-hw*.8,1.1,W*.16,br);R(-hl,hw*.64,1.1,W*.16,br)}

@@ -21,6 +21,7 @@ const HQ_TABS=[
  ['rescue','災害搶救科','災害搶救'],
  ['mgmt','災害管理科','災害管理'],
  ['haz','危險物品管理科（列管場所・安全檢查・違規裁處）','危險物品'],
+ ['fi','火災調查科（矚目案件調查・責任歸屬・預防宣導）','火災調查'],
  ['insp','督察室（系統異常紀錄・卡關偵測・除錯資訊）','督察室']
 ];
 
@@ -401,6 +402,7 @@ function hqHTML(){
  else if(hqTab==='acct')body=hqAcctHTML();
  else if(hqTab==='insp')body=hqInspHTML();
  else if(hqTab==='haz')body=hqHazHTML();
+ else if(hqTab==='fi')body=hqFiHTML();
  else if(hqTab==='civil')body=hqCivilHTML();
  else if(hqTab==='ems')body=hqEmsHTML();
  else if(hqTab==='rescue')body=hqRescueHTML();

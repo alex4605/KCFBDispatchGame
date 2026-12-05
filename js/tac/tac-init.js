@@ -141,6 +141,7 @@ function tacBuild(inc,T){
  if(typeof tacMobCivInit==='function')tacMobCivInit(inc,B);
  tacSysInit(inc,B);
  if(typeof hazTacInit==='function')hazTacInit(inc,B);
+ if(typeof fiTacInit==='function')fiTacInit(inc,B);
  return B}
 function tacInitRadio(inc,B,T){
  const of=B.of,oc=B.oc,Fa=B.F-B.bf,bf=B.bf,R=B.R,trap=B.vtot;

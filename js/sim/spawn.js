@@ -34,6 +34,7 @@ function spawn(o){
  const pool=((bigOK?POOL:POOLB)[z]||POOL.city)[3]||['ems'];
  if(!pool.length)return;
  const k=pickKindW(pool,z);
+ if(typeof fiCut==='function'&&fiCut(k,c))return;
  {const hi=typeof hazSpawn==='function'&&hazSpawn(k);if(hi)return hi}
  {const li=lmkSpawn(k);if(li)return li}
  return makeInc(k,c,a,z,bigOK,probe)}
@@ -162,4 +163,5 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
   for(let i2=0;i2<m;i2++)
    inc.log.push({w:'民',s:'（'+extra[i2][0]+'）'+extra[i2][1],t:tBase+i2*5.5});
   inc.log.sort((a2,b2)=>a2.t-b2.t)}
+ if(typeof fiOnSpawn==='function')fiOnSpawn(inc);
  S.inc.push(inc);return inc}
