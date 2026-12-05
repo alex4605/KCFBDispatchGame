@@ -120,17 +120,27 @@ function hqGearDefaults(){
   rescue:{helmet:'abs',suit:'nomex'}
  }}
 
+// 已補齊預設值的裝備物件（讀檔會換掉 S.gear，以物件身分判斷是否需重新檢查）
+let hqGearOK=null;
 function hqGearStore(){
+ if(S.gear&&S.gear===hqGearOK)return S.gear;
  const def=hqGearDefaults();
- if(!S.gear||!S.gear.fire||!S.gear.ems||!S.gear.rescue){S.gear=def;return S.gear}
+ if(!S.gear||!S.gear.fire||!S.gear.ems||!S.gear.rescue){S.gear=hqGearOK=def;return S.gear}
  for(const lk of Object.keys(def)){
   if(!S.gear[lk])S.gear[lk]=Object.assign({},def[lk]);
   for(const k of Object.keys(def[lk]))if(!S.gear[lk][k])S.gear[lk][k]=def[lk][k]}
- return S.gear}
+ hqGearOK=S.gear;return S.gear}
 
-// 彙整全市人員個人裝備實戰加成與俯視圖旗標
+// 彙整全市人員個人裝備實戰加成與俯視圖旗標（模擬每步多次呼叫：裝備組合不變時沿用快取，回傳物件唯讀）
+// 快取鍵＝計算用到的各欄位等級（直接改 S.gear 欄位也會失效）
+let hqGearMemo=null,hqGearSig='';
 function hqGearStats(){
- const g=hqGearStore();
+ const g=hqGearStore(),f=g.fire,e=g.ems,r=g.rescue;
+ const sig=f.helmet+'|'+f.suit+'|'+f.boots+'|'+f.pass+'|'+f.ldv+'|'+e.helmet+'|'+e.vest+'|'+e.pants+'|'+e.boots+'|'+e.stabVest+'|'+r.helmet+'|'+r.suit;
+ if(hqGearMemo&&sig===hqGearSig)return hqGearMemo;
+ hqGearSig=sig;return hqGearMemo=hqGearCalc(g)}
+/** @param {any} g */
+function hqGearCalc(g){
  const f=g.fire,e=g.ems,r=g.rescue;
  const fireFat=+((f.boots==='hi3'?.88:1)*(f.ldv==='lite_ldv'?.92:1)).toFixed(3);
  const emsSpd=+((e.helmet==='abs'?1.06:1)*(e.vest==='molle'?1.12:e.vest==='hiviz'?1.06:1)*(e.pants==='fluid'?1.06:1)).toFixed(3);
