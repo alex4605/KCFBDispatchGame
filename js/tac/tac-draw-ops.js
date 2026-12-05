@@ -349,3 +349,90 @@ function tacVehOps(g, inc, B, u, v, T, fr) {
     tacMan(g, px - fr * 1.6, 0, fr, '#f3c43b', 0, { role: 'fire', act: 'tool', t: T + u.id * 0.3 });
   }
 }
+// 排煙機（俯視，面向 a）：ppv 引擎式正壓送風機（框架、護網、高速葉片殘影、後方引擎）＋往前的送風氣流；
+// npv 窗掛式負壓排風機（方框、電源線）＋往外抽出的煙流
+function tacFanDraw(g, x, y, s, a, T, kind) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  if (kind === 'ppv') {
+    // 送風氣流：錐形擴散、流動的氣流線
+    for (let k = 0; k < 10; k++) {
+      const u = (T * 1.6 + k / 10) % 1,
+        sp = ((k * 7) % 5) / 4 - 0.5;
+      g.strokeStyle = 'rgba(203,213,225,' + (0.45 * (1 - u)).toFixed(2) + ')';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      const x0 = s * 1.1 + u * s * 5.2,
+        y0 = sp * s * (1.4 + u * 1.6);
+      g.moveTo(x0, y0);
+      g.lineTo(x0 + s * 0.9, y0 * 1.08);
+      g.stroke();
+    }
+    // 後方引擎與握把
+    g.fillStyle = '#ea580c';
+    scRR(g, -s * 1.55, -s * 0.5, s * 0.6, s * 1.0, s * 0.15);
+    g.fill();
+    g.strokeStyle = '#111827';
+    g.lineWidth = Math.max(1, s * 0.12);
+    g.beginPath();
+    g.moveTo(-s * 1.0, -s * 1.15);
+    g.lineTo(-s * 1.6, -s * 1.15);
+    g.lineTo(-s * 1.6, s * 1.15);
+    g.lineTo(-s * 1.0, s * 1.15);
+    g.stroke();
+  }
+  // 外框
+  g.fillStyle = kind === 'ppv' ? '#1f2937' : '#374151';
+  scRR(g, -s * 1.05, -s * 1.15, s * 2.1, s * 2.3, s * 0.25);
+  g.fill();
+  g.strokeStyle = kind === 'ppv' ? '#dc2626' : '#facc15';
+  g.lineWidth = Math.max(1, s * 0.12);
+  g.stroke();
+  // 葉片殘影＋實體葉片
+  g.fillStyle = 'rgba(203,213,225,.22)';
+  g.beginPath();
+  g.arc(0, 0, s * 0.9, 0, TAU);
+  g.fill();
+  g.fillStyle = '#cbd5e1';
+  const sp2 = (kind === 'ppv' ? 26 : -18) * T;
+  for (let k = 0; k < 5; k++) {
+    g.save();
+    g.rotate(sp2 + (k * TAU) / 5);
+    g.beginPath();
+    g.ellipse(s * 0.45, 0, s * 0.42, s * 0.13, 0.35, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+  g.fillStyle = '#111827';
+  g.beginPath();
+  g.arc(0, 0, s * 0.18, 0, TAU);
+  g.fill();
+  // 護網
+  g.strokeStyle = 'rgba(17,24,39,.6)';
+  g.lineWidth = 0.6;
+  for (const rr of [0.45, 0.85]) {
+    g.beginPath();
+    g.arc(0, 0, s * rr, 0, TAU);
+    g.stroke();
+  }
+  if (kind === 'npv') {
+    // 電源線（往室內拖）
+    g.strokeStyle = '#111827';
+    g.lineWidth = Math.max(1, s * 0.1);
+    g.beginPath();
+    g.moveTo(-s * 1.05, s * 0.8);
+    g.quadraticCurveTo(-s * 2.2, s * 1.6, -s * 3.4, s * 1.1);
+    g.stroke();
+    // 往外抽出的濃煙流
+    for (let k = 0; k < 6; k++) {
+      const u = (T * 1.3 + k / 6) % 1,
+        sp = ((k * 5) % 3) - 1;
+      g.fillStyle = 'rgba(115,118,124,' + (0.6 * (1 - u)).toFixed(2) + ')';
+      g.beginPath();
+      g.arc(s * 1.3 + u * s * 5, sp * s * 0.4 * (1 + u * 2), s * (0.4 + u * 1.1), 0, TAU);
+      g.fill();
+    }
+  }
+  g.restore();
+}

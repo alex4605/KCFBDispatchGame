@@ -93,6 +93,32 @@ function tacPArms(g, r, pose, step, sleeve, hand, w, t) {
     const k = Math.max(0, Math.sin(t * 7));
     A(r * (0.75 + k * 0.6), -r * (0.32 - k * 0.22), -1);
     A(r * (0.55 + k * 0.55), r * (0.18 - k * 0.1), 1);
+  } else if (pose === 'pry') {
+    // Halligan 撬桿：雙手握桿尾，撬動時前後微晃
+    const j = Math.sin(t * 5) * r * 0.12;
+    A(r * 0.95 + j, -r * 0.12, -1);
+    A(r * 0.6 + j, r * 0.16, 1);
+  } else if (pose === 'saw' || pose === 'chain') {
+    const j = Math.sin(t * 45) * r * 0.04,
+      sw2 = pose === 'chain' ? Math.sin(t * 1.3) * r * 0.25 : 0;
+    A(r * 1.05 + j, -r * 0.3 + sw2, -1);
+    A(r * 0.85 - j, r * 0.3 + sw2, 1);
+  } else if (pose === 'pike') {
+    // 破壞鉤：向前刺擊再收回
+    const k = Math.max(0, Math.sin(t * 4.5));
+    A(r * (0.7 + k * 0.6), -r * 0.12, -1);
+    A(r * (0.3 + k * 0.5), r * 0.28, 1);
+  } else if (pose === 'rake' || pose === 'flap') {
+    const k = pose === 'rake' ? Math.sin(t * 3.2) : Math.max(0, Math.sin(t * 5));
+    A(r * (1.0 + (pose === 'flap' ? k * 0.4 : 0)), -r * (0.15 + (pose === 'rake' ? k * 0.35 : 0)), -1);
+    A(r * 0.55, r * (0.3 + (pose === 'rake' ? k * 0.2 : 0)), 1);
+  } else if (pose === 'spread' || pose === 'cutter') {
+    A(r * 1.0, -r * 0.34, -1);
+    A(r * 1.0, r * 0.34, 1);
+  } else if (pose === 'strut') {
+    const k = Math.sin(t * 3) * r * 0.25;
+    A(r * 1.2, -r * 0.1, -1);
+    A(r * 0.9, r * 0.25 + k, 1);
   } else if (pose === 'tool') {
     const j = Math.sin(t * 38) * r * 0.05;
     A(r * 1.15 + j, -r * 0.28, -1);
@@ -148,11 +174,32 @@ const TAC_ACT_L = (() => {
   for (const k in D) for (const l of D[k].split(' ')) m[l] = k;
   return m;
 })();
+// 依作業細項換器材（成員序號 0、1、其餘）：破門一人撬一人敲、剪鎖用圓盤切割機、破窗用破壞鉤、屋頂開孔用鏈鋸、
+// 防火線用耙子、山火用打火拍、車輛脫困一人擴張一人剪斷、架支撐轉棘輪
+const TAC_TOOL_L = {
+  破門中: ['pry', 'force', 'door'],
+  破壞入口: ['pry', 'force', 'door'],
+  破壞門鎖: ['pry', 'force', 'door'],
+  剪鎖開門: ['saw', 'door'],
+  剪除鐵窗: ['saw', 'door'],
+  破窗排煙: ['pike', 'door'],
+  VEIS破窗: ['pike', 'door'],
+  開窗排煙: ['door'],
+  屋頂開孔: ['chain', 'pike', 'door'],
+  垂直排煙: ['chain', 'pike', 'door'],
+  開防火線: ['rake'],
+  撲打山火: ['flap'],
+  破壞脫困: ['spread', 'cutter', 'hands'],
+  架設支撐: ['strut'],
+  車輛穩固: ['strut', 'hands'],
+};
 // 依小組作業與成員序號決定動作：射水時隊長握瞄子、其餘拖水帶；破壞時前兩名揮擊、其餘扶門待命
 function tacSqAct(pr, i, moving) {
   const a = pr && pr.l ? TAC_ACT_L[pr.l] || '' : '';
   if (!a || (moving && a !== 'mask')) return '';
   if (a === 'nozzle') return i === 0 ? 'nozzle' : 'hose';
+  const tl = TAC_TOOL_L[pr.l];
+  if (tl) return tl[Math.min(i, tl.length - 1)];
   if (a === 'force') return i < 2 ? 'force' : 'door';
   if (a === 'search') return i % 2 ? 'radio' : 'search';
   return a;
@@ -226,6 +273,226 @@ function tacPProp(g, r, act, t) {
         g.fill();
       }
     }
+  } else if (act === 'pry') {
+    // Halligan 撬桿：叉頭卡進門縫，撬動時門縫冒出木屑
+    const j = Math.sin(t * 5) * r * 0.12;
+    g.save();
+    g.translate(r * 0.5 + j, 0);
+    g.rotate(0.12 * Math.sin(t * 5));
+    g.strokeStyle = '#6b7280';
+    g.lineWidth = lw(0.18);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(r * 1.5, 0);
+    g.stroke();
+    g.strokeStyle = '#374151';
+    g.lineWidth = lw(0.12);
+    g.beginPath();
+    g.moveTo(r * 1.5, 0);
+    g.lineTo(r * 1.8, -r * 0.14);
+    g.moveTo(r * 1.5, 0);
+    g.lineTo(r * 1.8, r * 0.14);
+    g.moveTo(0, 0);
+    g.lineTo(-r * 0.1, -r * 0.3);
+    g.stroke();
+    g.restore();
+    if (Math.sin(t * 5) > 0.85) {
+      g.fillStyle = '#a16207';
+      for (let i = 0; i < 3; i++) g.fillRect(r * (2.3 + i * 0.2), (i - 1) * r * 0.3, r * 0.12, r * 0.12);
+    }
+  } else if (act === 'saw') {
+    // 圓盤切割機：橘色機身＋旋轉鋸片＋往後噴的火花束
+    const j = Math.sin(t * 45) * r * 0.04;
+    g.fillStyle = '#ea580c';
+    scRR(g, r * 0.75 + j, -r * 0.3, r * 0.75, r * 0.6, r * 0.12);
+    g.fill();
+    const cx = r * 1.85 + j;
+    g.fillStyle = '#9ca3af';
+    g.beginPath();
+    g.arc(cx, 0, r * 0.5, 0, TAU);
+    g.fill();
+    g.strokeStyle = '#4b5563';
+    g.lineWidth = lw(0.06);
+    g.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const an = t * 40 + (k * Math.PI) / 2;
+      g.moveTo(cx, 0);
+      g.lineTo(cx + Math.cos(an) * r * 0.48, Math.sin(an) * r * 0.48);
+    }
+    g.stroke();
+    for (let k = 0; k < 9; k++) {
+      const u = (t * 3.4 + k / 9) % 1,
+        sp = ((k * 37) % 9) / 9 - 0.5;
+      g.fillStyle = u < 0.5 ? '#fde047' : '#f97316';
+      g.globalAlpha = 1 - u;
+      g.fillRect(cx + r * 0.4 + u * r * 1.6, r * 0.25 + u * r * (1.2 + sp * 1.6), r * 0.1, r * 0.1);
+    }
+    g.globalAlpha = 1;
+  } else if (act === 'pike') {
+    // 破壞鉤：長桿往前刺，刺到底時玻璃碎片四散
+    const k = Math.max(0, Math.sin(t * 4.5)),
+      x1 = r * (1.6 + k * 1.3);
+    g.strokeStyle = '#a16207';
+    g.lineWidth = lw(0.14);
+    g.beginPath();
+    g.moveTo(-r * 0.6, r * 0.12);
+    g.lineTo(x1, -r * 0.02);
+    g.stroke();
+    g.strokeStyle = '#374151';
+    g.lineWidth = lw(0.12);
+    g.beginPath();
+    g.moveTo(x1, -r * 0.02);
+    g.lineTo(x1 + r * 0.35, -r * 0.02);
+    g.moveTo(x1 + r * 0.2, -r * 0.02);
+    g.lineTo(x1 + r * 0.05, -r * 0.3);
+    g.stroke();
+    if (k > 0.8) {
+      g.fillStyle = 'rgba(186,230,253,.85)';
+      for (let i = 0; i < 5; i++) {
+        const an = i * 1.25 + Math.floor(t * 4.5);
+        g.beginPath();
+        g.moveTo(x1 + r * 0.4 + Math.cos(an) * r * 0.6, Math.sin(an) * r * 0.6);
+        g.lineTo(x1 + r * 0.55 + Math.cos(an) * r * 0.8, Math.sin(an) * r * 0.8 + r * 0.1);
+        g.lineTo(x1 + r * 0.35 + Math.cos(an) * r * 0.8, Math.sin(an) * r * 0.8 - r * 0.1);
+        g.fill();
+      }
+    }
+  } else if (act === 'chain') {
+    // 鏈鋸：機身＋導板，鏈條流動；左右緩掃切出開口、木屑與煙往旁邊噴
+    const sw2 = Math.sin(t * 1.3) * r * 0.25;
+    g.save();
+    g.translate(0, sw2);
+    g.fillStyle = '#f97316';
+    scRR(g, r * 0.7, -r * 0.32, r * 0.7, r * 0.64, r * 0.12);
+    g.fill();
+    g.fillStyle = '#9ca3af';
+    scRR(g, r * 1.4, -r * 0.12, r * 1.3, r * 0.24, r * 0.12);
+    g.fill();
+    g.strokeStyle = '#111827';
+    g.lineWidth = lw(0.06);
+    g.setLineDash([r * 0.12, r * 0.12]);
+    g.lineDashOffset = -t * 20;
+    g.beginPath();
+    g.moveTo(r * 1.4, -r * 0.12);
+    g.lineTo(r * 2.7, -r * 0.12);
+    g.moveTo(r * 2.7, r * 0.12);
+    g.lineTo(r * 1.4, r * 0.12);
+    g.stroke();
+    g.setLineDash([]);
+    for (let k = 0; k < 7; k++) {
+      const u = (t * 2.6 + k / 7) % 1;
+      g.fillStyle = k % 3 ? '#a16207' : 'rgba(148,163,184,.7)';
+      g.globalAlpha = 1 - u;
+      g.fillRect(r * 2.4 - u * r * 0.6, r * 0.2 + u * r * 1.4 + (k % 2) * r * 0.2, r * 0.12, r * 0.12);
+    }
+    g.globalAlpha = 1;
+    g.restore();
+  } else if (act === 'rake' || act === 'flap') {
+    // 耙子（左右刮除可燃物、揚塵）／打火拍（上下拍打、火星飛散）
+    const k = act === 'rake' ? Math.sin(t * 3.2) : Math.max(0, Math.sin(t * 5));
+    g.save();
+    g.translate(r * 0.4, 0);
+    g.rotate(act === 'rake' ? -k * 0.35 : -0.25 + k * 0.25);
+    g.strokeStyle = '#92400e';
+    g.lineWidth = lw(0.13);
+    g.beginPath();
+    g.moveTo(-r * 0.4, 0);
+    g.lineTo(r * 2.2, 0);
+    g.stroke();
+    if (act === 'rake') {
+      g.strokeStyle = '#6b7280';
+      g.lineWidth = lw(0.1);
+      g.beginPath();
+      g.moveTo(r * 2.2, -r * 0.45);
+      g.lineTo(r * 2.2, r * 0.45);
+      for (let i = -2; i <= 2; i++) {
+        g.moveTo(r * 2.2, i * r * 0.2);
+        g.lineTo(r * 2.45, i * r * 0.2);
+      }
+      g.stroke();
+    } else {
+      g.fillStyle = '#1f2937';
+      scRR(g, r * 2.1, -r * 0.35, r * 0.6, r * 0.7, r * 0.08);
+      g.fill();
+    }
+    g.restore();
+    for (let i = 0; i < 5; i++) {
+      const u = (t * 1.8 + i / 5) % 1;
+      g.fillStyle =
+        act === 'rake' ? 'rgba(161,98,7,' + (0.5 * (1 - u)).toFixed(2) + ')' : i % 2 ? '#fb923c' : '#fde047';
+      if (act === 'flap') g.globalAlpha = 1 - u;
+      g.beginPath();
+      g.arc(
+        r * (2.5 + u * 0.8),
+        (i - 2) * r * 0.25 - u * r * 0.4,
+        r * (act === 'rake' ? 0.22 + u * 0.3 : 0.07),
+        0,
+        TAU,
+      );
+      g.fill();
+      g.globalAlpha = 1;
+    }
+  } else if (act === 'spread' || act === 'cutter') {
+    // 油壓擴張器（雙尖頭一張一合撐開車門）／油壓剪斷器（彎刀咬合剪斷 A 柱）
+    const op =
+      act === 'spread' ? 0.12 + 0.38 * (0.5 + 0.5 * Math.sin(t * 1.6)) : 0.05 + 0.4 * Math.max(0, Math.sin(t * 2.2));
+    g.fillStyle = act === 'spread' ? '#facc15' : '#ef4444';
+    scRR(g, r * 0.8, -r * 0.3, r * 0.75, r * 0.6, r * 0.1);
+    g.fill();
+    g.strokeStyle = '#1f2937';
+    g.lineWidth = lw(0.07);
+    g.stroke();
+    g.fillStyle = '#4b5563';
+    for (const sd of [-1, 1]) {
+      g.save();
+      g.translate(r * 1.55, sd * r * 0.06);
+      g.rotate(sd * op);
+      g.beginPath();
+      if (act === 'spread') {
+        g.moveTo(0, -r * 0.08);
+        g.lineTo(r * 1.0, 0);
+        g.lineTo(0, r * 0.08);
+      } else {
+        g.moveTo(0, -r * 0.06);
+        g.quadraticCurveTo(r * 0.6, sd * r * 0.25, r * 0.75, 0);
+        g.lineTo(0, r * 0.06);
+      }
+      g.fill();
+      g.restore();
+    }
+    g.strokeStyle = '#111827';
+    g.lineWidth = lw(0.1);
+    g.beginPath();
+    g.moveTo(r * 0.8, r * 0.2);
+    g.quadraticCurveTo(r * 0.1, r * 1.1, -r * 1.3, r * 1.0);
+    g.stroke();
+    // 擴張時鈑金變形的應力線／剪斷瞬間碎屑
+    if (act === 'spread') {
+      g.strokeStyle = 'rgba(226,232,240,' + (op * 1.2).toFixed(2) + ')';
+      g.lineWidth = lw(0.06);
+      g.beginPath();
+      g.arc(r * 2.6, 0, r * (0.3 + op), -0.8, 0.8);
+      g.stroke();
+    } else if (op > 0.4) {
+      g.fillStyle = '#e5e7eb';
+      for (let i = 0; i < 3; i++) g.fillRect(r * (2.4 + i * 0.15), (i - 1) * r * 0.35, r * 0.1, r * 0.1);
+    }
+  } else if (act === 'strut') {
+    // 支撐桿：伸縮桿頂住車體／結構，另一手轉棘輪鎖緊
+    g.fillStyle = '#9ca3af';
+    scRR(g, r * 0.9, -r * 0.14, r * 1.7, r * 0.28, r * 0.1);
+    g.fill();
+    g.fillStyle = '#ef4444';
+    g.fillRect(r * 1.7, -r * 0.17, r * 0.12, r * 0.34);
+    g.fillStyle = '#374151';
+    g.fillRect(r * 2.55, -r * 0.3, r * 0.15, r * 0.6);
+    const an = t * 3;
+    g.strokeStyle = '#1f2937';
+    g.lineWidth = lw(0.1);
+    g.beginPath();
+    g.moveTo(r * 1.3, 0);
+    g.lineTo(r * 1.3 + Math.cos(an) * r * 0.4, Math.sin(an) * r * 0.4);
+    g.stroke();
   } else if (act === 'tool') {
     const j = Math.sin(t * 38) * r * 0.05;
     g.fillStyle = '#facc15';
