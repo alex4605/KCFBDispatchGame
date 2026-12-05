@@ -2,7 +2,7 @@
 // 1) 案類權重 KIND_W：參照消防局實際勤務組成（救護約占七成以上，其中以車禍、跌倒、急病為大宗；
 //    一般火災、疑似火警、住警器與煮食不慎次之；大型災害、重大事故與恐攻極為罕見）。
 //    權重為「每千件進線約幾件」的相對值；案類組成不隨遊戲天數改變。
-// 2) 進線頻率：唯一隨時間增長的項目。每 30 天提高一個階段，但每階段的增幅遞減（趨近上限），
+// 2) 進線頻率：唯一隨時間增長的項目。每 15 天提高一個階段，但每階段的增幅遞減（趨近上限），
 //    避免後期玩家被案件淹沒；特殊日期間的災害進線另由 sday.js 控制，背景進線維持基準頻率。
 'use strict';
 const KIND_W={
@@ -44,8 +44,8 @@ function pickKindW(pool,z){
  if(!(tot>0))return pick(pool);
  let r=rng()*tot;for(let i=0;i<ks.length;i++){r-=ws[i];if(r<=0)return ks[i]}
  return ks[ks.length-1]}
-// 進線頻率倍率：每 30 天一個階段，增幅逐階遞減，上限 1.7 倍（第 1 階段 ×1.25、第 2 ×1.40、第 3 ×1.50、第 4 ×1.57…）
-const SPAWN_STAGE_D=30,SPAWN_MAXF=1.7;
+// 進線頻率倍率：每 15 天一個階段，增幅逐階遞減，上限 1.7 倍（第 1 階段 ×1.25、第 2 ×1.40、第 3 ×1.50、第 4 ×1.57…）
+const SPAWN_STAGE_D=15,SPAWN_MAXF=1.7;
 function spawnStage(){return Math.max(0,Math.floor(((S.day||1)-1)/SPAWN_STAGE_D))}
 function spawnFreq(){
  if(S.sday&&S.sday.cur)return 1;   // 特殊日不適用：背景進線維持基準頻率
