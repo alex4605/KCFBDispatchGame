@@ -202,7 +202,8 @@ function tacAI(inc,B,dt,M){
    if(un.slice(0,6).some(t=>tacOrder(inc,q,'search',t.f,t.c,1)))continue;
    // 初搜都做完但人數還對不上：次級搜索（起火層與上方優先）
    let found=B.resc+B.lost+B.roofV;for(const x of B.cells)found+=x.vic;for(const y of B.sq)found+=y.carry;
-   if(!un.length&&found<B.vtot){
+   // 人數已對上但仍有漏搜者（例如自行逃生使總數下修）也要次級搜索，避免卡關
+   if(!un.length&&(found<B.vtot||B.cells.some(x=>x.hid>0))){
     const s2=B.cells.filter(x=>(x.ty==='room'||(B.L.N[x.c]&&B.L.N[x.c].trk)||x.hid>0)&&x.sl===1&&x.h<.45&&!((x.hz||0)>tacPPEx(q,'search'))&&!B.sq.some(y=>y!==q&&y.task==='search2'&&y.tf===x.f&&y.tc===x.c)).sort((a,b)=>pri(a)-pri(b)-((a.ps||0)-(b.ps||0))*6);
     // 次級搜索：初搜時煙最濃的房間最可能漏人，優先複查
     if(s2.slice(0,6).some(t=>tacOrder(inc,q,'search2',t.f,t.c,1)))continue}}
