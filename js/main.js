@@ -89,7 +89,7 @@ document.addEventListener('keydown',e=>{
 const MAIN_CLICK=[
  'mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs',
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
- 'inspexp','inspclr','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
+ 'inspexp','inspclr','hzinsp','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
  'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip','trbrief',
  'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun','sdprep','sdgo'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
@@ -102,6 +102,7 @@ document.body.addEventListener('click',e=>{
  if(D.hqtab){hqTab=D.hqtab;hqLastBuy=null;dirty();ui();return}
  if(D.inspexp){inspExport();return}
  if(D.inspclr){inspClear();dirty();ui();return}
+ if(D.hzinsp){const e=hazInspect(+D.hzinsp);msg=e||'已派車執行'+(hazSite(+D.hzinsp)||{n:''}).n+'危險物品檢查';dirty();ui();return}
  if(D.save){saveAction(D.save);dirty();ui();return}
  if(D.sdprep){sdayPrep(D.sdprep);dirty();ui();return}
  if(D.sdgo){const[k2,l2]=String(D.sdgo).split(':');const er=sdaySchedule(k2,+l2,true);if(er)msg=er;dirty();ui();return}
