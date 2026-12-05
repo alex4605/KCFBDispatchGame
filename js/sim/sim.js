@@ -80,6 +80,10 @@ function stepUnit(u,dt){
       const tic=S.inc.find(i=>i.id===u.trInc);
       if(tic){const p=pathTo(u,tic);u.inc=tic.id;u.st='go';u.parked=0;u.turn=0;u.path=p&&p.length?p:[[tic.ax,tic.ay]];reindex();
        radio(tic,u.cs,'醫院交接清消完成，返回演訓現場支援後送。');return}}
+     // 戰術畫面指定「完成後返回現場」：清消完直接回到原案件
+     if(u.st==='clean'&&u.retInc){const ric=S.inc.find(i=>i.id===u.retInc);u.retInc=0;
+      const p=ric&&!ric.wrap&&pathTo(u,ric);
+      if(p&&p.length){u.inc=ric.id;u.st='go';u.parked=0;u.turn=0;u.path=p;reindex();radio(ric,u.cs,'醫院交接、清消完成，返回現場支援。');return}}
      home(u)}}
    return}
   if(u.st==='filling'){

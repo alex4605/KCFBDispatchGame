@@ -90,6 +90,8 @@ interface Unit {
   ma?: string | null;
   trainee?: number;
   trInc?: number;
+  /** 戰術畫面指定：醫院交接清消完成後返回的案件 id */
+  retInc?: number;
   gone?: boolean;
   clean?: number;
   txT?: number;

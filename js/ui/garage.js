@@ -361,7 +361,7 @@ function garageRender(){
     const ev=vehEval(code,GAR.draft);if(!ev||!ev.valid)return;
     const bs=garageBatchStats(code,GAR.draft);
     if(bs.diffN>0&&S.money>=bs.totCost){
-     S.money-=bs.totCost;
+     S.money-=bs.totCost;acctLog('veh',-bs.totCost);
      vehSetTemplate(code,GAR.draft);
      let n=0;
      for(const x of garageOwnedUnits(code)){
@@ -375,7 +375,7 @@ function garageRender(){
     const ev=vehEval(code,GAR.draft);if(!ev||!ev.valid)return;
     const cost=vehDiffCost(code,u.cfg,GAR.draft);
     if(S.money>=cost){
-     S.money-=cost;
+     S.money-=cost;acctLog('veh',-cost);
      vehApplyToUnit(u,GAR.draft);
      GAR.draft=vehCloneCfg(u.cfg);
      GAR.notice='已完工！'+u.cs+' 改裝完成（扣除 '+fmtMoney(cost)+'），新裝備已投入待命。';

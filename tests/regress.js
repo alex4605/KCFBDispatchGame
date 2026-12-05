@@ -18,13 +18,7 @@ const TAC_KINDS=['mfire','hifire','fact','tinfire','nursing','skyscraper','waste
  'chem','schoollab','pileup','hiway','buscrash','crane','drainfall','train','transit','sinkhole','slide','height','balcony','airlanding','elec','crowd','rtc','kidcar','machine','fall','powerline','foodpois','tentfire','lonewolf','tactical',
  'derail','flood','drown','swift','hazmat','armedfight','mrescue','search','hypothermia','stuck','bessfire','evfire','solarfire','forest','majorind','scaffold','nightmkt','subchem','nh3leak','dustexp','psych','crisis','terror'];
 // 已知戰術 AI 還無法自行結案的案類（場景本身可玩，缺的是 AI 指揮邏輯）：只警告不算失敗；修好後從清單移除
-const TAC_KNOWN_OPEN={
- hazmat:'爆裂物：AI 不會請求機器人／化災車做化物辨識，停在「等待專業小組」',
- mrescue:'山區搜救：AI 未完成搜尋與後送流程',
- search:'失蹤協尋：AI 未完成搜尋與後送流程',
- scaffold:'鷹架崩塌：AI 未完成受困者救出流程',
- subchem:'捷運毒化：AI 在壓制、除污與止漏之間循環，未收尾',
- nightmkt:'夜市氣爆：部分種子下 AI 未收尾'};
+const TAC_KNOWN_OPEN={};
 // 戰術模擬上限：一般 2400 秒（大型火場撲滅後的殘火處理與撤收可能超過 1000 秒）；已知未結案的案類 1200 秒即可，省測試時間
 const tacCap=k=>TAC_KNOWN_OPEN[k]?24000:48000;
 // 指定案類的建物火災，派二級火警編組並由戰術 AI 指揮到結案；cap 為戰術模擬步數上限（每步 0.05 秒）

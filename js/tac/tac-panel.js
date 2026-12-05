@@ -22,6 +22,7 @@ function tacTopHTML(inc){
   '<span class="sp"></span><span class="tmsg" title="'+esc(msg||'')+'">'+esc(msg||'')+'</span>'+
   '<span class="tspd" title="戰術畫面中 1 秒相當於現實幾秒（場內動作以約 1:10 模擬，倍率 0.3 即 1:3）">時間 1:'+
    TAC_SPDS.map(v=>'<button data-tspd="'+v+'"'+(Math.abs(TAC.spd-v)<.001?' class="on"':'')+'>'+Math.round(v*10)+'</button>').join('')+'</span>'+
+  '<button data-tsnd="1"'+(SIREN.on?' class="on"':'')+' title="警笛音效：前往本案的車輛接近時聽得到（救護車 Hi-Lo、消防車 Wail、警車 Yelp）">'+(SIREN.on?'🔊':'🔇')+' 警笛</button>'+
   '<button data-tap="1"'+(TAC.autoPause?' class="on"':'')+' title="MAYDAY、閃燃、爆燃、結構警告等重大事件時自動暫停">事件暫停</button>'+
   '<button data-troeopen="1" title="開啟獨立 ROE 作戰規則頁面（本案即時微調／全域預設：41自動開站、幕僚優先序、進門關門、遇門鎖策略）">⚙ ROE</button>'+
   '<span class="tspd">樓層 '+tacFlr(B,TAC.vf)+' <button data-tfl="1" title="上一層（]）">▲</button><button data-tfl="-1" title="下一層（[）">▼</button></span>'+
@@ -162,27 +163,8 @@ function tacSideHTML(inc){
   for(const l of(B.civ.log||[]).slice().reverse())h+='<div class="'+(l.w==='民'?'cm':'cf')+'"><b>'+(l.w==='民'?tacCivWho(inc):'指揮官')+'</b>'+esc(l.s)+'</div>';
   h+='</div>';
   if(tacCivOn(B)&&TAC_ASK.some(a=>!B.civ.asked[a.k]))h+='<div class="sub">指揮官持續詢問中…</div>'}
- // 請求增援
- if(maAny(inc)){h+='<div class="hd mt">跨縣市支援</div><div class="tords">'+Object.keys(MA_DEF).filter(k=>maOK(inc,k)).map(k=>{const D=MA_DEF[k],st=inc.ma&&inc.ma[k],ec=maEffectiveCost(inc,k);
-  const cLbl=ec.usesCredit?'抵互助信用':ec.cost>0?'評鑑 -'+ec.cost:'免扣評鑑';
-  return st?'<span class="sub">'+maTag(k)+'：'+(maStat(inc,k)||'已返隊')+'</span>':'<button data-tma="'+k+'" title="'+esc((D.fx||maName(k))+(ec.note?'｜'+ec.note:''))+'"'+(ec.cost>0&&S.rep-ec.cost<5?' disabled':'')+'>'+(D.t?maTag(k):D.cs||maName(k))+'（'+cLbl+'）</button>'}).join('')+'</div>'}
- const epaBtn=!inc.epa
-  ?'<button data-tepa="1" title="環境部／高雄毒化災應變隊（集結約 5～8 分鐘，自備 A/B/C 級防護與偵檢止漏裝備）">☣️ 呼叫毒化災應變隊</button>'
-  :'<span class="sub" style="padding:4px 6px">☣️ 毒化災應變隊：'+(inc.epa===1?'集結中 '+tacRF(inc.epaT):inc.epa===2?'前往中 '+tacRS(inc.epaT):'<b style="color:var(--grn)">已到場</b>')+'</span>';
- h+='<div class="hd mt">請求增援</div>';
- if(!nf&&!inc.train){
-  const al=inc.al|0;
-  let lvH='<div class="tords" style="margin-bottom:4px">';
-  if(al>=3)lvH+='<span class="sub" style="padding:3px 6px;color:var(--amb)">🔥 目前已達三級火警編組</span>';
-  else{
-   for(const to of[2,3]){
-    if(to<=al)continue;
-    const av=tacLvAvail(inc,to);
-    lvH+='<button data-tlv="'+to+'" style="border-color:var(--amb)"'+(av[0]>0?'':' disabled')+' title="於戰術畫面直接升級至'+LVN[to]+'火警並加派對應編組車輛">▲ 升級'+LVN[to]+'火警 <span class="sub">'+av[0]+'/'+av[1]+'</span></button>'}
-   if(al>=1)lvH+='<span class="sub" style="padding:3px 4px">目前：'+LVN[al]+'</span>'}
-  h+=lvH+'</div>'}
- h+='<div class="tords">'+TAC_REQ.map(r=>{const n=S.units.filter(u=>u.st==='idle'&&r[2].indexOf(u.code)>=0).length;
-  return'<button data-treq="'+r[0]+'"'+(n?'':' disabled')+'>'+r[1]+' <span class="sub">'+n+'</span></button>'}).join('')+epaBtn+'</div>';
+ // 單位動態、請求增援、外部支援、跨縣市支援（tac-reinf-ui.js）
+ h+=tacReinfHTML(inc,B,nf);
  // ===== 分頁：水線 =====
  h+='\u0001wt';
  // 水源與水線

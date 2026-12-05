@@ -21,10 +21,10 @@ function econDailyBudget(day,rep,nst){
 
 function econDailyTick(){
  const b=econDailyBudget(S.day,S.rep,S.nst);
- S.money+=b.gross;
+ S.money+=b.gross;acctLog('budget',b.gross);
  let pausedCC=false,paidUpkeep=0;
  if(b.upkeep>0){
-  if(S.money>=b.upkeep){S.money-=b.upkeep;paidUpkeep=b.upkeep}
+  if(S.money>=b.upkeep){S.money-=b.upkeep;paidUpkeep=b.upkeep;acctLog('upkeep',-b.upkeep)}
   else{S.cc.dispOn=0;S.cc.nurseOn=0;pausedCC=true}}
  S.budgetLog=S.budgetLog||[];
  S.budgetLog.unshift({day:S.day,gross:b.gross,upkeep:paidUpkeep,net:b.gross-paidUpkeep,rep:Math.round(S.rep),repFac:+b.repFac.toFixed(2)});
@@ -186,7 +186,7 @@ function econFinalizeDonation(donId,code,si,cfg){
  const totCost=baseCost+upgCost;
  const copay=Math.max(0,totCost-don.budget);
  if(S.money<copay)return{ok:false,err:'局庫自籌補貼經費不足（需補貼 '+fmtMoney(copay)+'）'};
- if(copay>0)S.money-=copay;
+ if(copay>0){S.money-=copay;acctLog('don',-copay)}
  const u=addU(si,code,false);
  vehApplyToUnit(u,cfg);
  u.donor=don.donor;
@@ -270,7 +270,7 @@ function econTriggerCrash(u){
   u.oosReason='事故大修';
   if(SPOT[u.si]&&SPOT[u.si].x){u.x=SPOT[u.si].x[0];u.y=SPOT[u.si].x[1]}}
 
- if(comp>0)S.money+=comp;
+ if(comp>0){S.money+=comp;acctLog('ins',comp)}
  const rec={day:S.day,cs:u.cs,code:u.code,st:stName(u),severe,comp,tier,val};
  S.crashLog=S.crashLog||[];
  S.crashLog.unshift(rec);
