@@ -394,7 +394,7 @@ function hqMgmtHTML(){
 function hqHTML(){
  const cur=HQ_TABS.find(t=>t[0]===hqTab)||HQ_TABS[0];
  const donN=(S.donations||[]).length;
- let body='';
+ let body;
  if(hqTab==='cc')body=hqCCHTML();
  else if(hqTab==='sec')body=hqSecHTML();
  else if(hqTab==='acct')body=hqAcctHTML();

@@ -202,7 +202,7 @@ function tacVolPlan(inc,B){
  const big=(inc.pm&&inc.pm.lvl>=2)||B.F>=4||B.L.N.filter(n=>n.ty==='room').length*B.F>=20;
  if(!big||B.out||B.wui||!KIND[inc.k]||!/火警/.test(KIND[inc.k].cls)||rng()>.3)return;
  const r=rng(),kinds=r<.4?['vol']:r<.7?['volp']:['vol','volp'];
- const st=SPOT.filter(s=>!/^特|^機場|^局本部/.test(s.n)&&s.p).map(s=>[Math.hypot(s.p[0]-inc.x,s.p[1]-inc.y),s.n]).sort((a,b)=>a[0]-b[0]).slice(0,4).map(x=>x[1]);
+ const st=SPOT.filter(s=>!/^特|^機場|^局本部/.test(s.n)&&s.p).map(s=>/** @type {[number,string]} */([Math.hypot(s.p[0]-inc.x,s.p[1]-inc.y),s.n])).sort((a,b)=>a[0]-b[0]).slice(0,4).map(x=>x[1]);
  const nG=1+Math.floor(rng()*rng()*4),used=new Set();
  for(let i=0;i<nG;i++){const sk=kinds[i%kinds.length],nm=st[Math.min(st.length-1,Math.floor(rng()*rng()*st.length))]+(sk==='vol'?'義':'義+');
   if(used.has(nm))continue;used.add(nm);B.volQ.push({t:S.t+60+rng()*240,cs:nm,sk,n:3+(rng()<.4?1:0)})}}

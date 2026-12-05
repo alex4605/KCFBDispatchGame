@@ -243,7 +243,7 @@ function tacSc1SafetyAI(inc,B){
 function tacSc1AI(inc,B,free,take){
  const sc=B.sc.k;
  // 侷限空間只能由救助組進入：現場沒有救助組（或特搜）時請求增援，在途的不重複請求
- if(sc==='pit'&&!B.reqR&&!B.sq.some(q=>q.ty==='resc'||q.usar)&&!onScene(inc).concat(S.units.filter(u=>u.inc===inc.id)).some(u=>u.code==='71')){B.reqR=1;tacReinf(inc,B,'resc')}
+ if(sc==='pit'&&!B.reqR&&!B.sq.some(q=>q.ty==='resc'||q.usar)&&!incHasUnit(inc,u=>u.code==='71')){B.reqR=1;tacReinf(inc,B,'resc')}
  if(sc==='pit'&&!B.ppv&&!B.sq.some(q=>q.task==='ppv')){const r=free.find(q=>!tacIn(q)&&!tacCan(B,q,'ppv'));
   if(r&&tacOrder(inc,r,'ppv',-1,0,1)){take(r);radio(inc,r.cs,'送風機架設於人孔，往管道內送風。')}}
  if(B.chem&&B.chem.vap&&!B.sq.some(q=>q.task==='vent')){

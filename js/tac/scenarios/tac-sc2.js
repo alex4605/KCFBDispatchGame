@@ -26,7 +26,7 @@ function tacSc2Lay(T,K,L,add,room,cuts,R){
   const x0=L.GW*(.4+R()*.12),y1=1,y2=2,cw=1.1;
   lanes(0,x0-cw-.9,y1,y2,{tube:1});room(x0-cw-.9,y1,cw,y2-y1,'car').tube=1;lanes(x0-.9,x0,y1,y2,{tube:1});
   let xe=x0;
-  if(veh==='truck'){for(const p of[['cab',.55],['cargo',1.4]]){const n=room(xe,y1,p[1],y2-y1,p[0]);n.vid=1;n.tube=1;xe+=p[1]}}
+  if(veh==='truck'){for(const p of/** @type {Array<[string,number]>} */([['cab',.55],['cargo',1.4]])){const n=room(xe,y1,p[1],y2-y1,p[0]);n.vid=1;n.tube=1;xe+=p[1]}}
   else if(veh==='bus'){room(xe,y1,1.6,y2-y1,'bus').tube=1;xe+=1.6}
   else{room(xe,y1,cw,y2-y1,'car').tube=1;xe+=cw}
   lanes(xe,xe+.8,y1,y2,{tube:1});room(xe+.8,y1,cw,y2-y1,'car').tube=1;lanes(xe+.8+cw,L.GW,y1,y2,{tube:1});

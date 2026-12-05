@@ -280,6 +280,7 @@ function mapLabels(c){
   ctx.lineWidth=3;ctx.strokeStyle='rgba(8,8,7,'+(.7*al).toFixed(2)+')';ctx.strokeText(s,0,0);ctx.fillStyle=col.replace('A',(al*.85).toFixed(2));ctx.fillText(s,0,0);ctx.restore()};
  for(const t of RTOWN)lb(t.n+'區',t.c[0]+.5,t.c[1]-t.r-1.2,13,'rgba(236,230,210,A)');
  const usz=c<7?11:12;
+ /** @type {Array<[string,number,number]>} */
  const UDIST=[
   ['岡山',52,3],['燕巢',71,12],['左營',14,10],['楠梓',37,6],['仁武',54,28],
   ['鼓山',17,39],['三民',45,42],['鳥松',83,42],

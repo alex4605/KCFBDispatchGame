@@ -35,7 +35,7 @@ function tacYardLay(T,K,L,add,room,cuts,R){
   if(!drum){const n=L.N.filter(n=>n.ty==='room'&&n.kind!=='yoff').pop();n.kind='drum'}}
  else if(T.yard==='wui'){ // 建物防護：林地邊緣（山火來的方向）→ 雜草灌木的防禦空間 → 民宅聚落 → 道路
   L.GH=3;L.GW=4+K*.3;const yf=.85+R()*.2,yh=yf+.65+R()*.2,yr=L.GH-.45;
-  for(const[ya,yb,kf]of[[0,yf,'forest'],[yf,yh,'gs']]){const xs=cuts(0,L.GW,.75,1.2);for(let i=0;i<xs.length-1;i++)room(xs[i],ya,xs[i+1]-xs[i],yb-ya,kf==='forest'?'forest':R()<.6?'grass':'shrub')}
+  for(const[ya,yb,kf]of/** @type {Array<[number,number,string]>} */([[0,yf,'forest'],[yf,yh,'gs']])){const xs=cuts(0,L.GW,.75,1.2);for(let i=0;i<xs.length-1;i++)room(xs[i],ya,xs[i+1]-xs[i],yb-ya,kf==='forest'?'forest':R()<.6?'grass':'shrub')}
   {const xs=cuts(0,L.GW,.8,1.2);let sh=0;for(let i=0;i<xs.length-1;i++){const k=!sh&&R()<.3?(sh=1,'shack'):R()<.15?'cars':'home';const n=room(xs[i],yh,xs[i+1]-xs[i],yr-yh,k);if(k!=='cars')wall(n)}}
   const hs=cuts(0,L.GW,1,1.6);for(let i=0;i<hs.length-1;i++)lane(hs[i],yr,hs[i+1]-hs[i],L.GH-yr)}
  else if(T.yard==='grass'){ // 雜草火：空地（草地、灌木，邊上有鐵皮屋與停放的汽車）或河堤（臨河芒草坡、堤頂道路、另一側草坡）
@@ -255,7 +255,7 @@ function tacWildAI(inc,B,free,take,spare){
   const sm=fr.filter(x=>x.h<.5&&!B.sq.some(y=>y!==q&&y.task==='beat'&&y.tc===x.c)).sort((a,b)=>a.h-b.h)[0];
   if(sm&&tacOrder(inc,q,'beat',0,sm.c,1)){take(q);continue}}
  const sh=B.L.N.filter(n=>(n.kind==='shack'||n.kind==='home')&&!B.sq.some(q=>q.task==='guard'&&q.tc===n.c)&&tacCel(B,0,n.c).h<.3&&(n.nb.concat(n.wl).some(o=>tacCel(B,0,o).h>.2)||(B.wui&&B.wh>.3&&n.kind==='home')))
-  .sort((a,b)=>(b.kind==='home')-(a.kind==='home')||(tacCel(B,0,b.c).pre||0)-(tacCel(B,0,a.c).pre||0))[0]; // 民宅優先、外牆預熱高的先守
+  .sort((a,b)=>+(b.kind==='home')-+(a.kind==='home')||(tacCel(B,0,b.c).pre||0)-(tacCel(B,0,a.c).pre||0))[0]; // 民宅優先、外牆預熱高的先守
  if(sh&&spare>0&&!(B.shT>S.t)){
   const p=free.find(q=>q.ty==='pump'&&!q.line);if(p&&tacOrder(inc,p,'guard',0,sh.c,1)){take(p);B.shT=S.t+(B.wui?8:30);radio(inc,p.cs,tacNm(B,0,sh.c)+'周界防護，阻止火勢延燒建物。')}}}
 // 建物防護：外圍山火（作戰圖上受保護民宅周邊的火格）持續烤林地邊緣、飛火；民宅燒毀回饋作戰圖；山火過境且場內撲滅後結束
@@ -298,4 +298,4 @@ function tacWuiStep(inc,B,dt,first){
 function wfHeatAt(W,k){const x=(k/N)|0,y=k%N;let h=0;for(const v of WF_D8.concat([[2,0],[-2,0],[0,2],[0,-2]])){const c=W.F.get(K(x+v[0],y+v[1]));if(c)h=Math.max(h,c.h*(Math.abs(v[0])+Math.abs(v[1])>2?.6:1))}return h}
 // 只列仍受火勢威脅的（周邊火格還在燒）；山火已過境的民宅不需再防護
 const wfWuiTodo=W=>[...W.thr].filter(k=>!W.hit.has(k)&&!(W.wd&&W.wd.has(k))&&!(W.prot&&W.prot.has(k))&&wfHeatAt(W,k)>.05)
- .sort((a,b)=>(b===W.pri)-(a===W.pri)||wfHeatAt(W,b)-wfHeatAt(W,a));
+ .sort((a,b)=>+(b===W.pri)-+(a===W.pri)||wfHeatAt(W,b)-wfHeatAt(W,a));

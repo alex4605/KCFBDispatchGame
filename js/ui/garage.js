@@ -234,7 +234,7 @@ function garageUnitSummary(x){
  return sum.slice(0,3).join(' · ')}
 
 function garageDrawPreview(){
- const cv=document.getElementById('garPrev');
+ const cv=/** @type {HTMLCanvasElement} */(document.getElementById('garPrev'));
  if(!cv||!GAR.draft||typeof tacVeh!=='function')return;
  const ctx=cv.getContext('2d');if(!ctx)return;
  const code=garageCurCode(),cls=VEH_CLASSES[code],ev=vehEval(code,GAR.draft);
@@ -261,7 +261,7 @@ function garageRender(){
  const el=document.getElementById('garage');if(!el)return;
  el.addEventListener('pointerover',e=>{
   if(!garageOn||!GAR.selSlot)return;
-  const c=e.target.closest('[data-gcell]');
+  const c=evEl(e).closest('[data-gcell]');
   if(!c)return;
   const [x,y]=c.dataset.gcell.split(',').map(Number);
   if(!GAR.hover||GAR.hover.x!==x||GAR.hover.y!==y){GAR.hover={x,y};garageRender()}});
@@ -269,7 +269,7 @@ function garageRender(){
   if(GAR.hover){GAR.hover=null;if(garageOn)garageRender()}});
  el.addEventListener('click',e=>{
   if(e.target===el){garageTryClose();return}
-  const b=e.target.closest('[data-mgmtrun],[data-gclose],[data-gcat],[data-gmode],[data-gcls],[data-gunit],[data-gfilt],[data-gauto],[data-gbody],[data-gitem],[data-gcell],[data-gslot],[data-gact],[data-gdoncode],[data-gdonst]');
+  const b=evEl(e).closest('[data-mgmtrun],[data-gclose],[data-gcat],[data-gmode],[data-gcls],[data-gunit],[data-gfilt],[data-gauto],[data-gbody],[data-gitem],[data-gcell],[data-gslot],[data-gact],[data-gdoncode],[data-gdonst]');
   if(!b)return;
   const D=b.dataset;
   if(D.gclose){garageTryClose();return}

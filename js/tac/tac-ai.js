@@ -38,7 +38,7 @@ function tacAI(inc,B,dt,M){
  // 幫浦車往返運水（大車進不去、無水庫車）：水箱見底而火勢仍大時，加派幫浦車輪替（最多 3 輛，間隔 90 秒）
  if(!inc.train&&M.stn&&inc.shuttle&&(B.shReq||0)<3&&S.t-(B.shT||-1e9)>90&&B.cells.filter(x=>x.h>.4).length>=2){
   const tp=tankPool(inc);if(tp[0]<tp[1]*.3){B.shReq=(B.shReq||0)+1;B.shT=S.t;tacReinf(inc,B,'pump')}}
- if(!inc.train&&M.stn&&B.chem&&B.chem.fuel&&!B.foamReq&&(B.cells.some(x=>x.fuel&&x.h>.1)||(B.leak&&B.leak.on&&B.sc))&&!onScene(inc).concat(S.units.filter(u=>u.inc===inc.id)).some(u=>u.code==='57'||u.code==='機'||u.cafs||(u.vstats&&u.vstats.foamSys))){B.foamReq=1;tacReinf(inc,B,'foam')}
+ if(!inc.train&&M.stn&&B.chem&&B.chem.fuel&&!B.foamReq&&(B.cells.some(x=>x.fuel&&x.h>.1)||(B.leak&&B.leak.on&&B.sc))&&!incHasUnit(inc,u=>u.code==='57'||u.code==='機'||u.cafs||(u.vstats&&u.vstats.foamSys))){B.foamReq=1;tacReinf(inc,B,'foam')}
  // 高樓：起火層在 3F 以上，或火在低樓層但上方樓層還要搜索時，開設前進指揮所
  const upS=B.F-B.bf>=5&&B.cells.some(x=>x.f-B.bf>=3&&x.ty==='room'&&(x.sl<2||x.vic>0));
  if(M.stn&&B.F-B.bf>=5&&(B.of-B.bf>=3||B.of<B.bf||upS)){

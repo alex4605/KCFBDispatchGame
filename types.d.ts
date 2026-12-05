@@ -44,7 +44,8 @@ interface VehicleStats {
   ticLv?: number;
   ladMaxF?: number;
   scbaTele?: boolean;
-  repeater?: boolean;
+  /** 中繼天線等級（0 無、1 中繼、2 雙頻高功率） */
+  repeater?: number;
   [key: string]: any;
 }
 
@@ -92,7 +93,7 @@ interface Unit {
   trInc?: number;
   /** 戰術畫面指定：醫院交接清消完成後返回的案件 id */
   retInc?: number;
-  gone?: boolean;
+  gone?: boolean | number;
   clean?: number;
   txT?: number;
   awayT?: number;
@@ -105,7 +106,8 @@ interface Unit {
 interface Station {
   n: string;
   p: [number, number];
-  x: [number, number];
+  /** 接線點（道路格；地圖生成後才設定） */
+  x?: [number, number];
   tp: number;
   [key: string]: any;
 }
@@ -670,7 +672,7 @@ interface TacticalUIState {
   off?: Array<{ u: Unit; [key: string]: any }>;
   wc?: Record<string, { t: number; w: string }>;
   cwhy?: Record<string, string>;
-  guideTgt?: { kind: string; id: string | number; label: string } | null;
+  guideTgt?: { kind: string; id: string | number; label: string; holdFam?: string | number } | null;
 }
 
 /** 戰術場景模組註冊介面（sc1～sc7 透過 registerTacScenario 註冊） */
@@ -705,11 +707,110 @@ interface TacScenarioModule {
   postDraw?: (g: CanvasRenderingContext2D, B: TacticalState, x: Cell, r: number[]) => void;
   overlay?: (g: CanvasRenderingContext2D, G: any, B: TacticalState, vf: number, T: number) => void;
 }
-declare const LVN: string[];
 declare function tacLvAvail(inc: Incident, to: number): [number, number];
 declare function tacUpgradeLv(inc: Incident, B: TacticalState, to: number): boolean;
-declare function kindNeedsBig(k: string): boolean;
 declare function sdayUnitSlow(u: Unit, tk: number): number;
 declare function sdayCrashFactor(u: Unit): number;
 declare function tacHelmetDmgMult(q: Squad, isBlade?: boolean): number;
 declare function tacHelmetHitMult(q: Squad, isBlade?: boolean): number;
+
+// ===== 補充欄位（介面合併）：散落在各模組、動態掛上的狀態欄位 =====
+interface GameState {
+  /** 會計室帳務（js/sim/acct.js） */
+  acct?: { days: { day: number; c: Record<string, number> }[]; tot: Record<string, number> };
+  /** 地圖版本（存檔相容） */
+  mapV?: number;
+  /** 下一次跨縣市互助請求時間 */
+  mrT?: number;
+  /** 特殊日狀態（js/sim/sday.js） */
+  sday?: any;
+  /** 地圖種子 */
+  seed?: number;
+}
+interface Incident {
+  /** 案名（覆寫 KIND[k].n） */
+  n?: string;
+  /** 所屬特殊日 ID */
+  sd?: number;
+  /** 地標名稱 */
+  lm?: string;
+  /** 安全維護案件涵蓋範圍 */
+  foot?: any;
+  /** 民眾通報細節 */
+  dk?: any;
+  /** 山林火災：已脫離戰術範圍 */
+  wfAbs?: number;
+  /** 消防學校：毒化災應變隊訓練旗標 */
+  epaTr?: number;
+  /** 毒化災應變隊出發據點座標 */
+  epaB?: [number, number];
+}
+interface Duty {
+  wf?: any;
+  ax?: number;
+  ay?: number;
+}
+interface Unit {
+  /** 高級救護（ALS）能力 */
+  als?: number;
+  /** 搬運中的病患 */
+  carryP?: any;
+  /** 改裝設定 */
+  cfg?: any;
+  /** 卸水倍率／卸水量（水庫車） */
+  dmpM?: number;
+  dump?: number;
+  /** 指定為先行車 */
+  lead?: boolean;
+  /** 戰術畫面所在側與移車時間 */
+  tsec?: number;
+  tsecT?: number;
+  /** 義消編組 */
+  vol?: any;
+  volG?: any;
+  volOn?: number;
+  /** 臨時編組結束時間 */
+  tempEnd?: number;
+  /** 臨時編組車輛（特殊日增援） */
+  temp?: number;
+  /** 受贈車：捐贈者與受贈日 */
+  donor?: string;
+  donDay?: number;
+}
+interface Squad {
+  cwS?: number;
+  /** 已離場（解散／撤離的小組） */
+  gone?: boolean | number;
+  pcI?: number;
+  /** 中繼送水對象（車輛 ID 或 'sp' 送水口） */
+  rel?: number | string;
+}
+interface Cell {
+  bd?: number; cSwp?: number; cSwpT?: number; co2T?: number; cover?: number; deep?: number; dike?: number;
+  drift?: number; dust?: number; dw?: number;
+  /** 邊坡、崩塌邊緣格（土石流、坍方） */
+  edge?: number;
+  exP?: number; foam?: number; gr?: number; holdT?: number;
+  /** 化學危害等級（0~3） */
+  hz?: number;
+  inCar?: number;
+  /** 煙層高度變化率（每秒，負值為下降） */
+  layD?: number;
+  /** 已完成生命探測 */
+  loc?: number;
+  neu?: number; polCritRep?: number; polInj?: number; polRep?: number; pool?: number; pre?: number;
+  pwOn?: boolean | number; rfPre?: number; rfWarn?: number; rope?: number; shore?: number; spkOn?: boolean | number;
+  triT?: number; triX?: number; vcz?: any; vv?: number;
+}
+interface TacticalState {
+  airOff?: number; icpOff?: number; played?: number; roeSet?: any; triCall?: number;
+  /** 大型案件分區（js/tac/tac-sec.js）：i 分區索引、sh 簡稱 */
+  sec?: { i: number; sh: string; [k: string]: any };
+  /** 指揮站關閉的幕僚角色／站點 */
+  staffOff?: Record<string, number>;
+  /** 消防學校訓練目標旗標 */
+  trCap?: number; trCare?: number; trRit?: number; trRtf?: number; trStab?: number; trStab0?: Set<string>; trSwr?: number;
+}
+interface TacticalUIState {
+  B?: any; drag?: any; hov?: any; lastClk?: any; pin?: any; pmsg?: any; sqp?: any; tgC?: any; tp?: any; vis?: any; vs?: any; vt?: any;
+}

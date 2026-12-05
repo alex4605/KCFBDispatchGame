@@ -1,4 +1,3 @@
-// @ts-check
 // 右下案件詳情面板 detailHTML()
 'use strict';
 const FOLD={};

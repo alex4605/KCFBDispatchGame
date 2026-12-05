@@ -140,7 +140,7 @@ function tacStnStep(inc,B,dt){
   if(B.st.icp&&tacStaffUsed(B)<tacRoleSlots(inc,B)){
    // 無火煙的場景不需要水源組長；醫療大傷場把救護組長排第一
    const noW=tacNoFire(B)&&!B.chem,medF=tacEmsKind(inc.k)==='full';
-   const ord=roe.staffOrder.filter(k=>!(noW&&k==='water')).sort((a,b)=>medF?(b==='ems')-(a==='ems'):0);
+   const ord=roe.staffOrder.filter(k=>!(noW&&k==='water')).sort((a,b)=>medF?+(b==='ems')-+(a==='ems'):0);
    for(const k of ord){
     if(tacStaffUsed(B)>=tacRoleSlots(inc,B))break;
     if(roe.staffEn&&roe.staffEn[k]===false)continue;

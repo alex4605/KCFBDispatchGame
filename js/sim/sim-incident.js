@@ -85,7 +85,7 @@ function stepWater(inc,dt,first){
     const supCap=Math.max(1,Math.floor((inflow+(tp1[0]>tp1[1]*.3?LPS:0))/LPS));
     const want=Math.min(recLines(inc),cap2,supCap);
     const tp0=tankPool(inc),lowW=tp0[1]&&tp0[0]/tp0[1]<.25&&inflow<inc.lines*LPS;
-    if(inc.tac){}
+    if(inc.tac){/* 戰術畫面中由玩家或戰術 AI 決定水線，這裡不自動佈線 */}
     else if(!inc.lines){inc.lines=want;
      radio(inc,boss.cs,'現場評估後佈設 '+inc.lines+' 線攻擊，水源由'+(inc.shuttle?'幫浦車輪流往返補水':inc.tender?'水庫車循環送水':inc.draft?inc.drN+'吸水':'消防栓佔水'+(inc.relay?'、'+inc.relay+' 輛中繼':''))+'。')}
     else{inc.lineT=(inc.lineT||10)-dt;

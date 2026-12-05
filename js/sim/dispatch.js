@@ -93,6 +93,7 @@ function hydShare(inc){
 // 供水管線的壓損：消防栓距離越遠損失越多（中繼車分段加壓，損失按段數分攤）；吸水有吸程損失
 function srcLoss(inc){if(inc.tender)return 1;if(inc.draft)return .92;return Math.max(.55,1-(inc.hd||0)*.018/(1+(inc.relay||0)))}
 // 每條攻擊線的瞄子壓力（kgf/cm²）與影響原因（面板顯示）：[壓力, [原因…]]
+/** 水線出水壓力與原因 @returns {[number,string[]]} */
 function lineInfo(inc,noz){
  const base=noz==='2.5 吋'?5:7,why=[];let f=1;
  if(!waterOK(inc))return[0,['水源見底，射水中斷']];
@@ -178,7 +179,7 @@ function answer(inc,yes,timeout){
   else{const bk=CODEQ[r.c];
    if(bk){const rows=mkItems(bk,1,r.als,(KITEM[inc.k]&&KITEM[inc.k][bk])||null);
     for(const rr2 of rows){const same=inc.need.find(x=>x.item===rr2.item);
-     if(same)same.n++;else inc.need.push(rr2)}g=rows[0]||inc.need[0]}
+     if(same)same.n++;else inc.need.push(rr2)}}
    else{g=G(codes,1,LB[r.c],r.als);inc.need.push(g)}}
   inc.pay=Math.round(inc.pay*1.08);
   const u2=nearest(inc,codes,r.als);

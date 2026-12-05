@@ -72,7 +72,7 @@ function tacSc3Lay(T,K,L,add,room,cuts,R){
   L.GW=3.8+K*.4;const y1=.6,y2=y1+1.2,y3=y2+.5;L.GH=y3+.9;L.var=T.ind||T.mach?'struct':T.fall?'crane':R()<.45?'road':'crane';L.varN={struct:'廠區',crane:'施工工地',road:'工地旁道路'}[L.var];
   if(L.var==='road'){ // 吊臂倒向公共道路：壓到路上的車與騎樓店面
    {const xs=cuts(0,L.GW,.9,1.3);for(let i=0;i<xs.length-1;i++)room(xs[i],0,xs[i+1]-xs[i],y1,i===1?'debris':'shopf').walled=i!==1}
-   {const x0=.5+R()*.8;let x=0;const parts=[['car',.9],['crane',1.3],['car',.9]];lanes(0,x0,y1,y2);x=x0;for(const p of parts){room(x,y1,p[1],y2-y1,p[0]);x+=p[1]}lanes(x,L.GW,y1,y2)}
+   {const x0=.5+R()*.8;let x;const parts=/** @type {Array<[string,number]>} */([['car',.9],['crane',1.3],['car',.9]]);lanes(0,x0,y1,y2);x=x0;for(const p of parts){room(x,y1,p[1],y2-y1,p[0]);x+=p[1]}lanes(x,L.GW,y1,y2)}
    lanes(0,L.GW,y2,y3);{const pool=sh(['site','scaf','yoff','site']);row(y3,L.GH,i=>pool[i%pool.length])}return true}
   lanes(0,L.GW,0,y1);
   {const pool=T.mach?['proc','debris','proc','store','site']:sh(T.ind?['debris','debris','proc','scaf','site']:['crane','debris','debris','scaf','site']);row(y1,y2,i=>pool[i%pool.length],.8,1.2)}
@@ -177,7 +177,7 @@ function tacSc3AI(inc,B,free,take){
  // 受困類情境；以及任何出現瓦礫壓住受困者的現場（氣爆、恐攻爆炸區的生命探測找到被壓住的人）
  const resc=/^(mvc|crane|rail|sink|air|crowd|collapse)$/.test(sc);
  if(resc||B.cells.some(x=>x.pin>0&&x.vic>0)){
-  if(!B.reqR3&&!onScene(inc).concat(S.units.filter(u=>u.inc===inc.id)).some(u=>u.code==='71'||u.code==='搜')){B.reqR3=1;tacReinf(inc,B,'resc')}
+  if(!B.reqR3&&!incHasUnit(inc,u=>u.code==='71'||u.code==='搜')){B.reqR3=1;tacReinf(inc,B,'resc')}
   for(const x of B.cells){if(!(x.pin>0))continue;
    if(B.sq.some(q=>q.tf===x.f&&q.tc===x.c&&/stab|extr|shore/.test(q.task)))continue;
    if(x.rub&&!x.shore){let r=free.find(q=>(q.ty==='resc'||q.usar)&&q.air>.5);

@@ -182,7 +182,7 @@ function tacShowRep(r){
   '<div class="hd mt">檢討</div>'+r.notes.map(n=>'<div class="sub">・'+esc(n)+'</div>').join('')+
   '<div class="hd mt">時間軸</div><div class="rev">'+r.ev.map(e=>'<div><span class="mono">'+tacRF(e.t)+'</span><span style="color:'+(col[e.ty]||'var(--fg2)')+'">'+esc(e.s)+'</span></div>').join('')+'</div></div>';
  el.hidden=false}
-document.addEventListener('click',e=>{if(e.target.closest('[data-rclose]')){document.getElementById('tacRep').hidden=true}});
+document.addEventListener('click',e=>{if(evEl(e).closest('[data-rclose]')){document.getElementById('tacRep').hidden=true}});
 // ===== 防火門 =====
 const TAC_FDN={auto:'常閉',mag:'常開（連動）',wedge:'被卡住常開',gone:'已被拆除'};
 // 小組經過樓梯間的防火門：常閉門開門通過後自動關回；有水帶通過時門被卡住無法關閉

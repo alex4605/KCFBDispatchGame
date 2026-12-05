@@ -38,7 +38,7 @@ function tacPsychInit(inc,B,T){
    if(inc.k==='overdose'&&R()<.55)unresponsive=1}}
 
  // 決定個案臨床輪廓（自願配合型 / 認知低強制型 / 器質性急症型）
- let emo,cog,viol,organic=null,legalMet=false,selfHarm=false,harmOthers=false;
+ let emo,cog,viol,organic=null,legalMet,selfHarm=false,harmOthers=false;
  if(isTrain7){
   emo=72;cog=64;viol=48;organic=null;legalMet=false;selfHarm=false;harmOthers=false;
  }else if(unresponsive){

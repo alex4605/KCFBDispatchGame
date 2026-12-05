@@ -51,13 +51,13 @@ function makeInc(k,c,a,z,bigOK,probe,ov){
   d.fire?mkFire(d):d.med?mkMed():d.trap?mkTrap():
   {need:d.base.map(g=>({c:g.c.slice(),n:g.n,l:g.l,als:g.als,k:g.k})),pm:{},dur:d.dur,pay:d.pay,pen:d.pen};
  const need=o.need;
- const inc={id:uid++,k,x:c[0],y:c[1],ax:a[0],ay:a[1],z,bigOK,F:probe.F,
+ const inc=/** @type {Incident} */(/** @type {any} */({id:uid++,k,x:c[0],y:c[1],ax:a[0],ay:a[1],z,bigOK,F:probe.F,
   left:Math.round((o.t||d.t)*TX*(1+(o.need.reduce((a,g)=>a+g.n,0))/26)*(inCity(c[0],c[1])?1:1.45)),
   max:0,work:0,dur:Math.round(o.dur*DURX*(1+(o.need.reduce((a,g)=>a+g.n,0))/12)),pay:o.pay,pen:o.pen,pm:o.pm,need,
   hy:null,hd:999,hp:null,relay:0,tender:0,addr:'',rev:0,note:'',t0:S.t,fl:{},
   phs:phasesFor(k,d),ph:-1,req:null,reqT:0,pol:d.police?2:0,polT:0,pow:0,powT:0,pio:0,pioT:0,pioAed:0,dai:'',defl:0,
   clr:d.tac?(d.clrT?d.clrT[0]+rng()*(d.clrT[1]-d.clrT[0]):40+rng()*35):0,
-  lines:0,dry:0,hook:0,hooked:0,burst:0,burstT:45};
+  lines:0,dry:0,hook:0,hooked:0,burst:0,burstT:45}));
 if(d.road){inc.x=a[0];inc.y=a[1]}
  // 分區指揮的大型現場：沿道路佔 2～4 格
  if(TACK[k]&&TACK[k].secs&&typeof tacSecFoot==='function')inc.foot=tacSecFoot(inc);
@@ -121,7 +121,7 @@ if(d.road){inc.x=a[0];inc.y=a[1]}
  if(flat.length)inc.need=flat;
  inc.calls=(function(){
   if(d.hoax||d.quiet)return 1;
-  let n=1;
+  let n;
   if(d.fire)n=1+Math.round((o.pm.area||60)/80)+(o.pm.lvl||1);
   else if(k==='mci'||k==='aircraft'||k==='collapse'||k==='train'||k==='derail'||k==='terror'||k==='nursing')n=4+Math.floor(rng()*6);
   else if(d.police)n=1;

@@ -232,7 +232,7 @@ function econTriggerCrash(u){
  const val=typeof vehTotalValue==='function'?vehTotalValue(u):(CODE[u.code]?CODE[u.code].c:500);
  // 4 種現實理賠結果（反映對方有無保險、財力與是否出險）
  const r=rng();
- let comp=0,tier='';
+ let comp,tier;
  if(r<.22){
   tier='保險足額理賠';
   comp=severe?Math.round(val*(.72+rng()*.16)):Math.max(10,Math.round(val*(.06+rng()*.05)))

@@ -96,7 +96,7 @@ function ccDrawDesk(g,x,y,w,h,opt){
  g.fillText(label+(occ?'':' · 空席'),x,y+h/2+23)}
 
 function drawCCView(){
- const cv=document.getElementById('ccView');
+ const cv=/** @type {HTMLCanvasElement} */(document.getElementById('ccView'));
  if(!cv)return;
  const W=cv.clientWidth||340,H=224;
  const d=window.devicePixelRatio||1;

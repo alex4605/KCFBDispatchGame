@@ -8,6 +8,7 @@ function scMci(inc,g,d,c,X,Y,cx,cy){
   const bx0=cx+Math.cos(ea)*c*1.75,by0=cy+Math.sin(ea)*c*1.75;
   const prog=Math.min(1,inc.work/inc.dur);
   const sev=['buscrash','airlanding','gasblast','pileup','majorind','lonewolf','terror'].indexOf(inc.k)>=0;
+  /** @type {Array<[string,string,number]>} */
   const tarps=[['#d8362f','紅',2],['#f3c43b','黃',3],['#3fae86','綠',4],['#262626','黑',sev?1:0]];
   tarps.forEach((tp,i)=>{
    if(!tp[2]&&i===3)return;
@@ -35,6 +36,7 @@ function scMci(inc,g,d,c,X,Y,cx,cy){
 function scHazmat(inc,g,d,crew,fx,fy,c,X,Y,cx,cy){
  // ===== 化災：區劃、插旗、除污走廊、A/B/C 級防護 =====
  if(d.hz&&inc.rev&&c>=12){
+  /** @type {Array<[number,string,string]>} */
   const zones=[[1.3,'#e2564f','熱區'],[2.2,'#e9a13b','暖區'],[3.0,'#5dcaa5','冷區']];
   zones.forEach((z,i)=>{
    g.strokeStyle=z[1];g.globalAlpha=.6;g.lineWidth=Math.max(1,c*.05);

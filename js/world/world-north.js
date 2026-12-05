@@ -147,6 +147,7 @@ function mtnRoads(n,box){
 let FPORT=new Set(),FVIL=[];
 function fishPorts(){
  FPORT=new Set();FVIL=[];
+ /** @type {Array<[string,number,number]>} */
  const spots=[['興達港',OX+10,OY-42],['永安漁港',OX+6,OY-22],['彌陀漁港',OX+6,OY-8],['中芸漁港',OX+66,OY+137],['汕尾漁港',OX+80,OY+141]];
  const sea=(x,y)=>x>=0&&y>=0&&x<N&&y<N&&TR[K(x,y)]===1;
  for(const [nm,tx,ty] of spots){let best=null,bd=1e9;

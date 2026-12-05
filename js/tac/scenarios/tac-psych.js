@@ -159,7 +159,7 @@ function tacPsychPickGuide(B,code){
    msg=withH?'已轉報 110，警方與衛生局人員將同步趕赴現場':'已轉報 110，警方巡邏警網正趕赴現場支援'}
   return}
  if(kind==='hold'){tacPsychPickHold(B,id);return}
- let label='';
+ let label;
  if(kind==='pat'){label=P.prof.patLbl||'患者'}
  else if(kind==='fam'){
   const f=P.fams.find(x=>String(x.id)===String(id));if(!f)return;
