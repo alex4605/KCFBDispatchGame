@@ -320,8 +320,9 @@ function tacSc7Init(inc, B, T, put, seed) {
       B.gasK = 1;
       B.gasOut = 0;
       B.gasL = { f: 0, c: o.c, t: 180 };
-      B.chem = Object.assign({}, TAC_SCCHEM.lpg, { fuel: 1, tox: 0 });
+      B.chem = Object.assign({}, TAC_SCCHEM.lpg, { tox: 0, vap: 0 });
       B.chemK = 1;
+      B.blasted = 1;
       B.leak = { f: 0, c: o.c, on: 1 };
       seed(25);
       B.sc.brief =

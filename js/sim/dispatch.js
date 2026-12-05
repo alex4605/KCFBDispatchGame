@@ -161,10 +161,11 @@ function refillRun(u, inc) {
 function shuttleRun(inc) {
   const ps = onScene(inc).filter((u) => u.st === 'work' && CODE[u.code].cap && !u.back);
   if (!ps.length) return;
-  const away = S.units.some((u) => u.back === inc.id);
+  const away = S.units.filter((u) => u.back === inc.id).length;
   const [pool, cap] = tankPool(inc);
   if (ps.length >= 2) {
-    if (away || pool > cap * 0.5) return;
+    const maxAway = pool < cap * 0.25 && ps.length >= 4 ? Math.min(3, Math.floor(ps.length / 2)) : 1;
+    if (away >= maxAway || pool > cap * 0.5) return;
     const u = ps.reduce((a, b) => (b.tank < a.tank ? b : a));
     let left = u.tank;
     for (const v of ps) {
