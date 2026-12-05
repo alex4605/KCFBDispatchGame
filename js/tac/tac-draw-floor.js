@@ -416,7 +416,7 @@ function tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt) {
         if (x.vic > 0) {
           const cols = Math.min(x.vic, x.vic > 2 ? 2 : x.vic),
             rows = Math.ceil(x.vic / cols),
-            sc = Math.max(5.5, tacPR(t) * 1.95);
+            sc = tacVicSc(t);
           for (let k = 0; k < x.vic; k++) {
             const ci = k % cols,
               ri = Math.floor(k / cols),
@@ -929,25 +929,11 @@ function tacDrawFloorMarks(g, B, G, L, vf, t, T) {
           g.fill();
         }
       }
-      // 負壓排煙：窗口的排風機
+      // 負壓排煙：窗口掛排風機，把煙往外抽
       if (B.npvS && B.npvS.has(key) && B.L.N[x.c].wins) {
         const w = tacWinPt(G, x.c, B.L.N[x.c].wins[0]),
           dv = TAC_SDV[B.L.N[x.c].wins[0]];
-        const fx = w[0] - dv[0] * 10,
-          fy = w[1] - dv[1] * 10;
-        g.fillStyle = '#3a3d44';
-        g.beginPath();
-        g.arc(fx, fy, 8, 0, TAU);
-        g.fill();
-        g.strokeStyle = '#c9d0d8';
-        g.lineWidth = 1.6;
-        g.beginPath();
-        for (let k = 0; k < 3; k++) {
-          const a2 = -T * 14 + (k * TAU) / 3;
-          g.moveTo(fx, fy);
-          g.lineTo(fx + Math.cos(a2) * 7, fy + Math.sin(a2) * 7);
-        }
-        g.stroke();
+        tacFanDraw(g, w[0] - dv[0] * 6, w[1] - dv[1] * 6, 6.5, Math.atan2(dv[1], dv[0]), T, 'npv');
       }
     }
   }
@@ -968,18 +954,23 @@ function tacDrawFloorMarks(g, B, G, L, vf, t, T) {
       if (x.v) {
         g.fillStyle = '#07080a';
         g.fillRect(rx, ry, rw, rh);
+        // 有正壓送風時，出風口的煙被推出：流速更快、噴得更遠、煙柱更集中
+        const pushed = !!B.ppv,
+          nP = pushed ? 5 : 3,
+          rng2 = pushed ? 52 : 30;
         if (x.s > 0.05 || x.h > 0.2)
-          for (let k = 0; k < 3; k++) {
-            const ph = (T * 0.6 + k / 3) % 1;
+          for (let k = 0; k < nP; k++) {
+            const ph = (T * (pushed ? 1.5 : 0.6) + k / nP) % 1;
             g.fillStyle =
               x.h > 0.5 && k === 0
                 ? 'rgba(255,120,40,' + (0.6 * (1 - ph)).toFixed(2) + ')'
                 : 'rgba(120,122,128,' + ((x.s * 0.6 + 0.1) * (1 - ph)).toFixed(3) + ')';
             g.beginPath();
+            const spr = pushed ? 0.12 : 0.3;
             g.arc(
-              p[0] + dv[0] * ph * 30 + (hz ? (k - 1) * ww * 0.3 : 0),
-              p[1] + dv[1] * ph * 30 + (hz ? 0 : (k - 1) * ww * 0.3),
-              4 + ph * 9,
+              p[0] + dv[0] * ph * rng2 + (hz ? ((k % 3) - 1) * ww * spr : 0),
+              p[1] + dv[1] * ph * rng2 + (hz ? 0 : ((k % 3) - 1) * ww * spr),
+              (pushed ? 3 : 4) + ph * (pushed ? 11 : 9),
               0,
               TAU,
             );

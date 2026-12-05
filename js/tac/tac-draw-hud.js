@@ -1,5 +1,41 @@
 // 戰術畫面 HUD：小組標記、作業進度條、樓層側欄與懸停資訊卡
 'use strict';
+// 射流粒子：水為淡藍細水滴（快、直、尾端散成水霧）；泡沫為乳白團塊（較慢、較粗、氣泡成簇，落點堆積泡沫毯）
+// ph 0→1 為飛行進度；foam 時呼叫端把 ph 放慢、拋物線壓低
+function tacJetDot(g, x, y, rad, foam, k, ph) {
+  if (!foam) {
+    g.fillStyle = 'rgba(170,210,245,' + (0.6 - ph * 0.25).toFixed(2) + ')';
+    g.beginPath();
+    g.arc(x, y, rad, 0, TAU);
+    g.fill();
+    return;
+  }
+  g.fillStyle = 'rgba(250,250,240,' + (0.88 - ph * 0.2).toFixed(2) + ')';
+  g.beginPath();
+  for (let j = 0; j < 3; j++) {
+    const an = k * 2.1 + j * 2.09,
+      bx = x + Math.cos(an) * rad * 0.45,
+      by = y + Math.sin(an) * rad * 0.45;
+    g.moveTo(bx + rad * 0.62, by);
+    g.arc(bx, by, rad * 0.62, 0, TAU);
+  }
+  g.fill();
+  g.strokeStyle = 'rgba(203,213,225,.55)';
+  g.lineWidth = 0.6;
+  g.stroke();
+}
+// 泡沫毯：落點附近的白色泡沫堆（射泡沫時才畫）
+function tacFoamPad(g, x, y, r, T, k) {
+  g.fillStyle = 'rgba(248,250,244,.55)';
+  g.beginPath();
+  for (let j = 0; j < 6; j++) {
+    const an = j * 1.05 + k,
+      rr = r * (0.55 + 0.25 * Math.sin(T * 0.8 + j * 1.7 + k));
+    g.moveTo(x + Math.cos(an) * r * 0.5 + rr, y + Math.sin(an) * r * 0.5);
+    g.arc(x + Math.cos(an) * r * 0.5, y + Math.sin(an) * r * 0.5, rr, 0, TAU);
+  }
+  g.fill();
+}
 // 統一作業進度與阻塞判定：回傳 {p,l,col,warn}（進度條）、{pulse:1,l,col}（持續作業脈動條）或 {wait,col,hold}（阻塞／待援警示）；純移動與待命回傳 null
 function tacTaskProg(inc, B, q) {
   if (!q || q.down || q.gone) return null;
@@ -483,6 +519,9 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
           oy = Math.sin(a) * (-i * fr * sp2) + Math.sin(a + Math.PI / 2) * lat + Math.sin(a) * gait * fr * 0.15;
         const role = q.ty === 'resc' ? 'rescue' : q.ty === 'med' || q.ty === 'ems' ? 'ems' : 'fire';
         const isEms = q.ty === 'ems' || q.ty === 'med';
+        // 救護分工：ALS 組由第一員（高級救護技術員）背心電監視器；鳳凰義消協勤時最後一員是義消，攜鏟式擔架
+        const emsR =
+          q.ty !== 'ems' ? '' : q.volEms && i === n - 1 ? 'vol' : (q.als || q.volEms) && i === 0 ? 'als' : '';
         const act =
           q.down || q.carry || q.psychCarry
             ? ''
@@ -497,7 +536,8 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
           hiRisk,
           armor: armKind,
           stab: !!(gsD && gsD.ems.stabVest),
-          kit: isEms ? i % 4 : undefined,
+          kit: !isEms ? undefined : emsR === 'vol' ? 4 : emsR === 'als' ? 1 : i % 4,
+          emsR,
           act,
           t: T + i * 0.37 + qun * 0.11,
           pose:
@@ -515,15 +555,14 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
       const tp2 = TAC.tp && TAC.tp[q.u],
         c2 = G.ctr(q.lc);
       if (tp2) {
-        g.fillStyle = 'rgba(170,210,245,.6)';
+        const fm = !!q.foam;
+        if (fm) tacFoamPad(g, c2[0], c2[1], G.t * 0.22, T, q.u);
         for (let k = 0; k < 12; k++) {
-          const ph = (T * 2.8 + k / 12) % 1,
+          const ph = (T * (fm ? 1.7 : 2.8) + k / 12) % 1,
             sp = ((k % 3) - 1) * 0.1;
           const ex = tp2[0] + (c2[0] - tp2[0]) * ph,
-            ey = tp2[1] + (c2[1] - tp2[1]) * ph - Math.sin(ph * Math.PI) * 22;
-          g.beginPath();
-          g.arc(ex + sp * 24, ey, 2.5 + ph * 7, 0, TAU);
-          g.fill();
+            ey = tp2[1] + (c2[1] - tp2[1]) * ph - Math.sin(ph * Math.PI) * (fm ? 14 : 22);
+          tacJetDot(g, ex + sp * 24, ey, fm ? 3.5 + ph * 5 : 2.5 + ph * 7, fm, k, ph);
         }
       }
     }
@@ -553,15 +592,14 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
         g.fillText(lb, mx, my + 0.5);
         g.restore();
       } else {
-        g.fillStyle = 'rgba(170,210,245,.55)';
+        const fm = !!q.foam;
+        if (fm) tacFoamPad(g, c2[0], c2[1], G.t * 0.2, T, q.u);
         for (let k = 0; k < 8; k++) {
-          const ph = (T * 2.4 + k / 8) % 1,
+          const ph = (T * (fm ? 1.5 : 2.4) + k / 8) % 1,
             sp = ((k % 3) - 1) * 0.12;
           const ex = p[0] + (c2[0] - p[0]) * ph,
-            ey = p[1] + (c2[1] - p[1]) * ph - Math.sin(ph * Math.PI) * 12;
-          g.beginPath();
-          g.arc(ex + sp * 20, ey, 2 + ph * 6, 0, TAU);
-          g.fill();
+            ey = p[1] + (c2[1] - p[1]) * ph - Math.sin(ph * Math.PI) * (fm ? 7 : 12);
+          tacJetDot(g, ex + sp * 20, ey, fm ? 3 + ph * 4 : 2 + ph * 6, fm, k, ph);
         }
       }
     }
@@ -574,20 +612,31 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
       g.stroke();
     }
     if (q.task === 'attack' && q.line && q.pf > 0 && !q.burst && tgt && !q.down) {
-      g.fillStyle = 'rgba(170,210,245,.5)';
-      const rch = t * 0.4 * Math.max(0.25, q.pf);
-      for (let k = 0; k < 7; k++) {
-        const ph = (T * 2.2 + k / 7) % 1,
-          sp = ((k % 3) - 1) * 0.25;
+      // 水線：細長水柱、末端散開；泡沫線：較短、較慢的乳白團塊，前方堆出泡沫毯
+      const fm = !!q.foam,
+        rch = t * (fm ? 0.3 : 0.4) * Math.max(0.25, q.pf);
+      if (fm) tacFoamPad(g, p[0] + Math.cos(a) * (fr * 2 + rch), p[1] + Math.sin(a) * (fr * 2 + rch), fr * 1.4, T, q.u);
+      else {
+        // 水柱主幹（實心細線，壓力越高越長）
+        g.strokeStyle = 'rgba(186,220,250,.55)';
+        g.lineWidth = Math.max(1, fr * 0.28);
         g.beginPath();
-        g.arc(
+        g.moveTo(p[0] + Math.cos(a) * fr * 1.6, p[1] + Math.sin(a) * fr * 1.6);
+        g.lineTo(p[0] + Math.cos(a) * (fr * 2 + rch * 0.7), p[1] + Math.sin(a) * (fr * 2 + rch * 0.7));
+        g.stroke();
+      }
+      for (let k = 0; k < (fm ? 6 : 8); k++) {
+        const ph = (T * (fm ? 1.3 : 2.4) + k / (fm ? 6 : 8)) % 1,
+          sp = ((k % 3) - 1) * (fm ? 0.18 : 0.25) * ph;
+        tacJetDot(
+          g,
           p[0] + Math.cos(a + sp) * (fr * 2 + ph * rch),
           p[1] + Math.sin(a + sp) * (fr * 2 + ph * rch),
-          fr * (0.3 + ph * 0.7),
-          0,
-          TAU,
+          fm ? fr * (0.55 + ph * 0.5) : fr * (0.22 + ph * 0.75),
+          fm,
+          k,
+          ph,
         );
-        g.fill();
       }
     }
     if (q.carry && q.escort) {
@@ -622,7 +671,7 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
         });
       }
     } else if (q.carry) {
-      tacVicDraw(g, p[0] - Math.cos(a) * fr * 1.9, p[1] - Math.sin(a) * fr * 1.9, fr * 1.95, a, {
+      tacVicDraw(g, p[0] - Math.cos(a) * fr * 1.9, p[1] - Math.sin(a) * fr * 1.9, tacVicSc(t), a, {
         pose: 'carry',
         seed: tacUidN(q.u) || 1,
         T,

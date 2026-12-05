@@ -720,9 +720,8 @@ function lint() {
   }
   // 大傷檢傷官：擴音呼叫可行走傷患、檢傷標記；車禍漏油：不必接肺力閥、止漏與木屑吸附（第八關種子 14 會漏油）
   if (which === 'all' || which === 'mci') {
-    const { p, errs } = await page(b);
-    const r = await p.evaluate(() => {
-      const k = 'airlanding';
+    // 檢傷流程用單一分區的遊覽車車禍；客機迫降（機身區＋油池疏散區兩個分區）另驗收結案、不致評鑑歸零
+    const MCI_RUN = (k) => {
       S.spawn = 999;
       for (const z in POOL) for (const lv in POOL[z]) POOL[z][lv] = [k];
       for (const z in POOLB) for (const lv in POOLB[z]) POOLB[z][lv] = [k];
@@ -743,24 +742,42 @@ function lint() {
       for (let t = 0; t < 60000 && S.inc.includes(inc); t++) {
         step(0.05);
         if (inc.req && t % 20 === 0) answer(inc, true, false);
-        vol = Math.max(vol, B.sq.filter((q) => q.civv).length);
+        vol = Math.max(
+          vol,
+          (inc.tacS || [B]).reduce((a, X) => a + X.sq.filter((q) => q.civv).length, 0),
+        );
       }
+      const Bs = inc.tacS || [B],
+        sum = (f) => Bs.reduce((a, X) => a + (f(X) || 0), 0);
       return {
         closed: !S.inc.includes(inc),
-        call: B.triCall || 0,
-        walk: B.tri ? B.tri.callN : 0,
-        tags: B.triTagN || 0,
+        nS: Bs.length,
+        call: sum((X) => X.triCall),
+        walk: sum((X) => X.tri && X.tri.callN),
+        tags: sum((X) => X.triTagN),
         vol,
-        resc: B.resc,
-        vt: B.vtot,
+        resc: sum((X) => X.resc),
+        vt: sum((X) => X.vtot),
+        lost: sum((X) => X.lost),
+        over: S.over ? 1 : 0,
       };
-    });
+    };
+    const { p, errs } = await page(b);
+    const r = await p.evaluate(`(${MCI_RUN})('buscrash')`);
     ok(
       '大傷檢傷官（擴音呼叫、檢傷標記、志願者、結案）',
       r.closed && r.call > 0 && r.walk > 0 && r.tags > 0 && r.resc >= r.vt && !errs.length,
       { ...r, errs: errs.slice(0, 3) },
     );
     await p.close();
+    const pa = await page(b);
+    const ra = await pa.p.evaluate(`(${MCI_RUN})('airlanding')`);
+    ok(
+      '客機迫降分區（機身區＋油池疏散區）：檢傷官呼叫、結案、傷亡受控不致評鑑歸零',
+      ra.closed && ra.nS === 2 && ra.call > 0 && !ra.over && ra.lost <= Math.ceil(ra.vt * 0.1) && !pa.errs.length,
+      { ...ra, errs: pa.errs.slice(0, 3) },
+    );
+    await pa.p.close();
     const q = await page(b, 14);
     const v = await q.p.evaluate(() => {
       TRAIN.pass = TRAIN.pass.map(() => 1);
@@ -1232,6 +1249,50 @@ function lint() {
       S.hz.rel.med = 80;
       out.cost = [fiCost(FI_ACT.smoke), FI_ACT.smoke.cost];
       S.hz.rel.med = 50;
+      // 預防科社區事件：每件每個選項都能回覆，宣導與合規效果生效；逾期自然失效
+      S.money = 9999;
+      const ev = { n: 0, bad: [], camp: 0 };
+      for (const k in FI_EVT)
+        for (const o of FI_EVT[k].opts) {
+          F.evt = { k, day: S.day };
+          const fx0 = F.fx.length,
+            t = fiEvtDecide(o[0]);
+          ev.n++;
+          if (!t || F.evt) ev.bad.push(k + ':' + o[0]);
+          if (o[3].camp && F.fx.length !== fx0 + 1) ev.bad.push(k + ':' + o[0] + ':camp');
+          if (o[3].camp) ev.camp++;
+        }
+      F.evt = { k: 'tv_show', day: S.day };
+      hqTab = 'prev';
+      prevSub = 'fi';
+      ev.html = /data-fievt="go"/.test(hqPrevHTML());
+      S.day += FI_EVT_D;
+      fiEvtDaily();
+      ev.exp = !F.evt;
+      out.evt = ev;
+      // 民力運用科資料驅動事件：每件每個選項都能裁示；正面機會逾期不扣分
+      const C = civEnsure(),
+        cv = { n: 0, bad: [] };
+      for (const k in CIV_CRISES) {
+        const d = CIV_CRISES[k];
+        if (!d.opts[0].fx) continue;
+        for (const o of d.opts) {
+          C.crisis = null;
+          C.crisisHistory = {};
+          civTriggerCrisis(k, 'urban');
+          const e = civDecideCrisis(o.k);
+          cv.n++;
+          if (e || C.crisis) cv.bad.push(k + ':' + o.k + ':' + e);
+        }
+      }
+      C.crisis = null;
+      C.crisisHistory = {};
+      civTriggerCrisis('hero_offduty', 'rural');
+      const pm = S.hz.rel.med;
+      S.day += 3;
+      civDaily();
+      cv.exp = !C.crisis && S.hz.rel.med >= pm;
+      out.civ = cv;
       // 逾期
       F.cases.push({
         id: uid++,
@@ -1303,6 +1364,16 @@ function lint() {
         r.invite &&
         r.cost[0] < r.cost[1],
       { save: r.save, award: r.award, invite: r.invite, cost: r.cost },
+    );
+    ok(
+      '火災預防：社區事件全部選項可回覆、宣導生效、逾期失效',
+      r.evt.n >= 20 && !r.evt.bad.length && r.evt.camp >= 5 && r.evt.html && r.evt.exp,
+      r.evt,
+    );
+    ok(
+      '民力運用科：資料驅動事件全部選項可裁示、正面機會逾期不扣分',
+      r.civ.n >= 20 && !r.civ.bad.length && r.civ.exp,
+      r.civ,
     );
     ok('火災調查：逃生宣導受困者自行避難', r.esc && r.esc.esc > 0 && r.esc.vtot === 40 - r.esc.esc, r.esc);
     ok('火災調查：逾期扣評鑑、存檔', r.fail === 4 && r.saved && !errs.length, {

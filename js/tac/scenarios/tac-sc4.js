@@ -530,7 +530,7 @@ function tacSc4Init(inc, B, T, put, seed) {
     if (fire) {
       const w = pk(wg),
         x = cel(0, w.c);
-      x.h = secAir === 'fuel' ? 0.62 : 0.48;
+      x.h = secAir === 'fuel' ? 0.52 : 0.48;
       x.s = 0.72;
     }
     if (secAir === 'fuel' || (!secAir && R() < 0.7)) {
@@ -552,8 +552,9 @@ function tacSc4Init(inc, B, T, put, seed) {
     }
     if ((big || secAir === 'fuel') && secAir !== 'cabin')
       for (const n of gr) {
-        const k = tacRint(secAir === 'fuel' ? 3 : 3, secAir === 'fuel' ? 6 : 7);
-        put(0, n.c, k, 0.82 + R() * 0.15, 1);
+        // 油池疏散區：經滑梯自行撤到草坪的乘客多為輕傷可行走，人數較少、狀況較好
+        const k = tacRint(secAir === 'fuel' ? 2 : 3, secAir === 'fuel' ? 4 : 7);
+        put(0, n.c, k, secAir === 'fuel' ? 0.9 + R() * 0.08 : 0.82 + R() * 0.15, 1);
         tot += k;
       }
     if (B.L.var === 'over')

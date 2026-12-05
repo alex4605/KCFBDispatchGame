@@ -786,7 +786,9 @@ interface GameState {
     old?: { t: string; site: number; n: string; day: number; who: string }[] };
   /** 火災調查科（js/sim/prev-fi.js）：調查案件、宣導活動效果 */
   fi?: { cases: FiCase[]; fx: { a: string; x: number; y: number; until: number; src: string; m?: number }[]; log: { day: number; s: string }[]; nDone: number; nFail: number;
-    nSave?: number; per?: { done: number; fail: number; save: number }; awards?: { day: number; tier: string; pts: number }[] };
+    nSave?: number; per?: { done: number; fail: number; save: number }; awards?: { day: number; tier: string; pts: number }[];
+    /** 社區事件（FI_EVT）：待回覆事件與各事件最近出現日 */
+    evt?: { k: string; day: number } | null; evtH?: Record<string, number> };
 }
 /** 火災調查案件 */
 interface FiCase {

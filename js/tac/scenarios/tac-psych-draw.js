@@ -926,7 +926,7 @@ function tacPsychOverlay(g, G, B, vf, T) {
       g.ellipse(px + r * 0.5, py + r * 0.6, r * 1.8, r * 1.2, 0.3, 0, TAU);
       g.fill();
       g.restore();
-      tacVicDraw(g, px, py, r * 2, pat.ang || 0, {
+      tacVicDraw(g, px, py, tacVicSc(G.t), pat.ang || 0, {
         pose: 'lie',
         coat: lk.coat || '#7c3aed',
         seed: pat.seed || 13,
@@ -934,7 +934,7 @@ function tacPsychOverlay(g, G, B, vf, T) {
         T,
       });
     } else if (P.unresponsive || pat.state === 'unresponsive') {
-      tacVicDraw(g, px, py, r * 2, pat.ang || 0, {
+      tacVicDraw(g, px, py, tacVicSc(G.t), pat.ang || 0, {
         pose: 'lie',
         coat: lk.coat || '#6366f1',
         seed: pat.seed || 13,
@@ -942,7 +942,7 @@ function tacPsychOverlay(g, G, B, vf, T) {
         T,
       });
     } else if (pat.state === 'restrained' || pat.state === 'cuffed') {
-      tacVicDraw(g, px, py, r * 2, pat.ang || 0, {
+      tacVicDraw(g, px, py, pat.state === 'restrained' ? tacVicSc(G.t) : r * 2, pat.ang || 0, {
         pose: pat.state === 'restrained' ? 'carry' : 'crouch',
         coat: lk.coat || '#7c3aed',
         seed: pat.seed || 13,

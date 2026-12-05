@@ -119,8 +119,165 @@ function tacScbaProp(g, x, y, r, a) {
   g.fillRect(r * 0.75, -r * 0.12, r * 0.25, r * 0.24);
   g.restore();
 }
+// 救護車組員：站在車尾後門。BLS 2 人；ALS 3 人（第一員為高級救護技術員，金色肩章＋ALS 臂章）；
+// 鳳凰救護義消協勤時最後一員為義消（比正職淡的藍色制服、攜鏟式擔架）。裝載傷患時兩人抬擔架上車
+function tacAmbOps(g, u, v, T, fr) {
+  const n = Math.max(2, Math.min(4, u.crew || 2)),
+    hl = v.len / 2,
+    hw = v.wid / 2,
+    als = u.mode === 'ALS',
+    load = u.load > 0;
+  // 後門左右打開
+  g.fillStyle = '#e5e7eb';
+  g.fillRect(-hl - fr * 0.9, -hw - fr * 0.1, fr * 0.9, fr * 0.22);
+  g.fillRect(-hl - fr * 0.9, hw - fr * 0.12, fr * 0.9, fr * 0.22);
+  // 擔架配備：std 傳統擔架（兩人抬）／elec 電動擔架（推床、液壓腿升降）／elec_lift 電動擔架＋舉升器（車尾滑軌自動送入）
+  const cb = u.cfg && u.cfg.body,
+    st = (cb && cb.stretcher) || 'std',
+    L = Math.max(5.5, fr * 1.95), // 與倒地傷患同比例（tacVicSc）
+    ph = (T * 0.11 + u.id * 0.37) % 1, // 裝載循環：0～.55 推近車尾、.55～.85 上車、.85～1 車內
+    ease = (k) => k * k * (3 - 2 * k),
+    app = ease(Math.min(1, ph / 0.55)),
+    up = ph < 0.55 ? 0 : ease(Math.min(1, (ph - 0.55) / 0.3)),
+    inside = ph >= 0.85,
+    door = -hl - L * 1.15; // 擔架頭端貼近車尾時的中心
+  // 擔架中心：遠處推近 → 車尾 → 送入車廂
+  const sx = door - (1 - app) * fr * 5 + up * L * 2.3;
+  // 站位（車尾後方，面向車尾）：待命時散開；裝載時依擔架種類分配
+  const P = !load
+    ? [
+        [-hl - fr * 3.8, 0],
+        [-hl - fr * 1.9, -fr * 1.7],
+        [-hl - fr * 1.9, fr * 1.7],
+        [-hl - fr * 3.8, fr * 2.6],
+      ]
+    : st === 'std'
+      ? [
+          [Math.min(sx, door), -L * 0.52 - fr * 0.9],
+          [Math.min(sx, door), L * 0.52 + fr * 0.9],
+          [-hl - fr * 3.6, -(L * 0.52 + fr * 3.2)],
+          [-hl - fr * 3.6, L * 0.52 + fr * 3.2],
+        ]
+      : st === 'elec'
+        ? [
+            [Math.min(sx, door) - L * 1.05 - fr * 0.9, 0],
+            [Math.min(sx, door) + L * 0.2, -L * 0.52 - fr * 0.9],
+            [-hl - fr * 3.6, -(L * 0.52 + fr * 3.2)],
+            [-hl - fr * 3.6, L * 0.52 + fr * 3.2],
+          ]
+        : [
+            [Math.min(sx, door) - L * 1.05 - fr * 0.9, 0],
+            [-hl - fr * 0.9, L * 0.52 + fr * 1.3],
+            [-hl - fr * 3.6, -(L * 0.52 + fr * 3.2)],
+            [-hl - fr * 3.6, L * 0.52 + fr * 3.2],
+          ];
+  // BLS 二人站兩側（i=0 不站中間）
+  const pos = (i) => (n === 2 && !load ? P[i + 1] : P[i]);
+  // 誰在出力：傳統擔架兩人抬；電動擔架一推一扶；舉升器只需一人推到滑軌、一人操作遙控
+  const work = (i) => load && !inside && (st === 'std' ? i < 2 : i === 0 || (st === 'elec' && i === 1));
+  if (load && st === 'elec_lift') {
+    // 舉升器：車尾伸出的雙滑軌＋載台，載台隨擔架送入車廂；黃色警示燈閃爍
+    const ext = 1 - up,
+      rl = L * 2.3 * ext + fr * 0.4,
+      cx = sx;
+    g.fillStyle = '#475569';
+    g.fillRect(-hl - rl, -L * 0.42, rl, L * 0.12);
+    g.fillRect(-hl - rl, L * 0.3, rl, L * 0.12);
+    g.fillStyle = '#334155';
+    for (let k = 1; k < 4; k++) g.fillRect(-hl - (rl * k) / 4 - 1, -L * 0.42, 2, L * 0.84);
+    if (!inside) {
+      const c0 = cx - L * 0.55,
+        c1 = Math.min(cx + L * 0.55, -hl); // 已進車廂的部分被車身遮住
+      g.fillStyle = '#64748b';
+      if (c1 > c0) g.fillRect(c0, -L * 0.48, c1 - c0, L * 0.96);
+    }
+    if ((T * 3) % 1 < 0.5) {
+      g.fillStyle = '#fbbf24';
+      g.beginPath();
+      g.arc(-hl - fr * 0.3, -hw + fr * 0.35, fr * 0.32, 0, TAU);
+      g.fill();
+    }
+  }
+  if (load && !inside) {
+    // 擔架本體（呼叫端繪製）＋傷患（tacVicDraw carry、bed:'none'）
+    const lift =
+        st === 'std' ? 0.6 + 0.4 * Math.sin(T * 5 + u.id) * (1 - up) + up * 1.2 : st === 'elec' ? 1.8 - up * 1.4 : 0.8,
+      wob = st === 'std' ? Math.sin(T * 6 + u.id) * 0.035 * (1 - up) : 0;
+    // 車身遮住已送入車廂的部分：只畫車尾以外
+    g.save();
+    g.beginPath();
+    g.rect(-hl - fr * 40, -hw * 2, fr * 40, hw * 4);
+    g.clip();
+    g.save();
+    g.translate(sx, 0);
+    g.rotate(wob);
+    g.fillStyle = 'rgba(0,0,0,.36)';
+    scRR(g, -L * 1.05 + lift, -L * 0.52 + lift, L * 2.1, L * 1.04, L * 0.2);
+    g.fill();
+    if (st === 'std') {
+      // 傳統折疊擔架：鋁管框＋橘色帆布、兩端四支提把
+      g.fillStyle = '#cbd5e1';
+      for (const hx of [-1, 1])
+        for (const hy of [-1, 1]) g.fillRect(hx > 0 ? L * 1.0 : -L * 1.32, hy * L * 0.42 - L * 0.05, L * 0.32, L * 0.1);
+      g.fillStyle = '#ea580c';
+      scRR(g, -L * 1.02, -L * 0.48, L * 2.04, L * 0.96, L * 0.08);
+      g.fill();
+      g.strokeStyle = '#cbd5e1';
+      g.lineWidth = Math.max(1, L * 0.08);
+      g.stroke();
+    } else {
+      // 電動擔架：深灰底盤四輪、黃色床架、床墊；腿收起時輪子內縮
+      const wy = L * (0.56 - up * 0.12),
+        rot = (T * 4) % 1;
+      g.fillStyle = '#111827';
+      for (const wx of [-0.86, 0.78])
+        for (const sy of [-1, 1]) {
+          g.fillRect(L * wx - L * 0.12, sy * wy - L * 0.07, L * 0.24, L * 0.14);
+          g.fillStyle = '#6b7280';
+          g.fillRect(L * wx - L * 0.12 + L * 0.24 * rot, sy * wy - L * 0.07, L * 0.03, L * 0.14);
+          g.fillStyle = '#111827';
+        }
+      g.fillStyle = '#facc15';
+      scRR(g, -L * 1.06, -L * 0.52, L * 2.12, L * 1.04, L * 0.18);
+      g.fill();
+      g.fillStyle = '#1f2937';
+      scRR(g, -L * 0.98, -L * 0.44, L * 1.96, L * 0.88, L * 0.14);
+      g.fill();
+      g.fillStyle = '#e2e8f0';
+      scRR(g, -L * 0.94, -L * 0.4, L * 1.88, L * 0.8, L * 0.12);
+      g.fill();
+      // 尾端控制把手＋電源燈（升降中閃爍）
+      g.fillStyle = '#374151';
+      g.fillRect(-L * 1.2, -L * 0.36, L * 0.14, L * 0.72);
+      g.fillStyle = up > 0 && up < 1 && (T * 4) % 1 < 0.5 ? '#f59e0b' : '#22c55e';
+      g.fillRect(-L * 1.18, -L * 0.07, L * 0.1, L * 0.14);
+    }
+    g.restore();
+    tacVicDraw(g, sx, 0, L, wob, { pose: 'carry', bed: 'none', seed: u.id * 7 + 3, T });
+    g.restore();
+  }
+  for (let i = 0; i < n; i++) {
+    const emsR = u.volEms && i === n - 1 ? 'vol' : als && i === 0 ? 'als' : '';
+    const [x, y] = pos(i),
+      side = y < 0 ? -1 : y > 0 ? 1 : 0,
+      w = work(i),
+      ang = !w ? side * -0.35 : y === 0 ? 0 : side * (Math.PI / 2) * -1;
+    tacMan(g, x, y, fr, '#f3c43b', ang, {
+      role: 'ems',
+      emsR,
+      kit: w ? undefined : emsR === 'vol' ? 4 : emsR === 'als' ? 1 : i === 1 ? 0 : 2,
+      pose: w ? 'carry' : '',
+      act: (!load && i === 0 && (T + u.id) % 6 < 2) || (load && st === 'elec_lift' && i === 1) ? 'radio' : '',
+      t: T + i * 0.4 + u.id * 0.2,
+    });
+  }
+}
 // 車輛座標系內（已平移旋轉、車頭 +x）的作業繪製：器材箱、幫浦面板、機關員
 function tacVehOps(g, inc, B, u, v, T, fr) {
+  if (isAmb(u)) {
+    if (!B.sq.some((q) => q.u === u.id)) tacAmbOps(g, u, v, T, fr); // 已編成徒步救護組（精神急症）時由小組繪製
+    return;
+  }
   const st = TAC_VSTYLE[u.code];
   if (!TAC_CMP_ST[st]) return;
   const L = v.len,
@@ -191,4 +348,91 @@ function tacVehOps(g, inc, B, u, v, T, fr) {
     // 機關員：站在面板後方面向車尾操作
     tacMan(g, px - fr * 1.6, 0, fr, '#f3c43b', 0, { role: 'fire', act: 'tool', t: T + u.id * 0.3 });
   }
+}
+// 排煙機（俯視，面向 a）：ppv 引擎式正壓送風機（框架、護網、高速葉片殘影、後方引擎）＋往前的送風氣流；
+// npv 窗掛式負壓排風機（方框、電源線）＋往外抽出的煙流
+function tacFanDraw(g, x, y, s, a, T, kind) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  if (kind === 'ppv') {
+    // 送風氣流：錐形擴散、流動的氣流線
+    for (let k = 0; k < 10; k++) {
+      const u = (T * 1.6 + k / 10) % 1,
+        sp = ((k * 7) % 5) / 4 - 0.5;
+      g.strokeStyle = 'rgba(203,213,225,' + (0.45 * (1 - u)).toFixed(2) + ')';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      const x0 = s * 1.1 + u * s * 5.2,
+        y0 = sp * s * (1.4 + u * 1.6);
+      g.moveTo(x0, y0);
+      g.lineTo(x0 + s * 0.9, y0 * 1.08);
+      g.stroke();
+    }
+    // 後方引擎與握把
+    g.fillStyle = '#ea580c';
+    scRR(g, -s * 1.55, -s * 0.5, s * 0.6, s * 1.0, s * 0.15);
+    g.fill();
+    g.strokeStyle = '#111827';
+    g.lineWidth = Math.max(1, s * 0.12);
+    g.beginPath();
+    g.moveTo(-s * 1.0, -s * 1.15);
+    g.lineTo(-s * 1.6, -s * 1.15);
+    g.lineTo(-s * 1.6, s * 1.15);
+    g.lineTo(-s * 1.0, s * 1.15);
+    g.stroke();
+  }
+  // 外框
+  g.fillStyle = kind === 'ppv' ? '#1f2937' : '#374151';
+  scRR(g, -s * 1.05, -s * 1.15, s * 2.1, s * 2.3, s * 0.25);
+  g.fill();
+  g.strokeStyle = kind === 'ppv' ? '#dc2626' : '#facc15';
+  g.lineWidth = Math.max(1, s * 0.12);
+  g.stroke();
+  // 葉片殘影＋實體葉片
+  g.fillStyle = 'rgba(203,213,225,.22)';
+  g.beginPath();
+  g.arc(0, 0, s * 0.9, 0, TAU);
+  g.fill();
+  g.fillStyle = '#cbd5e1';
+  const sp2 = (kind === 'ppv' ? 26 : -18) * T;
+  for (let k = 0; k < 5; k++) {
+    g.save();
+    g.rotate(sp2 + (k * TAU) / 5);
+    g.beginPath();
+    g.ellipse(s * 0.45, 0, s * 0.42, s * 0.13, 0.35, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+  g.fillStyle = '#111827';
+  g.beginPath();
+  g.arc(0, 0, s * 0.18, 0, TAU);
+  g.fill();
+  // 護網
+  g.strokeStyle = 'rgba(17,24,39,.6)';
+  g.lineWidth = 0.6;
+  for (const rr of [0.45, 0.85]) {
+    g.beginPath();
+    g.arc(0, 0, s * rr, 0, TAU);
+    g.stroke();
+  }
+  if (kind === 'npv') {
+    // 電源線（往室內拖）
+    g.strokeStyle = '#111827';
+    g.lineWidth = Math.max(1, s * 0.1);
+    g.beginPath();
+    g.moveTo(-s * 1.05, s * 0.8);
+    g.quadraticCurveTo(-s * 2.2, s * 1.6, -s * 3.4, s * 1.1);
+    g.stroke();
+    // 往外抽出的濃煙流
+    for (let k = 0; k < 6; k++) {
+      const u = (T * 1.3 + k / 6) % 1,
+        sp = ((k * 5) % 3) - 1;
+      g.fillStyle = 'rgba(115,118,124,' + (0.6 * (1 - u)).toFixed(2) + ')';
+      g.beginPath();
+      g.arc(s * 1.3 + u * s * 5, sp * s * 0.4 * (1 + u * 2), s * (0.4 + u * 1.1), 0, TAU);
+      g.fill();
+    }
+  }
+  g.restore();
 }

@@ -3,7 +3,11 @@
 let prevSub = 'haz';
 // 待局長處理的事項（兩難裁示＋待選宣導）
 function prevPending() {
-  return ((S.hz && S.hz.dlg) || []).length + ((S.fi && S.fi.cases) || []).filter((c) => c.st === 'act').length;
+  return (
+    ((S.hz && S.hz.dlg) || []).length +
+    ((S.fi && S.fi.cases) || []).filter((c) => c.st === 'act').length +
+    (S.fi && S.fi.evt ? 1 : 0)
+  );
 }
 function hqPrevHTML() {
   const nd = ((S.hz && S.hz.dlg) || []).length,
@@ -22,7 +26,7 @@ function hqPrevHTML() {
   return (
     '<div class="prev-sub">' +
     b('haz', '⚗ 危險物品管理', nd) +
-    b('fi', '🔍 火災調查', na + no) +
+    b('fi', '🔍 火災調查', na + no + (F && F.evt ? 1 : 0)) +
     '</div>' +
     prevRelHTML() +
     (prevSub === 'fi' ? hqFiHTML() : hqHazHTML())
@@ -278,11 +282,49 @@ function hazDrawMap(g, c) {
 }
 
 // 火災預防科 · 火災調查：調查案件、宣導活動
+// 社區事件卡（正面機會綠框；3 日內回覆，逾期自然失效）
+function fiEvtHTML(F) {
+  const e = F.evt && FI_EVT[F.evt.k];
+  if (!e) return '';
+  const left = Math.max(0, FI_EVT_D - (S.day - F.evt.day));
+  return (
+    '<div class="sec-box hz-dlg' +
+    (e.good ? ' civ-good' : '') +
+    '"><div class="sec-h"><b>' +
+    e.ic +
+    ' ' +
+    e.n +
+    '</b><span class="sub">' +
+    (e.good ? '機會 · ' : '') +
+    left +
+    ' 日內回覆</span></div><div class="sub" style="margin:2px 0 6px">' +
+    esc(e.d) +
+    '</div><div class="hz-opts">' +
+    e.opts
+      .map(
+        (o) =>
+          '<button class="' +
+          (o[4] === 'law' ? 'on' : o[4] === 'mid' ? 'hz-mid' : 'hz-risk') +
+          '" data-fievt="' +
+          o[0] +
+          '"' +
+          (o[3].cost && S.money < o[3].cost ? ' disabled title="經費不足"' : '') +
+          '><b>' +
+          esc(o[1]) +
+          '</b><span class="sub">' +
+          (o[2] ? esc(o[2]) + '；' : '') +
+          esc(fiEvtFx(o[3])) +
+          '</span></button>',
+      )
+      .join('') +
+    '</div></div>'
+  );
+}
 function hqFiHTML() {
   const F = fiEnsure(),
     act = F.cases.filter((c) => c.st === 'act'),
     open = F.cases.filter((c) => c.st === 'open' || c.st === 'lab');
-  let h = '';
+  let h = fiEvtHTML(F);
   for (const c of act) {
     h +=
       '<div class="sec-box hz-dlg"><div class="sec-h"><b>📋 調查完成：' +
