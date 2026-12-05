@@ -7,12 +7,12 @@ const TAC_VSTYLE={
  '75':'fan','41':'cmd','指':'cmd','51':'hazmat','91':'amb','99':'amb','95':'bus','機':'arff','履':'robot','艇':'boat','警':'util','43':'util4'};
 // 依真實車長寬比例換算俯視繪製尺寸，供戰略現場與地圖同步使用（支援 21/31 雲梯高度動態車長）
 function tacVehDim(code,scale,minW,u){
- const pv=u&&u.pv&&typeof PV_T!=='undefined'?PV_T[u.pv]:null;
+ const pv=code==='警'&&typeof PV_T!=='undefined'?PV_T[pvOf(u)]:null;
  const vl=(pv&&pv.len)||(u&&u.vstats&&u.vstats.ladLen)||(typeof TAC_VLEN!=='undefined'&&TAC_VLEN[code])||8;
  const vw=(pv&&pv.wid)||(typeof TAC_VWID!=='undefined'&&TAC_VWID[code])||2.5;
  return[vl*scale,Math.max(vw*scale*1.12,minW||0)]}
 function tacVeh(g,u,T,L,W,mv){
- if(u.code==='警'&&u.pv){tacPvCar(g,u,T,L,W,mv);return}
+ if(u.code==='警'){tacPvCar(g,u,T,L,W,mv);return}   // 警備車一律為民車外型（含改裝預覽、舊存檔車輛）
  const c=u.code,st=TAC_VSTYLE[c]||'pump',hl=L/2,hw=W/2,old=!!u.trainee;
  const cfg=u.cfg&&u.cfg.body?u.cfg.body:null;
  const noLv=st==='robot'||st==='boat';
@@ -406,9 +406,11 @@ function tacSideLights(g,xs,hw,W,ph,col2,hi){
   g.fillStyle=lit?col:dim;g.fillRect(x-lw/2,y-lh/2,lw,lh);
   if(lit&&hi){g.fillStyle='#fff';g.fillRect(x-lw*.25,y-lh*.35,lw*.5,lh*.7)}}}
 // 警備車：民用廂型車／轎車／休旅車加裝車頂紅色警示燈條（執行公務檢查時不開警示燈）
+// 警備車外型：未指定時依車輛編號輪替
+const pvOf=u=>(u&&u.pv)||PV_KEYS[Math.abs((u&&u.id)||0)%3];
 const PV_PAINT=['#ecebe6','#b4b9bf','#5b6168','#1b1d21','#22324a'];
 function tacPvCar(g,u,T,L,W,mv){
- const hl=L/2,hw=W/2,t=u.pv,body=PV_PAINT[(u.id*3+(u.si||0))%PV_PAINT.length],dark=body==='#1b1d21'||body==='#22324a';
+ const hl=L/2,hw=W/2,t=pvOf(u),body=PV_PAINT[(u.id*3+(u.si||0))%PV_PAINT.length],dark=body==='#1b1d21'||body==='#22324a';
  const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
  const glass=dark?'#4b5f74':'#2a3644',roofC=dark?'#2a2d33':t==='van'?body:'rgba(0,0,0,.08)';
  // 車身比例：[車頭蓋長, 前擋, 車頂長, 後擋]（佔車長比例）

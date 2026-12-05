@@ -26,8 +26,11 @@ function stationSite(s,i,c){
   if(!open){ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;for(let j=1;j<3;j++){ctx.beginPath();ctx.moveTo(-h*.86+k*dw+dw*.08,-h*.92+c*.5-c*.06+j*c*.02);ctx.lineTo(-h*.86+k*dw+dw*.92,-h*.92+c*.5-c*.06+j*c*.02);ctx.stroke()}}}
  // 前坪：待命車車頭朝路
  const show=idle.slice(0,n);
+ {const pv=idle.find(u=>u.code==='警');if(pv&&n>1&&!show.includes(pv))show[n-1]=pv}   // 最後一格固定停警備車
  show.forEach((u,k)=>{const col=u.code==='91'?'#efefe9':u.code==='機'?'#d8b83a':CODE[u.code].col==='#d8b83a'?'#d8b83a':'#c8332c';
-  siteTruck(-h*.86+k*dw+dw/2,h*.32,Math.PI/2,c*.34,Math.min(dw*.7,c*.16),col,u)});
+  if(u.code==='警'&&typeof tacVeh==='function'){   // 警備車：民車外型
+   ctx.save();ctx.translate(-h*.86+k*dw+dw/2,h*.32);ctx.rotate(Math.PI/2);tacVeh(ctx,u,S.t,c*.25,Math.min(dw*.62,c*.12),0);ctx.restore()}
+  else siteTruck(-h*.86+k*dw+dw/2,h*.32,Math.PI/2,c*.34,Math.min(dw*.7,c*.16),col,u)});
  // 旗桿
  ctx.fillStyle='#ddd';ctx.fillRect(h*.82,-h*.2,c*.015,c*.3);ctx.fillStyle='#c8332c';ctx.fillRect(h*.83,-h*.2,c*.08,c*.05);
  ctx.restore();

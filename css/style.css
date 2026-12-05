@@ -243,6 +243,9 @@ main.sw.mapc #mapbar button{padding:2px 8px}
 .hz-bar{display:block;height:4px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:4px;width:160px;overflow:hidden}
 .hz-bar i{display:block;height:100%}
 .hz-dlg{border-color:var(--amb)}
+.prev-sub{display:flex;gap:6px;margin-bottom:8px}
+.prev-sub button{flex:1}
+.fi-find{background:rgba(255,255,255,.04);border-left:3px solid var(--amb);padding:5px 8px;margin:4px 0;line-height:1.5}
 .hz-opts{display:flex;gap:6px;flex-wrap:wrap}
 .hz-opts button{flex:1 1 200px;text-align:left;white-space:normal;line-height:1.35;padding:6px 8px}
 .hz-act{display:flex;align-items:center;gap:8px;flex-shrink:0}

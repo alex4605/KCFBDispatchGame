@@ -224,7 +224,17 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    hazDecide(H.dlg[H.dlg.length-1].id,'soft');const r0=S.rep;hazBlame({log:[]},s3);out.lob={soft:H.fineTot===f0,pen:r0-S.rep,clear:!s3.lob};
    hazDlg('grace',s3,7,'測試寬限');hazDecide(H.dlg[H.dlg.length-1].id,'grace');const r1=S.rep;hazBlame({log:[]},s3);out.grace=r1-S.rep;
    hazDlg('grace',s3,7,'測試駁回');hazDecide(H.dlg[H.dlg.length-1].id,'law');out.law={fine:H.fineTot-f0,shut:s3.shut>0,mult:hazRisk(s3)};
-   hazDlg('lobby',s3,9,'測試逾期');S.day+=HAZ_DLG_D;hazDaily();out.exp={left:H.dlg.length,fine:H.fineTot-f0};
+   for(const g of H.dlg.slice())hazDecide(g.id,'law');const f1=H.fineTot;
+   hazDlg('lobby',s3,9,'測試逾期');S.day+=HAZ_DLG_D;hazDaily();out.exp={left:H.dlg.filter(g=>g.t==='lobby').length,fine:H.fineTot-f1};
+   for(const g of H.dlg.slice())hazDecide(g.id,'law');
+   // 其他兩難：送禮收下 → 檢查一律合格；訴願撤銷退款；檢舉未處理、不公布名單 → 出事扣分；公布名單 → 同類合規提升
+   const s4=H.sites[4];s4.re=0;s4.comp=.3;hazDlg('gift',s4,0,'測試送禮');hazDecide(H.dlg[H.dlg.length-1].id,'take');
+   hazInspDone({haz:s4.id});out.gift={comp:s4.comp,re:s4.re};
+   const f2=H.fineTot;hazDlg('appeal',s4,10,'測試訴願');hazDecide(H.dlg[H.dlg.length-1].id,'drop');out.appeal=f2-H.fineTot;
+   S.rep=200;s4.gift=0;hazDlg('tip',s4,0,'測試檢舉');hazDecide(H.dlg[H.dlg.length-1].id,'skip');hazDlg('pub',s4,0,'測試名單');hazDecide(H.dlg[H.dlg.length-1].id,'hide');
+   const r2b=S.rep;hazBlame({log:[]},s4);out.blame=r2b-S.rep;
+   const same=H.sites.filter(x=>x.t===s4.t);same.forEach(x=>x.comp=.5);hazDlg('pub',s4,0,'測試公布');hazDecide(H.dlg[H.dlg.length-1].id,'law');out.pub=same.every(x=>x.comp>.55);
+   out.types=Object.keys(HAZ_DLG).length;hazDlg('tip',s4,0,'待裁示');out.pend=prevPending();hqTab='prev';prevSub='haz';out.prev=/data-prevsub/.test(hqPrevHTML());
    const sv=saveSnapshot();out.saved=!!(sv.s.hz&&sv.s.hz.sites.length===H.sites.length);
    hqTab='haz';out.html=hqHazHTML().length;
    return out});
@@ -243,7 +253,8 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
   ok('危險物品：自動排程派警備車複查',r.auto==='警',{auto:r.auto});
   ok('危險物品：關說從輕免罰、出事曝光扣分',r.dlgN>0&&r.dlgHtml&&r.lob.soft&&r.lob.pen===8&&r.lob.clear,{dlgN:r.dlgN,html:r.dlgHtml,lob:r.lob});
   ok('危險物品：寬限期間出事扣分、駁回寬限罰鍰並停工',r.grace===5&&r.law.fine===7&&r.law.shut&&r.law.mult<.2,{grace:r.grace,law:r.law});
-  ok('危險物品：逾期未裁示依法處理',r.exp.left===0&&r.exp.fine===16,r.exp);
+  ok('危險物品：逾期未裁示依法處理',r.exp.left===0&&r.exp.fine===9,r.exp);
+  ok('危險物品：送禮、訴願、檢舉、公布名單兩難',r.types>=6&&r.gift.comp===.3&&r.gift.re===0&&r.appeal===10&&r.blame===7&&r.pub&&r.pend>=1&&r.prev,{types:r.types,gift:r.gift,appeal:r.appeal,blame:r.blame,pub:r.pub,pend:r.pend,prev:r.prev});
   ok('危險物品：存檔與頁面',r.saved&&r.html>500&&!errs.length,{saved:r.saved,html:r.html,errs:errs.slice(0,3)});
   await p.close()}
  if(which==='all'||which==='fi'){const {p,errs}=await page(b);
@@ -255,10 +266,16 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    const small=spawn({k:'ems'});if(small){closeIncident(small,S.inc.indexOf(small));out.noEms=F.cases.length===1}
    out.err=fiInvestigate(c.id);const d=S.duties.find(x=>x.fi===c.id),u=d&&S.units.find(x=>x.id===d.unit);out.unit=u?u.cs:'';
    let n=0;while(c.st==='open'&&n<30000){step(.05);n++}out.lab=c.st;
-   S.day=c.rdy;fiDaily();out.act=c.st;hqTab='fi';out.html=hqFiHTML();
-   out.msg=fiAct(c.id,'heater');out.fx=F.fx.length;
-   let cut=0;for(let i=0;i<400;i++)if(fiCut('co',[c.x,c.y]))cut++;out.cut=cut;
-   let far=0;for(let i=0;i<50;i++)if(fiCut('co',[c.x+40,c.y+40]))far++;out.far=far;out.other=fiCut('ems',[c.x,c.y]);
+   S.day=c.rdy;fiDaily();out.act=c.st;hqTab='prev';prevSub='fi';out.html=hqPrevHTML();
+   const acts=fiActs(c);out.acts=acts;out.bad=fiAct(c.id,'heater');   // 與調查發現無關的宣導不能選
+   const a=acts[0],ak=FI_ACT[a].k[0];out.msg=fiAct(c.id,a);out.fx=F.fx.length;
+   let cut=0;for(let i=0;i<400;i++)if(fiCut(ak,[c.x,c.y]))cut++;out.cut=cut/400;out.exp=FI_ACT[a].cut;
+   let far=0;for(let i=0;i<50;i++)if(fiCut(ak,[c.x+40,c.y+40]))far++;out.far=far;out.other=fiCut('ems',[c.x,c.y]);
+   // 因果：離火未熄 → 人離火熄；有人罹難的住宅火警 → 浴室發現 → 火場逃生；住宅 → 住警器
+   const mk=(k,lost)=>({id:uid++,k,tac:lost?{lost,vtot:lost}:null});
+   const f1=fiFind(mk('cookodor'),['測試']),f2=fiFind(mk('mfire',1),['測試']),f3=fiFind(mk('co'),['測試']);
+   out.causal={cook:f1[0]==='cook_left'&&FI_CAUSE[f1[0]].a==='unattended',bath:f2.includes('bath'),alarm:f2.some(x=>/^alarm/.test(x)),co:FI_CAUSE[f3[0]].a==='heater'};
+   let arson=0;for(let i=0;i<30;i++){const f=fiFind(mk('mfire'),['疑似人為縱火，需會同警方鑑定']);if(f[0]==='arson')arson++}out.arson=arson;
    // 逃生宣導：戰術畫面受困者自行避難
    F.fx.push({a:'escape',x:c.x,y:c.y,until:S.day+5,src:'測試'});
    const B={cells:[{vic:20},{vic:20}],vtot:40,esc:0};fiTacInit({fiEsc:.4,log:[]},B);out.esc={vtot:B.vtot,esc:B.esc};
@@ -268,8 +285,10 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    const sv=saveSnapshot();out.saved=!!(sv.s.fi&&sv.s.fi.cases.length);
    return out});
   ok('火災調查：矚目火災結案立案（一般救護不立案）',r.made&&!!r.case&&r.case.hi===1&&r.case.st==='open'&&r.noEms!==false,{case:r.case,noEms:r.noEms});
-  ok('火災調查：派局本部警備車勘查、鑑定報告後可選宣導',r.err===''&&/^局本部警/.test(r.unit)&&r.lab==='lab'&&r.act==='act'&&/data-fiact/.test(r.html||''),{err:r.err,unit:r.unit,lab:r.lab,act:r.act});
-  ok('火災調查：宣導只減少範圍內對應案類',r.fx===1&&r.cut>220&&r.cut<340&&r.far===0&&r.other===false,{fx:r.fx,cut:r.cut,far:r.far,other:r.other});
+  ok('火災調查：派局本部警備車勘查、鑑定報告後可選宣導',r.err===''&&/^局本部警/.test(r.unit)&&r.lab==='lab'&&r.act==='act'&&/data-fiact/.test(r.html||'')&&/起火原因/.test(r.html||''),{err:r.err,unit:r.unit,lab:r.lab,act:r.act});
+  ok('火災調查：只能選與調查發現有因果關係的宣導',r.acts.length>=1&&!r.acts.includes('heater')&&r.bad===''&&r.fx===1,{acts:r.acts,bad:r.bad,fx:r.fx});
+  ok('火災調查：宣導只減少範圍內對應案類',Math.abs(r.cut-r.exp)<.1&&r.far===0&&r.other===false,{cut:r.cut,exp:r.exp,far:r.far,other:r.other});
+  ok('火災調查：起火原因與宣導的因果對應',r.causal.cook&&r.causal.bath&&r.causal.alarm&&r.causal.co&&r.arson===30,{...r.causal,arson:r.arson});
   ok('火災調查：逃生宣導受困者自行避難',r.esc&&r.esc.esc>0&&r.esc.vtot===40-r.esc.esc,r.esc);
   ok('火災調查：逾期扣評鑑、存檔',r.fail===4&&r.saved&&!errs.length,{fail:r.fail,saved:r.saved,errs:errs.slice(0,3)});
   await p.close()}

@@ -20,8 +20,7 @@ const HQ_TABS=[
  ['ems','緊急救護科','緊急救護'],
  ['rescue','災害搶救科','災害搶救'],
  ['mgmt','災害管理科','災害管理'],
- ['haz','危險物品管理科（列管場所・安全檢查・違規裁處）','危險物品'],
- ['fi','火災調查科（矚目案件調查・責任歸屬・預防宣導）','火災調查'],
+ ['prev','火災預防科（危險物品管理・火災調查・預防宣導）','火災預防'],
  ['insp','督察室（系統異常紀錄・卡關偵測・除錯資訊）','督察室']
 ];
 
@@ -395,14 +394,13 @@ function hqMgmtHTML(){
 
 function hqHTML(){
  const cur=HQ_TABS.find(t=>t[0]===hqTab)||HQ_TABS[0];
- const donN=(S.donations||[]).length;
+ const donN=(S.donations||[]).length,prevN=typeof prevPending==='function'?prevPending():0;
  let body;
  if(hqTab==='cc')body=hqCCHTML();
  else if(hqTab==='sec')body=hqSecHTML();
  else if(hqTab==='acct')body=hqAcctHTML();
  else if(hqTab==='insp')body=hqInspHTML();
- else if(hqTab==='haz')body=hqHazHTML();
- else if(hqTab==='fi')body=hqFiHTML();
+ else if(hqTab==='prev'||hqTab==='haz'||hqTab==='fi')body=hqPrevHTML();
  else if(hqTab==='civil')body=hqCivilHTML();
  else if(hqTab==='ems')body=hqEmsHTML();
  else if(hqTab==='rescue')body=hqRescueHTML();
@@ -411,5 +409,5 @@ function hqHTML(){
   '<span class="mono" style="color:var(--amb)">經費 '+fmtMoney(S.money)+'</span></div>'+
   (MGMT_TABS.includes(hqTab)?'<div class="mgmtbar">'+mgmtRunBtn()+'<span class="sub">'+(mgmtRun?'時間照常流逝':'畫面開啟期間遊戲已暫停')+'</span></div>':'')+
   '<div class="sub" style="margin-top:2px">'+cur[1]+' · 點選下方各局處切換業務</div>'+
-  '<div class="hqtabs">'+HQ_TABS.map(([k,full,short])=>'<button class="hqtab'+(hqTab===k?' on':'')+(k==='sec'&&donN?' has-don':'')+'" data-hqtab="'+k+'" title="'+full+'">'+short+(k==='sec'&&donN?'<span class="hqbdg">'+donN+'</span>':'')+'</button>').join('')+'</div></div>'+
+  '<div class="hqtabs">'+HQ_TABS.map(([k,full,short])=>'<button class="hqtab'+(hqTab===k?' on':'')+((k==='sec'&&donN)||(k==='prev'&&prevN)?' has-don':'')+'" data-hqtab="'+k+'" title="'+full+'">'+short+(k==='sec'&&donN?'<span class="hqbdg">'+donN+'</span>':'')+(k==='prev'&&prevN?'<span class="hqbdg">'+prevN+'</span>':'')+'</button>').join('')+'</div></div>'+
   body}

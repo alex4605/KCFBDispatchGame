@@ -89,7 +89,7 @@ document.addEventListener('keydown',e=>{
 const MAIN_CLICK=[
  'mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs',
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
- 'inspexp','inspclr','hzdlg','fiinv','fiact','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
+ 'inspexp','inspclr','hzdlg','fiinv','fiact','prevsub','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
  'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip','trbrief',
  'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun','sdprep','sdgo'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
@@ -102,6 +102,7 @@ document.body.addEventListener('click',e=>{
  if(D.hqtab){hqTab=D.hqtab;hqLastBuy=null;dirty();ui();return}
  if(D.inspexp){inspExport();return}
  if(D.inspclr){inspClear();dirty();ui();return}
+ if(D.prevsub){prevSub=D.prevsub;dirty();ui();return}
  if(D.hzdlg){const[a,b]=D.hzdlg.split(':');msg=hazDecide(+a,b)||msg;dirty();ui();return}
  if(D.fiinv){const e=fiInvestigate(+D.fiinv);msg=e||'已派員前往火場勘查：'+(fiCase(+D.fiinv)||{n:''}).n;dirty();ui();return}
  if(D.fiact){const[a,b]=D.fiact.split(':');msg=fiAct(+a,b)||msg;dirty();ui();return}
