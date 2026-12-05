@@ -6,11 +6,50 @@ const SIREN_KEY = 'kcfb.siren';
 const SIREN_R = 32; // 剩餘路程（格）小於此值才聽得到
 const SIREN_MAXV = 8; // 同時發聲上限（取最近的幾台）
 const SIREN_POL_T = 20; // RTF 警力增援倒數最後幾秒開始聽得到
-// 各警笛型式：載波波形、中心頻率、調變波形／頻率／幅度
+// 各警笛型式：方波／三角波混合載波、中心頻率、偏移幅度、調變波形／頻率、低通濾波截止頻率
+// - 救護車 Hi-Lo：低音 750～900 Hz／高音 1150～1300 Hz（中心 1025 ± 200 Hz，單車微調 ±45 Hz），LFO 0.88 Hz（約 1.76 次／秒交替，範圍 1.65～1.87 次／秒）
+// - 消防車 Wail：630～1470 Hz 緩慢升降（0.22 Hz）
+// - 警車 Yelp：650～1450 Hz（中心 1050 ± 400 Hz），每秒 3.5 次快速升降
 const SIREN_TYPE = {
-  hilo: { wave: 'square', f: 870, lfo: 'square', lf: 1.1, dev: 100, cut: 2400 },
-  wail: { wave: 'sawtooth', f: 1050, lfo: 'triangle', lf: 0.22, dev: 420, cut: 2800 },
-  yelp: { wave: 'sawtooth', f: 1100, lfo: 'sawtooth', lf: 3.2, dev: 430, cut: 3000 },
+  hilo: {
+    wave: 'square',
+    wave2: 'triangle',
+    mix: [0.55, 0.45],
+    f: 1025,
+    spread: 15,
+    lfo: 'square',
+    lf: 0.88,
+    lfSpread: 0.03,
+    dev: 200,
+    cut: 2200,
+    q: 1.0,
+  },
+  wail: {
+    wave: 'square',
+    wave2: 'triangle',
+    mix: [0.55, 0.45],
+    f: 1050,
+    spread: 4,
+    lfo: 'triangle',
+    lf: 0.22,
+    lfSpread: 0.03,
+    dev: 420,
+    cut: 2400,
+    q: 1.0,
+  },
+  yelp: {
+    wave: 'square',
+    wave2: 'triangle',
+    mix: [0.55, 0.45],
+    f: 1050,
+    spread: 4,
+    lfo: 'triangle',
+    lf: 3.5,
+    lfSpread: 0.015,
+    dev: 400,
+    cut: 2600,
+    q: 1.1,
+  },
 };
 const SIREN = {
   ctx: null,
@@ -61,22 +100,36 @@ function sirenVoice(ty, seed) {
   if (!ac) return null;
   const P = SIREN_TYPE[ty];
   const osc = ac.createOscillator(),
+    osc2 = ac.createOscillator(),
+    g1 = ac.createGain(),
+    g2 = ac.createGain(),
     lfo = ac.createOscillator(),
     dev = ac.createGain(),
     lp = ac.createBiquadFilter(),
     g = ac.createGain(),
     pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  const f0 = P.f + ((seed % 7) - 3) * (P.spread || 4); // 每台車略為錯開頻率，重疊時不會互相抵消
   osc.type = P.wave;
-  osc.frequency.value = P.f + (seed % 7) * 4; // 每台車略為錯開頻率，重疊時不會互相抵消
+  osc.frequency.value = f0;
+  osc2.type = P.wave2 || 'triangle';
+  osc2.frequency.value = f0;
+  const mix = P.mix || [0.55, 0.45];
+  g1.gain.value = mix[0];
+  g2.gain.value = mix[1];
   lfo.type = P.lfo;
-  lfo.frequency.value = P.lf * (1 + (seed % 5) * 0.03);
+  lfo.frequency.value = P.lf * (1 + ((seed % 5) - 2) * (P.lfSpread || 0.03));
   dev.gain.value = P.dev;
   lfo.connect(dev);
   dev.connect(osc.frequency);
+  dev.connect(osc2.frequency);
   lp.type = 'lowpass';
   lp.frequency.value = P.cut;
+  lp.Q.value = P.q || 1.0;
   g.gain.value = 0;
-  osc.connect(lp);
+  osc.connect(g1);
+  osc2.connect(g2);
+  g1.connect(lp);
+  g2.connect(lp);
   lp.connect(g);
   if (pan) {
     pan.pan.value = ((seed % 9) - 4) / 6;
@@ -84,8 +137,9 @@ function sirenVoice(ty, seed) {
     pan.connect(SIREN.master);
   } else g.connect(SIREN.master);
   osc.start();
+  osc2.start();
   lfo.start();
-  return { osc, lfo, g, ty };
+  return { osc, osc2, lfo, g, ty };
 }
 function sirenKill(k, o) {
   const ac = SIREN.ctx;
@@ -97,6 +151,7 @@ function sirenKill(k, o) {
   const t = ac.currentTime + 0.4;
   try {
     o.osc.stop(t);
+    if (o.osc2) o.osc2.stop(t);
     o.lfo.stop(t);
   } catch {}
   SIREN.v.delete(k);

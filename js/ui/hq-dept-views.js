@@ -295,7 +295,7 @@ function drawDeptStats(g, W, H, t) {
   const st =
     typeof statsEnsure === 'function'
       ? statsEnsure()
-      : { tot: { ok: 0, fail: 0, arrN: 0, arrSum: 0 }, heat: {}, hist: [] };
+      : { tot: { ok: 0, fail: 0, arrN: 0, arrSum: 0 }, heat: [], hist: [] };
   const T = st.tot || { ok: 0, fail: 0, arrN: 0, arrSum: 0 };
   const total = T.ok + T.fail;
   const rate = total ? Math.round((T.ok / total) * 100) : 100;
@@ -384,15 +384,34 @@ function drawDeptStats(g, W, H, t) {
     g.lineTo(gx, ty + th / 2 - 4);
     g.stroke();
   }
-  const hKeys = Object.keys(st.heat || {});
-  let maxH = 1;
-  for (const k of hKeys) if (st.heat[k] > maxH) maxH = st.heat[k];
   const gridN = typeof N === 'number' && N > 0 ? N : 80;
-  for (const k of hKeys) {
-    const [bx, by] = k.split(',').map(Number);
-    const px = tx - tw / 2 + 8 + ((bx * 3) / gridN) * (tw - 16);
-    const py = ty - th / 2 + 8 + ((by * 3) / gridN) * (th - 16);
-    const r = 3 + (st.heat[k] / maxH) * 6.5;
+  const buckets = new Map();
+  if (Array.isArray(st.heat)) {
+    for (const p of st.heat) {
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      const bx = Math.floor(p.x / 3);
+      const by = Math.floor(p.y / 3);
+      const bk = bx + ',' + by;
+      const cur = buckets.get(bk);
+      if (cur) cur.n++;
+      else buckets.set(bk, { bx, by, n: 1 });
+    }
+  } else if (st.heat && typeof st.heat === 'object') {
+    for (const k of Object.keys(st.heat)) {
+      const [bx, by] = k.split(',').map(Number);
+      const n = Number(st.heat[k]);
+      if (Number.isFinite(bx) && Number.isFinite(by) && Number.isFinite(n) && n > 0) {
+        buckets.set(k, { bx, by, n });
+      }
+    }
+  }
+  let maxH = 1;
+  for (const b of buckets.values()) if (b.n > maxH) maxH = b.n;
+  for (const b of buckets.values()) {
+    const px = tx - tw / 2 + 8 + (Math.max(0, Math.min(gridN, b.bx * 3)) / gridN) * (tw - 16);
+    const py = ty - th / 2 + 8 + (Math.max(0, Math.min(gridN, b.by * 3)) / gridN) * (th - 16);
+    const r = 3 + (b.n / maxH) * 6.5;
+    if (!Number.isFinite(px) || !Number.isFinite(py) || !Number.isFinite(r) || r <= 0.5) continue;
     const rg = g.createRadialGradient(px, py, 0.5, px, py, r);
     rg.addColorStop(0, heatOn ? 'rgba(249,115,22,.85)' : 'rgba(233,161,59,.7)');
     rg.addColorStop(1, 'rgba(249,115,22,0)');
@@ -404,8 +423,9 @@ function drawDeptStats(g, W, H, t) {
   // 進行中案件：沙盤上的脈動標記
   for (const it of S.inc.slice(0, 8)) {
     const ix = it.x,
-      iy = it.y,
-      px = tx - tw / 2 + 8 + (ix / gridN) * (tw - 16),
+      iy = it.y;
+    if (!Number.isFinite(ix) || !Number.isFinite(iy)) continue;
+    const px = tx - tw / 2 + 8 + (ix / gridN) * (tw - 16),
       py = ty - th / 2 + 8 + (iy / gridN) * (th - 16),
       k = (t * 1.2 + ix * 0.1) % 1;
     g.strokeStyle = hqClsCol(KIND[it.k] ? KIND[it.k].cls : '');

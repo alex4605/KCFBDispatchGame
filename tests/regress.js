@@ -1730,6 +1730,57 @@ function lint() {
         outSlow,
         outCrash,
         quakeSlow,
+        deptOk: (() => {
+          const st = statsEnsure();
+          const prevHeat = st.heat.slice();
+          st.heat.push(
+            { x: 10, y: 12, cls: 'fire', fail: 0, day: 1 },
+            { x: 11, y: 13, cls: 'ems', fail: 1, day: 1 },
+            { x: NaN, y: undefined, cls: 'resc', fail: 0, day: 1 },
+          );
+          const cv = document.createElement('canvas');
+          cv.width = 480;
+          cv.height = 240;
+          const g = cv.getContext('2d');
+          const fns = [
+            drawDeptStats,
+            drawDeptSec,
+            drawDeptAcct,
+            drawDeptCivil,
+            drawDeptEms,
+            drawDeptRescue,
+            drawDeptMgmt,
+            drawDeptPrev,
+            drawDeptInsp,
+          ];
+          for (const fn of fns) fn(g, 480, 240, 1.5);
+          st.heat = prevHeat;
+          return fns.length;
+        })(),
+        siren: (() => {
+          const h = SIREN_TYPE.hilo,
+            y = SIREN_TYPE.yelp;
+          let voiceOk = true;
+          try {
+            const v1 = sirenVoice('hilo', 1),
+              v2 = sirenVoice('yelp', 2);
+            if (v1 && !v1.osc2) voiceOk = false;
+            if (v2 && !v2.osc2) voiceOk = false;
+            sirenStopAll();
+          } catch {
+            voiceOk = false;
+          }
+          return {
+            hiloLo: h.f - h.dev,
+            hiloHi: h.f + h.dev,
+            hiloAlt: +(h.lf * 2).toFixed(2),
+            yelpLo: y.f - y.dev,
+            yelpHi: y.f + y.dev,
+            yelpLf: y.lf,
+            mixOk: h.wave === 'square' && h.wave2 === 'triangle' && y.wave === 'square' && y.wave2 === 'triangle',
+            voiceOk,
+          };
+        })(),
       };
     });
     ok('窄巷與雲梯大車防呆（POOLB 無大車案、height 20/20 可架梯）', !r.badPoolB.length && r.heightOk === 20, {
@@ -1806,6 +1857,23 @@ function lint() {
         quakeSlow: r.quakeSlow,
         errs: errs.slice(0, 3),
       },
+    );
+    ok(
+      '局本部 9 科俯視圖渲染（含熱區陣列）與警笛 Hi-Lo／Yelp 合成規格',
+      r.deptOk === 9 &&
+        r.siren.hiloLo >= 750 &&
+        r.siren.hiloLo <= 900 &&
+        r.siren.hiloHi >= 1150 &&
+        r.siren.hiloHi <= 1300 &&
+        r.siren.hiloAlt >= 1.5 &&
+        r.siren.hiloAlt <= 2.2 &&
+        r.siren.yelpLo === 650 &&
+        r.siren.yelpHi === 1450 &&
+        r.siren.yelpLf === 3.5 &&
+        r.siren.mixOk &&
+        r.siren.voiceOk &&
+        !errs.length,
+      { deptOk: r.deptOk, siren: r.siren, errs: errs.slice(0, 3) },
     );
     await p.close();
   }
