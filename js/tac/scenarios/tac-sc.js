@@ -775,7 +775,7 @@ function tacSc1Refuse(B, q, k, f, c, rt) {
       const m = Math.max(...[c].concat(B.L.N[c].nb).map((o) => lel([f, o])));
       if (m >= 20) return '拒絕：附近可燃氣體約 ' + m + '% LEL，破壞器材可能產生火花，請改用門控進入（手動器材）';
     }
-    if (!TAC_SCOK[k]) {
+    if (!TAC_SCOK[k] && !(TAC_HOSEK[k] && B.cells.some((x) => x.h > 0.05))) {
       const hot = rt.find((p) => lel(p) >= 50);
       if (hot)
         return (

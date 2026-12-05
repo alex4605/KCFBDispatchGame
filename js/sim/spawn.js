@@ -31,6 +31,11 @@ function spawn(o) {
     const c2 = cand.filter((c) => o.where(c[0], c[1]));
     if (c2.length) cand = c2;
   }
+  // 特殊日等強制指定非機場案類時，避免落在機場管制區內
+  if (o && o.k && POOL.airport && POOL.airport[3] && !POOL.airport[3].includes(o.k)) {
+    const nonAp = cand.filter((c) => zoneOf(c[0], c[1]) !== 'airport');
+    if (nonAp.length) cand = nonAp;
+  }
   if (!cand.length) return;
   // 鄉間人口稀少：候選點落在市區外時多半重抽（附近有自家分隊時機率較高）
   let c = pick(cand);
@@ -63,7 +68,14 @@ function spawn(o) {
     return makeInc(k, c, a, z, bigOK, probe, k === o.k ? o.ov : null);
   }
   // 案類組成不隨天數改變：一律使用完整候選池，依實際發生率權重抽選（spawn-freq.js）
-  const pool = ((bigOK ? POOL : POOLB)[z] || POOL.city)[3] || ['ems'];
+  let pool = ((bigOK ? POOL : POOLB)[z] || POOL.city)[3] || ['ems'];
+  if (z === 'airport' && pool.length > 1 && typeof AIRPORT_SUB !== 'undefined') {
+    const sub = AIRPORT_SUB[CROP[K(c[0], c[1])]];
+    if (sub) {
+      const sp = pool.filter((k) => sub.includes(k));
+      if (sp.length) pool = sp;
+    }
+  }
   if (!pool.length) return;
   const k = pickKindW(pool, z);
   if (typeof fiCut === 'function' && fiCut(k, c)) return;
@@ -204,8 +216,16 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     ? LMK_NEXT.n + (LMK_NEXT.sub ? '（' + LMK_NEXT.sub + '）' : '')
     : z === 'airport'
       ? '港都國際機場 ' +
-        ({ 10: '航廈', 11: '停機坪', 12: '塔台周邊', 19: '貨運站', 20: '修護棚廠', 21: '油庫' }[CROP[K(c[0], c[1])]] ||
-          '管制區')
+        ({ 10: '航廈大廳', 11: '滑行道／停機坪', 12: '塔台周邊', 19: '貨運站', 20: '修護保養廠', 21: '油庫' }[
+          CROP[K(c[0], c[1])]
+        ] ||
+          (/^(lift|crowd|alarm|smoke|hazmat)$/.test(k)
+            ? '航廈大廳'
+            : /^(fact|warehouse|machine|fall|elec|electro|burn|chem|odor)$/.test(k)
+              ? '修護保養廠'
+              : /^(aircraft|airlanding|truckfire|carfire|tanker)$/.test(k)
+                ? '滑行道／停機坪'
+                : pick(['航廈大廳', '滑行道／停機坪', '修護保養廠'])))
       : z === 'forest'
         ? '山區產業道路 ' + (1 + Math.floor(rng() * 30)) + 'K'
         : !inCity(c[0], c[1])

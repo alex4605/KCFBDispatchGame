@@ -687,6 +687,40 @@ const kindNeedsBig = (k) => {
     if (!POOL.industry[lv].length) POOL.industry[lv] = ['ems'];
     if (!POOLB.industry[lv].length) POOLB.industry[lv] = ['ems'];
   }
+  // 機場管制區：僅限航廈大廳、滑行道／停機坪、修護保養廠、貨運站與油庫相關勤務，排除民宅／家暴／農地／山林案類
+  const AIRPORT = [
+    'aircraft',
+    'airlanding',
+    'truckfire',
+    'carfire',
+    'tanker',
+    'fact',
+    'warehouse',
+    'machine',
+    'fall',
+    'elec',
+    'electro',
+    'burn',
+    'chem',
+    'odor',
+    'lift',
+    'crowd',
+    'hazmat',
+    'alarm',
+    'smoke',
+    'ems',
+    'ems',
+    'heat',
+  ];
+  POOL.airport = [];
+  POOLB.airport = [];
+  for (let lv = 0; lv <= 3; lv++) {
+    const ok = (k) => KIND[k] && KIND[k].lv <= lv;
+    POOL.airport[lv] = AIRPORT.filter(ok);
+    POOLB.airport[lv] = AIRPORT.filter((k) => ok(k) && !kindNeedsBig(k));
+    if (!POOL.airport[lv].length) POOL.airport[lv] = ['ems'];
+    if (!POOLB.airport[lv].length) POOLB.airport[lv] = ['ems'];
+  }
   POOL.rural = [];
   POOLB.rural = [];
   for (let lv = 0; lv <= 3; lv++) {
@@ -696,3 +730,12 @@ const kindNeedsBig = (k) => {
     POOLB.rural[lv] = POOLB.city[lv].filter(f).concat(add.filter((k) => !kindNeedsBig(k)));
   }
 })();
+// 機場子場域對應案類（對應 CROP：10 航廈大廳、11 滑行道／停機坪、12 塔台周邊、19 貨運站、20 修護保養廠、21 油庫）
+const AIRPORT_SUB = {
+  10: ['ems', 'heat', 'lift', 'crowd', 'hazmat', 'alarm', 'smoke'],
+  11: ['aircraft', 'airlanding', 'truckfire', 'carfire', 'tanker', 'ems', 'heat'],
+  12: ['aircraft', 'airlanding', 'truckfire', 'carfire', 'tanker', 'ems', 'heat'],
+  19: ['warehouse', 'fact', 'truckfire', 'machine', 'fall', 'hazmat', 'ems', 'heat'],
+  20: ['fact', 'machine', 'fall', 'elec', 'electro', 'burn', 'chem', 'odor', 'ems', 'heat'],
+  21: ['tanker', 'chem', 'odor', 'elec', 'ems'],
+};
