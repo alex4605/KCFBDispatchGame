@@ -493,17 +493,27 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
       g.restore();
     } else {
       const pr0 = tacTaskProg(inc, B, q),
-        gear = typeof tacGearing === 'function' && tacGearing(B, q);
+        gear = typeof tacGearing === 'function' && tacGearing(B, q),
+        isEms = q.ty === 'ems' || q.ty === 'med',
+        role = q.ty === 'resc' ? 'rescue' : isEms ? 'ems' : 'fire';
       for (let i = 0; i < n; i++) {
-        // 停車整裝：隊員排在車側取器材、背氣瓶、戴面罩
+        // 救護分工：ALS 組由第一員（高級救護技術員）背心電監視器；鳳凰義消協勤時最後一員是義消，攜鏟式擔架
+        const emsR =
+          q.ty !== 'ems' ? '' : q.volEms && i === n - 1 ? 'vol' : (q.als || q.volEms) && i === 0 ? 'als' : '';
+        // 停車整裝：消防／救助隊員在車側背氣瓶、戴面罩；救護人員剛下車即穿救護背心取救護包
         const gm = gear ? tacGearMember(B, q, i, n, fr, T) : null;
         if (gm) {
-          if (gm.cyl) tacScbaProp(g, gm.cyl[0], gm.cyl[1], fr, gm.a);
+          if (!isEms && gm.cyl) tacScbaProp(g, gm.cyl[0], gm.cyl[1], fr, gm.a);
           tacMan(g, gm.x, gm.y, fr, '#f3c43b', gm.a, {
-            scba: gm.scba,
-            role: q.ty === 'resc' ? 'rescue' : 'fire',
-            lead: i === 0,
+            scba: !isEms && gm.scba,
+            role,
+            lead: i === 0 && !isEms,
             rookie: !!q.rookie,
+            hiRisk,
+            armor: armKind,
+            stab: !!(gsD && gsD.ems.stabVest),
+            kit: !isEms || gm.pose === 'hands' ? undefined : emsR === 'vol' ? 4 : emsR === 'als' ? 1 : i % 4,
+            emsR,
             act: gm.act,
             pose: gm.pose,
             t: T + i * 0.37 + qun * 0.11,
@@ -517,11 +527,6 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
           lat = moving ? ((i % 2) - 0.5) * fr * 1.1 : Math.sin(i * 2.1 + qun) * fr * 1.3;
         const ox = Math.cos(a) * (-i * fr * sp2) + Math.cos(a + Math.PI / 2) * lat + Math.cos(a) * gait * fr * 0.15,
           oy = Math.sin(a) * (-i * fr * sp2) + Math.sin(a + Math.PI / 2) * lat + Math.sin(a) * gait * fr * 0.15;
-        const role = q.ty === 'resc' ? 'rescue' : q.ty === 'med' || q.ty === 'ems' ? 'ems' : 'fire';
-        const isEms = q.ty === 'ems' || q.ty === 'med';
-        // 救護分工：ALS 組由第一員（高級救護技術員）背心電監視器；鳳凰義消協勤時最後一員是義消，攜鏟式擔架
-        const emsR =
-          q.ty !== 'ems' ? '' : q.volEms && i === n - 1 ? 'vol' : (q.als || q.volEms) && i === 0 ? 'als' : '';
         const act =
           q.down || q.carry || q.psychCarry
             ? ''

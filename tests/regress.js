@@ -1781,6 +1781,20 @@ function lint() {
             voiceOk,
           };
         })(),
+        emsGear: (() => {
+          const prevTv = TAC.tv;
+          TAC.tv = { 9999: { x: 100, y: 100, len: 30, wid: 14, s: 's', vert: 0 } };
+          const gm = tacGearMember({ st: {} }, { u: 9999, ty: 'ems', rdy: S.t + 4 }, 0, 2, 5, 1.2);
+          TAC.tv = prevTv;
+          return { ok: !!gm, scba: gm && gm.scba, cyl: gm && gm.cyl };
+        })(),
+        airportPool: (() => {
+          const ap = POOL.airport[3] || [];
+          const banned = ['dv', 'farmfire', 'grassfire', 'bee', 'snake', 'search', 'birth', 'doa', 'psych', 'crisis'];
+          const bad = banned.filter((k) => ap.includes(k));
+          const hasCore = ['aircraft', 'airlanding', 'fact', 'lift', 'ems'].every((k) => ap.includes(k));
+          return { len: ap.length, bad, hasCore };
+        })(),
       };
     });
     ok('窄巷與雲梯大車防呆（POOLB 無大車案、height 20/20 可架梯）', !r.badPoolB.length && r.heightOk === 20, {
@@ -1874,6 +1888,16 @@ function lint() {
         r.siren.voiceOk &&
         !errs.length,
       { deptOk: r.deptOk, siren: r.siren, errs: errs.slice(0, 3) },
+    );
+    ok(
+      '救護車下車即穿救護背心（無氣瓶）與機場管制區排除民宅／家暴案類',
+      r.emsGear.ok &&
+        r.emsGear.scba === false &&
+        r.emsGear.cyl === null &&
+        !r.airportPool.bad.length &&
+        r.airportPool.hasCore &&
+        !errs.length,
+      { emsGear: r.emsGear, airportPool: r.airportPool, errs: errs.slice(0, 3) },
     );
     await p.close();
   }

@@ -61,7 +61,8 @@ function tacGearMember(B, q, i, n, fr, T) {
   if (!v) return null;
   const F = tacVehFrame(v),
     p = tacGearP(B, q),
-    seed = tacUidN(q.u);
+    seed = tacUidN(q.u),
+    isEms = q.ty === 'ems' || q.ty === 'med';
   const along = -v.len * 0.12 + (i - (n - 1) / 2) * Math.min(v.len * 0.2, fr * 3.2),
     lat = F.bs * (v.wid / 2 + fr * 1.6);
   const done = p > (i + 1) / (n + 1); // 依序完成著裝
@@ -73,6 +74,22 @@ function tacGearMember(B, q, i, n, fr, T) {
     a = toTruck,
     cyl = 0,
     dx = 0;
+  if (isEms) {
+    // 救護車剛下車即穿著救護背心，只需由車門取急救包／監視器並簡短回報，不背氣瓶也不戴空氣呼吸器面罩
+    if (!done) {
+      if (ph < 0.55) {
+        pose = 'hands';
+      } else {
+        a = away;
+        dx = Math.sin(ph * TAU * 2) * fr * 0.3;
+      }
+    } else {
+      a = away;
+      if (i === 0 && ph < 0.5) act = 'radio';
+    }
+    const [x, y] = F.at(along + dx, lat);
+    return { x, y, a, act, pose, scba: false, cyl: null };
+  }
   if (!done) {
     if (ph < 0.45) {
       pose = 'hands';
