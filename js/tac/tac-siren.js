@@ -2,65 +2,147 @@
 // 只在戰術畫面中聽得到：前往本案的車輛越接近現場聲音越大，到場（進入現場）即關閉；多台同時趕到時各自發聲、互相重疊
 //  救護車 Hi-Lo（高低兩音交替）、消防車輛 Wail（長音緩慢升降）、警察車輛 Yelp（快速急促升降）
 'use strict';
-const SIREN_KEY='kcfb.siren';
-const SIREN_R=32;        // 剩餘路程（格）小於此值才聽得到
-const SIREN_MAXV=8;      // 同時發聲上限（取最近的幾台）
-const SIREN_POL_T=20;    // RTF 警力增援倒數最後幾秒開始聽得到
+const SIREN_KEY = 'kcfb.siren';
+const SIREN_R = 32; // 剩餘路程（格）小於此值才聽得到
+const SIREN_MAXV = 8; // 同時發聲上限（取最近的幾台）
+const SIREN_POL_T = 20; // RTF 警力增援倒數最後幾秒開始聽得到
 // 各警笛型式：載波波形、中心頻率、調變波形／頻率／幅度
-const SIREN_TYPE={
- hilo:{wave:'square',f:870,lfo:'square',lf:1.1,dev:100,cut:2400},
- wail:{wave:'sawtooth',f:1050,lfo:'triangle',lf:.22,dev:420,cut:2800},
- yelp:{wave:'sawtooth',f:1100,lfo:'sawtooth',lf:3.2,dev:430,cut:3000}};
-const SIREN={ctx:null,master:null,v:new Map(),on:(()=>{try{return localStorage.getItem(SIREN_KEY)!=='0'}catch{return true}})()};
-function sirenToggle(){SIREN.on=!SIREN.on;try{localStorage.setItem(SIREN_KEY,SIREN.on?'1':'0')}catch{}if(!SIREN.on)sirenStopAll()}
-function sirenCtx(){
- if(SIREN.ctx)return SIREN.ctx;
- const AC=window.AudioContext||/** @type {any} */(window).webkitAudioContext;if(!AC)return null;
- try{SIREN.ctx=new AC();SIREN.master=SIREN.ctx.createGain();SIREN.master.gain.value=.07;SIREN.master.connect(SIREN.ctx.destination)}catch{SIREN.ctx=null}
- return SIREN.ctx}
+const SIREN_TYPE = {
+  hilo: { wave: 'square', f: 870, lfo: 'square', lf: 1.1, dev: 100, cut: 2400 },
+  wail: { wave: 'sawtooth', f: 1050, lfo: 'triangle', lf: 0.22, dev: 420, cut: 2800 },
+  yelp: { wave: 'sawtooth', f: 1100, lfo: 'sawtooth', lf: 3.2, dev: 430, cut: 3000 },
+};
+const SIREN = {
+  ctx: null,
+  master: null,
+  v: new Map(),
+  on: (() => {
+    try {
+      return localStorage.getItem(SIREN_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  })(),
+};
+function sirenToggle() {
+  SIREN.on = !SIREN.on;
+  try {
+    localStorage.setItem(SIREN_KEY, SIREN.on ? '1' : '0');
+  } catch {}
+  if (!SIREN.on) sirenStopAll();
+}
+function sirenCtx() {
+  if (SIREN.ctx) return SIREN.ctx;
+  const AC = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
+  if (!AC) return null;
+  try {
+    SIREN.ctx = new AC();
+    SIREN.master = SIREN.ctx.createGain();
+    SIREN.master.gain.value = 0.07;
+    SIREN.master.connect(SIREN.ctx.destination);
+  } catch {
+    SIREN.ctx = null;
+  }
+  return SIREN.ctx;
+}
 // 瀏覽器要求使用者互動後才能出聲：第一次點擊時喚醒
-document.addEventListener('pointerdown',()=>{if(SIREN.ctx&&SIREN.ctx.state==='suspended')SIREN.ctx.resume().catch(()=>{})});
-function sirenVoice(ty,seed){
- const ac=sirenCtx();if(!ac)return null;const P=SIREN_TYPE[ty];
- const osc=ac.createOscillator(),lfo=ac.createOscillator(),dev=ac.createGain(),lp=ac.createBiquadFilter(),g=ac.createGain(),pan=ac.createStereoPanner?ac.createStereoPanner():null;
- osc.type=P.wave;osc.frequency.value=P.f+(seed%7)*4;            // 每台車略為錯開頻率，重疊時不會互相抵消
- lfo.type=P.lfo;lfo.frequency.value=P.lf*(1+(seed%5)*.03);dev.gain.value=P.dev;
- lfo.connect(dev);dev.connect(osc.frequency);
- lp.type='lowpass';lp.frequency.value=P.cut;g.gain.value=0;
- osc.connect(lp);lp.connect(g);
- if(pan){pan.pan.value=((seed%9)-4)/6;g.connect(pan);pan.connect(SIREN.master)}else g.connect(SIREN.master);
- osc.start();lfo.start();
- return{osc,lfo,g,ty}}
-function sirenKill(k,o){
- const ac=SIREN.ctx;if(!ac){SIREN.v.delete(k);return}
- o.g.gain.setTargetAtTime(0,ac.currentTime,.06);
- const t=ac.currentTime+.4;try{o.osc.stop(t);o.lfo.stop(t)}catch{}
- SIREN.v.delete(k)}
-function sirenStopAll(){for(const [k,o] of [...SIREN.v])sirenKill(k,o)}
+document.addEventListener('pointerdown', () => {
+  if (SIREN.ctx && SIREN.ctx.state === 'suspended') SIREN.ctx.resume().catch(() => {});
+});
+function sirenVoice(ty, seed) {
+  const ac = sirenCtx();
+  if (!ac) return null;
+  const P = SIREN_TYPE[ty];
+  const osc = ac.createOscillator(),
+    lfo = ac.createOscillator(),
+    dev = ac.createGain(),
+    lp = ac.createBiquadFilter(),
+    g = ac.createGain(),
+    pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  osc.type = P.wave;
+  osc.frequency.value = P.f + (seed % 7) * 4; // 每台車略為錯開頻率，重疊時不會互相抵消
+  lfo.type = P.lfo;
+  lfo.frequency.value = P.lf * (1 + (seed % 5) * 0.03);
+  dev.gain.value = P.dev;
+  lfo.connect(dev);
+  dev.connect(osc.frequency);
+  lp.type = 'lowpass';
+  lp.frequency.value = P.cut;
+  g.gain.value = 0;
+  osc.connect(lp);
+  lp.connect(g);
+  if (pan) {
+    pan.pan.value = ((seed % 9) - 4) / 6;
+    g.connect(pan);
+    pan.connect(SIREN.master);
+  } else g.connect(SIREN.master);
+  osc.start();
+  lfo.start();
+  return { osc, lfo, g, ty };
+}
+function sirenKill(k, o) {
+  const ac = SIREN.ctx;
+  if (!ac) {
+    SIREN.v.delete(k);
+    return;
+  }
+  o.g.gain.setTargetAtTime(0, ac.currentTime, 0.06);
+  const t = ac.currentTime + 0.4;
+  try {
+    o.osc.stop(t);
+    o.lfo.stop(t);
+  } catch {}
+  SIREN.v.delete(k);
+}
+function sirenStopAll() {
+  for (const [k, o] of [...SIREN.v]) sirenKill(k, o);
+}
 // 本案需要發聲的車輛：[key, 型式, 音量 0～1, 種子]
-function sirenWanted(inc){
- const out=[];
- for(const u of S.units){
-  if(u.inc!==inc.id||u.st!=='go'||!u.path)continue;
-  const d=u.path.length;if(d>=SIREN_R)continue;
-  const v=Math.pow(1-d/SIREN_R,2);
-  out.push(['u'+u.id,isAmb(u)?'hilo':'wail',v,u.id|0])}
- // RTF 警力增援：倒數最後 20 秒由遠而近
- for(const B of inc.tacS||[inc.tac]){const R=B&&B.rtf;
-  if(!R||R.pol.length>=R.maxPol||R.cleared||!(R.nextPolT>0)||R.nextPolT>=SIREN_POL_T)continue;
-  if(R.mode==='psych'&&inc.pol<2)continue;
-  out.push(['p'+(B.sec?B.sec.i:0)+'-'+R.pol.length,'yelp',Math.pow(1-R.nextPolT/SIREN_POL_T,2),R.pol.length+3])}
- return out.sort((a,b)=>b[2]-a[2]).slice(0,SIREN_MAXV)}
+function sirenWanted(inc) {
+  const out = [];
+  for (const u of S.units) {
+    if (u.inc !== inc.id || u.st !== 'go' || !u.path) continue;
+    const d = u.path.length;
+    if (d >= SIREN_R) continue;
+    const v = Math.pow(1 - d / SIREN_R, 2);
+    out.push(['u' + u.id, isAmb(u) ? 'hilo' : 'wail', v, u.id | 0]);
+  }
+  // RTF 警力增援：倒數最後 20 秒由遠而近
+  for (const B of inc.tacS || [inc.tac]) {
+    const R = B && B.rtf;
+    if (!R || R.pol.length >= R.maxPol || R.cleared || !(R.nextPolT > 0) || R.nextPolT >= SIREN_POL_T) continue;
+    if (R.mode === 'psych' && inc.pol < 2) continue;
+    out.push([
+      'p' + (B.sec ? B.sec.i : 0) + '-' + R.pol.length,
+      'yelp',
+      Math.pow(1 - R.nextPolT / SIREN_POL_T, 2),
+      R.pol.length + 3,
+    ]);
+  }
+  return out.sort((a, b) => b[2] - a[2]).slice(0, SIREN_MAXV);
+}
 // 每畫格呼叫：依戰術畫面狀態增減聲部並平滑調整音量
-function sirenTick(){
- const inc=TAC.open?S.inc.find(i=>i.id===TAC.id):null;
- const live=SIREN.on&&inc&&!paused&&!(typeof mgmtHeld==='function'&&mgmtHeld());
- if(!live){if(SIREN.v.size)sirenStopAll();return}
- const want=sirenWanted(inc);if(!want.length&&!SIREN.v.size)return;
- const ac=sirenCtx();if(!ac)return;
- const keep=new Set();
- for(const [k,ty,v,seed] of want){
-  let o=SIREN.v.get(k);
-  if(!o){o=sirenVoice(ty,seed);if(!o)continue;SIREN.v.set(k,o)}
-  keep.add(k);o.g.gain.setTargetAtTime(.08+v*.92,ac.currentTime,.25)}
- for(const [k,o] of [...SIREN.v])if(!keep.has(k))sirenKill(k,o)}
+function sirenTick() {
+  const inc = TAC.open ? S.inc.find((i) => i.id === TAC.id) : null;
+  const live = SIREN.on && inc && !paused && !(typeof mgmtHeld === 'function' && mgmtHeld());
+  if (!live) {
+    if (SIREN.v.size) sirenStopAll();
+    return;
+  }
+  const want = sirenWanted(inc);
+  if (!want.length && !SIREN.v.size) return;
+  const ac = sirenCtx();
+  if (!ac) return;
+  const keep = new Set();
+  for (const [k, ty, v, seed] of want) {
+    let o = SIREN.v.get(k);
+    if (!o) {
+      o = sirenVoice(ty, seed);
+      if (!o) continue;
+      SIREN.v.set(k, o);
+    }
+    keep.add(k);
+    o.g.gain.setTargetAtTime(0.08 + v * 0.92, ac.currentTime, 0.25);
+  }
+  for (const [k, o] of [...SIREN.v]) if (!keep.has(k)) sirenKill(k, o);
+}

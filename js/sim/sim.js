@@ -1,143 +1,327 @@
 // 每幀模擬更新 step()：時間、進線、車輛移動與狀態、公務勤務
 'use strict';
 // 模擬步進中（分區指揮的 onScene 只在戰術畫面互動時依「目前檢視分區」過濾）
-let simStepping=false;
+let simStepping = false;
 /** @param {number} dt */
-function step(dt){simStepping=true;try{step0(dt)}finally{simStepping=false}}
+function step(dt) {
+  simStepping = true;
+  try {
+    step0(dt);
+  } finally {
+    simStepping = false;
+  }
+}
 /** @param {number} dt */
-function step0(dt){
- if(S.over)return;
- reindex();
- S.t+=dt;
- if(S.t>200*S.day){
-  S.day++;
-  if(typeof econDailyTick==='function')econDailyTick();
-  if(typeof sdayDaily==='function')sdayDaily();
-  if(typeof hazDaily==='function')hazDaily();
-  if(typeof fiDaily==='function')fiDaily();
-  if(typeof saveAuto==='function')saveAuto();
- }
- if(!TRAIN.inc){
-  if(S.crashCd>0)S.crashCd=Math.max(0,S.crashCd-dt);
-  S.donT=(S.donT===undefined?105:S.donT)-dt;
-  if(S.donT<=0){S.donT=135+rng()*75;if(typeof econTryDonate==='function')econTryDonate(false,false)}
- }
- if(!TRAIN.inc)S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=spawnGap()}
- if(!TRAIN.inc)S.dspawn-=dt;if(S.dspawn<=0){spawnDuty();S.dspawn=130+rng()*80}
- if(typeof sdayStep==='function')sdayStep(dt);
- for(const u of S.units)stepUnit(u,dt);
- if(S.units.some(u=>u.gone)){S.units=S.units.filter(u=>!u.gone);if(selU&&!S.units.some(u=>u.id===selU))selU=null;reindex()}
- stepDuties(dt);
- if(typeof hazAuto==='function')hazAuto();
- if(!TRAIN.inc)mrStep(dt);
- // 玩家在戰術畫面時，由戰略 AI 代理指揮中心；平時若有增聘派遣員／護理師則由指揮中心人力協助
- if(TAC.open)stratAI(dt);
- else stepCC(dt);
- for(let i=S.inc.length-1;i>=0;i--)stepIncident(i,dt)}
+function step0(dt) {
+  if (S.over) return;
+  reindex();
+  S.t += dt;
+  if (S.t > 200 * S.day) {
+    S.day++;
+    if (typeof econDailyTick === 'function') econDailyTick();
+    if (typeof sdayDaily === 'function') sdayDaily();
+    if (typeof hazDaily === 'function') hazDaily();
+    if (typeof fiDaily === 'function') fiDaily();
+    if (typeof saveAuto === 'function') saveAuto();
+  }
+  if (!TRAIN.inc) {
+    if (S.crashCd > 0) S.crashCd = Math.max(0, S.crashCd - dt);
+    S.donT = (S.donT === undefined ? 105 : S.donT) - dt;
+    if (S.donT <= 0) {
+      S.donT = 135 + rng() * 75;
+      if (typeof econTryDonate === 'function') econTryDonate(false, false);
+    }
+  }
+  if (!TRAIN.inc) S.spawn -= dt;
+  if (S.spawn <= 0) {
+    spawn();
+    S.spawn = spawnGap();
+  }
+  if (!TRAIN.inc) S.dspawn -= dt;
+  if (S.dspawn <= 0) {
+    spawnDuty();
+    S.dspawn = 130 + rng() * 80;
+  }
+  if (typeof sdayStep === 'function') sdayStep(dt);
+  for (const u of S.units) stepUnit(u, dt);
+  if (S.units.some((u) => u.gone)) {
+    S.units = S.units.filter((u) => !u.gone);
+    if (selU && !S.units.some((u) => u.id === selU)) selU = null;
+    reindex();
+  }
+  stepDuties(dt);
+  if (typeof hazAuto === 'function') hazAuto();
+  if (!TRAIN.inc) mrStep(dt);
+  // 玩家在戰術畫面時，由戰略 AI 代理指揮中心；平時若有增聘派遣員／護理師則由指揮中心人力協助
+  if (TAC.open) stratAI(dt);
+  else stepCC(dt);
+  for (let i = S.inc.length - 1; i >= 0; i--) stepIncident(i, dt);
+}
 // 指揮中心增聘人力（派遣員自動派遣、分流護理師線上急救分流）
 /** @param {number} dt */
-function stepCC(dt){
- const cc=S.cc;if(!cc||(!cc.disp&&!cc.nurse))return;
- cc.t=(cc.t||0)-dt;if(cc.t>0)return;
- cc.t=cc.disp>=4?2.8:cc.disp>=3?4.5:cc.disp===2?7:10;
- for(const inc of S.inc){
-  if(inc.train||!addrKnown(inc))continue;
-  const d=KIND[inc.k];
-  // 分流護理師：自動判斷 OHCA 啟動 DA-CPR＋推播急救先鋒，以及生產／外傷線上指導
-  if(cc.nurse>0&&cc.nurseOn){
-   const deadCase=inc.pm.cc!==undefined&&MED[inc.pm.cc]&&MED[inc.pm.cc].dead;
-   if(inc.pm.ohca&&!inc.dai){inc.dai='cpr';
-    inc.log.push({w:'台',s:'（分流護理師）確認無呼吸，立刻開始線上指導胸外按壓，雙手交疊壓胸口正中央！',t:S.t-inc.t0})}
-   if(inc.pm.ohca&&!inc.pio)callPioneer(inc);
-   if(inc.k==='birth'&&!inc.dai){inc.dai='birth';
-    inc.log.push({w:'台',s:'（分流護理師）讓產婦側躺深呼吸不要用力，準備乾淨毛巾等候救護車。',t:S.t-inc.t0})}
-   if(d.cls==='救助'&&!deadCase&&!inc.dai&&inc.pm.trap>0){inc.dai='bleed';
-    inc.log.push({w:'台',s:'（分流護理師）請先以乾淨布料直接加壓止血，切勿任意搬動傷患。',t:S.t-inc.t0})}}
-  // 增聘派遣員：自動為已確認位置的進線案件派遣／補派、並回覆一般現場請求
-  if(cc.disp>0&&cc.dispOn){
-   if(inc.req)answer(inc,true,false);
-   if(!onScene(inc).length){
-    if(d.cls==='火警'&&!d.wild&&!d.road&&!(inc.al|0)){sendLv(inc,(inc.calls||1)>=4?2:1);reindex()}
-    auto(inc);reindex();break}
-   else if(inc.rev&&cc.disp>=2){
-    const fw=fill(inc,0);
-    if(inc.need.some((g,idx)=>fw[idx]<g.n)){auto(inc);reindex();break}}}}}
+function stepCC(dt) {
+  const cc = S.cc;
+  if (!cc || (!cc.disp && !cc.nurse)) return;
+  cc.t = (cc.t || 0) - dt;
+  if (cc.t > 0) return;
+  cc.t = cc.disp >= 4 ? 2.8 : cc.disp >= 3 ? 4.5 : cc.disp === 2 ? 7 : 10;
+  for (const inc of S.inc) {
+    if (inc.train || !addrKnown(inc)) continue;
+    const d = KIND[inc.k];
+    // 分流護理師：自動判斷 OHCA 啟動 DA-CPR＋推播急救先鋒，以及生產／外傷線上指導
+    if (cc.nurse > 0 && cc.nurseOn) {
+      const deadCase = inc.pm.cc !== undefined && MED[inc.pm.cc] && MED[inc.pm.cc].dead;
+      if (inc.pm.ohca && !inc.dai) {
+        inc.dai = 'cpr';
+        inc.log.push({
+          w: '台',
+          s: '（分流護理師）確認無呼吸，立刻開始線上指導胸外按壓，雙手交疊壓胸口正中央！',
+          t: S.t - inc.t0,
+        });
+      }
+      if (inc.pm.ohca && !inc.pio) callPioneer(inc);
+      if (inc.k === 'birth' && !inc.dai) {
+        inc.dai = 'birth';
+        inc.log.push({
+          w: '台',
+          s: '（分流護理師）讓產婦側躺深呼吸不要用力，準備乾淨毛巾等候救護車。',
+          t: S.t - inc.t0,
+        });
+      }
+      if (d.cls === '救助' && !deadCase && !inc.dai && inc.pm.trap > 0) {
+        inc.dai = 'bleed';
+        inc.log.push({ w: '台', s: '（分流護理師）請先以乾淨布料直接加壓止血，切勿任意搬動傷患。', t: S.t - inc.t0 });
+      }
+    }
+    // 增聘派遣員：自動為已確認位置的進線案件派遣／補派、並回覆一般現場請求
+    if (cc.disp > 0 && cc.dispOn) {
+      if (inc.req) answer(inc, true, false);
+      if (!onScene(inc).length) {
+        if (d.cls === '火警' && !d.wild && !d.road && !(inc.al | 0)) {
+          sendLv(inc, (inc.calls || 1) >= 4 ? 2 : 1);
+          reindex();
+        }
+        auto(inc);
+        reindex();
+        break;
+      } else if (inc.rev && cc.disp >= 2) {
+        const fw = fill(inc, 0);
+        if (inc.need.some((g, idx) => fw[idx] < g.n)) {
+          auto(inc);
+          reindex();
+          break;
+        }
+      }
+    }
+  }
+}
 // 單一車輛：報停計時、整裝、補水、公務、沿路徑移動與抵達後的狀態轉換
 /** @param {Unit} u @param {number} dt */
-function stepUnit(u,dt){
+function stepUnit(u, dt) {
   // 支援外縣市：派出期間不在轄區，時間到返回分隊待命
-  if(u.st==='away'){u.awayT-=dt;if(u.awayT<=0){u.st='idle';u.awayTo=null;crewDown(u)}return}
-  if(u.st==='oos'){u.oosT-=dt;if(u.oosT<=0){u.st='idle';u.oosT=0;u.oosReason=''}return}
-  if(u.st==='tx'){
-   u.txT=(u.txT||0)+dt;
-   if(!u.path.length||u.txT>150){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give';u.clean=1;u.txT=0;return}}
-  if(u.turn>0){u.turn-=dt;return}
-  if(u.wait>0){u.wait-=dt;
-   if(u.wait<=0){
-    if(u.clean){u.clean=0;u.st='clean';u.wait=14}
-    else{
-     if(u.st==='clean'&&u.inc!=null){const ic=S.inc.find(i=>i.id===u.inc);
-      if(ic&&ic.ph>=ic.phs.length-2)ic.work=ic.dur;u.inc=null}
-     if(u.trainee&&u.trInc&&typeof TRAIN!=='undefined'&&TRAIN.inc===u.trInc){
-      const tic=S.inc.find(i=>i.id===u.trInc);
-      if(tic){const p=pathTo(u,tic);u.inc=tic.id;u.st='go';u.parked=0;u.turn=0;u.path=p&&p.length?p:[[tic.ax,tic.ay]];reindex();
-       radio(tic,u.cs,'醫院交接清消完成，返回演訓現場支援後送。');return}}
-     // 戰術畫面指定「完成後返回現場」：清消完直接回到原案件
-     if(u.st==='clean'&&u.retInc){const ric=S.inc.find(i=>i.id===u.retInc);u.retInc=0;
-      const p=ric&&!ric.wrap&&pathTo(u,ric);
-      if(p&&p.length){u.inc=ric.id;u.st='go';u.parked=0;u.turn=0;u.path=p;reindex();radio(ric,u.cs,'醫院交接、清消完成，返回現場支援。');return}}
-     home(u)}}
-   return}
-  if(u.st==='filling'){
-   const cap=CODE[u.code].cap;
-   u.tank=Math.min(cap,u.tank+FILLRATE*dt);
-   if(u.tank>=cap){
-    const inc2=S.inc.find(i=>i.id===u.back);
-    if(inc2){const p=pathTo(u,inc2);
-     if(p){u.path=p;u.st='go';u.inc=inc2.id;u.parked=0;u.back=null;
-      radio(inc2,u.cs,'補水完成，滿載返回現場。')}
-     else{u.back=null;home(u)}}
-    else{u.back=null;home(u)}}
-   return}
-  if(u.st==='duty'){
-   const d=S.duties.find(x=>x.id===u.duty);
-   if(!d){home(u);u.duty=null}
-   else{d.run-=dt;
-    if(d.run<=0){const g=repGain(d.rep||2);S.score+=(d.sc||50);
-     msg='公務完成：'+d.n+'（評鑑 +'+g.toFixed(1)+'）';
-     if(d.haz&&typeof hazInspDone==='function')hazInspDone(d);
-     if(d.fi&&typeof fiDutyDone==='function')fiDutyDone(d);
-     S.duties.splice(S.duties.indexOf(d),1);u.duty=null;home(u)}}
-   return}
-  if(u.path.length){
-   if(typeof econStepCrash==='function'&&econStepCrash(u,dt))return;
-   const t=u.path[0],tk=K(t[0],t[1]),tc=t[2]?4:(kcls(tk,modeOf(u.code))||(HWL[tk]?4:2));
-   const sdMul=typeof sdayUnitSlow==='function'?sdayUnitSlow(u,tk):(SDS&&modeOf(u.code)!==2?SDS[tk]:1);
-   const sp=CODE[u.code].s*MULT[tc]*(u.vstats?u.vstats.speedMult:1)*sdMul*dt;
-   const dx=t[0]-u.x,dy=t[1]-u.y,d=Math.hypot(dx,dy);
-   if(d<=sp){u.x=t[0];u.y=t[1];u.path.shift()}
-   else{u.x+=dx/d*sp;u.y+=dy/d*sp}
-   if(!u.path.length){
-    if(u.st==='go'){
-     if(!u.parked&&stagePark(u))u.parked=1;
-     else{u.parked=1;arrive(u)}}
-    else if(u.st==='fill')u.st='filling';
-    else if(u.st==='dgo'){u.st='duty';const d2=S.duties.find(x=>x.id===u.duty);if(d2)d2.run=d2.dur}
-    else if(u.st==='hosp'){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give'}
-    else if(u.st==='tx'){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give';u.clean=1}
-    else{u.st='idle';crewDown(u);u.tank=CODE[u.code].cap||0;
-     // 戰術現場有隊員受傷或殉職：返隊後報停
-     if(u.oosAfter){u.st='oos';u.oosT=u.oosAfter;u.oosAfter=0;return}
-     if(rng()<.04){u.st='oos';u.oosT=45+rng()*45}}}}
-  else if(u.st==='back'){u.st='idle';crewDown(u);u.tank=CODE[u.code].cap||0}
-  else if(u.st==='hosp'){u.wait=Math.max(4,Math.round(9*(u.vstats?u.vstats.handoverMult||1:1)));u.st='give'}}
+  if (u.st === 'away') {
+    u.awayT -= dt;
+    if (u.awayT <= 0) {
+      u.st = 'idle';
+      u.awayTo = null;
+      crewDown(u);
+    }
+    return;
+  }
+  if (u.st === 'oos') {
+    u.oosT -= dt;
+    if (u.oosT <= 0) {
+      u.st = 'idle';
+      u.oosT = 0;
+      u.oosReason = '';
+    }
+    return;
+  }
+  if (u.st === 'tx') {
+    u.txT = (u.txT || 0) + dt;
+    if (!u.path.length || u.txT > 150) {
+      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      u.st = 'give';
+      u.clean = 1;
+      u.txT = 0;
+      return;
+    }
+  }
+  if (u.turn > 0) {
+    u.turn -= dt;
+    return;
+  }
+  if (u.wait > 0) {
+    u.wait -= dt;
+    if (u.wait <= 0) {
+      if (u.clean) {
+        u.clean = 0;
+        u.st = 'clean';
+        u.wait = 14;
+      } else {
+        if (u.st === 'clean' && u.inc != null) {
+          const ic = S.inc.find((i) => i.id === u.inc);
+          if (ic && ic.ph >= ic.phs.length - 2) ic.work = ic.dur;
+          u.inc = null;
+        }
+        if (u.trainee && u.trInc && typeof TRAIN !== 'undefined' && TRAIN.inc === u.trInc) {
+          const tic = S.inc.find((i) => i.id === u.trInc);
+          if (tic) {
+            const p = pathTo(u, tic);
+            u.inc = tic.id;
+            u.st = 'go';
+            u.parked = 0;
+            u.turn = 0;
+            u.path = p && p.length ? p : [[tic.ax, tic.ay]];
+            reindex();
+            radio(tic, u.cs, '醫院交接清消完成，返回演訓現場支援後送。');
+            return;
+          }
+        }
+        // 戰術畫面指定「完成後返回現場」：清消完直接回到原案件
+        if (u.st === 'clean' && u.retInc) {
+          const ric = S.inc.find((i) => i.id === u.retInc);
+          u.retInc = 0;
+          const p = ric && !ric.wrap && pathTo(u, ric);
+          if (p && p.length) {
+            u.inc = ric.id;
+            u.st = 'go';
+            u.parked = 0;
+            u.turn = 0;
+            u.path = p;
+            reindex();
+            radio(ric, u.cs, '醫院交接、清消完成，返回現場支援。');
+            return;
+          }
+        }
+        home(u);
+      }
+    }
+    return;
+  }
+  if (u.st === 'filling') {
+    const cap = CODE[u.code].cap;
+    u.tank = Math.min(cap, u.tank + FILLRATE * dt);
+    if (u.tank >= cap) {
+      const inc2 = S.inc.find((i) => i.id === u.back);
+      if (inc2) {
+        const p = pathTo(u, inc2);
+        if (p) {
+          u.path = p;
+          u.st = 'go';
+          u.inc = inc2.id;
+          u.parked = 0;
+          u.back = null;
+          radio(inc2, u.cs, '補水完成，滿載返回現場。');
+        } else {
+          u.back = null;
+          home(u);
+        }
+      } else {
+        u.back = null;
+        home(u);
+      }
+    }
+    return;
+  }
+  if (u.st === 'duty') {
+    const d = S.duties.find((x) => x.id === u.duty);
+    if (!d) {
+      home(u);
+      u.duty = null;
+    } else {
+      d.run -= dt;
+      if (d.run <= 0) {
+        const g = repGain(d.rep || 2);
+        S.score += d.sc || 50;
+        msg = '公務完成：' + d.n + '（評鑑 +' + g.toFixed(1) + '）';
+        if (d.haz && typeof hazInspDone === 'function') hazInspDone(d);
+        if (d.fi && typeof fiDutyDone === 'function') fiDutyDone(d);
+        S.duties.splice(S.duties.indexOf(d), 1);
+        u.duty = null;
+        home(u);
+      }
+    }
+    return;
+  }
+  if (u.path.length) {
+    if (typeof econStepCrash === 'function' && econStepCrash(u, dt)) return;
+    const t = u.path[0],
+      tk = K(t[0], t[1]),
+      tc = t[2] ? 4 : kcls(tk, modeOf(u.code)) || (HWL[tk] ? 4 : 2);
+    const sdMul = typeof sdayUnitSlow === 'function' ? sdayUnitSlow(u, tk) : SDS && modeOf(u.code) !== 2 ? SDS[tk] : 1;
+    const sp = CODE[u.code].s * MULT[tc] * (u.vstats ? u.vstats.speedMult : 1) * sdMul * dt;
+    const dx = t[0] - u.x,
+      dy = t[1] - u.y,
+      d = Math.hypot(dx, dy);
+    if (d <= sp) {
+      u.x = t[0];
+      u.y = t[1];
+      u.path.shift();
+    } else {
+      u.x += (dx / d) * sp;
+      u.y += (dy / d) * sp;
+    }
+    if (!u.path.length) {
+      if (u.st === 'go') {
+        if (!u.parked && stagePark(u)) u.parked = 1;
+        else {
+          u.parked = 1;
+          arrive(u);
+        }
+      } else if (u.st === 'fill') u.st = 'filling';
+      else if (u.st === 'dgo') {
+        u.st = 'duty';
+        const d2 = S.duties.find((x) => x.id === u.duty);
+        if (d2) d2.run = d2.dur;
+      } else if (u.st === 'hosp') {
+        u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+        u.st = 'give';
+      } else if (u.st === 'tx') {
+        u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+        u.st = 'give';
+        u.clean = 1;
+      } else {
+        u.st = 'idle';
+        crewDown(u);
+        u.tank = CODE[u.code].cap || 0;
+        // 戰術現場有隊員受傷或殉職：返隊後報停
+        if (u.oosAfter) {
+          u.st = 'oos';
+          u.oosT = u.oosAfter;
+          u.oosAfter = 0;
+          return;
+        }
+        if (rng() < 0.04) {
+          u.st = 'oos';
+          u.oosT = 45 + rng() * 45;
+        }
+      }
+    }
+  } else if (u.st === 'back') {
+    u.st = 'idle';
+    crewDown(u);
+    u.tank = CODE[u.code].cap || 0;
+  } else if (u.st === 'hosp') {
+    u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+    u.st = 'give';
+  }
+}
 // 公務勤務：逾時未派遣扣評鑑
-function stepDuties(dt){
- for(let i=S.duties.length-1;i>=0;i--){
-  const d=S.duties[i];
-  if(d.unit)continue;
-  if(!TAC.open)d.left-=dt;            // 戰術畫面開著時公務時限暫停
-  if(d.left<=0){S.rep-=3;msg='公務未派遣：'+d.n+'（評鑑 -3）';
-   S.duties.splice(i,1);if(sel===d.id)sel=null;
-   if(S.rep<=0){S.rep=0;S.over=true}}}
+function stepDuties(dt) {
+  for (let i = S.duties.length - 1; i >= 0; i--) {
+    const d = S.duties[i];
+    if (d.unit) continue;
+    if (!TAC.open) d.left -= dt; // 戰術畫面開著時公務時限暫停
+    if (d.left <= 0) {
+      S.rep -= 3;
+      msg = '公務未派遣：' + d.n + '（評鑑 -3）';
+      S.duties.splice(i, 1);
+      if (sel === d.id) sel = null;
+      if (S.rep <= 0) {
+        S.rep = 0;
+        S.over = true;
+      }
+    }
+  }
 }

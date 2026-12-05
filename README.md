@@ -643,6 +643,7 @@ npm start
 - **零打包**：所有 JS 都是一般 `<script>`（不是 ES module），共用全域命名空間，雙擊 `index.html` 就能跑。
 - `index.html` 的載入順序就是執行順序，不能任意更動；`tests/regress.js lint` 會檢查清單與 `js/` 實際檔案一致。
 - 頂層宣告不可跨檔重複，由 `eslint .` 的跨檔全域檢查把關；另啟用 ESLint 內建的全部建議規則（空的 `catch` 除外）。
+- 程式排版統一由 Prettier 處理（`.prettierrc.json`：單引號、每行 120 字、尾逗號）。改完程式跑 `npm run format`；`npm run build`（CI 靜態檢查）會以 `format:check` 擋下未排版的檔案。
 - 型別檢查涵蓋全部 `js/` 檔案（`jsconfig.json` 的 `checkJs`），資料結構定義在 `types.d.ts`。動態掛上的狀態欄位請補在檔尾的「補充欄位」區塊；混合型別的資料表（如 `[名稱, 數值]`）請用 JSDoc 標註列型別。`server.js` 由 ESLint 檢查。
 
 ### 目錄
@@ -683,7 +684,7 @@ npm start
 
 靜態檢查不需要瀏覽器；回歸測試需要能 `require('playwright')` 的無頭 Chromium，直接開 `index.html`，不需要伺服器。所有測試預設用 `SEED=1`，結果可重現。
 
-完整靜態檢查（語法、腳本清單、按鈕登記、ESLint、型別）：
+完整靜態檢查（語法、腳本清單、按鈕登記、ESLint、型別、Prettier 排版）：
 
 ```bash
 npm run build
