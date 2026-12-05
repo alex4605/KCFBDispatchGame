@@ -199,7 +199,7 @@ function tacPsychTask(inc,B,q,k,cl,dt){
 
    P.canDeclineNow=!!(P.prof.canDecline&&!P.organic&&!P.legalMet&&!P.prof.mustTx);
 
-   let legalStr='';
+   let legalStr;
    if(fixStr){
     legalStr='【送醫判定】病因為可逆的器質性急症，已處置改善，情緒穩定後請以「引導移動」陪同自願上救護車。'}
    else if(P.organic){

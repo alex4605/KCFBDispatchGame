@@ -4,6 +4,7 @@ const fmt=s=>{s=Math.max(0,Math.round(s));
  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 let rosterFilter='all',rosterSelU=null;
+/** 名冊篩選：[代碼, 名稱, 顏色, 判定] @type {Array<[string,string,string,(u:Unit)=>boolean]>} */
 const RF_OPTS=[
  ['all','全部','#eceae3',()=>true],
  ['idle','待命',ST.idle[1],u=>u.st==='idle'],

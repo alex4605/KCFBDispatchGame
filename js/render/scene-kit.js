@@ -1,6 +1,6 @@
 // 現場畫面：畫布、人員與擔架圖元、車組動畫、通用特效
 'use strict';
-const scv=document.getElementById('sc'),sctx=scv.getContext('2d');
+const scv=/** @type {HTMLCanvasElement} */(document.getElementById('sc')),sctx=scv.getContext('2d');
 let scW=400,scH=260,wantSwap=true,isSwapped=false,scZoom=1;
 // 現場顯示方式：map＝直接在大地圖放大顯示（預設）、big＝現場面板放大到中央、small＝現場小窗在右欄
 let scMode='map';
@@ -13,6 +13,7 @@ function sizeScene(){
  scv.style.height=scH+'px';sctx.setTransform(dpr,0,0,dpr,0,0)}
 function scRR(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);
  g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+/** @type {Array<[RegExp,string]>} */
 const PHMODE=[
  [/破壞|切割|拆解/,'work'],
  [/滅火|火線控制|翻堆降溫/,'attack'],
@@ -236,7 +237,7 @@ function drawCrew(g,inc,c,X,Y,cx,cy,mode){
    const born=(u.at||0)+.5+i*.5;
    if(S.t<born)continue;
    const ph=(S.t*.3+i*.29+(u.id%7)*.13)%1;
-   let px=vx,py=vy,mv=0;
+   let px,py,mv=0;
    const inMode=(mm==='attack'||mm==='search');
    if(interior&&inMode&&!(ritN&&i<ritN)){
     const gidx=slotN++;

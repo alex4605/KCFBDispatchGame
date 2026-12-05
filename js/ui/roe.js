@@ -174,7 +174,7 @@ function roeRender(){
  const el=document.getElementById('roe');if(!el)return;
  el.addEventListener('click',e=>{
   if(e.target===el){roeClose();return}
-  const b=e.target.closest('[data-roeclose],[data-roescope],[data-roepre],[data-roetog],[data-roeset],[data-roemove],[data-roestaff],[data-roeact]');
+  const b=evEl(e).closest('[data-roeclose],[data-roescope],[data-roepre],[data-roetog],[data-roeset],[data-roemove],[data-roestaff],[data-roeact]');
   if(!b)return;
   const D=b.dataset;
   if(D.roeclose){roeClose();return}

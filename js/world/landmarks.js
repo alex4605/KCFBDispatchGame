@@ -79,7 +79,7 @@ if(m.k==='lake'){ // 湖泊（澄清湖、金獅湖、蓮池潭）：湖面、�
   const e=c*.12,l=i===0?e:0,r=i===m.w-1?e:0,t=j===0?e:0,b=j===m.h-1?e:0;ctx.fillStyle='#16384e';ctx.fillRect(px+l,py+t,c-l-r+.6,c-t-b+.6);
   ctx.fillStyle='rgba(125,179,232,.16)';ctx.fillRect(px+c*.2,py+c*.3,c*.3,Math.max(1,c*.04));
   if(m.pag&&i===0&&j===0){ctx.fillStyle='#c8b48a';ctx.fillRect(px+c*.6,py+c*.5,c*.4,Math.max(1,c*.05)); // 龍虎塔：湖面上兩座塔與九曲橋
-   for(const[q,cl]of[[.62,'#c84a3a'],[.82,'#e9a13b']]){ctx.fillStyle=cl;ctx.fillRect(px+c*q,py+c*.32,c*.12,c*.2);ctx.fillStyle='#4a3a2a';ctx.fillRect(px+c*(q-.02),py+c*.3,c*.16,c*.04)}}
+   for(const[q,cl]of/** @type {Array<[number,string]>} */([[.62,'#c84a3a'],[.82,'#e9a13b']])){ctx.fillStyle=cl;ctx.fillRect(px+c*q,py+c*.32,c*.12,c*.2);ctx.fillStyle='#4a3a2a';ctx.fillRect(px+c*(q-.02),py+c*.3,c*.16,c*.04)}}
   if(m.br&&j===(m.h>>1)){ctx.strokeStyle='#c8b48a';ctx.lineWidth=Math.max(1.5,c*.05);ctx.beginPath();for(let q=0;q<=4;q++){const xx=px+c*q/4,yy=py+c*(q%2?.38:.62);q?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}ctx.stroke()}
   return}
  if(m.k==='amuse'){ // 遊樂園：摩天輪、雲霄飛車軌道、彩色遊樂設施
@@ -174,7 +174,7 @@ function lmkFor(k){const ms=LMK.filter(m=>LMK_KIND[m.k]&&LMK_KIND[m.k].includes(
 function lmkSpawn(k){
  const m=rng()<.35&&lmkFor(k);if(!m)return null;
  const cc=pick(m.cells),aa=nbRoad(cc[0],cc[1])||m.cells.map(q=>nbRoad(q[0],q[1])).find(Boolean);if(!aa)return null;
- LMK_NEXT=m;let inc=null;try{inc=makeInc(k,cc,aa,zoneOf(cc[0],cc[1]),true,{ax:aa[0],ay:aa[1]})}finally{LMK_NEXT=null}
+ LMK_NEXT=m;let inc;try{inc=makeInc(k,cc,aa,zoneOf(cc[0],cc[1]),true,{ax:aa[0],ay:aa[1]})}finally{LMK_NEXT=null}
  if(!inc)return null;
  inc.lm=m.n+m.x0;
  if(k==='deptfire'&&m.k==='mart')inc.nm='量販店火警';

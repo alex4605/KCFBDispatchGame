@@ -50,7 +50,7 @@ function tacRelayPick(B,q){
  let best=null,bp=.85;
  for(const p of B.sq){if(p===q||p.ty!=='pump'||tacRelayOK(B,p.u))continue;const ls=B.sq.filter(x=>x.line&&x.src==='pump'&&x.lu===p.u);if(!ls.length)continue;
   const m=Math.min(...ls.map(x=>x.pf/(x.fs||1)));if(m<bp){bp=m;best=p.u}}
- if(B.sp&&B.sp.on&&!tacRelayOK(B,'sp')){const ls=B.sq.filter(x=>x.line&&x.src==='sp');if(ls.length){const m=Math.min(...ls.map(x=>x.pf/(x.fs||1)));if(m<bp){bp=m;best='sp'}}}
+ if(B.sp&&B.sp.on&&!tacRelayOK(B,'sp')){const ls=B.sq.filter(x=>x.line&&x.src==='sp');if(ls.length){const m=Math.min(...ls.map(x=>x.pf/(x.fs||1)));if(m<bp)best='sp'}}
  return best}
 function tacRelayCan(B,q){
  if(q.ty!=='pump')return'只有幫浦車能中繼送水';if(tacIn(q))return'人員在室內';if(q.line)return'本車正在出水，不能同時中繼';

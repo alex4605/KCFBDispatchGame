@@ -1,6 +1,8 @@
 // 畫布、常數、車種、派遣編組、分隊與醫院位置
 'use strict';
-const cv=document.getElementById('cv');
+const cv=/** @type {HTMLCanvasElement} */(document.getElementById('cv'));
+/** 事件目標元素（事件委派：讀 dataset、closest 等動態屬性，回傳 any） @param {Event} e @returns {any} */
+const evEl=e=>e.target;
 let ctx=cv.getContext('2d',{alpha:false});
 const ctxMain=ctx;
 // N：全圖邊長（格）；CITY：市區範圍（CITY×CITY，左上角在 (OX,OY)），其外為東側旗山美濃、南側林園、北側路竹阿蓮等鄉間
@@ -64,6 +66,7 @@ const WARR=[null,
  [['11',3],['91',1],['41',1]],
  [['11',2],['71',1],['91',1]],
  [['11',3],['71',1],['91',1],['75',1]]];
+/** 派遣編組：g 群組、n 名稱、lim 限定單位、st 限定分隊、cls 適用案類、l [車種, 數量, 選配?] @type {{g:string,n:string,tag?:string,lim?:string,st?:string,pol?:number,cls:string[],l:Array<[string,number,number?]>}[]} */
 const PKG=[
  {g:'火警分級',n:'一級火警',pol:1,cls:['火警'],l:[['11',3],['61',1],['91',1,0],['41',1]]},
  {g:'火警分級',n:'二級火警',pol:1,cls:['火警'],l:[['11',2],['21',1],['71',1],['91',1,1]]},

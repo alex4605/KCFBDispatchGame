@@ -107,7 +107,7 @@ function calmPass(L,d,inc){
  }else{
   out.push(last)}
  // 僅在結尾尚未含具體安全指示時，補上最多 1 句符合情境的叮囑（中間插一句民眾回應，避免受理員連講 3 句）
- let pool=[];
+ let pool;
  if(key==='duty')pool=CALM.duty;
  else if(key==='police')pool=CALM.police;
  else if(isDead||isForced||isBehav)pool=[];

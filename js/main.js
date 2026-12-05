@@ -1,5 +1,6 @@
 // 面板更新、事件處理、主迴圈
 'use strict';
+/** 依 ID 取元素（各處元素型別不同，回傳 any） @type {(id:string)=>any} */
 const $=id=>document.getElementById(id);
 // 就地更新 DOM：只改動有變化的節點，避免整塊 innerHTML 重建造成的重排與點擊落空
 const _tpl=document.createElement('template');
@@ -57,9 +58,9 @@ function center(o){cam.x=(o.x+.5)*cell()-cw/2;cam.y=(o.y+.5)*cell()-ch/2;clamp()
 
 function dirty(){rh=dh=rsh=''}
 document.body.addEventListener('click',e=>{
- const f=e.target.closest('[data-fold]');
+ const f=evEl(e).closest('[data-fold]');
  if(f){const k=f.dataset.fold;FOLD[k]=!FOLD[k];dirty();ui();return}
- const up=e.target.closest('[data-up]');
+ const up=evEl(e).closest('[data-up]');
  if(up){const inc=S.inc.find(x=>x.id===sel);
   if(inc){msg='';const al=inc.al|0;
    if(al<1)msg='請先派遣一級火警';else if(al>=3)msg='已是三級火警編組';
@@ -67,8 +68,8 @@ document.body.addEventListener('click',e=>{
    dirty();ui()}
   return}});
 // 進線列表在按下時就選取（列表每 0.28 秒重繪，等放開才算點擊容易落空）
-function selInc(id){sel=id;selU=null;const o=S.inc.find(x=>x.id===sel)||S.duties.find(x=>x.id===sel);if(o){if(scMode==='map'&&S.inc.includes(o)&&!o.wf)flyTo(o);else center(o)}dirty();ui()}
-$('calls').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-sel]');if(!b||e.button!==0)return;msg='';selInc(+b.dataset.sel)});
+function selInc(id){sel=id;selU=null;const o=/** @type {any} */(S.inc.find(x=>x.id===sel)||S.duties.find(x=>x.id===sel));if(o){if(scMode==='map'&&S.inc.includes(o)&&!o.wf)flyTo(o);else center(o)}dirty();ui()}
+$('calls').addEventListener('pointerdown',e=>{const b=evEl(e).closest('[data-sel]');if(!b||e.button!==0)return;msg='';selInc(+b.dataset.sel)});
 $('calls').addEventListener('pointerenter',()=>{callsHover=true});
 $('calls').addEventListener('pointerleave',()=>{callsHover=false});
 // ↑／↓ 在進線案件間切換；空白鍵暫停／繼續（輸入框內不作用）
@@ -76,12 +77,12 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&typeof garageOn!=='undefined'&&garageOn){garageTryClose();return}
  if(e.key==='Escape'&&typeof roeOn!=='undefined'&&roeOn){roeClose();return}
  if(typeof garageOn!=='undefined'&&garageOn){
-  if((e.key==='r'||e.key==='R')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();garageRotateSel()}
+  if((e.key==='r'||e.key==='R')&&!/INPUT|TEXTAREA|SELECT/.test(evEl(e).tagName)){e.preventDefault();garageRotateSel()}
   return}
- if(TAC.open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
- if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();paused=!paused;$('btnPause').textContent=paused?'繼續':'暫停';return}
+ if(TAC.open||/INPUT|TEXTAREA|SELECT/.test(evEl(e).tagName))return;
+ if(e.key===' '&&evEl(e).tagName!=='BUTTON'){e.preventDefault();paused=!paused;$('btnPause').textContent=paused?'繼續':'暫停';return}
  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
- const ids=[...document.querySelectorAll('#calls [data-sel]')].map(x=>+x.dataset.sel);if(!ids.length)return;
+ const ids=[...document.querySelectorAll('#calls [data-sel]')].map(x=>+/** @type {HTMLElement} */(x).dataset.sel);if(!ids.length)return;
  e.preventDefault();const i=ids.indexOf(sel);
  selInc(ids[i<0?0:(i+(e.key==='ArrowDown'?1:ids.length-1))%ids.length])});
 // 指揮中心面板的按鈕：點擊時依 data-* 屬性分派。新增按鈕屬性時要加進 MAIN_CLICK（tests/regress.js lint 會檢查）
@@ -93,7 +94,7 @@ const MAIN_CLICK=[
  'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun','sdprep','sdgo'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
 document.body.addEventListener('click',e=>{
- const b=e.target.closest(MAIN_CLICK_SEL);
+ const b=evEl(e).closest(MAIN_CLICK_SEL);
  if(!b)return;
  msg='';
  const D=b.dataset;
@@ -235,9 +236,9 @@ document.body.addEventListener('click',e=>{
  if(D.send){const u=S.units.find(x=>x.id===+D.send);
   if(u&&u.st==='idle')send(inc,u,D.mode||null);dirty()}});
 document.body.addEventListener('input',e=>{
- if(e.target.id==='note'){const er=$('nerr');if(er)er.textContent=''}});
-document.body.addEventListener('change',e=>{if(e.target.id==='selSt'){shopSt=+e.target.value;dh='';ui()}});
-$('btnPause').onclick=e=>{paused=!paused;e.target.textContent=paused?'繼續':'暫停'};
+ if(evEl(e).id==='note'){const er=$('nerr');if(er)er.textContent=''}});
+document.body.addEventListener('change',e=>{const t=/** @type {HTMLInputElement} */(e.target);if(t.id==='selSt'){shopSt=+t.value;dh='';ui()}});
+$('btnPause').onclick=e=>{paused=!paused;evEl(e).textContent=paused?'繼續':'暫停'};
 $('btnHQ').onclick=()=>{if(typeof hqFocus==='function')hqFocus()};
 $('btnSday').onclick=()=>{if(typeof hqFocus==='function')hqFocus('mgmt')};
 $('btnRoster').onclick=()=>{rosterOn=!rosterOn;rsh=''};

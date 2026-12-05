@@ -179,7 +179,7 @@ function tacSc7Post(inc,B,T,seed){
  if(k==='stuck'){
   B.mach=1;B.pwScn=1;
   for(const n of rooms)if(n.kind==='debris'){
-   n.kind='mach';const x=cel(0,n.c);x.rub=0;x.k=0;x.stab=1;
+   n.kind='mach';const x=cel(0,n.c);x.rub=0;x.k='';x.stab=1;
    if(!(x.vic>0)){x.vic=1;x.vh=.66;x.rep=1;d+=1}
    x.pin=1;x.vic=Math.min(x.vic,1);B.oc=n.c}
   for(const n of rooms)if(n.kind!=='mach'){const x=cel(0,n.c);x.rub=0;if(x.vic){d-=x.vic;x.vic=0;x.pin=0;x.rep=0}}

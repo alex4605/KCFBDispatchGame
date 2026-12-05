@@ -580,7 +580,8 @@ npm start
 
 - **零打包**：所有 JS 都是一般 `<script>`（不是 ES module），共用全域命名空間，雙擊 `index.html` 就能跑。
 - `index.html` 的載入順序就是執行順序，不能任意更動；`tests/regress.js lint` 會檢查清單與 `js/` 實際檔案一致。
-- 頂層宣告不可跨檔重複，由 `eslint .` 的跨檔全域檢查把關。`jsconfig.json` 與 `types.d.ts` 提供漸進式型別檢查。
+- 頂層宣告不可跨檔重複，由 `eslint .` 的跨檔全域檢查把關；另啟用 ESLint 內建的全部建議規則（空的 `catch` 除外）。
+- 型別檢查涵蓋全部 `js/` 檔案（`jsconfig.json` 的 `checkJs`），資料結構定義在 `types.d.ts`。動態掛上的狀態欄位請補在檔尾的「補充欄位」區塊；混合型別的資料表（如 `[名稱, 數值]`）請用 JSDoc 標註列型別。`server.js` 由 ESLint 檢查。
 
 ### 目錄
 

@@ -229,7 +229,7 @@ function roadPass(c,x0,x1,y0,y1){
  const hd=[];       // 每格的高速公路連線方向
  const buck={};
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=K(x,y);
-  if(surf(k)){const ds=[];
+  if(surf(k)){const ds=/** @type {number[] & {nc?:number}} */([]);
    for(let i=0;i<4;i++){const a=x+DIR[i][0],b=y+DIR[i][1];if(a<0||b<0||a>=N||b>=N)continue;const nk=K(a,b);
     if(surf(nk)&&linkOK(RD[k],RD[nk]))ds.push(i)}
    // 轉角的對角格也是道路時（兩條平行路相鄰）不斜切

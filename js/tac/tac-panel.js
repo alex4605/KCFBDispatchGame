@@ -1,4 +1,3 @@
-// @ts-check
 // 戰術指揮：面板 HTML（頂列、側欄、小組看板、指令列）
 'use strict';
 // 面板 HTML
@@ -44,7 +43,7 @@ function tacSideHTML(inc){
  // 精簡概況：一行
  const nf=tacNoFire(B),needAir=tacNeedSCBA(B),hasRub=B.cells.some(x=>x.rub);
  const chip=(k,v,c)=>'<span class="tch"><i>'+k+'</i><b'+(c?' style="color:'+c+'"':'')+'>'+v+'</b></span>';
- let c12='';
+ let c12;
  if(!nf)c12=chip(B.hoax?'報案樓層':'起火',tacFlr(B,B.of))+chip('火勢',B.hoax?'無':Math.round(sumH/Math.max(.001,B.peak,sumH)*100)+'%');
  else if(B.water){const W=B.water,subN=B.cells.filter(x=>x.sub).length;
   c12=chip('水流',(W.flow>=.75?'急流':W.flow>=.5?'中強流':'緩流')+(W.dir>0?' →':' ←'))+chip('水下失聯',subN+' 名',subN?'var(--amb)':'')}

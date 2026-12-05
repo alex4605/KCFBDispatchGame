@@ -323,7 +323,7 @@ function garageHTML(){
  const ev=vehEval(code,GAR.draft);
  const st=ev.stats;
  const noGrid=!!cls.noGrid,noCh=!!cls.noChassis;
- let topStrip='';
+ let topStrip;
  if(isDon){
   const extraV=typeof vehExtraValue==='function'?vehExtraValue(code,ev):ev.value,totC=CODE[code].c+extraV,copay=Math.max(0,totC-don.budget);
   topStrip='<div class="gdonbar">'+

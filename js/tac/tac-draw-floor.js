@@ -6,7 +6,7 @@ function tacDrawRoof(g,inc,B,G,L,t,T){
   g.strokeStyle='#bdb6a8';g.lineWidth=4;g.strokeRect(G.bx-3,G.by-3,G.bw+6,G.bh+6);
   let openHost=null,anySolFire=false;
   for(const n of L.N){
-   const r=G.r(n.c),x=tacCel(B,B.F,n.c)||{},rk=x.rfKind||(n.ty==='stair'?'stair':'open'),topC=tacCel(B,B.F-1,n.c);
+   const r=G.r(n.c),x=tacCel(B,B.F,n.c)||/** @type {Cell} */({}),rk=x.rfKind||(n.ty==='stair'?'stair':'open'),topC=tacCel(B,B.F-1,n.c);
    TAC.hits.push({t:'cell',f:B.F,c:n.c,x:r[0],y:r[1],w:r[2],h:r[3]});
    if(rk==='open'&&!openHost)openHost=r;
    // 屋頂分區底色與伸縮縫

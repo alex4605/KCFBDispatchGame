@@ -190,7 +190,7 @@ function tacRtfSyncVis(B,R,dt){
   if(th.state==='down'||th.hide)continue;
   const nearP=R.pol.find(p=>p.f===th.f&&(p.state==='engage'||p.state==='standoff'));
   const rv=R.mode==='brawl'&&!nearP?R.threats.find(o=>o.fac!==th.fac&&o.state!=='down'&&!o.hide&&o.f===th.f&&o.vgx!==undefined&&Math.hypot(o.vgx-th.vgx,o.vgy-th.vgy)<1.6):null;
-  if(th.swT>0){}                                                         // 揮砍中：維持朝向對手
+  if(th.swT>0){/* 揮砍中：維持朝向對手 */}
   else if(nearP&&nearP.vgx!==undefined)th.ang=Math.atan2(nearP.vgy-th.vgy,nearP.vgx-th.vgx);
   else if(rv)th.ang=Math.atan2(rv.vgy-th.vgy,rv.vgx-th.vgx);            // 互毆：面向敵對一方
   else if(Math.hypot(dx,dy)>.02)th.ang=Math.atan2(dy,dx)}

@@ -15,7 +15,7 @@ const SIREN={ctx:null,master:null,v:new Map(),on:(()=>{try{return localStorage.g
 function sirenToggle(){SIREN.on=!SIREN.on;try{localStorage.setItem(SIREN_KEY,SIREN.on?'1':'0')}catch{}if(!SIREN.on)sirenStopAll()}
 function sirenCtx(){
  if(SIREN.ctx)return SIREN.ctx;
- const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+ const AC=window.AudioContext||/** @type {any} */(window).webkitAudioContext;if(!AC)return null;
  try{SIREN.ctx=new AC();SIREN.master=SIREN.ctx.createGain();SIREN.master.gain.value=.07;SIREN.master.connect(SIREN.ctx.destination)}catch{SIREN.ctx=null}
  return SIREN.ctx}
 // 瀏覽器要求使用者互動後才能出聲：第一次點擊時喚醒

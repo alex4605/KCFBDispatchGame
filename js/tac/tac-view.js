@@ -1,6 +1,6 @@
 // 戰術畫面：樓層平面（俯視）繪製、樓層選擇列、小組卡片、指令列、鍵盤與滑鼠輸入
 'use strict';
-const tcv=document.getElementById('tcv'),tctx=tcv.getContext('2d');
+const tcv=/** @type {HTMLCanvasElement} */(document.getElementById('tcv')),tctx=tcv.getContext('2d');
 let tW=800,tH=500,tTopH='',tWarnH='',tSideH='',tBotH='';
 // 小組編號轉數值雜湊（支援義消、化災應變隊等字串識別碼，避免三角函數運算出現 NaN）
 function tacUidN(u){if(typeof u==='number')return u;let h=0;const s=String(u);for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h&1023}
@@ -162,7 +162,7 @@ function tacCmd(k){
 tcv.addEventListener('contextmenu',e=>e.preventDefault());
 // 指令按鈕滑過時，說明列顯示該指令的說明與不可執行的原因
 {const tb=document.getElementById('tacBot'),hv=k=>{if(k!==TAC.hord){TAC.hord=k;tBotH='';tacUI()}};
- tb.addEventListener('mouseover',e=>{const b=e.target.closest('[data-tord]');hv(b?b.dataset.tord:null)});
+ tb.addEventListener('mouseover',e=>{const b=evEl(e).closest('[data-tord]');hv(b?b.dataset.tord:null)});
  tb.addEventListener('mouseleave',()=>hv(null))}
 tcv.addEventListener('pointermove',e=>{const r=tcv.getBoundingClientRect(),x=(e.clientX-r.left)/TAC_UIS,y=(e.clientY-r.top)/TAC_UIS;
  if(TAC.drag){TAC.drag.x1=x;TAC.drag.y1=y}
@@ -245,7 +245,7 @@ const TAC_CLICK=[
  'thand','tamb','tstn','trole','task','treq','tlv','telev','tspd','tsnd','text','tret','tap','tepa','tma','tpg','trbrief','tsec','tsecmv'];
 const TAC_CLICK_SEL=TAC_CLICK.map(k=>'[data-'+k+']').join(',');
 document.getElementById('tac').addEventListener('click',e=>{
- const b=e.target.closest(TAC_CLICK_SEL);if(!b)return;
+ const b=evEl(e).closest(TAC_CLICK_SEL);if(!b)return;
  const D=b.dataset;msg='';
  const ic=S.inc.find(i=>i.id===TAC.id);
  if(ic&&ic.tac){const B=ic.tac;
@@ -310,7 +310,7 @@ document.getElementById('tac').addEventListener('click',e=>{
  if(D.tord)tacCmd(D.tord);
  tTopH=tWarnH=tBotH=tSideH='';tacUI()});
 document.addEventListener('keydown',e=>{
- if(!TAC.open||e.target.tagName==='INPUT')return;
+ if(!TAC.open||evEl(e).tagName==='INPUT')return;
  const inc=S.inc.find(i=>i.id===TAC.id);if(!inc)return;
  const k=e.key.toLowerCase();
  if(k==='escape'){if(typeof roeOn!=='undefined'&&roeOn){roeClose();return}if(TAC.ord){TAC.ord=null;TAC.guideTgt=null}else if(TAC.pin){TAC.pin=null;TAC.hov=null}else tacClose();}

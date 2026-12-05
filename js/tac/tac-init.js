@@ -14,8 +14,8 @@ function tacBuild(inc,T){
  for(let f=0;f<F;f++)for(const n of L.N)cells.push({f,c:n.c,ty:n.ty,sl:0,s2:0,hid:0,o2:20.9,emb:0,fk:n.ty==='room'?TAC_RK[n.kind].fk:.5,h:0,gh:0,fu:n.ty==='room'?(n.court?0:1):n.ty==='hall'?.35:0,
   s:0,v:0,vic:0,vh:1,srch:n.ty==='room'?0:1,fl:0,wet:0,char:0,soot:0,wmark:0});
  const load={'低':.8,'中':1,'高':1.2,'極高':1.4}[inc.pm.load]||1;
- const B={F,bf,R,W,L,cells,cd:new Set(),roofV:0,roofS:0,roofH:1,st:{},role:{},pts:[],tx:0,exp:{},expW:{},expL:{},roof:0,ppv:0,ppvW:0,sq:[],resc:0,lost:0,vtot:0,peak:0,p:0,done:0,doneT:0,paid:0,
-  mayday:0,lodd:0,hint:-1,aiT:0,fk:load,of:0,noRit:0};
+ const B=/** @type {TacticalState} */(/** @type {any} */({F,bf,R,W,L,cells,cd:new Set(),roofV:0,roofS:0,roofH:1,st:{},role:{},pts:[],tx:0,exp:{},expW:{},expL:{},roof:0,ppv:0,ppvW:0,sq:[],resc:0,lost:0,vtot:0,peak:0,p:0,done:0,doneT:0,paid:0,
+  mayday:0,lodd:0,hint:-1,aiT:0,fk:load,of:0,noRit:0}));
  const rooms=L.N.filter(n=>n.ty==='room'&&!n.court).map(n=>n.c);
  // 地下室：一間小房留作機房（有牆），其餘打通成停車場
  const mech=L.N.find(n=>n.ty==='room'&&n.small);
@@ -41,7 +41,7 @@ function tacBuild(inc,T){
  let oc=pick(rooms);
  if((T.cook||T.ext||T.elder||T.smk)&&of===bf&&Fa>1&&(T.unit||TAC_UNIT[inc.k]))of=bf+1;
  if(T.food)for(const c of rooms)if(!L.N[c].small)use(F-1,c,'food');
- if(T.ofK){const ks=rooms.filter(c=>tacK({cells,W,L},of,c)===T.ofK);if(ks.length)oc=pick(ks)}
+ if(T.ofK){const ks=rooms.filter(c=>tacK(/** @type {any} */({cells,W,L}),of,c)===T.ofK);if(ks.length)oc=pick(ks)}
  // 場區：加油站起火在加油島（卸油時在油槽區），回收場起火在堆置區
  if(T.yard==='gas'){const is=rooms.filter(c=>L.N[c].isl),tk=rooms.find(c=>L.N[c].kind==='tank');const bi=is.filter(c=>L.N[c].big);oc=/卸油/.test(tacTxt(inc))&&tk!==undefined?tk:/大貨車|柴油/.test(tacTxt(inc))&&bi.length?bi[0]:is.length?pick(is):oc}
  if(T.yard==='wui'){const fs=rooms.filter(c=>L.N[c].kind==='forest');if(fs.length)oc=pick(fs)}

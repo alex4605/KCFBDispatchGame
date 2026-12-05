@@ -58,6 +58,7 @@ function pruneIslands(){
  if(!sizes.length)return;
  let best=0;for(let i=1;i<sizes.length;i++)if(sizes[i]>sizes[best])best=i;
  for(let k=0;k<N*N;k++)if((RD[k]||HWL[k])&&lab[k]!==best){RD[k]=0;HWL[k]=0;HG[k]=0}}
+/** 最近的道路格（找不到回傳 null） @returns {[number,number]|null} */
 function nbRoad(x,y){
  for(let i=0;i<4;i++){const c=cls(x+DIR[i][0],y+DIR[i][1]);if(c&&c!==4)return[x+DIR[i][0],y+DIR[i][1]]}
  const d2=[[1,1],[-1,-1],[1,-1],[-1,1]];
@@ -301,9 +302,9 @@ function unitCsNext(si,code){
 function addU(si,code,useTpl){
  const st=SPOT[si];
  // 機場消防隊的機場消防車呼號為「機消1、機消2…」
- const u={id:uid++,si,code,cs:unitCsNext(si,code),usar:/^特/.test(st.n)?1:0,lim:/^特/.test(st.n)?'usar':st.n==='機場'?'arff':null,x:st.x[0],y:st.x[1],path:[],st:'idle',
+ const u=/** @type {Unit} */(/** @type {any} */({id:uid++,si,code,cs:unitCsNext(si,code),usar:/^特/.test(st.n)?1:0,lim:/^特/.test(st.n)?'usar':st.n==='機場'?'arff':null,x:st.x[0],y:st.x[1],path:[],st:'idle',
   inc:null,duty:null,off:0,wait:0,turn:0,oosT:0,mode:null,tp:false,crew:0,res:false,
-  slot:null,arm:null,parked:0,ox:0,oy:0,hd:0,tank:CODE[code].cap||0,back:null};
+  slot:null,arm:null,parked:0,ox:0,oy:0,hd:0,tank:CODE[code].cap||0,back:null}));
  if(typeof vehInitUnit==='function'&&vehSupports(code))vehInitUnit(u,!!useTpl,false);
  S.units.push(u);return u}
 // 評鑑：累積制，增加有邊際效應（評鑑越高，同樣的表現加得越少）；扣分不打折，歸零即失去指揮權
@@ -385,6 +386,8 @@ function reindex(){
 const onScene=inc=>{const a=(S.ix&&S.ix.m.get(inc.id))||[];
  if(!inc.tacS)return a;const s=tacSecOf(inc);if(s<0)return a;
  return a.filter(u=>u.tsec===undefined?u.st!=='work':u.tsec===s&&!(u.tsecT>S.t))};
+/** 本案是否有符合條件的單位（現場作業中或已指派前往） @param {Incident} inc @param {(u:Unit)=>boolean} pred */
+const incHasUnit=(inc,pred)=>onScene(inc).some(pred)||S.units.some(u=>u.inc===inc.id&&pred(u));
 const onDuty=u=>u.st==='work'||u.st==='tx'||u.st==='give'||u.st==='clean';
 // 開新局：重設亂數種子後重建地圖與編制（同一種子＝同一張地圖與消防栓分布，供存檔重建使用）
 // 第一次呼叫沿用網址或載入時的種子；之後「重新開始」未指定種子時另取新種子
@@ -392,11 +395,11 @@ let RESET_N=0;
 function reset(seed){
  const first=!RESET_N++,sd=rngSeed(seed!==undefined?seed:first?RNG_SEED:rngFresh());
  build();
- S={seed:sd,day:1,t:0,money:ECON.startMoney,rep:100,score:0,solved:0,units:[],inc:[],duties:[],
+ S=/** @type {GameState} */(/** @type {any} */({seed:sd,day:1,t:0,money:ECON.startMoney,rep:100,score:0,solved:0,units:[],inc:[],duties:[],
   spawn:10,dspawn:90,nst:14,over:false,hyd:[],tp:SPOT.map(s=>s.tp),
   donations:[],donDone:[],crashLog:[],budgetLog:[],maCredit:0,crashCd:120,donT:105,
   cc:{disp:1,nurse:0,dispOn:1,nurseOn:1,t:0},
-  gear:typeof hqGearDefaults==='function'?hqGearDefaults():{fire:{helmet:'en443',suit:'en469',boots:'f2a',pass:'std',ldv:'vol_none'},ems:{helmet:'cap',vest:'std',pants:'cargo',boots:'steel'},rescue:{helmet:'abs',suit:'nomex'}}};
+  gear:typeof hqGearDefaults==='function'?hqGearDefaults():{fire:{helmet:'en443',suit:'en469',boots:'f2a',pass:'std',ldv:'vol_none'},ems:{helmet:'cap',vest:'std',pants:'cargo',boots:'steel'},rescue:{helmet:'abs',suit:'nomex'}}}));
  for(let x=0;x<N;x++)for(let y=0;y<N;y++){const k=K(x,y);
   if(RD[k]&&RD[k]<4&&(TR[k]===7?rng()<.14:!TR[k]&&(inCity(x,y)?(RC.indexOf(x)>=0||RR.indexOf(y)>=0)&&rng()<.085:rng()<.05)))S.hyd.push([x,y])}
  // 消防訓練中心、警訓中心與機場內部消防栓

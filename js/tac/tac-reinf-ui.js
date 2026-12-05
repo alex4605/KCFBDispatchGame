@@ -15,7 +15,7 @@ function tacReinfUnits(inc){
  G.go.sort((a,b)=>tacEta(a)-tacEta(b));
  return G}
 function tacReinfUnitRow(inc,u,k){
- const C=CODE[u.code],nm=(C&&C.n)||u.code;let st='',col='var(--fg2)',btn='';
+ const C=CODE[u.code],nm=(C&&C.n)||u.code;let st,col,btn='';
  if(k==='go'){
   if(u.turn>0){st='出勤準備 '+tacRS(u.turn);col='var(--fg3)'}
   else{st='途中・約 '+tacRS(tacEta(u));col='var(--blu)'}

@@ -25,6 +25,7 @@ const tacUnlocked=()=>TRAIN.pass.slice(0,3).every(Boolean);
 function trainSkip(){TRAIN.pass=TRAIN.pass.map((v,i)=>i<3||v?1:0);trainSave();msg='已跳過教學，取得現場指揮權；之後仍可回消防學校練習。';dirty()}
 function trainSave(){try{localStorage.setItem('kcfb.train',JSON.stringify({pass:TRAIN.pass}))}catch{}}
 // 關卡：車輛、受困人數、說明與目標（每個目標回傳是否達成）
+/** 消防學校關卡：goals 為 [目標說明, 達成判定] @type {{n:string,goals:Array<[string,(inc:Incident,B:TacticalState)=>any]>,[k:string]:any}[]} */
 const TRAIN_LV=[
  {n:'第一關：基礎滅火與佈線',units:['11','11','16'],trap:0,
   brief:'模擬住宅初期火警，由幫浦組（訓中11、訓中12、訓中16）與義消人力組（訓中義）聯手搶救。操作重點：點選幫浦組（或按 1、2）→ 選「入室攻擊 A」點擊起火房間，水線會自動由消防車延伸入室；訓中義可協助破門與殘火處理。撲滅所有火點即可過關。',

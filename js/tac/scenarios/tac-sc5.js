@@ -25,7 +25,7 @@ function tacSc5Post(inc,B,T){
   B.sc.brief='兒童受困車內：家長下車時鑰匙鎖在車內，'+tacNm(B,0,c.c)+'裡有一名幼童，烈日下車內溫度快速上升（每分鐘惡化）。不必等開鎖：選離孩子最遠的車窗「破壞救援」破窗開鎖，抱出後交救護降溫。';
   B.sc.done='幼童已救出、交救護送醫';return d}
  if(k==='machine'){B.mach=1;B.pwScn=1;
-  for(const n of rooms)if(n.kind==='debris'){n.kind='mach';const x=cel(n.c);x.rub=0;x.k=0;x.stab=1;if(!(x.vic>0)){add(x,1,.65)}x.pin=1;x.vic=Math.min(x.vic,1);B.oc=n.c}
+  for(const n of rooms)if(n.kind==='debris'){n.kind='mach';const x=cel(n.c);x.rub=0;x.k='';x.stab=1;if(!(x.vic>0)){add(x,1,.65)}x.pin=1;x.vic=Math.min(x.vic,1);B.oc=n.c}
   for(const n of rooms)if(n.kind!=='mach'){const x=cel(n.c);x.rub=0;if(x.vic)clr(x)}
   const t=tacTxt(inc);
   B.sc.brief='機械夾傷：工廠員工'+(/手/.test(t)?'的手':'的肢體')+'被捲進'+tacNm(B,0,B.oc)+'的滾輪機。先通知廠方機台斷電、上鎖掛牌（LOTO），斷電前不能拆解（機台可能再轉動）；斷電後以油壓擴張器、切斷滾輪軸「破壞救援」，受困較久先醫療處置止血、輸液。';
@@ -36,7 +36,7 @@ function tacSc5Post(inc,B,T){
   if(R()<.35){const s2=rooms.filter(n=>n.kind==='scaf'&&n!==c);if(s2.length){const y=cel(pk(s2).c);add(y,1,.8)}}
   B.sc.brief='工安墜落：工人從鷹架摔落'+tacNm(B,0,c.c)+'，人有反應但不能動，疑似頸椎、脊椎受傷：不可隨意搬動，要上長背板、頸圈固定（4 人以上搬運）；鷹架上還可能有受傷的同事。';
   B.sc.done='墜落工人已固定、送醫';return d}
- if(k==='powerline'){const o=N[B.ebx],x=cel(B.ebx);o.kind='wire';x.k=0;x.h=0;x.s=0;x.fu=0;B.wire=B.ebx;
+ if(k==='powerline'){const o=N[B.ebx],x=cel(B.ebx);o.kind='wire';x.k='';x.h=0;x.s=0;x.fu=0;B.wire=B.ebx;
   const nb=rooms.filter(n=>/^(car|scoot)$/.test(n.kind)).sort((a,b)=>tacGd(B,a.c,o.c)-tacGd(B,b.c,o.c)),cr=nb[0]||null;
   if(cr){const y=cel(cr.c);add(y,R()<.5?2:1,.9);y.inCar=1}
   B.sc.brief='電線掉落：颱風吹斷的電線垂到路面，還在冒火花'+(cr?'，壓在旁邊'+tacNm(B,0,cr.c)+'上，車上的人被困在車內':'')+'。電線還帶電：請車上的人留在車內不要下車，所有人遠離電線，通知台電斷電；斷電前不能接近電線與車輛，斷電後再救出。';

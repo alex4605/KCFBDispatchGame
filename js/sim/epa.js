@@ -3,7 +3,8 @@
 const EPA_KS=['wastefire','gasstn','schoollab','sewer','chemfire','tanker','chem','poolgas','subchem','nh3leak','terror'];
 const EPA_K=k=>!!(KIND[k]&&(KIND[k].hz||EPA_KS.includes(k)));
 // 應變隊駐地：林園（工業區附近），找不到就用大寮或第一個分隊
-function epaBase(){const s=SPOT.find(x=>x.n==='林園')||SPOT.find(x=>x.n==='大寮')||SPOT[0];return s?s.p.slice():[N-2,N-2]}
+/** 毒化災應變隊出發據點（林園／大寮分隊旁） @returns {[number,number]} */
+function epaBase(){const s=SPOT.find(x=>x.n==='林園')||SPOT.find(x=>x.n==='大寮')||SPOT[0];return s?[s.p[0],s.p[1]]:[N-2,N-2]}
 function epaCall(inc,ai){
  if(inc.epa)return;
  inc.epa=1;inc.epaT=300+rng()*180;inc.epaB=epaBase();

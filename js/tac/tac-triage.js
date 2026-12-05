@@ -146,7 +146,7 @@ function tacTriCan(B,q,k,f,c){
  return''}
 // 戰術板：已檢傷標記的位置顯示紅／黃／綠人數標籤
 function tacTriDrawTag(g,x,cx,cy){
- const m=tacTriMix(x),it=[['#ef4444',m.r],['#facc15',m.y],['#22c55e',m.g]].filter(a=>a[1]>0);if(!it.length)return;
+ const m=tacTriMix(x),it=/** @type {Array<[string,number]>} */([['#ef4444',m.r],['#facc15',m.y],['#22c55e',m.g]]).filter(a=>a[1]>0);if(!it.length)return;
  g.font='700 10px '+FONT;const w=15,tw=it.length*w+6;
  g.fillStyle='rgba(16,12,12,.85)';scRR(g,cx-tw/2,cy-7,tw,14,3);g.fill();
  g.textAlign='center';g.textBaseline='middle';

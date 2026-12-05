@@ -212,7 +212,7 @@ function wfScene(inc,g){
   if(wfUrban(x,y)&&c>12){g.fillStyle='#3a3a40';g.fillRect(X(x)+c*.25,Y(y)+c*.25,c*.5,c*.4)}
   if(r){g.fillStyle=RCOL[r];g.fillRect(X(x),Y(y),c+.6,c+.6)}}
  for(const k of W.B){const x=(k/N)|0,y=k%N;g.fillStyle='rgba(8,6,5,.75)';g.fillRect(X(x),Y(y),c+.6,c+.6)}
- for(const k in W.bp){const x=(k/N)|0,y=k%N;g.fillStyle='rgba(200,160,90,'+(.15+.4*W.bp[k]).toFixed(2)+')';g.fillRect(X(x)+c*.15,Y(y)+c*.15,c*.7*W.bp[k],c*.7)}
+ for(const kk in W.bp){const k=+kk,x=(k/N)|0,y=k%N;g.fillStyle='rgba(200,160,90,'+(.15+.4*W.bp[k]).toFixed(2)+')';g.fillRect(X(x)+c*.15,Y(y)+c*.15,c*.7*W.bp[k],c*.7)}
  for(const k of W.BK){const x=(k/N)|0,y=k%N;g.fillStyle='#5a4530';g.fillRect(X(x)+1,Y(y)+1,c-2,c-2);g.strokeStyle='#c9a060';g.lineWidth=1;
   for(let i=1;i<4;i++){g.beginPath();g.moveTo(X(x)+c*i/4,Y(y)+2);g.lineTo(X(x)+c*i/4,Y(y)+c-2);g.stroke()}}
  for(const f of W.F.values()){const px=X(f.x),py=Y(f.y);g.fillStyle='rgba(255,'+(120-f.h*70|0)+',30,'+(.3+.4*f.h).toFixed(2)+')';g.fillRect(px,py,c+.6,c+.6);

@@ -77,7 +77,7 @@ function tacLayout(T,K,kind,two){
    room(0,0,SW,y0,R()<.5?'store':'bath');
    const bk=R()<.5?[SW,L.GW]:[SW,SW+.75+R()*.35,L.GW];
    for(let i=0;i<bk.length-1;i++)room(bk[i],0,bk[i+1]-bk[i],y0,'bed');
-   const kw=.7+R()*.25,rest=L.GW-SW-hw-kw,mid=R()<.5?[['kitchen',kw],['bath',rest]]:[['bath',rest],['kitchen',kw]];
+   const kw=.7+R()*.25,rest=L.GW-SW-hw-kw,mid=/** @type {Array<[string,number]>} */(R()<.5?[['kitchen',kw],['bath',rest]]:[['bath',rest],['kitchen',kw]]);
    let x=SW+hw;for(const m of mid){room(x,y0,m[1],y1-y0,m[0]);x+=m[1]}
    if(R()<.4){const w=.5+R()*.2;room(0,y1,L.GW-w,3-y1,'living');room(L.GW-w,y1,w,3-y1,'store')}
    else room(0,y1,L.GW,3-y1,'living')}}
