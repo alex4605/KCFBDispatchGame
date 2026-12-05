@@ -35,6 +35,9 @@ function tacAI(inc,B,dt,M){
  // A 級化學品但 A 級防護衣不足 2 套：請求增派化災車
  if(!inc.train&&M.stn&&B.chem&&B.chem.lv>=3&&!B.chem.fuel&&tacPPECap(inc).A<2&&!B.hzReq){B.hzReq=1;tacReinf(inc,B,'hazmat')}
  // 油料火或油料外洩（油池可能被引燃）：清水只能打散油火，現場（含途中）沒有泡沫車、機場化學車或 CAFS 車時請求泡沫車
+ // 幫浦車往返運水（大車進不去、無水庫車）：水箱見底而火勢仍大時，加派幫浦車輪替（最多 3 輛，間隔 90 秒）
+ if(!inc.train&&M.stn&&inc.shuttle&&(B.shReq||0)<3&&S.t-(B.shT||-1e9)>90&&B.cells.filter(x=>x.h>.4).length>=2){
+  const tp=tankPool(inc);if(tp[0]<tp[1]*.3){B.shReq=(B.shReq||0)+1;B.shT=S.t;tacReinf(inc,B,'pump')}}
  if(!inc.train&&M.stn&&B.chem&&B.chem.fuel&&!B.foamReq&&(B.cells.some(x=>x.fuel&&x.h>.1)||(B.leak&&B.leak.on&&B.sc))&&!onScene(inc).concat(S.units.filter(u=>u.inc===inc.id)).some(u=>u.code==='57'||u.code==='機'||u.cafs||(u.vstats&&u.vstats.foamSys))){B.foamReq=1;tacReinf(inc,B,'foam')}
  // 高樓：起火層在 3F 以上，或火在低樓層但上方樓層還要搜索時，開設前進指揮所
  const upS=B.F-B.bf>=5&&B.cells.some(x=>x.f-B.bf>=3&&x.ty==='room'&&(x.sl<2||x.vic>0));

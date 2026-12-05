@@ -88,7 +88,7 @@ document.addEventListener('keydown',e=>{
 const MAIN_CLICK=[
  'mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs',
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
- 'dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
+ 'inspexp','inspclr','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
  'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip','trbrief',
  'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun','sdprep','sdgo'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
@@ -99,6 +99,8 @@ document.body.addEventListener('click',e=>{
  const D=b.dataset;
  if(D.dtab){dTab=D.dtab;dirty();ui();return}
  if(D.hqtab){hqTab=D.hqtab;hqLastBuy=null;dirty();ui();return}
+ if(D.inspexp){inspExport();return}
+ if(D.inspclr){inspClear();dirty();ui();return}
  if(D.save){saveAction(D.save);dirty();ui();return}
  if(D.sdprep){sdayPrep(D.sdprep);dirty();ui();return}
  if(D.sdgo){const[k2,l2]=String(D.sdgo).split(':');const er=sdaySchedule(k2,+l2,true);if(er)msg=er;dirty();ui();return}
@@ -117,8 +119,8 @@ document.body.addEventListener('click',e=>{
  if(D.rosterclose){rosterOn=false;rsh='';return}
  if(D.cc){
   const cc=S.cc||(S.cc={disp:1,nurse:0,dispOn:1,nurseOn:1,t:0});
-  if(D.cc==='disp'&&cc.disp<4&&S.money>=ECON.ccDispHire){S.money-=ECON.ccDispHire;cc.disp++;cc.dispOn=1;msg='已增聘派遣員（在席 '+cc.disp+'/4，維護費 '+fmtMoney(ECON.ccDispUpkeep)+'/日）'}
-  if(D.cc==='nurse'&&cc.nurse<2&&S.money>=ECON.ccNurseHire){S.money-=ECON.ccNurseHire;cc.nurse++;cc.nurseOn=1;msg='已增聘分流護理師（在席 '+cc.nurse+'/2，維護費 '+fmtMoney(ECON.ccNurseUpkeep)+'/日）'}
+  if(D.cc==='disp'&&cc.disp<4&&S.money>=ECON.ccDispHire){S.money-=ECON.ccDispHire;acctLog('staff',-ECON.ccDispHire);cc.disp++;cc.dispOn=1;msg='已增聘派遣員（在席 '+cc.disp+'/4，維護費 '+fmtMoney(ECON.ccDispUpkeep)+'/日）'}
+  if(D.cc==='nurse'&&cc.nurse<2&&S.money>=ECON.ccNurseHire){S.money-=ECON.ccNurseHire;acctLog('staff',-ECON.ccNurseHire);cc.nurse++;cc.nurseOn=1;msg='已增聘分流護理師（在席 '+cc.nurse+'/2，維護費 '+fmtMoney(ECON.ccNurseUpkeep)+'/日）'}
   dirty();ui();return}
  if(D.cctog){
   const cc=S.cc;if(cc){
@@ -133,12 +135,12 @@ document.body.addEventListener('click',e=>{
    else if(k==='tpl')garageOpen({mode:'tpl',cls:v||'11'});
    else garageOpen()}
   return}
- if(D.hire){if(S.money>=ECON.emtpHire){S.money-=ECON.emtpHire;S.tp[shopSt]++;msg='已為 '+(ST_FULL[SPOT[shopSt].n]||SPOT[shopSt].n+'分隊')+' 招募 1 名 EMT-P（-'+fmtMoney(ECON.emtpHire)+'）'}dirty();ui();return}
+ if(D.hire){if(S.money>=ECON.emtpHire){S.money-=ECON.emtpHire;acctLog('staff',-ECON.emtpHire);S.tp[shopSt]++;msg='已為 '+(ST_FULL[SPOT[shopSt].n]||SPOT[shopSt].n+'分隊')+' 招募 1 名 EMT-P（-'+fmtMoney(ECON.emtpHire)+'）'}dirty();ui();return}
  if(D.buy){const c=D.buy;
   const tplExtra=(typeof vehSupports==='function'&&vehSupports(c)&&VEH_STORE.autoApply[c])?vehDiffCost(c,vehFactoryCfg(c,false),vehGetTemplate(c)):0;
   const totP=CODE[c].c+tplExtra;
-  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;const u=addU(shopSt,c,true);hqLastBuy=u.id;msg='已增購 '+u.cs+'（'+CODE[c].n+'，-'+fmtMoney(totP)+'）'}dirty();ui();return}
- if(D.newst){if(S.money>=ECON.newStation&&S.nst<SPOT.length){S.money-=ECON.newStation;
+  if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;acctLog('veh',-totP);const u=addU(shopSt,c,true);hqLastBuy=u.id;msg='已增購 '+u.cs+'（'+CODE[c].n+'，-'+fmtMoney(totP)+'）'}dirty();ui();return}
+ if(D.newst){if(S.money>=ECON.newStation&&S.nst<SPOT.length){S.money-=ECON.newStation;acctLog('station',-ECON.newStation);
   const i=S.nst++;addU(i,'11');addU(i,'91');
   // 鄉間分隊另配越野警備車；其餘車輛由局庫增購或待民間捐贈充實
   if(SABS[SPOT[i].n]||SABSN[SPOT[i].n])addU(i,'43');
@@ -321,17 +323,19 @@ if(RNG_QS.get('pause')==='1')paused=true;
 let faults=0;
 let frameN=0;
 function loop(ts){
- const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+ const fms=ts-last,dt=Math.min(.05,fms/1000||0);last=ts;if(fms>0&&fms<1000&&typeof inspFrame==='function')inspFrame(fms);
  try{
   // 戰術畫面開著時整體時間放慢（戰略與戰術共用同一個時鐘）
   if(!paused&&!mgmtHeld())step(dt*(TAC.open?TAC.spd:1));
   trainStep();
   if(TAC.open)drawTac();
   else{flyStep(ts);draw();if((++frameN&1)===0){drawScene();if(typeof HQ_ID!=='undefined'&&sel===HQ_ID&&hqTab==='cc'&&typeof drawCCView==='function')drawCCView()}}
+  if(typeof sirenTick==='function')sirenTick();
+  if(typeof inspTick==='function')inspTick();
   uiT+=dt;if(uiT>.28){uiT=0;ui();if(TAC.open)tacUI()}
   if(msg){mt+=dt;if(mt>5){msg='';mt=0;dh=''}}else mt=0;
  }catch(err){
-  faults++;console.error(err);
+  faults++;console.error(err);if(typeof inspErr==='function')inspErr(err,'主迴圈');
   msg='系統異常已跳過一次更新（'+faults+'）';mt=0;dh='';
  }
  requestAnimationFrame(loop)}

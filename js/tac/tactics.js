@@ -4,7 +4,9 @@
 function tacCap(inc){
  if(!waterOK(inc))return 0;
  const tp=tankPool(inc);
- return Math.max(0,Math.min(pumpsOn(inc)*2,Math.max(1,Math.floor((inflowOf(inc)+(tp[0]>tp[1]*.3?LPS:0))/LPS)))-(inc.burst>0?1:0))}
+ // 沒有持續供水時，水箱還有三成以上的幫浦車各可自車上水箱出一線（最多 2 線）
+ const tkL=inflowOf(inc)>0?(tp[0]>tp[1]*.3?1:0):Math.min(2,onScene(inc).filter(u=>u.st==='work'&&u.code!=='61'&&CODE[u.code].cap&&u.tank>CODE[u.code].cap*.3).length);
+ return Math.max(0,Math.min(pumpsOn(inc)*2,Math.max(1,Math.floor(inflowOf(inc)/LPS)+tkL))-(inc.burst>0?1:0))}
 // 消防栓那側沒有幫浦車佔水：只能用車上水箱（水箱剩不多時只剩一線，用完就沒水）
 function tacCapAll(inc,B){
  let L=tacCap(inc);
@@ -157,7 +159,7 @@ function tacIncident0(inc,dt,first,flow){
    if(B.st.media)repGain(B.st.media.auto?1:2);
    // 親自指揮的戰術案件：為唯一專案獎金來源（依結案等級、案件等級與親自指揮比例核發，萬元計）
    const pf=tacPlayF(B),gd=B.played&&!inc.train&&pf>0?(B.report0=tacReport(inc,B)).grade:'',rg=({S:7,A:5,B:2.5,C:1}[gd]||0)*pf*(sec?1/inc.tacS.length:1);B.pf=pf;
-   if(rg){const g=repGain(rg),bn=Math.round(({S:160,A:110,B:60,C:25}[gd])*(1+(KIND[inc.k].lv||0)*.3)*pf*(sec?1/inc.tacS.length:1));S.money+=bn;S.score+=bn*3;B.bonus=bn;
+   if(rg){const g=repGain(rg),bn=Math.round(({S:160,A:110,B:60,C:25}[gd])*(1+(KIND[inc.k].lv||0)*.3)*pf*(sec?1/inc.tacS.length:1));S.money+=bn;acctLog('bonus',bn);S.score+=bn*3;B.bonus=bn;
     radio(inc,'受理','戰術指揮成果（'+gd+' 級，親自指揮 '+Object.keys(B.pcU||{}).length+' 組，獎勵 '+Math.round(pf*100)+'%）：評鑑 +'+g.toFixed(1)+'、指揮專案獎金 '+fmtMoney(bn)+'。')}
    else if(B.played&&!inc.train&&!pf)radio(inc,'受理','本案由 SOP 自動處置，未親自下令，不計戰術指揮獎勵。');
    if(!B.paid&&!inc.train){B.paid=1;S.score+=(B.tx+(B.noTx||0))*50+(B.lodd?0:60)}

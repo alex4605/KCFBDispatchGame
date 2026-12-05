@@ -4,7 +4,7 @@ const HQ_ID=-9;
 let hqTab='cc',hqSecOpenId=null,hqLastBuy=null;
 // 管理畫面暫停：秘書室（捐贈）、購車分頁與改裝車庫開著時，預設停止遊戲時間；玩家可切換為「時間持續」並記住設定
 let mgmtRun=false;try{mgmtRun=localStorage.getItem('kcfb.mgmtRun')==='1'}catch{}
-const MGMT_TABS=['sec','ems','rescue'];
+const MGMT_TABS=['sec','acct','ems','rescue'];
 function mgmtOpen(){
  return (typeof garageOn!=='undefined'&&garageOn)||(typeof sel!=='undefined'&&sel===HQ_ID&&MGMT_TABS.includes(hqTab))}
 function mgmtHeld(){return !mgmtRun&&mgmtOpen()}
@@ -14,11 +14,13 @@ function mgmtRunBtn(){
 
 const HQ_TABS=[
  ['cc','救災救護指揮中心','指揮中心'],
- ['sec','秘書室（公務預算・捐贈受理・車損理賠）','秘書室'],
+ ['sec','秘書室（捐贈受理・存檔）','秘書室'],
+ ['acct','會計室（公務預算・收支帳務・保險理賠）','會計室'],
  ['civil','民力運用科','民力運用'],
  ['ems','緊急救護科','緊急救護'],
  ['rescue','災害搶救科','災害搶救'],
- ['mgmt','災害管理科','災害管理']
+ ['mgmt','災害管理科','災害管理'],
+ ['insp','督察室（系統異常紀錄・卡關偵測・除錯資訊）','督察室']
 ];
 
 // 各分隊可採購之「救護車輛」與「救災車輛」清單（取代原 SHOP_REG / SHOP_USAR / SHOP_AP）
@@ -189,7 +191,7 @@ function hqBuyGear(lineKey,itemKey,tierId){
  if(tgtIdx>curIdx+1){msg='請先完成前一階「'+it.tiers[curIdx+1].n+'」升級';return false}
  const tgt=it.tiers[tgtIdx];
  if(S.money<tgt.c){msg='經費不足（需 '+fmtMoney(tgt.c)+'）';return false}
- S.money-=tgt.c;
+ S.money-=tgt.c;acctLog('gear',-tgt.c);
  store[lineKey][itemKey]=tgt.id;
  msg='全市'+line.title+'升級完成：「'+tgt.n+'」（-'+fmtMoney(tgt.c)+'），全市人員外觀與戰力已同步更新';
  return true}
@@ -286,19 +288,9 @@ function hqCCHTML(){
 
 // ①-B 秘書室（公務預算預估、民間／廟宇／企業捐贈待辦佇列、交車與車損理賠紀錄）
 function hqSecHTML(){
- const nextB=typeof econDailyBudget==='function'?econDailyBudget(S.day+1,S.rep,S.nst):{base:320,stBonus:0,repFac:1,gross:320,upkeep:0,net:320};
- const dons=S.donations||[],done=S.donDone||[],crashes=S.crashLog||[],blogs=S.budgetLog||[];
+ const dons=S.donations||[],done=S.donDone||[];
  const donCh=typeof econDonChance==='function'?Math.round(econDonChance(S.rep)*100):0;
- let h='<div class="sec-box">'+
-  '<div class="sec-h"><b>明日預估公務預算</b><span class="mono" style="color:var(--grn);font-size:14px">+'+fmtMoney(nextB.net)+'</span></div>'+
-  '<div class="kv" style="margin:5px 0 4px">'+
-   '<div><b>基本額度（第 '+(S.day+1)+' 日）</b>'+fmtMoney(nextB.base)+(nextB.stBonus?' +分隊 '+fmtMoney(nextB.stBonus):'')+'</div>'+
-   '<div><b>評鑑係數（評鑑 '+Math.round(S.rep)+'）</b>×'+nextB.repFac.toFixed(2)+' → '+fmtMoney(nextB.gross)+'</div>'+
-   '<div><b>指揮中心日維護</b>'+(nextB.upkeep?'-'+fmtMoney(nextB.upkeep):'0萬')+'</div>'+
-   '<div><b>跨縣市互助信用</b>'+(S.maCredit||0)+' 點'+(S.maCredit?'（鄰縣支援免扣）':'')+'</div>'+
-  '</div>'+
-  '<div class="sub">日常案件與公務改計入評鑑以拉高每日預算與民間捐贈意願（目前日捐贈觸發率約 <b>'+donCh+'%</b>）；親自指揮戰術案件另核發專案獎金。</div>'+
- '</div>';
+ let h='<div class="sub" style="margin-bottom:6px">公務預算、撥款與保險理賠帳務已移至<b>會計室</b>。維持高評鑑可提高民間捐贈意願（目前日捐贈觸發率約 <b>'+donCh+'%</b>）。</div>';
 
  h+='<div class="shopg">民間／廟宇／企業捐贈意向排程 <span class="sub">（待處理 '+dons.length+' / 8 · 點擊卡片展開辦理）</span></div>';
  if(!dons.length){
@@ -336,20 +328,6 @@ function hqSecHTML(){
   for(const r of done.slice(0,6)){
    h+='<div class="sec-lr"><span>第 '+r.day+' 日 · <b>'+esc(r.cs)+'</b>（'+CODE[r.code].n+' → '+esc(r.st)+'）<span class="sub">｜'+esc(r.donor)+'</span></span>'+
     '<span class="mono">'+(r.copay>0?'補貼 '+fmtMoney(r.copay):'全額受贈')+'</span></div>'}
-  h+='</div>'}
-
- if(crashes.length){
-  h+='<div class="shopg">車輛出勤事故與保險理賠紀錄</div><div class="sec-log">';
-  for(const c of crashes.slice(0,6)){
-   h+='<div class="sec-lr"><span>第 '+c.day+' 日 · <b style="color:'+(c.severe?'var(--red)':'var(--amb)')+'">'+esc(c.cs)+'</b>（'+(c.severe?'事故報廢':'報停大修')+'）<span class="sub">｜'+esc(c.tier)+'</span></span>'+
-    '<span class="mono" style="color:'+(c.comp>0?'var(--grn)':'var(--fg3)')+'">'+(c.comp>0?'+'+fmtMoney(c.comp):'0萬')+'</span></div>'}
-  h+='</div>'}
-
- if(blogs.length){
-  h+='<div class="shopg">近期每日公務預算撥入紀錄</div><div class="sec-log">';
-  for(const b of blogs.slice(0,5)){
-   h+='<div class="sec-lr"><span>第 '+b.day+' 日 · 評鑑 '+b.rep+'（×'+b.repFac.toFixed(2)+'）'+(b.upkeep?' · 扣維護 '+fmtMoney(b.upkeep):'')+'</span>'+
-    '<span class="mono" style="color:var(--grn)">+'+fmtMoney(b.net)+'</span></div>'}
   h+='</div>'}
 
  h+=saveHTML();
@@ -419,6 +397,8 @@ function hqHTML(){
  let body='';
  if(hqTab==='cc')body=hqCCHTML();
  else if(hqTab==='sec')body=hqSecHTML();
+ else if(hqTab==='acct')body=hqAcctHTML();
+ else if(hqTab==='insp')body=hqInspHTML();
  else if(hqTab==='civil')body=hqCivilHTML();
  else if(hqTab==='ems')body=hqEmsHTML();
  else if(hqTab==='rescue')body=hqRescueHTML();

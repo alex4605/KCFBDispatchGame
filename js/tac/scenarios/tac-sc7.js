@@ -381,6 +381,10 @@ function tacSc7AI(inc,B,free,take,M){
   for(const x of B.cells)if((x.crowd||0)>.3&&!B.sq.some(q=>q.task==='clear'&&q.tc===x.c)){
    const r=free.find(q=>q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='hazmat');
    if(r&&tacOrder(inc,r,'clear',0,x.c,1))take(r)}
+  // 現場沒有機器人／化災組／毒化隊：請求化災車（含機器人）並通報毒化災應變隊，避免停在「等待專業小組」
+  if(!E.found&&!B.reqEod&&!B.sq.some(q=>!q.gone&&(q.ty==='robot'||q.ty==='hazmat'||q.epa))&&
+   !S.units.some(u=>u.inc===inc.id&&u.st==='go'&&(u.code==='51'||u.code==='機'))){
+   B.reqEod=1;tacReinf(inc,B,'hazmat');if(!inc.epa&&typeof epaCall==='function')epaCall(inc,1)}
   if(!E.found&&!B.sq.some(q=>q.task==='ident')){
    const r=free.find(q=>q.ty==='robot')||free.find(q=>q.ty==='hazmat'||q.epa);
    if(r&&tacOrder(inc,r,'ident',0,E.c,1))take(r)}
@@ -398,6 +402,15 @@ function tacSc7AI(inc,B,free,take,M){
    const r=free.find(q=>q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat');
    if(!r)break;
    if(tacOrder(inc,r,'search',0,x.c,1))take(r)}
+  // 初搜完仍有失聯者（hid）：救助組／特搜做生命探測，其餘各組次級搜索（初搜找不到藏在密林深谷的人）
+  if(!uns.length&&B.cells.some(x=>x.hid>0)){
+   const busy=x=>B.sq.some(q=>(q.task==='search2'||q.task==='locate')&&q.tc===x.c);
+   const tgt=B.cells.filter(x=>x.ty==='room'&&!busy(x)).sort((a,b)=>(b.rep?1:0)-(a.rep?1:0));
+   for(const x of tgt){
+    if(!x.loc){const r=free.find(q=>q.usar)||free.find(q=>q.ty==='resc');
+     if(r&&tacOrder(inc,r,'locate',0,x.c,1)){take(r);continue}}
+    if(x.sl<2){const r=free.find(q=>q.ty!=='robot'&&q.ty!=='ladder'&&q.ty!=='boat'&&q.ty!=='ems');
+     if(r&&tacOrder(inc,r,'search2',0,x.c,1))take(r)}}}
   return}
  if(B.bess&&B.pwOn&&!inc.pow&&typeof tacPowReq==='function')tacPowReq(inc,B,1)}
 

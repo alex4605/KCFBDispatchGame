@@ -93,7 +93,7 @@ function sdayPrep(p){
  if(P.ev&&!P.ev.includes(ev.k))return;
  if(ev.prep[p])return;
  const c=sdayPrepCost(p,ev.lv);if(S.money<c){msg='經費不足：'+P.n+' 需 '+fmtMoney(c);return}
- S.money-=c;ev.prep[p]=1;
+ S.money-=c;acctLog('sday',-c);ev.prep[p]=1;
  if(p==='power'&&s.cur){const c2=s.cur;c2.t1=c2.t0+(c2.t1-c2.t0)*.65}
  msg='已啟動：'+P.n+'（-'+fmtMoney(c)+'）'}
 // 義消待命：首車到場後，在地義消從附近（4～9 格外的道路）開民車或義消警備車趕到現場；任務結束就地解散、不存檔
@@ -149,7 +149,7 @@ function sdaySettle(){
  let money=st.ok*(cur.lv?40:25),rg=0;
  if(done&&rate>=.9){money+=cur.lv?600:300;rg=repGain(cur.lv?8:4)}
  else if(rate>=.75)rg=repGain(cur.lv?3:1.5);
- S.money+=money;
+ S.money+=money;acctLog('sday',money);
  const r={k:cur.k,lv:cur.lv,man:cur.man,day:S.day,n:st.n,ok:st.ok,fail:st.fail,sF:st.sF,sR:st.sR,tc:st.tc||0,money,rep:Math.round(rg*10)/10,
   grade:rate>=.9?'A':rate>=.75?'B':rate>=.5?'C':'D'};
  s.log.unshift(r);s.log.length=Math.min(s.log.length,8);
