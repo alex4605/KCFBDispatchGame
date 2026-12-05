@@ -3,16 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
-  "description": "高雄市政府消防局 · 勤務指揮中心 CAD 與火場戰術指揮模擬",
+  "description": "港都市政府消防局 · 勤務指揮中心 CAD 與火場戰術指揮模擬",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && npm run lint && npm run typecheck",
+    "build": "node --check server.js && npm run lint && npm run typecheck && npm run format:check",
     "lint": "node tests/regress.js lint && npm run lint:eslint",
     "lint:eslint": "eslint .",
     "typecheck": "tsc -p jsconfig.json --noEmit",
+    "format": "prettier --write \"js/**/*.js\" \"tests/*.js\" server.js eslint.config.mjs",
+    "format:check": "prettier --check \"js/**/*.js\" \"tests/*.js\" server.js eslint.config.mjs",
     "test:lint": "node tests/regress.js lint",
-    "test:fast": "node tests/regress.js load && node tests/regress.js map && node tests/regress.js dispatch && node tests/regress.js rules && node tests/regress.js school && node tests/regress.js wall && node tests/regress.js sday && node tests/regress.js sec && node tests/regress.js mci && node tests/regress.js normal && node tests/regress.js handoff && node tests/regress.js save",
+    "test:fast": "node tests/regress.js load && node tests/regress.js det && node tests/regress.js map && node tests/regress.js dispatch && node tests/regress.js rules && node tests/regress.js school && node tests/regress.js wall && node tests/regress.js sday && node tests/regress.js haz && node tests/regress.js fi && node tests/regress.js sec && node tests/regress.js mci && node tests/regress.js normal && node tests/regress.js handoff && node tests/regress.js save",
     "test:tac": "node tests/regress.js tac",
     "test:soak": "node tests/regress.js soak",
     "test": "npm run build && npm run test:fast && npm run test:tac"
@@ -24,6 +26,7 @@
     "eslint": "^10.16.0",
     "espree": "^11.2.0",
     "globals": "^17.15.0",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   }
 }

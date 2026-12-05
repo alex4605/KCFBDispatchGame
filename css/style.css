@@ -237,3 +237,29 @@ main.sw.mapc #mapbar button{padding:2px 8px}
  .chip{padding:2px 7px}
  .buy,.pkg,.kv{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.acct-cats{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:10.5px;color:var(--fg3);padding:0 0 4px 8px;border-bottom:1px solid rgba(255,255,255,.04)}
+.insp-err .mono{word-break:break-all}
+.hz-row{align-items:center}
+.hz-bar{display:block;height:4px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:4px;width:160px;overflow:hidden}
+.hz-bar i{display:block;height:100%}
+.hz-dlg{border-color:var(--amb)}
+.prev-sub{display:flex;gap:6px;margin-bottom:8px}
+.prev-sub button{flex:1}
+.fi-find{background:rgba(255,255,255,.04);border-left:3px solid var(--amb);padding:5px 8px;margin:4px 0;line-height:1.5}
+.hz-opts{display:flex;gap:6px;flex-wrap:wrap}
+.hz-opts button{flex:1 1 200px;text-align:left;white-space:normal;line-height:1.35;padding:6px 8px}
+.hz-act{display:flex;align-items:center;gap:8px;flex-shrink:0}
+
+/* 火災預防科：長期關係量表 */
+.rel-box .rel-row{display:grid;grid-template-columns:72px 1fr 28px;gap:8px;align-items:center;margin:4px 0 0}
+.rel-box .rel-eff{margin:1px 0 2px 80px}
+.rel-bar{height:7px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden}
+.rel-bar i{display:block;height:100%}
+
+/* 可收合說明 */
+.fold-tip{font-size:12px;color:var(--fg2);margin:4px 0;line-height:1.5}
+.fold-tip .fold-btn{float:right;margin-left:8px;padding:1px 8px;font-size:11px}
+.fold-tip .fold-body{clear:both;margin-top:4px;padding:6px 8px;background:rgba(255,255,255,.04);border-radius:6px}
+.strat-box{background:#1d2a22;color:#d6eadb}
+.strat-row{display:flex;flex-direction:column;padding:3px 0;border-top:1px solid rgba(255,255,255,.08);font-size:12px}
+.strat-row i{font-style:normal;color:#9fc7a9}

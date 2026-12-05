@@ -44,7 +44,8 @@ interface VehicleStats {
   ticLv?: number;
   ladMaxF?: number;
   scbaTele?: boolean;
-  repeater?: boolean;
+  /** 中繼天線等級（0 無、1 中繼、2 雙頻高功率） */
+  repeater?: number;
   [key: string]: any;
 }
 
@@ -55,7 +56,7 @@ interface Unit {
   si: number;
   /** 車種代碼（'11','16','21','31','41','43','51','57','61','71','75','91','95','99','機','指','警','艇','搜','履'） */
   code: string;
-  /** 呼號（如「苓雅11」、「機消1」） */
+  /** 呼號（如「苓和11」、「機消1」） */
   cs: string;
   usar: number;
   lim: 'usar' | 'arff' | null;
@@ -90,7 +91,9 @@ interface Unit {
   ma?: string | null;
   trainee?: number;
   trInc?: number;
-  gone?: boolean;
+  /** 戰術畫面指定：醫院交接清消完成後返回的案件 id */
+  retInc?: number;
+  gone?: boolean | number;
   clean?: number;
   txT?: number;
   awayT?: number;
@@ -103,7 +106,8 @@ interface Unit {
 interface Station {
   n: string;
   p: [number, number];
-  x: [number, number];
+  /** 接線點（道路格；地圖生成後才設定） */
+  x?: [number, number];
   tp: number;
   [key: string]: any;
 }
@@ -668,7 +672,7 @@ interface TacticalUIState {
   off?: Array<{ u: Unit; [key: string]: any }>;
   wc?: Record<string, { t: number; w: string }>;
   cwhy?: Record<string, string>;
-  guideTgt?: { kind: string; id: string | number; label: string } | null;
+  guideTgt?: { kind: string; id: string | number; label: string; holdFam?: string | number } | null;
 }
 
 /** 戰術場景模組註冊介面（sc1～sc7 透過 registerTacScenario 註冊） */
@@ -703,11 +707,180 @@ interface TacScenarioModule {
   postDraw?: (g: CanvasRenderingContext2D, B: TacticalState, x: Cell, r: number[]) => void;
   overlay?: (g: CanvasRenderingContext2D, G: any, B: TacticalState, vf: number, T: number) => void;
 }
-declare const LVN: string[];
 declare function tacLvAvail(inc: Incident, to: number): [number, number];
 declare function tacUpgradeLv(inc: Incident, B: TacticalState, to: number): boolean;
-declare function kindNeedsBig(k: string): boolean;
 declare function sdayUnitSlow(u: Unit, tk: number): number;
 declare function sdayCrashFactor(u: Unit): number;
 declare function tacHelmetDmgMult(q: Squad, isBlade?: boolean): number;
 declare function tacHelmetHitMult(q: Squad, isBlade?: boolean): number;
+
+// ===== 補充欄位（介面合併）：散落在各模組、動態掛上的狀態欄位 =====
+interface GameState {
+  /** 會計室帳務（js/sim/acct.js） */
+  acct?: { days: { day: number; c: Record<string, number> }[]; tot: Record<string, number> };
+  /** 地圖版本（存檔相容） */
+  mapV?: number;
+  /** 下一次跨縣市互助請求時間 */
+  mrT?: number;
+  /** 特殊日狀態（js/sim/sday.js） */
+  sday?: any;
+  /** 地圖種子 */
+  seed?: number;
+  /** 危險物品管理科：列管場所、檢查紀錄、罰鍰累計 */
+  hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number;
+    /** 待裁示兩難事項（lobby 關說、grace 寬限） */
+    dlg?: { id: number; t: string; site: number; fine: number; txt: string; day: number; who?: string }[];
+    /** 今日已自動排定件數 */
+    q?: { day: number; n: number };
+    /** 下次排程檢查時間；民代刪減預算（萬，次日扣） */
+    nextT?: number; budCut?: number; dlgDay?: number;
+    /** 長期關係（0～100）：議會關係、媒體信任 */
+    rel?: { pol: number; med: number };
+    /** 可能被翻出的舊案（關說免罰、收禮、隱匿名單） */
+    old?: { t: string; site: number; n: string; day: number; who: string }[] };
+  /** 火災調查科（js/sim/prev-fi.js）：調查案件、宣導活動效果 */
+  fi?: { cases: FiCase[]; fx: { a: string; x: number; y: number; until: number; src: string; m?: number }[]; log: { day: number; s: string }[]; nDone: number; nFail: number;
+    nSave?: number; per?: { done: number; fail: number; save: number }; awards?: { day: number; tier: string; pts: number }[] };
+}
+/** 火災調查案件 */
+interface FiCase {
+  id: number; n: string; k: string; addr: string; x: number; y: number; ax: number; ay: number;
+  day: number; due: number; why: string[];
+  /** 社會矚目（逾期扣分較重） */
+  hi: number;
+  /** open 待勘查、lab 鑑定報告、act 待選宣導、done 結案、fail 逾期 */
+  st: string;
+  rdy: number; act: string; actDue?: number;
+  /** 調查發現（FI_CAUSE 鍵：起火原因在前，延伸發現在後） */
+  find?: string[];
+}
+interface Incident {
+  /** 案名（覆寫 KIND[k].n） */
+  n?: string;
+  /** 所屬特殊日 ID */
+  sd?: number;
+  /** 地標名稱 */
+  lm?: string;
+  /** 安全維護案件涵蓋範圍 */
+  foot?: any;
+  /** 火災調查科：逃生宣導範圍內，受困者自行避難機率 */
+  fiEsc?: number;
+  /** 本案受惠的宣導活動、示範場所 */
+  fiFx?: string[]; hzDemo?: number;
+  /** 民眾通報細節 */
+  dk?: any;
+  /** 山林火災：已脫離戰術範圍 */
+  wfAbs?: number;
+  /** 發生在列管場所（危險物品管理科）；hzInfo：近期檢查合格、已掌握化學品資料 */
+  hzSite?: number;
+  hzInfo?: number;
+  /** 消防學校：毒化災應變隊訓練旗標 */
+  epaTr?: number;
+  /** 毒化災應變隊出發據點座標 */
+  epaB?: [number, number];
+}
+interface Duty {
+  wf?: any;
+  ax?: number;
+  ay?: number;
+  /** 危險物品檢查：列管場所 ID（js/sim/prev-haz.js） */
+  haz?: number;
+  /** 火災調查案件 ID */
+  fi?: number;
+}
+interface Unit {
+  /** 高級救護（ALS）能力 */
+  als?: number;
+  /** 搬運中的病患 */
+  carryP?: any;
+  /** 改裝設定 */
+  cfg?: any;
+  /** 卸水倍率／卸水量（水庫車） */
+  dmpM?: number;
+  dump?: number;
+  /** 指定為先行車 */
+  lead?: boolean;
+  /** 戰術畫面所在側與移車時間 */
+  tsec?: number;
+  tsecT?: number;
+  /** 義消編組 */
+  vol?: any;
+  volG?: any;
+  volOn?: number;
+  /** 臨時編組結束時間 */
+  tempEnd?: number;
+  /** 臨時編組車輛（特殊日增援） */
+  temp?: number;
+  /** 受贈車：捐贈者與受贈日 */
+  donor?: string;
+  donDay?: number;
+  /** 警備車外型（van 廂型、sedan 轎車、suv 休旅）；_dp 公務派車暫存路徑 */
+  pv?: string; _dp?: any;
+}
+interface Squad {
+  cwS?: number;
+  /** 已離場（解散／撤離的小組） */
+  gone?: boolean | number;
+  pcI?: number;
+  /** 中繼送水對象（車輛 ID 或 'sp' 送水口） */
+  rel?: number | string;
+}
+interface Cell {
+  bd?: number; cSwp?: number; cSwpT?: number; co2T?: number; cover?: number; deep?: number; dike?: number;
+  drift?: number; dust?: number; dw?: number;
+  /** 邊坡、崩塌邊緣格（土石流、坍方） */
+  edge?: number;
+  exP?: number; foam?: number; gr?: number; holdT?: number;
+  /** 化學危害等級（0~3） */
+  hz?: number;
+  inCar?: number;
+  /** 煙層高度變化率（每秒，負值為下降） */
+  layD?: number;
+  /** 已完成生命探測 */
+  loc?: number;
+  neu?: number; polCritRep?: number; polInj?: number; polRep?: number; pool?: number; pre?: number;
+  pwOn?: boolean | number; rfPre?: number; rfWarn?: number; rope?: number; shore?: number; spkOn?: boolean | number;
+  triT?: number; triX?: number; vcz?: any; vv?: number;
+}
+interface TacticalState {
+  airOff?: number; icpOff?: number; played?: number; roeSet?: any; triCall?: number;
+  /** 大型案件分區（js/tac/tac-sec.js）：i 分區索引、sh 簡稱 */
+  sec?: { i: number; sh: string; [k: string]: any };
+  /** 指揮站關閉的幕僚角色／站點 */
+  staffOff?: Record<string, number>;
+  /** 消防學校訓練目標旗標 */
+  /** 預防宣導在戰術畫面的效果：fiEsc 自行避難人數、fiAlarm 住警器提早發現；strat 戰略因素快取 */
+  fiEsc?: number; fiAlarm?: number; strat?: any; stratK?: string;
+  trCap?: number; trCare?: number; trRit?: number; trRtf?: number; trStab?: number; trStab0?: Set<string>; trSwr?: number;
+}
+interface TacticalUIState {
+  /** 戰略因素面板展開 */
+  stratOp?: boolean;
+  B?: any; drag?: any; hov?: any; lastClk?: any; pin?: any; pmsg?: any; sqp?: any; tgC?: any; tp?: any; vis?: any; vs?: any; vt?: any;
+  /** 戰術畫面車輛位置與朝向（js/tac/tac-draw-ops.js） */
+  tv?: Record<number, { x: number; y: number; vert: boolean; s: string; len: number; wid: number }>;
+}
+
+/** 危險物品列管場所（js/sim/prev-haz.js） */
+interface HazSite {
+  id: number;
+  /** 類型（HAZ_T 的鍵：gas、lpg、chem、cold、dust、bess） */
+  t: string;
+  n: string;
+  addr: string;
+  x: number; y: number; ax: number; ay: number;
+  /** 合規率 0.15～0.97 */
+  comp: number;
+  /** 上次檢查日（0 為未檢查） */
+  last: number;
+  /** 限期改善的複查期限日（0 為無） */
+  re: number;
+  nInsp: number;
+  nViol: number;
+  /** 停工改善至該日；寬限至該日；曾遭關說免罰 */
+  shut?: number; grace?: number; lob?: number;
+  /** 連續合格次數、自主管理示範場所 */
+  good?: number; demo?: number;
+  /** 收受禮品（至該日）；檢舉未處理（至該日）；不公布違規名單 */
+  gift?: number; tipIgn?: number; hide?: number;
+}

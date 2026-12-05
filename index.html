@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>高雄市政府消防局 · 勤務指揮中心</title>
+<title>港都市政府消防局 · 勤務指揮中心</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/tactical.css">
 <link rel="stylesheet" href="css/modals.css">
@@ -11,7 +11,7 @@
 <body>
 <div id="app">
 <header>
- <span class="brand">高雄市政府消防局<span>勤務指揮中心 CAD</span></span>
+ <span class="brand" title="虛構作品：港都市及其機關、醫院、場所與人物皆為虛構，與現實無關">港都市政府消防局<span>勤務指揮中心 CAD</span></span>
  <span class="chip"><i>日</i><b id="hDay">1</b><i>時</i><b id="hClock">00:00</b><b id="hHold" class="hhold" hidden title="開啟捐贈／購車／改裝畫面時遊戲自動暫停（可於該畫面切換為時間持續）">⏸ 管理暫停</b></span>
  <span class="chip"><i>經費</i><b id="hMoney">0萬</b></span>
  <span class="chip" title="評鑑累積制：結案與成功的戰術指揮會增加，評鑑越高加得越少；歸零即失去指揮權"><i>評鑑</i><b id="hRep">100</b></span>
@@ -56,6 +56,7 @@
 <!-- 一般 script（非 module），雙擊 index.html 即可執行；各檔共用全域範圍，載入順序不可更動 -->
 <script src="js/core/rng.js"></script>
 <script src="js/data/config.js"></script>
+<script src="js/sim/insp.js"></script>
 <script src="js/data/equipment.js"></script>
 <script src="js/data/equipment-carries.js"></script>
 <script src="js/data/veh-catalog.js"></script>
@@ -77,6 +78,9 @@
 <script src="js/sim/dispatch.js"></script>
 <script src="js/sim/tender.js"></script>
 <script src="js/sim/economy.js"></script>
+<script src="js/sim/acct.js"></script>
+<script src="js/sim/prev-haz.js"></script>
+<script src="js/sim/prev-fi.js"></script>
 <script src="js/sim/sim.js"></script>
 <script src="js/sim/sim-incident.js"></script>
 <script src="js/sim/epa.js"></script>
@@ -159,13 +163,18 @@
 <script src="js/ui/panels.js"></script>
 <script src="js/ui/hq-cc-view.js"></script>
 <script src="js/ui/hq.js"></script>
+<script src="js/ui/hq-acct.js"></script>
+<script src="js/ui/hq-insp.js"></script>
+<script src="js/ui/hq-prev.js"></script>
 <script src="js/ui/panel-detail.js"></script>
 <script src="js/ui/panel-detail-parts.js"></script>
 <script src="js/tac/tac-cmds.js"></script>
+<script src="js/tac/tac-siren.js"></script>
 <script src="js/tac/tac-view.js"></script>
 <script src="js/tac/tac-ics.js"></script>
 <script src="js/tac/tac-draw-bld.js"></script>
 <script src="js/tac/tac-draw-veh.js"></script>
+<script src="js/tac/tac-draw-ops.js"></script>
 <script src="js/tac/tac-draw-crew.js"></script>
 <script src="js/tac/tac-draw-actors.js"></script>
 <script src="js/tac/tac-draw-floor.js"></script>
@@ -173,6 +182,7 @@
 <script src="js/tac/tac-draw.js"></script>
 <script src="js/tac/tac-panel-bot.js"></script>
 <script src="js/tac/tac-panel.js"></script>
+<script src="js/tac/tac-reinf-ui.js"></script>
 <script src="js/sim/school.js"></script>
 <script src="js/world/landmarks.js"></script>
 <script src="js/sim/save.js"></script>

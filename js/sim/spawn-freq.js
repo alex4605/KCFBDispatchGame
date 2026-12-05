@@ -2,53 +2,219 @@
 // 1) 案類權重 KIND_W：參照消防局實際勤務組成（救護約占七成以上，其中以車禍、跌倒、急病為大宗；
 //    一般火災、疑似火警、住警器與煮食不慎次之；大型災害、重大事故與恐攻極為罕見）。
 //    權重為「每千件進線約幾件」的相對值；案類組成不隨遊戲天數改變。
-// 2) 進線頻率：唯一隨時間增長的項目。每 30 天提高一個階段，但每階段的增幅遞減（趨近上限），
+// 2) 進線頻率：唯一隨時間增長的項目。每 15 天提高一個階段，但每階段的增幅遞減（趨近上限），
 //    避免後期玩家被案件淹沒；特殊日期間的災害進線另由 sday.js 控制，背景進線維持基準頻率。
 'use strict';
-const KIND_W={
- // ── 救護（醫療）
- ems:120,moto:60,homefall:40,ltc:20,bathfall:20,stroke:25,faint:25,clinic:15,stairfall:15,kidfever:15,seizure:15,asthma:15,hypogly:15,
- hypervent:12,psych:12,bikefall:12,rtc:10,heat:8,overdose:8,sport:8,suicall:8,gyn:8,choke:6,burn:6,doa:6,majortrauma:6,selfharm:6,dv:6,
- dogbite:5,watch:4,traumaohca:4,crisis:4,birth:2,electro:2,campus:2,ventpwr:2,ringstuck:2,doacrime:1,fireworks:1,foodpois:1,
- // ── 警方轉報與治安
- drunk:12,polrtc:10,polinj:8,polesc:6,brawl:6,polsta:3,polfake:3,armedfight:1.2,tactical:.4,lonewolf:.08,terror:.01,
- // ── 火災與疑似火警
- smokerep:10,alarm:10,cook:8,cookodor:6,grassfire:6,mfire:5,carfire:4,acfire:2,tinfire:1.5,elec:1.5,wastefire:.8,hifire:.8,fact:.8,
- smoke:.6,evfire:.6,solarfire:.5,warehouse:.4,farmfire:.4,market:.2,gasstn:.15,dorm:.15,nursing:.15,chemfire:.15,bessfire:.15,
- hospfire:.08,deptfire:.08,majorind:.08,gasblast:.06,dustexp:.05,nh3leak:.05,skyscraper:.04,nightmkt:.04,subchem:.01,
- // ── 救助與為民服務
- lift:12,bee:10,snake:6,animal:6,forced:6,gas:4,tree:4,odor:3,stuck:3,co:2,powerline:2,kidcar:2,search:1.5,machine:1.5,fall:1.5,height:1,
- chem:.6,balcony:.6,drainfall:.5,hazmat:.4,confined:.4,sewer:.3,sinkhole:.3,train:.3,schoollab:.2,collapse:.1,crane:.1,scaffold:.1,
- transit:.1,mci:.1,tanker:.1,buscrash:.06,poolgas:.05,crowd:.03,derail:.02,
- // ── 公務與誤報
- hoax:5,insp_fw:2,insp_eq:2,insp_ws:2,
- // ── 區域型案類（只在對應區域進線，另乘區域加權 KIND_ZB）
- forest:1,mrescue:1,hypothermia:.5,slide:.3,tentfire:.3,
- drown:1.5,flood:2,fishing:1,kayak:.5,swift:.4,mob:.4,diveacc:.3,
- hiway:4,truckfire:.8,pileup:.2,tunnel:.1,
- ship:.3,cargo:.3,aircraft:.05,airlanding:.02};
+const KIND_W = {
+  // ── 救護（醫療）
+  ems: 120,
+  moto: 60,
+  homefall: 40,
+  ltc: 20,
+  bathfall: 20,
+  stroke: 25,
+  faint: 25,
+  clinic: 15,
+  stairfall: 15,
+  kidfever: 15,
+  seizure: 15,
+  asthma: 15,
+  hypogly: 15,
+  hypervent: 12,
+  psych: 12,
+  bikefall: 12,
+  rtc: 10,
+  heat: 8,
+  overdose: 8,
+  sport: 8,
+  suicall: 8,
+  gyn: 8,
+  choke: 6,
+  burn: 6,
+  doa: 6,
+  majortrauma: 6,
+  selfharm: 6,
+  dv: 6,
+  dogbite: 5,
+  watch: 4,
+  traumaohca: 4,
+  crisis: 4,
+  birth: 2,
+  electro: 2,
+  campus: 2,
+  ventpwr: 2,
+  ringstuck: 2,
+  doacrime: 1,
+  fireworks: 1,
+  foodpois: 1,
+  // ── 警方轉報與治安
+  drunk: 12,
+  polrtc: 10,
+  polinj: 8,
+  polesc: 6,
+  brawl: 6,
+  polsta: 3,
+  polfake: 3,
+  armedfight: 1.2,
+  tactical: 0.4,
+  lonewolf: 0.08,
+  terror: 0.01,
+  // ── 火災與疑似火警
+  smokerep: 10,
+  alarm: 10,
+  cook: 8,
+  cookodor: 6,
+  grassfire: 6,
+  mfire: 5,
+  carfire: 4,
+  acfire: 2,
+  tinfire: 1.5,
+  elec: 1.5,
+  wastefire: 0.8,
+  hifire: 0.8,
+  fact: 0.8,
+  smoke: 0.6,
+  evfire: 0.6,
+  solarfire: 0.5,
+  warehouse: 0.4,
+  farmfire: 0.4,
+  market: 0.2,
+  gasstn: 0.15,
+  dorm: 0.15,
+  nursing: 0.15,
+  chemfire: 0.15,
+  bessfire: 0.15,
+  hospfire: 0.08,
+  deptfire: 0.08,
+  majorind: 0.08,
+  gasblast: 0.06,
+  dustexp: 0.05,
+  nh3leak: 0.05,
+  skyscraper: 0.04,
+  nightmkt: 0.04,
+  subchem: 0.01,
+  // ── 救助與為民服務
+  lift: 12,
+  bee: 10,
+  snake: 6,
+  animal: 6,
+  forced: 6,
+  gas: 4,
+  tree: 4,
+  odor: 3,
+  stuck: 3,
+  co: 2,
+  powerline: 2,
+  kidcar: 2,
+  search: 1.5,
+  machine: 1.5,
+  fall: 1.5,
+  height: 1,
+  chem: 0.6,
+  balcony: 0.6,
+  drainfall: 0.5,
+  hazmat: 0.4,
+  confined: 0.4,
+  sewer: 0.3,
+  sinkhole: 0.3,
+  train: 0.3,
+  schoollab: 0.2,
+  collapse: 0.1,
+  crane: 0.1,
+  scaffold: 0.1,
+  transit: 0.1,
+  mci: 0.1,
+  tanker: 0.1,
+  buscrash: 0.06,
+  poolgas: 0.05,
+  crowd: 0.03,
+  derail: 0.02,
+  // ── 公務與誤報
+  hoax: 5,
+  insp_fw: 2,
+  insp_eq: 2,
+  insp_ws: 2,
+  // ── 區域型案類（只在對應區域進線，另乘區域加權 KIND_ZB）
+  forest: 1,
+  mrescue: 1,
+  hypothermia: 0.5,
+  slide: 0.3,
+  tentfire: 0.3,
+  drown: 1.5,
+  flood: 2,
+  fishing: 1,
+  kayak: 0.5,
+  swift: 0.4,
+  mob: 0.4,
+  diveacc: 0.3,
+  hiway: 4,
+  truckfire: 0.8,
+  pileup: 0.2,
+  tunnel: 0.1,
+  ship: 0.3,
+  cargo: 0.3,
+  aircraft: 0.05,
+  airlanding: 0.02,
+};
 // 區域加權：山區、水域、港區、機場與國道的在地案類在該區比例較高；工業區的工安／化災案件；鄉間的雜草火與鐵皮屋
-const KIND_ZB={forest:20,water:20,port:20,airport:20,hiway:8};
-const KIND_ZX={industry:{boost:10,ks:['chemfire','fact','majorind','dustexp','nh3leak','warehouse','bessfire','tanker','confined','fall','machine','hazmat','gasblast']},
- rural:{boost:3,ks:['grassfire','tinfire','farmfire']}};
+const KIND_ZB = { forest: 20, water: 20, port: 20, airport: 20, hiway: 8 };
+const KIND_ZX = {
+  industry: {
+    boost: 10,
+    ks: [
+      'chemfire',
+      'fact',
+      'majorind',
+      'dustexp',
+      'nh3leak',
+      'warehouse',
+      'bessfire',
+      'tanker',
+      'confined',
+      'fall',
+      'machine',
+      'hazmat',
+      'gasblast',
+    ],
+  },
+  rural: { boost: 3, ks: ['grassfire', 'tinfire', 'farmfire'] },
+};
 // 案類權重（未列入表中的新案類：依 rare 推估，否則視為一般小型案件）
-function kindW(k,z){
- const d=KIND[k];if(!d)return 0;
- let w=KIND_W[k];if(w===undefined)w=d.rare?d.rare*10:3;
- if(d.z===z&&KIND_ZB[z])w*=KIND_ZB[z];
- const X=KIND_ZX[z];if(X&&X.ks.includes(k))w*=X.boost;
- return w}
+function kindW(k, z) {
+  const d = KIND[k];
+  if (!d) return 0;
+  let w = KIND_W[k];
+  if (w === undefined) w = d.rare ? d.rare * 10 : 3;
+  if (d.z === z && KIND_ZB[z]) w *= KIND_ZB[z];
+  const X = KIND_ZX[z];
+  if (X && X.ks.includes(k)) w *= X.boost;
+  if (typeof hazKindMult === 'function') w *= hazKindMult(k); // 危險物品管理科：列管場所合規率
+  return w;
+}
 // 從候選池依權重抽一個案類（候選池重複項目不影響權重）
-function pickKindW(pool,z){
- const ks=[...new Set(pool)],ws=ks.map(k=>kindW(k,z)),tot=ws.reduce((a,b)=>a+b,0);
- if(!(tot>0))return pick(pool);
- let r=rng()*tot;for(let i=0;i<ks.length;i++){r-=ws[i];if(r<=0)return ks[i]}
- return ks[ks.length-1]}
-// 進線頻率倍率：每 30 天一個階段，增幅逐階遞減，上限 1.7 倍（第 1 階段 ×1.25、第 2 ×1.40、第 3 ×1.50、第 4 ×1.57…）
-const SPAWN_STAGE_D=30,SPAWN_MAXF=1.7;
-function spawnStage(){return Math.max(0,Math.floor(((S.day||1)-1)/SPAWN_STAGE_D))}
-function spawnFreq(){
- if(S.sday&&S.sday.cur)return 1;   // 特殊日不適用：背景進線維持基準頻率
- return 1+(SPAWN_MAXF-1)*(1-Math.pow(.65,spawnStage()))}
+function pickKindW(pool, z) {
+  const ks = [...new Set(pool)],
+    ws = ks.map((k) => kindW(k, z)),
+    tot = ws.reduce((a, b) => a + b, 0);
+  if (!(tot > 0)) return pick(pool);
+  let r = rng() * tot;
+  for (let i = 0; i < ks.length; i++) {
+    r -= ws[i];
+    if (r <= 0) return ks[i];
+  }
+  return ks[ks.length - 1];
+}
+// 進線頻率倍率：每 15 天一個階段，增幅逐階遞減，上限 1.7 倍（第 1 階段 ×1.25、第 2 ×1.40、第 3 ×1.50、第 4 ×1.57…）
+const SPAWN_STAGE_D = 15,
+  SPAWN_MAXF = 1.7;
+function spawnStage() {
+  return Math.max(0, Math.floor(((S.day || 1) - 1) / SPAWN_STAGE_D));
+}
+function spawnFreq() {
+  if (S.sday && S.sday.cur) return 1; // 特殊日不適用：背景進線維持基準頻率
+  return 1 + (SPAWN_MAXF - 1) * (1 - Math.pow(0.65, spawnStage()));
+}
 // 下一件一般進線的間隔（秒；基準平均約 38 秒，一天 200 秒約 5 件）
-function spawnGap(){return(30+rng()*16)/spawnFreq()}
+function spawnGap() {
+  return (30 + rng() * 16) / spawnFreq();
+}

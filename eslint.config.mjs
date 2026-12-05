@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as espree from 'espree';
 import globals from 'globals';
+import { builtinRules } from 'eslint/use-at-your-own-risk';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -65,7 +66,15 @@ function collectScriptGlobals() {
 
 const { scriptFiles, decls, allGameGlobals } = collectScriptGlobals();
 
+// ESLint 內建的建議規則（等同 @eslint/js recommended），再加上本專案的設定
+const recommended = Object.fromEntries(
+  [...builtinRules].filter(([, r]) => r.meta?.docs?.recommended).map(([k]) => [k, 'error']),
+);
+
 const commonRules = {
+  ...recommended,
+  // 讀取 localStorage 等可能失敗的操作，空的 catch 是刻意忽略
+  'no-empty': ['error', { allowEmptyCatch: true }],
   'no-undef': 'error',
   'no-redeclare': ['error', { builtinGlobals: true }],
   'no-unused-vars': [
