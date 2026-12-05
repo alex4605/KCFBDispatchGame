@@ -993,6 +993,16 @@ function lint() {
       prevSub = 'haz';
       const ph = hqPrevHTML();
       rel.html = /議會關係/.test(ph) && /媒體信任/.test(ph) && /隱匿名單/.test(ph);
+      // 自主管理示範場所：連續合格授證，出事時自衛編組已疏散；違規即取消
+      const sd = H.sites.find((x) => !x.shut) || H.sites[0];
+      sd.comp = 0.9;
+      sd.good = 0;
+      sd.demo = 0;
+      for (let i = 0; i < HAZ_DEMO_N; i++) hazGood(sd);
+      const dm = { on: sd.demo };
+      hazDemoLose(sd, '測試違規');
+      dm.off = sd.demo === 0 && sd.good === 0;
+      out.demo = dm;
       out.rel = rel;
       return out;
     });
@@ -1082,6 +1092,7 @@ function lint() {
       },
     );
     {
+      ok('危險物品：連續合格授證示範場所、違規取消', r.demo.on === 1 && r.demo.off, r.demo);
       const q = r.rel;
       ok(
         '火災預防：關說從輕提高議會關係並記為舊案（含關說者）',
@@ -1188,6 +1199,39 @@ function lint() {
       const B = { cells: [{ vic: 20 }, { vic: 20 }], vtot: 40, esc: 0 };
       fiTacInit({ fiEsc: 0.4, log: [] }, B);
       out.esc = { vtot: B.vtot, esc: B.esc };
+      // 住警器宣導：戰術畫面起始火勢較小；戰略因素列出預防、車輛、裝備
+      const B2 = {
+        cells: [
+          { h: 1, s: 1 },
+          { h: 0, s: 0 },
+        ],
+        sq: [{ cs: '測11', ty: 'pump', vcfg: { cmdBonus: 1.1 } }],
+      };
+      fiTacInit({ fiFx: ['smoke'], log: [] }, B2);
+      const st = tacStrat({ fiFx: ['smoke'] }, B2);
+      out.alarm = {
+        h: B2.cells[0].h,
+        a: B2.fiAlarm,
+        g: st.map((x) => x.g),
+        veh: (st.find((x) => x.g === '車輛') || {}).fx,
+      };
+      // 宣導救了一家人、金安獎、里長邀請、媒體信任折扣
+      hazEnsure();
+      const hi = { id: 1, k: FI_HOME[0], fiFx: ['smoke'], nm: '測試住宅' };
+      while (fiH(hi, 7) >= 0.5) hi.id++;
+      const s0 = F.nSave || 0;
+      fiSaved(hi);
+      out.save = (F.nSave || 0) - s0;
+      F.per = { done: 5, fail: 0, save: 0 };
+      const m0 = S.money;
+      fiAward();
+      out.award = { dm: S.money - m0, tier: F.awards[F.awards.length - 1].tier, per: F.per.done };
+      const fx0 = F.fx.length;
+      fiInvite();
+      out.invite = F.fx.length - fx0 === 1 && F.fx[F.fx.length - 1].src === '里長邀請';
+      S.hz.rel.med = 80;
+      out.cost = [fiCost(FI_ACT.smoke), FI_ACT.smoke.cost];
+      S.hz.rel.med = 50;
       // 逾期
       F.cases.push({
         id: uid++,
@@ -1244,6 +1288,21 @@ function lint() {
       '火災調查：起火原因與宣導的因果對應',
       r.causal.cook && r.causal.bath && r.causal.alarm && r.causal.co && r.arson === 30,
       { ...r.causal, arson: r.arson },
+    );
+    ok(
+      '火災調查：住警器宣導縮小起始火勢、戰略因素列出預防與車輛改裝',
+      r.alarm.h < 0.7 && r.alarm.a === 1 && r.alarm.g.includes('預防') && /指揮效率/.test(r.alarm.veh || ''),
+      r.alarm,
+    );
+    ok(
+      '火災預防：宣導救援、金安獎、里長邀請、媒體信任折扣',
+      r.save === 1 &&
+        r.award.dm === 30 &&
+        r.award.tier === '特優' &&
+        r.award.per === 0 &&
+        r.invite &&
+        r.cost[0] < r.cost[1],
+      { save: r.save, award: r.award, invite: r.invite, cost: r.cost },
     );
     ok('火災調查：逃生宣導受困者自行避難', r.esc && r.esc.esc > 0 && r.esc.vtot === 40 - r.esc.esc, r.esc);
     ok('火災調查：逾期扣評鑑、存檔', r.fail === 4 && r.saved && !errs.length, {

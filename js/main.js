@@ -218,6 +218,7 @@ document.addEventListener('keydown', (e) => {
 });
 // 指揮中心面板的按鈕：點擊時依 data-* 屬性分派。新增按鈕屬性時要加進 MAIN_CLICK（tests/regress.js lint 會檢查）
 const MAIN_CLICK = [
+  'fold',
   'mrsend',
   'mrno',
   'ma',
@@ -303,6 +304,12 @@ document.body.addEventListener('click', (e) => {
   }
   if (D.inspclr) {
     inspClear();
+    dirty();
+    ui();
+    return;
+  }
+  if (D.fold) {
+    UI_FOLD[D.fold] = !UI_FOLD[D.fold];
     dirty();
     ui();
     return;

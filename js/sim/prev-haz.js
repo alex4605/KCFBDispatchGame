@@ -101,7 +101,12 @@ const hazMedK = () => 1 + (50 - (S.hz && S.hz.rel ? S.hz.rel.med : 50)) / 100;
 // 宣導成效倍率（媒體願意幫忙宣傳）：信任 50 → ×1；0 → ×0.8；100 → ×1.2
 const hazMedFx = () => 0.8 + (S.hz && S.hz.rel ? S.hz.rel.med : 50) / 250;
 // 民代關說機率門檻（重罰時）：議會關係越好，民代越認為「找局長說得上話」；50 → 40%
-const hazLobbyP = () => 0.25 + (S.hz && S.hz.rel ? S.hz.rel.pol : 50) * 0.003;
+const hazLobbyP = () => 0.1 + (S.hz && S.hz.rel ? S.hz.rel.pol : 50) * 0.003;
+// 兩難事項不是天天有：同一天最多新增一件，且待裁示的不超過 2 件（其餘情況直接依法處理）
+const hazDlgOK = () => {
+  const H = S.hz;
+  return !!H && H.dlgDay !== S.day && (H.dlg || []).length < 2;
+};
 // 記一筆舊案（關說免罰、收禮、隱匿名單）
 function hazOld(t, s, who) {
   hazEnsure().old.push({ t, site: s.id, n: s.n, day: S.day, who: who || '' });
@@ -141,7 +146,7 @@ function hazRelDaily() {
   for (const o of H.old.slice())
     if (S.day - o.day >= 3 && rng() < 0.02 + ((100 - r.med) / 100) * 0.05) hazExpose(o, '媒體追蹤報導');
   // 議會：關係差 → 質詢刪預算；關係好 → 議員爭取消防補助
-  if (r.pol < 30 && rng() < 0.15) {
+  if (r.pol < 30 && rng() < 0.08) {
     const c = 5 + Math.round((30 - r.pol) / 3);
     H.budCut = (H.budCut || 0) + c;
     msg = '議會質詢火災預防科執法爭議，揚言刪減預算 ' + c + ' 萬';
@@ -150,8 +155,10 @@ function hazRelDaily() {
     acctLog('budget', 10);
     msg = '議員爭取消防安全補助：公務預算 +10 萬';
   }
+  // 社區夥伴：媒體信任 65 以上，里長主動邀請到社區辦宣導（免費，效果依媒體信任加成）
+  if (r.med >= 65 && rng() < 0.06 && typeof fiInvite === 'function') fiInvite();
   // 媒體：信任低 → 負面專題；信任高 → 正面報導
-  if (r.med < 30 && rng() < 0.1) {
+  if (r.med < 30 && rng() < 0.06) {
     S.rep -= 2;
     msg = '媒體專題質疑消防局稽查不力（評鑑 -2）';
   } else if (r.med >= 75 && rng() < 0.08) {
@@ -201,10 +208,14 @@ function hazSpawn(k) {
   if (!inc) return null;
   inc.hzSite = s.id;
   inc.nm = KIND[k].n + '（' + s.n + '）';
-  const fresh = s.comp >= 0.7 && s.last && S.day - s.last <= HAZ_FRESH_D;
+  const fresh = s.demo || (s.comp >= 0.7 && s.last && S.day - s.last <= HAZ_FRESH_D);
   if (fresh) {
     inc.hzInfo = 1;
-    inc.dur *= 0.85;
+    inc.dur *= s.demo ? 0.75 : 0.85;
+    if (s.demo) {
+      inc.hzDemo = 1;
+      inc.fiEsc = Math.max(inc.fiEsc || 0, 0.5);
+    }
   } else if (s.comp < 0.35) inc.dur *= 1.15;
   hazRadio(inc);
   hazBlame(inc, s);
@@ -235,6 +246,8 @@ function hazRadio(inc) {
 // 戰術畫面：近期檢查合格的場所，化學品已辨識
 function hazTacInit(inc, B) {
   if (!inc.hzInfo) return;
+  if (inc.hzDemo)
+    radio(inc, '受理', '本址為自主管理示範場所：業者自衛消防編組已關閉緊急遮斷閥、疏散員工並於門口提供平面圖。');
   if (B.chem && !B.chemK) {
     B.chemK = 1;
     radio(inc, '受理', '依危險物品列管資料：場內為' + B.chem.n + '，免再執行化物辨識，請依建議防護等級進入。');
@@ -251,8 +264,8 @@ function hazDaily() {
       if (s) hazLog(s, '逾期未裁示，依法處理');
       if (m) msg = m;
     }
-  // 民眾檢舉：每日約 12%，合規偏低的場所
-  if (rng() < 0.12) {
+  // 民眾檢舉：每日約 5%，合規偏低的場所
+  if (rng() < 0.05 && hazDlgOK()) {
     const c = H.sites.filter(
       (s) => s.comp < 0.6 && !H.dlg.some((g) => g.site === s.id) && !S.duties.some((d) => d.haz === s.id),
     );
@@ -289,7 +302,8 @@ function hazDaily() {
         hazLog(s, '檢查人員收受業者禮品遭檢舉，政風介入調查（評鑑 -6）');
       }
     } else if (s.gift && S.day > s.gift) s.gift = 0;
-    s.comp = Math.max(0.15, +(s.comp - HAZ_DECAY).toFixed(3));
+    s.comp = Math.max(0.15, +(s.comp - HAZ_DECAY * (s.demo ? 0.5 : 1)).toFixed(3));
+    if (s.demo && s.comp < 0.6) hazDemoLose(s, '合規率跌破 60%');
     if (s.re && S.day > s.re) {
       s.re = 0;
       s.comp = Math.max(0.15, s.comp - 0.15);
@@ -417,7 +431,7 @@ function hazInspDone(d) {
     return;
   }
   // 業者向檢查人員送禮（不論檢查結果）
-  if (!re && rng() < 0.08) {
+  if (!re && !s.demo && rng() < 0.04 && hazDlgOK()) {
     hazDlg(
       'gift',
       s,
@@ -437,7 +451,7 @@ function hazInspDone(d) {
     }
     const f = Math.round(6 + rng() * 4);
     // 複查未過：業者常以設備採購、施工期程為由請求寬限
-    if (rng() < 0.5) {
+    if (rng() < 0.35 && hazDlgOK()) {
       hazDlg(
         'grace',
         s,
@@ -470,17 +484,18 @@ function hazInspDone(d) {
     let f = 0;
     for (let i = 0; i < items; i++) f += 2 + Math.round(rng() * 8); // 消防法：公共危險物品違規處新臺幣 2 萬～10 萬元罰鍰（每項）
     s.nViol++;
+    hazDemoLose(s, '查獲違規');
     const txt = '查獲違規 ' + items + ' 項（' + what.join('、') + '）';
     // 重罰時民代常出面關說；違規業者多時媒體會追問名單；重罰業者可能提起訴願
     const r = rng();
-    if (f >= 8 && r < hazLobbyP()) {
+    if (f >= 8 && r < hazLobbyP() && hazDlgOK()) {
       const who = pick(['轄區市議員服務處', '地方里長', '業者所屬公會理事長', '某立委辦公室']);
       hazDlg('lobby', s, f, txt + '，擬罰鍰 ' + f + ' 萬；' + who + '來電，希望「從輕發落、給業者一次機會」', who);
       return;
     }
     hazFine(s, f, txt + '：罰鍰 ' + f + ' 萬，限期 ' + HAZ_RE_D + ' 日改善（第 ' + (S.day + HAZ_RE_D) + ' 日前複查）');
     msg = '危險物品檢查：' + s.n + ' 查獲違規，罰鍰 ' + f + ' 萬';
-    if (f >= 10 && r < 0.65)
+    if (f >= 10 && r < 0.4 && hazDlgOK())
       hazDlg(
         'appeal',
         s,
@@ -491,11 +506,33 @@ function hazInspDone(d) {
           pick(['檢查程序未會同業者代表', '超量是盤點誤差', '設備已在檢查前報修']) +
           '」',
       );
-    else if (r > 0.88) hazDlg('pub', s, 0, '記者詢問本次查獲違規的' + HAZ_T[s.t].n + '名單，是否公布業者名稱？');
+    else if (r > 0.95 && hazDlgOK())
+      hazDlg('pub', s, 0, '記者詢問本次查獲違規的' + HAZ_T[s.t].n + '名單，是否公布業者名稱？');
     return;
   }
   s.comp = +Math.min(0.97, s.comp + 0.3 + rng() * 0.1).toFixed(2);
   hazLog(s, '檢查合格（合規 ' + Math.round(s.comp * 100) + '%）');
+  hazGood(s);
+}
+// 自主管理示範場所：連續 3 次檢查合格且合規 85% 以上即授證；違規或合規跌破 60% 即取消
+// 示範場所：合規下滑減半、不會出現送禮與關說、出事時資料一律最新（處置時間 -25%）、自衛消防編組先疏散半數人員
+const HAZ_DEMO_N = 3;
+function hazGood(s) {
+  if (s.comp < 0.85) return;
+  s.good = (s.good || 0) + 1;
+  if (!s.demo && s.good >= HAZ_DEMO_N) {
+    s.demo = 1;
+    const g = repGain(0.8);
+    hazRel('med', 2);
+    hazLog(s, '連續 ' + HAZ_DEMO_N + ' 次檢查合格，授證「自主管理示範場所」（評鑑 +' + g.toFixed(1) + '）');
+    msg = '火災預防科：' + s.n + ' 獲頒自主管理示範場所';
+  }
+}
+function hazDemoLose(s, why) {
+  s.good = 0;
+  if (!s.demo) return;
+  s.demo = 0;
+  hazLog(s, why + '，取消自主管理示範場所資格');
 }
 // 依法裁處：收取罰鍰、限期改善
 function hazFine(s, f, txt) {
@@ -571,6 +608,7 @@ const HAZ_DLG = {
 };
 function hazDlg(t, s, f, txt, who) {
   S.hz.dlg.push({ id: uid++, t, site: s.id, fine: f, txt, day: S.day, who: who || '' });
+  S.hz.dlgDay = S.day;
   hazLog(s, txt + '（待局長裁示）');
   msg = '火災預防科：' + s.n + ' ' + HAZ_DLG[t].n + '，請至局本部「火災預防」頁裁示';
 }
@@ -653,6 +691,7 @@ function hazDecide(id, opt) {
       if (rng() < 0.7) {
         const f = Math.round(10 + rng() * 8);
         s.nViol++;
+        hazDemoLose(s, '查獲違規');
         hazFine(s, f, '夜間突擊檢查當場查獲違規灌裝：罰鍰 ' + f + ' 萬，限期 ' + HAZ_RE_D + ' 日改善');
         return '夜間突擊檢查 ' + s.n + ' 查獲違規，罰鍰 ' + f + ' 萬';
       }

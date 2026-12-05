@@ -176,7 +176,7 @@ const TRAIN_LV = [
     polSite: 1,
     cit: 1,
     brief:
-      '由消防局、警察局與衛生局共同辦理之危機介入團隊（CIT）精神急症聯合演訓，配置 ALS 救護組（訓中91・3人）與 BLS 救護組（訓中92・2人），場內含敵意爭吵、說教激化、安撫三類家屬，自主警戒與昇階傾向員警，以及衛生局公衛護理師。操作重點：① 先以「引導移動」將敵意／激化家屬與昇階員警協調退離（保留安撫家屬）；② 派救護組執行「言語降階」降低情緒溫度與暴力傾向；③ 完成「身體評估」（醫療鑑別＋強制就醫要件）；④ 依認知與要件引導患者自願步出或強制約束送醫（若暴力失控將由警方接手 RTF 制伏上銬後再交接約束）。',
+      '警消衛聯合危機介入（CIT）演訓：精神急症個案，現場有情緒激動家屬與員警。配置 ALS 救護組（訓中91・3人）與 BLS 救護組（訓中92・2人），家屬分敵意爭吵、說教激化、安撫三類，另有自主警戒與昇階傾向員警及衛生局公衛護理師。操作重點：① 先以「引導移動」將敵意／激化家屬與昇階員警協調退離（保留安撫家屬）；② 派救護組執行「言語降階」降低情緒溫度與暴力傾向；③ 完成「身體評估」（醫療鑑別＋強制就醫要件）；④ 依認知與要件引導患者自願步出或強制約束送醫（若暴力失控將由警方接手 RTF 制伏上銬後再交接約束）。',
     goals: [
       ['引導隔離干擾家屬或昇階員警', (inc, B) => !!(B.psych && B.psych.guidedAny)],
       ['穩定情緒（情緒 ≤ 45）或警方上銬交接', (inc, B) => !!(B.psych && (B.psych.emo <= 45 || B.psych.handedOver))],
@@ -388,7 +388,12 @@ function placeSchool() {
 function schoolHTML() {
   const advDone = TRAIN.pass.slice(3).filter(Boolean).length;
   let h =
-    '<div class="dh"><b>🎓 消防學校（楠林教育訓練中心）</b></div><div class="sub" style="margin:4px 0 10px">通過第 1～3 關基礎訓練即可取得現場指揮權，並同步解鎖第 4～9 關進階專精（化災機器人／SWR 水域急流／警消聯合高危 RTF／CIT 警消衛精神急症／車禍破壞救援／大量傷病患檢傷）。訓練期間暫停新案派發與案件倒數，不影響評鑑與經費。</div>';
+    '<div class="dh"><b>🎓 消防學校（楠林教育訓練中心）</b></div>' +
+    foldTip(
+      'school',
+      '通過第 1～3 關取得現場指揮權，並解鎖第 4～9 關進階專精。',
+      '進階專精：化災機器人、SWR 水域急流、警消聯合高危 RTF、CIT 精神急症、車禍破壞救援、大量傷病患檢傷。<br>訓練期間暫停新案派發與案件倒數，不影響評鑑與經費。',
+    );
   TRAIN_LV.forEach((L, i) => {
     h += trainCard(i);
   });
@@ -619,7 +624,13 @@ function trainGoalsHTML(inc) {
     '</button>' +
     (TRAIN.gFold ? '' : '<div style="margin:4px 0 6px;line-height:1.45">' + trainSteps(L.brief) + '</div>') +
     '<div style="border-top:1px solid rgba(255,255,255,.12);padding-top:4px">' +
-    L.goals.map((g) => (g[1](inc, B) ? '✅ ' : '⬜ ') + g[0]).join('<br>') +
+    (TRAIN.gFold
+      ? // 收合時只顯示下一個未完成的目標
+        (() => {
+          const g = L.goals.find((x) => !x[1](inc, B));
+          return g ? '下一步：⬜ ' + g[0] : '✅ 全部目標完成';
+        })()
+      : L.goals.map((g) => (g[1](inc, B) ? '✅ ' : '⬜ ') + g[0]).join('<br>')) +
     '</div></div>'
   );
 }

@@ -5,6 +5,23 @@ const fmt = (s) => {
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 };
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+// 可收合的說明（預設收合只顯示一行摘要；展開狀態跨重繪保留）：key 為唯一鍵，sum 為摘要，body 為完整說明 HTML
+/** @type {Record<string, boolean>} */
+const UI_FOLD = {};
+function foldTip(key, sum, body) {
+  const op = !!UI_FOLD[key];
+  return (
+    '<div class="fold-tip"><button class="fold-btn" data-fold="' +
+    key +
+    '">' +
+    (op ? '▴ 收合' : 'ℹ 說明') +
+    '</button><span>' +
+    sum +
+    '</span>' +
+    (op ? '<div class="fold-body">' + body + '</div>' : '') +
+    '</div>'
+  );
+}
 let rosterFilter = 'all',
   rosterSelU = null;
 /** 名冊篩選：[代碼, 名稱, 顏色, 判定] @type {Array<[string,string,string,(u:Unit)=>boolean]>} */

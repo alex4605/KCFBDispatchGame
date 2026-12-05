@@ -733,13 +733,14 @@ interface GameState {
     /** 今日已自動排定件數 */
     q?: { day: number; n: number };
     /** 下次排程檢查時間；民代刪減預算（萬，次日扣） */
-    nextT?: number; budCut?: number;
+    nextT?: number; budCut?: number; dlgDay?: number;
     /** 長期關係（0～100）：議會關係、媒體信任 */
     rel?: { pol: number; med: number };
     /** 可能被翻出的舊案（關說免罰、收禮、隱匿名單） */
     old?: { t: string; site: number; n: string; day: number; who: string }[] };
   /** 火災調查科（js/sim/prev-fi.js）：調查案件、宣導活動效果 */
-  fi?: { cases: FiCase[]; fx: { a: string; x: number; y: number; until: number; src: string; m?: number }[]; log: { day: number; s: string }[]; nDone: number; nFail: number };
+  fi?: { cases: FiCase[]; fx: { a: string; x: number; y: number; until: number; src: string; m?: number }[]; log: { day: number; s: string }[]; nDone: number; nFail: number;
+    nSave?: number; per?: { done: number; fail: number; save: number }; awards?: { day: number; tier: string; pts: number }[] };
 }
 /** 火災調查案件 */
 interface FiCase {
@@ -764,6 +765,8 @@ interface Incident {
   foot?: any;
   /** 火災調查科：逃生宣導範圍內，受困者自行避難機率 */
   fiEsc?: number;
+  /** 本案受惠的宣導活動、示範場所 */
+  fiFx?: string[]; hzDemo?: number;
   /** 民眾通報細節 */
   dk?: any;
   /** 山林火災：已脫離戰術範圍 */
@@ -846,9 +849,13 @@ interface TacticalState {
   /** 指揮站關閉的幕僚角色／站點 */
   staffOff?: Record<string, number>;
   /** 消防學校訓練目標旗標 */
+  /** 預防宣導在戰術畫面的效果：fiEsc 自行避難人數、fiAlarm 住警器提早發現；strat 戰略因素快取 */
+  fiEsc?: number; fiAlarm?: number; strat?: any; stratK?: string;
   trCap?: number; trCare?: number; trRit?: number; trRtf?: number; trStab?: number; trStab0?: Set<string>; trSwr?: number;
 }
 interface TacticalUIState {
+  /** 戰略因素面板展開 */
+  stratOp?: boolean;
   B?: any; drag?: any; hov?: any; lastClk?: any; pin?: any; pmsg?: any; sqp?: any; tgC?: any; tp?: any; vis?: any; vs?: any; vt?: any;
   /** 戰術畫面車輛位置與朝向（js/tac/tac-draw-ops.js） */
   tv?: Record<number, { x: number; y: number; vert: boolean; s: string; len: number; wid: number }>;
@@ -872,6 +879,8 @@ interface HazSite {
   nViol: number;
   /** 停工改善至該日；寬限至該日；曾遭關說免罰 */
   shut?: number; grace?: number; lob?: number;
+  /** 連續合格次數、自主管理示範場所 */
+  good?: number; demo?: number;
   /** 收受禮品（至該日）；檢舉未處理（至該日）；不公布違規名單 */
   gift?: number; tipIgn?: number; hide?: number;
 }

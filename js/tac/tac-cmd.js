@@ -334,6 +334,93 @@ function tacUpgradeLv(inc, B, to) {
   msg = '已升級至' + LVN[inc.al] + '火警（出動 ' + sent + ' 車）';
   return true;
 }
+// ===== 戰略因素：預防宣導、列管、車輛改裝與個人裝備在本案的實際作用 =====
+const tacPct = (m) => (m >= 1 ? '+' : '−') + Math.round(Math.abs(m - 1) * 100) + '%';
+function tacStrat(inc, B) {
+  const sq = B.sq || [];
+  const key = sq.length + '|' + (B.fiEsc || 0) + '|' + (B.chemK || 0);
+  if (B.strat && B.stratK === key) return B.strat;
+  /** @type {Array<{g: string, n: string, fx: string}>} */
+  const L = [];
+  const fx = inc.fiFx || [];
+  // 預防科
+  if (B.fiAlarm) L.push({ g: '預防', n: '🔔 住警器宣導', fx: '提早發現：起始火勢與煙層較小' });
+  if (B.fiEsc)
+    L.push({
+      g: '預防',
+      n: inc.hzDemo && !fx.includes('escape') ? '🏅 自主管理示範場所' : '🏃 火場逃生宣導',
+      fx: B.fiEsc + ' 人已自行避難，受困人數減少',
+    });
+  if (inc.hzInfo && B.chem && B.chemK)
+    L.push({ g: '預防', n: '📋 列管資料（檢查合格）', fx: '化學品已辨識，免化物辨識' });
+  else if (inc.hzSite && !inc.hzInfo) L.push({ g: '預防', n: '⚠ 列管資料逾期／不良', fx: '危險物品種類需到場確認' });
+  // 車輛改裝（到場車輛）
+  for (const q of sq) {
+    const v = q.vcfg;
+    if (!v) continue;
+    const t = [];
+    if (v.cmdBonus > 1) t.push('指揮效率 ' + tacPct(v.cmdBonus));
+    if (v.repeater >= 2 || v.satcom) t.push(v.satcom ? '衛星通訊' : '無線電中繼');
+    if (v.airFatBonus > 0) t.push('現場充填，疲勞恢復 +' + Math.round(v.airFatBonus * 100) + '%');
+    if (v.ritSpd > 1) t.push('RIT 拖救 ' + tacPct(v.ritSpd));
+    if (v.scbaTele) t.push('SCBA 遙測');
+    if (v.rtfArmor > 0) t.push('RTF 防護 −' + Math.round(v.rtfArmor * 100) + '% 傷害');
+    if (t.length) L.push({ g: '車輛', n: '🚒 ' + q.cs, fx: t.join('、') });
+  }
+  // 個人裝備（依到場小組類型）
+  const gs = typeof hqGearStats === 'function' ? hqGearStats() : null;
+  if (gs) {
+    const has = (ty) =>
+      sq.some((q) => (ty === 'fire' ? q.ty !== 'ems' && q.ty !== 'resc' && q.ty !== 'robot' : q.ty === ty));
+    const f = gs.fire,
+      r = gs.rescue,
+      e = gs.ems;
+    if (has('fire')) {
+      const t = [];
+      if (f.cmdMult > 1) t.push('指揮 ' + tacPct(f.cmdMult));
+      if (f.fireDmgMult < 1) t.push('熱傷害 ' + tacPct(f.fireDmgMult));
+      if (f.fatMult < 1) t.push('疲勞 ' + tacPct(f.fatMult));
+      if (f.ritDragMult > 1) t.push('拖救 ' + tacPct(f.ritDragMult));
+      if (f.telePass) t.push('遙測 PASS');
+      if (f.maskTime < 3) t.push('著面罩 ' + f.maskTime + ' 秒');
+      if (f.airMult > 1) t.push('氣量 ' + tacPct(f.airMult));
+      if (t.length) L.push({ g: '裝備', n: '🧑‍🚒 消防衣帽', fx: t.join('、') });
+    }
+    if (has('resc')) {
+      const t = [];
+      if (r.workMult > 1) t.push('作業 ' + tacPct(r.workMult));
+      if (r.dmgMult < 1) t.push('傷害 ' + tacPct(r.dmgMult));
+      if (r.fatMult < 1) t.push('疲勞 ' + tacPct(r.fatMult));
+      if (t.length) L.push({ g: '裝備', n: '⛑ 救助裝備', fx: t.join('、') });
+    }
+    if (has('ems')) {
+      const t = [];
+      if (e.spdMult > 1) t.push('救護作業 ' + tacPct(e.spdMult));
+      if (e.stabVest) t.push('防刺背心');
+      if (e.helmetDmgMult < 1) t.push('頭部傷害 ' + tacPct(e.helmetDmgMult));
+      if (t.length) L.push({ g: '裝備', n: '🩺 救護裝備', fx: t.join('、') });
+    }
+  }
+  B.stratK = key;
+  return (B.strat = L);
+}
+// 戰術側欄：戰略因素（預設收合，只顯示項數）
+function tacStratHTML(inc, B) {
+  const L = tacStrat(inc, B);
+  if (!L.length) return '';
+  const op = !!TAC.stratOp;
+  return (
+    '<div class="note strat-box"><button class="trfold" data-tstrat="1" style="float:right">' +
+    (op ? '▴ 收合' : '▾ 展開') +
+    '</button><b>⚙ 戰略因素 ' +
+    L.length +
+    ' 項</b>' +
+    (op
+      ? L.map((x) => '<div class="strat-row"><span>' + x.n + '</span><i>' + esc(x.fx) + '</i></div>').join('')
+      : '<span class="sub"> ' + [...new Set(L.map((x) => x.g))].join('・') + '</span>') +
+    '</div>'
+  );
+}
 // ===== 結案報告 =====
 function tacReport(inc, B) {
   const T0 = B.t0 || 0,
@@ -439,6 +526,7 @@ function tacReport(inc, B) {
       )
       .concat(B.bonus ? [['指揮專案獎金', fmtMoney(B.bonus)]] : []),
     ev: (B.ev || []).slice(),
+    strat: tacStrat(inc, B).slice(),
   };
 }
 function tacShowRep(r) {
@@ -486,6 +574,10 @@ function tacShowRep(r) {
     '</div></div>' +
     '<div class="hd mt">檢討</div>' +
     r.notes.map((n) => '<div class="sub">・' + esc(n) + '</div>').join('') +
+    (r.strat && r.strat.length
+      ? '<div class="hd mt">本案戰略因素</div>' +
+        r.strat.map((x) => '<div class="sub">・<b>' + x.g + '</b> ' + x.n + '：' + esc(x.fx) + '</div>').join('')
+      : '') +
     '<div class="hd mt">時間軸</div><div class="rev">' +
     r.ev
       .map(

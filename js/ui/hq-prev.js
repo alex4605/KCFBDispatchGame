@@ -49,9 +49,9 @@ function prevRelHTML() {
     '</span></div><div class="sub rel-eff">' +
     eff +
     '</div>';
-  const pe = r.pol < 30 ? '議會質詢刪預算（每日 15%） · ' : r.pol >= 75 ? '議員爭取補助（每日 8%） · ' : '';
+  const pe = r.pol < 30 ? '議會質詢刪預算（每日 8%） · ' : r.pol >= 75 ? '議員爭取補助（每日 8%） · ' : '';
   const lp = Math.round(hazLobbyP() * 100);
-  const me = r.med < 30 ? '負面專題（每日 10%） · ' : r.med >= 75 ? '正面報導（每日 8%） · ' : '';
+  const me = r.med < 30 ? '負面專題（每日 6%） · ' : r.med >= 75 ? '正面報導（每日 8%） · ' : '';
   const oldP = Math.round((0.02 + ((100 - r.med) / 100) * 0.05) * 100 * 10) / 10;
   let h =
     '<div class="sec-box rel-box">' +
@@ -158,15 +158,25 @@ function hqHazHTML() {
     (HAZ_DECAY * 100).toFixed(1) +
     '%</div>' +
     '</div>' +
-    '<div class="sub">安全檢查由火災預防科自動排程：待複查、合規偏低與超過 ' +
-    HAZ_CYCLE +
-    ' 日未檢查的場所優先，派各分隊待命的警備車以公務執行（無警備車時由指揮車執行）；違規依消防法自動裁處罰鍰並限期 ' +
-    HAZ_RE_D +
-    ' 日改善。遇民代關說、業者寬限、送禮、訴願、民眾檢舉或媒體追問違規名單時，由局長裁示（' +
-    HAZ_DLG_D +
-    ' 日內未裁示即依法處理）。合規率越高，加油站、化工廠、氣爆、液氨與粉塵爆炸等案件越少發生；近 ' +
-    HAZ_FRESH_D +
-    ' 日內檢查合格的場所出事時，已掌握危險物品資料（戰術畫面免化物辨識、處置較快）。</div>' +
+    foldTip(
+      'haz',
+      '檢查、裁處與複查全部自動執行，只有兩難事項需要局長裁示。',
+      '・<b>自動排程</b>：待複查、合規偏低、超過 ' +
+        HAZ_CYCLE +
+        ' 日未檢查的場所優先，派各分隊警備車執行（沒有時由指揮車）。<br>' +
+        '・<b>違規</b>：依消防法裁處罰鍰，限期 ' +
+        HAZ_RE_D +
+        ' 日改善後複查。<br>' +
+        '・<b>兩難事項</b>：偶爾出現（每日最多一件），' +
+        HAZ_DLG_D +
+        ' 日內未裁示即依法處理。<br>' +
+        '・<b>合規率越高</b>：列管案類越少發生；近 ' +
+        HAZ_FRESH_D +
+        ' 日檢查合格的場所出事時，戰術畫面免化物辨識、處置較快。<br>' +
+        '・<b>自主管理示範場所</b>：連續 ' +
+        HAZ_DEMO_N +
+        ' 次合格（合規 85% 以上）授證；合規下滑減半，出事時業者自衛消防編組先疏散半數人員、處置時間 -25%。',
+    ) +
     '</div>';
   for (const t of Object.keys(HAZ_T)) {
     const T = HAZ_T[t],
@@ -188,6 +198,7 @@ function hqHazHTML() {
       const st =
         (busy ? tag('var(--blu)', '檢查中' + (bu ? '・' + esc(bu.cs) : '')) : '') +
         (dl ? tag('var(--amb)', '待裁示') : '') +
+        (s.demo ? tag('var(--grn)', '🏅 示範場所') : '') +
         (s.shut ? tag('var(--fg3)', '停工改善・至第 ' + s.shut + ' 日') : '') +
         (s.grace ? tag('var(--amb)', '寬限中') : s.re ? tag('var(--red)', '待複查・第 ' + s.re + ' 日前') : '') +
         (s.lob ? tag('#7c3aed', '曾遭關說免罰') : '');
@@ -295,13 +306,13 @@ function hqFiHTML() {
         ':' +
         a +
         '"' +
-        (S.money < A.cost ? ' disabled' : '') +
+        (S.money < fiCost(A) ? ' disabled' : '') +
         '><b>' +
         A.ic +
         ' ' +
         A.n +
         '</b> <span class="mono">' +
-        A.cost +
+        (fiCost(A) < A.cost ? '<s>' + A.cost + '</s> ' + fiCost(A) : A.cost) +
         ' 萬 · ' +
         A.d +
         ' 日</span><br><span class="sub">' +
@@ -316,12 +327,23 @@ function hqFiHTML() {
     F.nDone +
     ' 件 · 逾期 ' +
     F.nFail +
-    ' 件</span></div>' +
-    '<div class="sub">社會矚目（重大火災、有人罹難或殉職、地標建物）或涉及責任歸屬（列管場所、工廠倉儲、機構、疑似縱火）的火災結案後立案。請在 ' +
-    FI_DUE +
-    ' 日內派員勘查（優先派局本部警備車），返隊後鑑定報告需 ' +
-    FI_LAB +
-    ' 日；逾期未完成會遭議會與媒體質疑而扣評鑑（矚目案件 -4、其餘 -2）。鑑定會釐清起火原因（例如離火未熄、電線走火、縱火）與延伸發現（住警器是否發揮作用、受困者是否躲在浴室），完成後可辦理與發現有因果關係的宣導，短期降低火場周邊相關案類。</div></div>';
+    ' 件' +
+    (F.nSave ? ' · 宣導救援 ' + F.nSave + ' 件' : '') +
+    (F.awards && F.awards.some((x) => x.tier) ? ' · 🏅 金安獎 ' + F.awards.filter((x) => x.tier).length + ' 次' : '') +
+    '</span></div>' +
+    foldTip(
+      'fi',
+      '矚目或涉及責任歸屬的火災結案後立案，' + FI_DUE + ' 日內派員勘查；查明原因後可辦理對應的宣導。',
+      '・<b>立案</b>：重大火災、有人罹難或殉職、地標建物、列管場所、工廠倉儲與機構、疑似縱火。<br>' +
+        '・<b>流程</b>：派員勘查（優先派局本部警備車）→ 鑑定 ' +
+        FI_LAB +
+        ' 日 → 選擇宣導。逾期未完成扣評鑑（矚目 -4、其餘 -2）。<br>' +
+        '・<b>宣導</b>：依起火原因與延伸發現（住警器、躲浴室等）挑選，短期降低周邊相關案類；媒體信任 70 以上費用減半。<br>' +
+        '・<b>正面回饋</b>：縱火案鑑定協助破案；宣導區內住宅火警因住警器或逃生宣導而無人罹難時會上新聞；每 ' +
+        FI_AWARD_D +
+        ' 日評比金安獎（特優 +30 萬、優等 +15 萬）。',
+    ) +
+    '</div>';
   h += '<div class="shopg">調查中案件</div>';
   if (!open.length) h += '<div class="sub" style="padding:4px 8px">目前沒有待調查的火災案件。</div>';
   else {

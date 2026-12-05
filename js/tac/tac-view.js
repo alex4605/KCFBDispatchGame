@@ -631,6 +631,7 @@ const TAC_CLICK = [
   'tma',
   'tpg',
   'trbrief',
+  'tstrat',
   'tsec',
   'tsecmv',
 ];
@@ -793,6 +794,11 @@ document.getElementById('tac').addEventListener('click', (e) => {
   }
   if (D.ttab) {
     TAC.tab = D.ttab;
+    tacUI();
+    return;
+  }
+  if (D.tstrat) {
+    TAC.stratOp = !TAC.stratOp;
     tacUI();
     return;
   }

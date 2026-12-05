@@ -178,6 +178,7 @@ function tacSideHTML(inc) {
     '</div>';
   h += tacDecHTML(B);
   h += trainGoalsHTML(inc);
+  h += tacStratHTML(inc, B);
   h += tacFinishHTML(inc, B);
   if (!tacAcc(B) && (needAir || hasRub))
     h +=
