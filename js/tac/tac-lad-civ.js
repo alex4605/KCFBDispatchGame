@@ -440,8 +440,8 @@ function tacNeedCleanRetreat(B, q) {
     B.chem &&
     ((cl && (cl.hz || 0) > ppeLim) || stdPath.some((p) => p[0] >= 0 && (tacCel(B, p[0], p[1]).hz || 0) > ppeLim))
   );
-  // 情境 B：無 SCBA（一般義消、自衛消防編組、未配戴面罩或 C 級濾毒）且標準路徑需經過濃煙／高熱區
-  const noScba = q.sk === 'vol' || q.sdb || !q.mk || q.ppe === 'C';
+  // 情境 B：無 SCBA（一般義消、資通／鳳凰義消、自衛消防編組、未配戴面罩或 C 級濾毒）且標準路徑需經過濃煙／高熱區
+  const noScba = q.sk === 'vol' || q.sk === 'vol_log' || q.sk === 'vol_ems' || q.sdb || !q.mk || q.ppe === 'C';
   const smokeOnPath =
     noScba &&
     stdPath.some((p) => {

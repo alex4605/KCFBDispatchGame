@@ -2,30 +2,36 @@
 'use strict';
 function tacGeo(B) {
   const L = B.L,
-    sx = 8,
-    sw = 146,
-    top = 28,
-    ax = sx + sw + 16,
+    mob = tW <= 680,
+    sx = mob ? (B.out ? 0 : 4) : 8,
+    sw = mob ? (B.out ? 0 : 44) : 146,
+    top = mob ? 22 : 28,
+    ax = sw > 0 ? sx + sw + (mob ? 6 : 16) : 4,
     ay = top,
-    aw = tW - ax - 8,
+    aw = tW - ax - (mob ? 4 : 8),
     ah = tH - ay - 6,
-    m = {};
-  for (const s of TAC_SIDES) m[s] = B.sd[s].road ? (B.sd[s].big ? 116 : 72) : 30; // 道路：外側兩排車位（窄路一排）、內側一條人員待命通道
-  const t = Math.max(34, Math.min(170, (aw - m.w - m.e - 20) / L.GW, (ah - m.n - m.s - 20) / L.GH));
+    m = {},
+    rScale = mob ? Math.max(0.42, Math.min(0.7, tW / 760)) : 1,
+    pad = mob ? 6 : 10;
+  for (const s of TAC_SIDES) m[s] = B.sd[s].road ? Math.round((B.sd[s].big ? 116 : 72) * rScale) : mob ? 14 : 30; // 道路：外側兩排車位（窄路一排）、內側一條人員待命通道
+  const t = Math.max(
+    mob ? 22 : 34,
+    Math.min(170, (aw - m.w - m.e - pad * 2) / L.GW, (ah - m.n - m.s - pad * 2) / L.GH),
+  );
   const bw = t * L.GW,
     bh = t * L.GH;
-  const bx = ax + m.w + 10 + Math.max(0, (aw - m.w - m.e - 20 - bw) / 2),
-    by = ay + m.n + 10 + Math.max(0, (ah - m.n - m.s - 20 - bh) / 2);
+  const bx = ax + m.w + pad + Math.max(0, (aw - m.w - m.e - pad * 2 - bw) / 2),
+    by = ay + m.n + pad + Math.max(0, (ah - m.n - m.s - pad * 2 - bh) / 2);
   const band = {
-    n: [ax, by - 10 - m.n, aw, m.n],
-    s: [ax, by + bh + 10, aw, m.s],
-    w: [bx - 10 - m.w, ay, m.w, ah],
-    e: [bx + bw + 10, ay, m.e, ah],
+    n: [ax, by - pad - m.n, aw, m.n],
+    s: [ax, by + bh + pad, aw, m.s],
+    w: [bx - pad - m.w, ay, m.w, ah],
+    e: [bx + bw + pad, ay, m.e, ah],
   };
-  const sh = Math.max(16, Math.min(50, (tH - top - 30) / (B.F + 1)));
+  const sh = Math.max(mob ? 22 : 16, Math.min(50, (tH - top - 24) / (B.F + 1)));
   // 車輛比例尺（px／公尺）：消防車與現場車輛共用，依每格代表的公尺數與各側可停長度取最小，上限 16
   const mpu = (B.park && B.park.mpu) || 4.5,
-    vs = Math.max(4, Math.min(16, (bw + 20) / (L.GW * mpu + 16), (bh + 20) / (L.GH * mpu + 16)));
+    vs = Math.max(mob ? 3.2 : 4, Math.min(16, (bw + 20) / (L.GW * mpu + 16), (bh + 20) / (L.GH * mpu + 16)));
   TAC.vs = vs;
   return {
     t,
@@ -37,6 +43,7 @@ function tacGeo(B) {
     sx,
     sw,
     sh,
+    mob,
     L,
     vs,
     r: (c) => {

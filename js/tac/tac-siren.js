@@ -31,14 +31,21 @@ function sirenToggle() {
   } catch {}
   if (!SIREN.on) sirenStopAll();
 }
+function sirenSyncGain() {
+  if (SIREN.master && SIREN.ctx) {
+    const vol = typeof SFX !== 'undefined' ? SFX.vol : 0.7;
+    SIREN.master.gain.setTargetAtTime(0.07 * vol, SIREN.ctx.currentTime, 0.05);
+  }
+}
 function sirenCtx() {
   if (SIREN.ctx) return SIREN.ctx;
+  const shared = typeof sfxCtx === 'function' ? sfxCtx() : null;
   const AC = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
-  if (!AC) return null;
+  if (!shared && !AC) return null;
   try {
-    SIREN.ctx = new AC();
+    SIREN.ctx = shared || new AC();
     SIREN.master = SIREN.ctx.createGain();
-    SIREN.master.gain.value = 0.07;
+    SIREN.master.gain.value = 0.07 * (typeof SFX !== 'undefined' ? SFX.vol : 0.7);
     SIREN.master.connect(SIREN.ctx.destination);
   } catch {
     SIREN.ctx = null;
@@ -124,7 +131,12 @@ function sirenWanted(inc) {
 // 每畫格呼叫：依戰術畫面狀態增減聲部並平滑調整音量
 function sirenTick() {
   const inc = TAC.open ? S.inc.find((i) => i.id === TAC.id) : null;
-  const live = SIREN.on && inc && !paused && !(typeof mgmtHeld === 'function' && mgmtHeld());
+  const live =
+    SIREN.on &&
+    (typeof SFX === 'undefined' || SFX.on) &&
+    inc &&
+    !paused &&
+    !(typeof mgmtHeld === 'function' && mgmtHeld());
   if (!live) {
     if (SIREN.v.size) sirenStopAll();
     return;

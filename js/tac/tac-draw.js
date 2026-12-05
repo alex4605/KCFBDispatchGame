@@ -714,8 +714,9 @@ function drawTac() {
   tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T);
   tacDrawSquads(g, inc, B, G, TP, vf, t, T);
   tacDrawFloorSidebar(g, B, G, vf, T);
-  // 提示列
-  g.font = '12px ' + FONT;
+  // 提示列（手機窄螢幕改為精簡標題，避免桌面鍵鼠提示文字溢出）
+  const isMob = tW <= 680;
+  g.font = (isMob ? '11px ' : '12px ') + FONT;
   g.textAlign = 'left';
   g.textBaseline = 'top';
   g.fillStyle = 'rgba(236,234,227,.85)';
@@ -728,18 +729,21 @@ function drawTac() {
         ' 平面' +
         (L.nm ? ' · ' + L.nm : '') +
         (vf < B.bf ? '（地下室：無對外窗）' : vf === B.bf && L.arcade ? '（1F 騎樓店面）' : '');
-  const hintTxt = sq
-    ? TAC.ord
-      ? '【' +
-        sq.cs +
-        '】' +
-        (tacTN(B, TAC.ord) || TAC.ord) +
-        '：' +
-        ((TAC_ORD.find((o) => o[0] === TAC.ord) || [])[3] || '').split('｜')[1] +
-        '（Esc 取消）'
-      : '【' + sq.cs + '】左鍵查房況 · 右鍵／雙擊下智慧指令；選下方指令再左鍵點目標'
-    : '點選小組或車輛（或按 1–9）；左鍵房間查房況；左側／[ ] 切換樓層';
-  g.fillText(titleTxt + '　' + hintTxt, G.sx + G.sw + 18, 8);
+  const hintTxt = isMob
+    ? ''
+    : sq
+      ? TAC.ord
+        ? '【' +
+          sq.cs +
+          '】' +
+          (tacTN(B, TAC.ord) || TAC.ord) +
+          '：' +
+          ((TAC_ORD.find((o) => o[0] === TAC.ord) || [])[3] || '').split('｜')[1] +
+          '（Esc 取消）'
+        : '【' + sq.cs + '】左鍵查房況 · 右鍵／雙擊下智慧指令；選下方指令再左鍵點目標'
+      : '點選小組或車輛（或按 1–9）；左鍵房間查房況；左側／[ ] 切換樓層';
+  const hdrX = G.sw > 0 ? G.sx + G.sw + (isMob ? 8 : 18) : 8;
+  g.fillText(hintTxt ? titleTxt + '　' + hintTxt : titleTxt, hdrX, isMob ? 5 : 8, Math.max(60, tW - hdrX - 8));
   // 坍塌樓層：整層斜線遮罩
   if (B.cz && B.cz.has(vf)) {
     g.save();
@@ -797,17 +801,18 @@ function drawTac() {
   }
   // 事件暫停橫幅
   if (paused && TAC.pmsg) {
-    g.font = '600 12px ' + FONT;
-    const tx = '⏸ ' + TAC.pmsg + '　（空白鍵繼續）',
-      tw = Math.min(tW - 240, g.measureText(tx).width + 24),
-      bx = G.sx ? Math.max(G.sx + 150, (tW - tw) / 2) : (tW - tw) / 2,
+    g.font = (isMob ? '600 11px ' : '600 12px ') + FONT;
+    const tx = '⏸ ' + TAC.pmsg + (isMob ? '' : '　（空白鍵繼續）'),
+      sideEnd = G.sw > 0 ? G.sx + G.sw + 8 : 8,
+      tw = Math.min(tW - sideEnd - 8, g.measureText(tx).width + 24),
+      bx = Math.max(sideEnd, sideEnd + (tW - sideEnd - tw) / 2),
       by = tH - 30;
     g.fillStyle = 'rgba(120,24,20,.9)';
     g.fillRect(bx, by, tw, 22);
     g.fillStyle = '#fff';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(tx, bx + tw / 2, by + 11);
+    g.fillText(tx, bx + tw / 2, by + 11, tw - 10);
   }
   tacDrawHoverCard(g, inc, B, G, L, vf);
   if (B.mayday) {

@@ -58,11 +58,55 @@ function morph(el, html) {
 }
 let rh = '',
   dh = '',
-  hud = '';
+  hud = '',
+  mobTab = 'map';
+const isMob = () => window.innerWidth <= 820;
+function syncMobNav() {
+  const app = $('app');
+  if (!app) return;
+  const eff = mobTab === 'hq' ? 'detail' : mobTab;
+  if (app.dataset.mobtab !== eff) app.dataset.mobtab = eff;
+  const nav = $('mobNav');
+  if (nav) {
+    const activeKey = eff === 'detail' && typeof HQ_ID !== 'undefined' && sel === HQ_ID ? 'hq' : eff;
+    for (const btn of nav.querySelectorAll('button[data-mobtab]')) {
+      btn.classList.toggle('on', btn.dataset.mobtab === activeKey);
+    }
+  }
+}
+function setMobTab(tab) {
+  mobTab = tab;
+  const app = $('app');
+  if (app) app.classList.remove('mob-menu-open');
+  if (tab === 'hq' && typeof hqFocus === 'function') hqFocus();
+  syncMobNav();
+  if (isMob()) {
+    requestAnimationFrame(() => {
+      size();
+      if (typeof HQ_ID !== 'undefined' && sel === HQ_ID) {
+        if (hqTab === 'cc' && typeof drawCCView === 'function') drawCCView();
+        else if (hqTab !== 'cc' && typeof drawHQDeptView === 'function') drawHQDeptView(hqTab);
+      }
+    });
+  }
+}
 function ui() {
   reindex();
-  const donN = (S.donations || []).length;
-  const hs = S.day + '|' + Math.floor(S.t) + '|' + S.money + '|' + Math.round(S.rep) + '|' + S.score + '|' + donN;
+  const hqp = typeof hqPending === 'function' ? hqPending() : { total: (S.donations || []).length, tip: '' };
+  const hs =
+    S.day +
+    '|' +
+    Math.floor(S.t) +
+    '|' +
+    S.money +
+    '|' +
+    Math.round(S.rep) +
+    '|' +
+    S.score +
+    '|' +
+    hqp.total +
+    '|' +
+    hqp.tip;
   if (hs !== hud) {
     hud = hs;
     $('hDay').textContent = S.day;
@@ -76,8 +120,11 @@ function ui() {
     $('hIdle').textContent = fr + '/' + S.units.length;
     const bh = $('btnHQ');
     if (bh) {
-      bh.textContent = donN ? '局本部 (' + donN + ')' : '局本部';
-      bh.classList.toggle('has-don', donN > 0);
+      bh.textContent = hqp.total ? '局本部 (' + hqp.total + ')' : '局本部';
+      bh.classList.toggle('has-don', hqp.total > 0);
+      bh.title = hqp.tip
+        ? '局本部｜' + hqp.tip + '（點選開啟局本部選單）'
+        : '定位並開啟局本部各局處選單（點選地圖上局本部亦可開啟）';
     }
   }
   {
@@ -98,6 +145,22 @@ function ui() {
     rh = b;
     morph($('calls'), b);
   }
+  {
+    const mc = $('mobCallCnt');
+    if (mc) {
+      const cnt = S.inc.length + S.duties.length;
+      const urg = S.inc.some((i) => i.req || !onScene(i).length);
+      mc.hidden = !cnt;
+      if (cnt) mc.textContent = cnt > 99 ? '99+' : String(cnt);
+      mc.classList.toggle('urg', urg);
+    }
+    const mh = $('mobHqCnt');
+    if (mh) {
+      mh.hidden = !hqp.total;
+      if (hqp.total) mh.textContent = hqp.total > 99 ? '99+' : String(hqp.total);
+    }
+    syncMobNav();
+  }
   if (!(document.activeElement && document.activeElement.id === 'note')) {
     const c = detailHTML();
     if (c !== dh) {
@@ -105,8 +168,10 @@ function ui() {
       const follow = !lb || lb.scrollTop + lb.clientHeight >= lb.scrollHeight - 6;
       dh = c;
       morph($('detail'), c);
-      if (typeof HQ_ID !== 'undefined' && sel === HQ_ID && hqTab === 'cc' && typeof drawCCView === 'function')
-        drawCCView();
+      if (typeof HQ_ID !== 'undefined' && sel === HQ_ID) {
+        if (hqTab === 'cc' && typeof drawCCView === 'function') drawCCView();
+        else if (hqTab !== 'cc' && typeof drawHQDeptView === 'function') drawHQDeptView(hqTab);
+      }
       const nb = $('logbox');
       if (nb && follow) nb.scrollTop = nb.scrollHeight;
     }
@@ -176,6 +241,7 @@ $('calls').addEventListener('pointerdown', (e) => {
   if (!b || e.button !== 0) return;
   msg = '';
   selInc(+b.dataset.sel);
+  if (isMob()) setMobTab('detail');
 });
 $('calls').addEventListener('pointerenter', () => {
   callsHover = true;
@@ -185,6 +251,20 @@ $('calls').addEventListener('pointerleave', () => {
 });
 // ↑／↓ 在進線案件間切換；空白鍵暫停／繼續（輸入框內不作用）
 document.addEventListener('keydown', (e) => {
+  const inInput = /INPUT|TEXTAREA|SELECT/.test(evEl(e).tagName);
+  if (e.key === 'Escape' && typeof helpOn !== 'undefined' && helpOn) {
+    helpClose();
+    return;
+  }
+  if (e.key === 'Escape' && typeof sfxPopOn !== 'undefined' && sfxPopOn) {
+    sfxPopClose();
+    return;
+  }
+  if (!inInput && e.key === '?' && typeof helpToggle === 'function') {
+    e.preventDefault();
+    helpToggle();
+    return;
+  }
   if (e.key === 'Escape' && typeof garageOn !== 'undefined' && garageOn) {
     garageTryClose();
     return;
@@ -194,13 +274,18 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (typeof garageOn !== 'undefined' && garageOn) {
-    if ((e.key === 'r' || e.key === 'R') && !/INPUT|TEXTAREA|SELECT/.test(evEl(e).tagName)) {
+    if ((e.key === 'r' || e.key === 'R') && !inInput) {
       e.preventDefault();
       garageRotateSel();
     }
     return;
   }
-  if (TAC.open || /INPUT|TEXTAREA|SELECT/.test(evEl(e).tagName)) return;
+  if (TAC.open || inInput) return;
+  if ((e.key === 'r' || e.key === 'R') && typeof roeOpen === 'function') {
+    e.preventDefault();
+    roeOpen('global');
+    return;
+  }
   if (e.key === ' ' && evEl(e).tagName !== 'BUTTON') {
     e.preventDefault();
     paused = !paused;
@@ -248,6 +333,13 @@ const MAIN_CLICK = [
   'fiinv',
   'fiact',
   'prevsub',
+  'civsub',
+  'civsec',
+  'civtr',
+  'civact',
+  'civcr',
+  'civproj',
+  'inspsub',
   'dai',
   'defl',
   'stand',
@@ -278,13 +370,27 @@ const MAIN_CLICK = [
   'mgmtrun',
   'sdprep',
   'sdgo',
+  'stfilt',
+  'strep',
+  'stfocus',
+  'stloc',
+  'mapheat',
+  'mobtab',
 ];
 const MAIN_CLICK_SEL = MAIN_CLICK.map((k) => '[data-' + k + ']').join(',') + ',#rs';
 document.body.addEventListener('click', (e) => {
+  const appEl = $('app');
+  if (appEl && appEl.classList.contains('mob-menu-open') && !evEl(e).closest('#btnMobMenu,.hdr-extra')) {
+    appEl.classList.remove('mob-menu-open');
+  }
   const b = evEl(e).closest(MAIN_CLICK_SEL);
   if (!b) return;
   msg = '';
   const D = b.dataset;
+  if (D.mobtab) {
+    setMobTab(D.mobtab);
+    return;
+  }
   if (D.dtab) {
     dTab = D.dtab;
     dirty();
@@ -292,8 +398,16 @@ document.body.addEventListener('click', (e) => {
     return;
   }
   if (D.hqtab) {
-    hqTab = D.hqtab;
+    const [tb, sub] = String(D.hqtab).split(':');
+    hqTab = tb;
+    if (tb === 'insp' && sub && typeof inspSub !== 'undefined') inspSub = sub;
     hqLastBuy = null;
+    dirty();
+    ui();
+    return;
+  }
+  if (D.inspsub) {
+    if (typeof inspSub !== 'undefined') inspSub = D.inspsub;
     dirty();
     ui();
     return;
@@ -308,6 +422,45 @@ document.body.addEventListener('click', (e) => {
     ui();
     return;
   }
+  if (D.stfilt) {
+    statsFilter = D.stfilt;
+    dirty();
+    ui();
+    return;
+  }
+  if (D.strep) {
+    if (typeof statsOpenRep === 'function') statsOpenRep(+D.strep);
+    dirty();
+    ui();
+    return;
+  }
+  if (D.stfocus) {
+    const sp = SPOT[+D.stfocus];
+    if (sp && sp.p) {
+      if (isMob()) setMobTab('map');
+      if (zoom < 14) setZoom(14);
+      center({ x: sp.p[0], y: sp.p[1] });
+    }
+    return;
+  }
+  if (D.stloc) {
+    const [lx, ly] = D.stloc.split(',').map(Number);
+    if (Number.isFinite(lx) && Number.isFinite(ly)) {
+      if (isMob()) setMobTab('map');
+      if (zoom < 14) setZoom(14);
+      center({ x: lx, y: ly });
+    }
+    return;
+  }
+  if (D.mapheat) {
+    mapHeatOn = !mapHeatOn;
+    const zh = $('zHeat');
+    if (zh) zh.classList.toggle('on', mapHeatOn);
+    msg = mapHeatOn ? '地圖案件熱區與分隊負荷圖層已開啟' : '地圖案件熱區圖層已關閉';
+    dirty();
+    ui();
+    return;
+  }
   if (D.fold) {
     UI_FOLD[D.fold] = !UI_FOLD[D.fold];
     dirty();
@@ -316,6 +469,56 @@ document.body.addEventListener('click', (e) => {
   }
   if (D.prevsub) {
     prevSub = D.prevsub;
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civsub) {
+    if (typeof civEnsure === 'function') civEnsure().ui.sub = D.civsub;
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civsec) {
+    if (typeof civEnsure === 'function') civEnsure().ui.sec = D.civsec;
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civtr) {
+    const [secK, trK] = String(D.civtr).split(':');
+    if (typeof civRunTrain === 'function') {
+      const err = civRunTrain(secK, trK);
+      if (err) msg = err;
+    }
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civact) {
+    const [secK, actK] = String(D.civact).split(':');
+    if (typeof civRunAct === 'function') {
+      const err = civRunAct(secK, actK);
+      if (err) msg = err;
+    }
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civcr) {
+    if (typeof civDecideCrisis === 'function') {
+      const err = civDecideCrisis(D.civcr);
+      if (err) msg = err;
+    }
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civproj) {
+    if (typeof civRunProj === 'function') {
+      const err = civRunProj(D.civproj);
+      if (err) msg = err;
+    }
     dirty();
     ui();
     return;
@@ -411,6 +614,7 @@ document.body.addEventListener('click', (e) => {
     rsh = '';
     if (u) {
       selU = u.id;
+      if (isMob()) setMobTab('map');
       center(u);
     }
     dirty();
@@ -450,12 +654,12 @@ document.body.addEventListener('click', (e) => {
   }
   if (D.cc) {
     const cc = S.cc || (S.cc = { disp: 1, nurse: 0, dispOn: 1, nurseOn: 1, t: 0 });
-    if (D.cc === 'disp' && cc.disp < 4 && S.money >= ECON.ccDispHire) {
+    if (D.cc === 'disp' && cc.disp < 6 && S.money >= ECON.ccDispHire) {
       S.money -= ECON.ccDispHire;
       acctLog('staff', -ECON.ccDispHire);
       cc.disp++;
       cc.dispOn = 1;
-      msg = '已增聘派遣員（在席 ' + cc.disp + '/4，維護費 ' + fmtMoney(ECON.ccDispUpkeep) + '/日）';
+      msg = '已增聘派遣員（在席 ' + cc.disp + '/6，維護費 ' + fmtMoney(ECON.ccDispUpkeep) + '/日）';
     }
     if (D.cc === 'nurse' && cc.nurse < 2 && S.money >= ECON.ccNurseHire) {
       S.money -= ECON.ccNurseHire;
@@ -587,7 +791,10 @@ document.body.addEventListener('click', (e) => {
     return;
   }
   if (D.sel) {
-    if (!b.closest('#calls')) selInc(+D.sel);
+    if (!b.closest('#calls')) {
+      selInc(+D.sel);
+      if (isMob()) setMobTab('detail');
+    }
     return;
   }
   // 消防學校
@@ -595,6 +802,7 @@ document.body.addEventListener('click', (e) => {
     sel = SCHOOL_ID;
     selU = null;
     if (SCHOOL) center({ x: SCHOOL.p[0], y: SCHOOL.p[1] });
+    if (isMob()) setMobTab('detail');
     dirty();
     return;
   }
@@ -665,6 +873,7 @@ document.body.addEventListener('click', (e) => {
       S.score += 30;
       S.solved++;
       msg = '已轉報' + ag + '受理：' + KIND[inc.k].n + ' ' + inc.addr + '（評鑑 +' + g.toFixed(1) + '）';
+      if (typeof statsRecord === 'function') statsRecord(inc, 1, g);
       release(inc, 0);
       S.inc.splice(S.inc.indexOf(inc), 1);
       if (sel === inc.id) sel = null;
@@ -716,6 +925,7 @@ document.body.addEventListener('click', (e) => {
   }
   if (D.ma) {
     maCall(inc, D.ma);
+    if (typeof sfxPtt === 'function') sfxPtt('disp');
     dirty();
     return;
   }
@@ -728,11 +938,13 @@ document.body.addEventListener('click', (e) => {
       inc.powT = 30 + rng() * 30;
       radio(inc, '受理', '已通報電力公司，預估 ' + Math.ceil(inc.powT) + ' 秒完成斷電。');
     }
+    if (typeof sfxPtt === 'function') sfxPtt('disp');
     dirty();
     return;
   }
   if (D.req) {
     answer(inc, D.req === '1', false);
+    if (typeof sfxPtt === 'function') sfxPtt('disp');
     dirty();
     return;
   }
@@ -757,7 +969,10 @@ document.body.addEventListener('click', (e) => {
         n2++;
       }
     msg = n2 ? '已解除 ' + n2 + ' 輛多餘車輛返隊' : '現場沒有多餘車輛';
-    if (n2) radio(inc, '受理', '現場多餘車輛 ' + n2 + ' 輛解除任務返隊。');
+    if (n2) {
+      radio(inc, '受理', '現場多餘車輛 ' + n2 + ' 輛解除任務返隊。');
+      if (typeof sfxPtt === 'function') sfxPtt('disp');
+    }
     dirty();
     return;
   }
@@ -766,11 +981,13 @@ document.body.addEventListener('click', (e) => {
     if (pi < 3) {
       if (!sendLv(inc, pi + 1) && !msg) msg = '已派遣' + LVN[inc.al | 0] + '火警編組';
     } else sendPkg(inc, PKG[pi]);
+    if (typeof sfxPtt === 'function') sfxPtt('disp');
     dirty();
     return;
   }
   if (D.auto) {
     auto(inc);
+    if (typeof sfxPtt === 'function') sfxPtt('disp');
     dirty();
     return;
   }
@@ -780,13 +997,17 @@ document.body.addEventListener('click', (e) => {
       u.inc = null;
       crewDown(u);
       home(u);
+      if (typeof sfxPtt === 'function') sfxPtt('disp');
     }
     dirty();
     return;
   }
   if (D.send) {
     const u = S.units.find((x) => x.id === +D.send);
-    if (u && u.st === 'idle') send(inc, u, D.mode || null);
+    if (u && u.st === 'idle') {
+      send(inc, u, D.mode || null);
+      if (typeof sfxPtt === 'function') sfxPtt('disp');
+    }
     dirty();
   }
 });
@@ -804,24 +1025,60 @@ document.body.addEventListener('change', (e) => {
     ui();
   }
 });
+function closeMobMenu() {
+  const a = $('app');
+  if (a) a.classList.remove('mob-menu-open');
+}
+if ($('btnMobMenu')) {
+  $('btnMobMenu').onclick = (e) => {
+    e.stopPropagation();
+    const a = $('app');
+    if (a) a.classList.toggle('mob-menu-open');
+  };
+}
+if ($('zLeg')) {
+  $('zLeg').onclick = () => {
+    const m = $('mapwrap');
+    if (m) m.classList.toggle('leg-open');
+    $('zLeg').classList.toggle('on', !!(m && m.classList.contains('leg-open')));
+  };
+}
 $('btnPause').onclick = (e) => {
   paused = !paused;
   evEl(e).textContent = paused ? '繼續' : '暫停';
 };
 $('btnHQ').onclick = () => {
+  closeMobMenu();
   if (typeof hqFocus === 'function') hqFocus();
+  if (isMob()) setMobTab('detail');
 };
 $('btnSday').onclick = () => {
+  closeMobMenu();
   if (typeof hqFocus === 'function') hqFocus('mgmt');
+  if (isMob()) setMobTab('detail');
 };
 $('btnRoster').onclick = () => {
+  closeMobMenu();
   rosterOn = !rosterOn;
   rsh = '';
+  if (rosterOn && isMob()) setMobTab('map');
+  ui();
 };
 $('btnRoe').onclick = () => {
+  closeMobMenu();
   if (typeof roeOpen === 'function') roeOpen('global');
 };
+$('btnSfx').onclick = () => {
+  closeMobMenu();
+  if (typeof sfxPopToggle === 'function') sfxPopToggle();
+};
+$('btnHelp').onclick = () => {
+  closeMobMenu();
+  if (typeof helpToggle === 'function') helpToggle();
+};
+if (typeof sfxSyncHeaderBtn === 'function') sfxSyncHeaderBtn();
 $('btnFs').onclick = () => {
+  closeMobMenu();
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
 };
@@ -875,6 +1132,15 @@ $('zSwap').onclick = () => {
   dirty();
 };
 scModeBtn();
+if ($('zHeat')) {
+  $('zHeat').onclick = () => {
+    mapHeatOn = !mapHeatOn;
+    $('zHeat').classList.toggle('on', mapHeatOn);
+    msg = mapHeatOn ? '地圖案件熱區與分隊負荷圖層已開啟' : '地圖案件熱區圖層已關閉';
+    dirty();
+    ui();
+  };
+}
 function scSetZoom(z) {
   scZoom = Math.max(0.5, Math.min(3.5, z));
 }
@@ -972,6 +1238,7 @@ cv.addEventListener('pointerup', (e) => {
       selU = null;
       dirty();
       ui();
+      if (isMob()) setMobTab('detail');
       return;
     }
   }
@@ -987,6 +1254,7 @@ cv.addEventListener('pointerup', (e) => {
     sel = SCHOOL_ID;
     selU = null;
     dirty();
+    if (isMob()) setMobTab('detail');
     return;
   }
   if (
@@ -1001,6 +1269,7 @@ cv.addEventListener('pointerup', (e) => {
     sel = POL_TC_ID;
     selU = null;
     dirty();
+    if (isMob()) setMobTab('detail');
     return;
   }
   sel = best;
@@ -1008,6 +1277,7 @@ cv.addEventListener('pointerup', (e) => {
   const bi = S.inc.find((i) => i.id === best);
   if (bi && scMode === 'map' && !bi.wf && c < SC_MAP) flyTo(bi);
   dirty();
+  if (best !== null && isMob()) setMobTab('detail');
 });
 // 地圖現場模式：雙擊放大中的案件進入戰術指揮
 cv.addEventListener('dblclick', () => {
@@ -1073,8 +1343,10 @@ function loop(ts) {
       draw();
       if ((++frameN & 1) === 0) {
         drawScene();
-        if (typeof HQ_ID !== 'undefined' && sel === HQ_ID && hqTab === 'cc' && typeof drawCCView === 'function')
-          drawCCView();
+        if (typeof HQ_ID !== 'undefined' && sel === HQ_ID) {
+          if (hqTab === 'cc' && typeof drawCCView === 'function') drawCCView();
+          else if (hqTab !== 'cc' && typeof drawHQDeptView === 'function') drawHQDeptView(hqTab);
+        }
       }
     }
     if (typeof sirenTick === 'function') sirenTick();

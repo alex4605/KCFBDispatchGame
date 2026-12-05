@@ -1,0 +1,166 @@
+// 快捷鍵速查表與實用操作提示彈窗（按 ? 或點擊頂欄／戰術頂列「?」開啟，Esc 關閉）
+'use strict';
+let helpOn = false;
+
+function helpOpen() {
+  helpOn = true;
+  if (typeof sfxPopClose === 'function') sfxPopClose();
+  helpRender();
+}
+function helpClose() {
+  if (!helpOn) return;
+  helpOn = false;
+  const el = document.getElementById('helpModal');
+  if (el) el.classList.remove('open');
+}
+function helpToggle() {
+  if (helpOn) helpClose();
+  else helpOpen();
+}
+
+function helpRow(keys, label) {
+  const ks = keys
+    .split('|')
+    .map((k) => '<kbd>' + esc(k) + '</kbd>')
+    .join('<span class="sub">／</span>');
+  return '<div class="hlpr"><span class="hlpk">' + ks + '</span><span>' + esc(label) + '</span></div>';
+}
+
+function helpTacCmdHTML() {
+  if (typeof TAC_GRP === 'undefined') return '';
+  let h = '';
+  for (const [grp, items] of TAC_GRP) {
+    const withKey = items.filter((o) => o[2]);
+    if (!withKey.length) continue;
+    h +=
+      '<div class="hlpg"><div class="hlpgt">' +
+      esc(grp) +
+      '</div><div class="hlpcmds">' +
+      withKey
+        .map(
+          (o) =>
+            '<span class="hlpc" title="' + esc(o[3] || '') + '"><kbd>' + esc(o[2]) + '</kbd>' + esc(o[1]) + '</span>',
+        )
+        .join('') +
+      '</div></div>';
+  }
+  return h;
+}
+
+function helpHTML() {
+  const inTac = typeof TAC !== 'undefined' && TAC.open;
+  return (
+    '<div class="hlpbox" role="dialog" aria-label="快捷鍵速查表">' +
+    '<div class="roehd"><div><b style="font-size:15px">⌨ 快捷鍵與操作速查表</b>' +
+    '<div class="sub">隨時按 <kbd>?</kbd> 開關此視窗，按 <kbd>Esc</kbd> 關閉</div></div>' +
+    '<button data-helpclose="1">關閉 (Esc)</button></div>' +
+    '<div class="hlpgrid">' +
+    '<div class="roesec"><div class="roet"><span>指揮中心（戰略畫面）</span><span class="sub">' +
+    (inTac ? '返回指揮中心時生效' : '目前畫面') +
+    '</span></div>' +
+    helpRow('Space', '暫停／繼續模擬時間') +
+    helpRow('↑|↓', '快速切換左側進線案件') +
+    helpRow('R', '開啟作戰規則（ROE）設定中心') +
+    helpRow('?', '開啟／關閉快捷鍵速查表') +
+    helpRow('Esc', '關閉目前彈窗（ROE／改裝／速查／音效）') +
+    '</div>' +
+    '<div class="roesec"><div class="roet"><span>戰術指揮（現場導覽與選組）</span><span class="sub">' +
+    (inTac ? '目前畫面' : '進入戰術畫面時生效') +
+    '</span></div>' +
+    helpRow('1–9', '依編號快速選取現場小組') +
+    helpRow('Tab', '多區指揮切換下一個分區；單區時選取下一個閒置小組') +
+    helpRow('Shift+Tab|`', '快速循環選取尚未指派任務的閒置小組') +
+    helpRow('[|]|PgUp|PgDn', '切換檢視樓層（往下一層／往上一層）') +
+    helpRow('Space', '暫停／繼續戰術時間') +
+    helpRow('Esc', '依序取消待點指令 → 取消釘選空間 → 返回指揮中心') +
+    '</div></div>' +
+    '<div class="roesec"><div class="roet"><span>戰術指令快捷鍵</span><span class="sub">先選小組再按鍵，點地圖空間即下令</span></div>' +
+    '<div class="hlpgrps">' +
+    helpTacCmdHTML() +
+    '</div></div>' +
+    '<div class="roesec"><div class="roet"><span>實戰指揮小技巧</span></div>' +
+    '<ul class="hlptips">' +
+    '<li><b>局本部待辦徽章</b>：頂欄「局本部」與各科分頁會標示待審捐贈、火災預防裁量難題／火調與特殊日應變提醒。</li>' +
+    '<li><b>戰術內增援與送醫返回</b>：切到戰術側欄「概況」可直接叫 110、電力公司斷電、跨縣市支援，也能勾選救護車「完成後返回現場」。</li>' +
+    '<li><b>火勢撲滅快速收尾</b>：側欄頂端「結案條件」會即時列出尚欠項目；威脅排除後可點「一鍵自動收尾」或「交給轄區分隊善後」。</li>' +
+    '<li><b>管理暫停切換</b>：開啟秘書室、會計室、購車或改裝中心時預設自動暫停，可在該頁頂端切換為時間持續進行。</li>' +
+    '</ul></div></div>'
+  );
+}
+
+function helpRender() {
+  const el = document.getElementById('helpModal');
+  if (!el) return;
+  if (!helpOn) {
+    el.classList.remove('open');
+    return;
+  }
+  el.innerHTML = helpHTML();
+  el.classList.add('open');
+}
+
+(function helpBind() {
+  const el = document.getElementById('helpModal');
+  if (el) {
+    el.addEventListener('click', (e) => {
+      if (e.target === el || evEl(e).closest('[data-helpclose]')) helpClose();
+    });
+  }
+  const sp = document.getElementById('sfxPop');
+  if (sp) {
+    sp.addEventListener('click', (e) => {
+      const b = evEl(e).closest('[data-sfxclose],[data-sfxmaster],[data-sfxtog],[data-sfxtest]');
+      if (!b) return;
+      const D = b.dataset;
+      if (D.sfxclose) {
+        sfxPopClose();
+        return;
+      }
+      if (D.sfxmaster) {
+        sfxSetMaster(!SFX.on);
+        sfxPopRender();
+        sfxSyncHeaderBtn();
+        if (typeof TAC !== 'undefined' && TAC.open) {
+          tTopH = '';
+          tacUI();
+        }
+        return;
+      }
+      if (D.sfxtog) {
+        sfxToggleChannel(D.sfxtog);
+        sfxPopRender();
+        sfxSyncHeaderBtn();
+        if (typeof TAC !== 'undefined' && TAC.open) {
+          tTopH = '';
+          tacUI();
+        }
+        return;
+      }
+      if (D.sfxtest) {
+        sfxUnlock();
+        const prevCd = SFX.cd[D.sfxtest];
+        SFX.cd[D.sfxtest] = 0;
+        if (D.sfxtest === 'call') sfxCall(2, '火警');
+        else if (D.sfxtest === 'alert') sfxAlert('danger');
+        else if (D.sfxtest === 'ptt') sfxPtt('order');
+        else if (D.sfxtest === 'passkey') sfxPasskey();
+        else if (D.sfxtest === 'radio') sfxRadio(1);
+        if (!SFX.cd[D.sfxtest]) SFX.cd[D.sfxtest] = prevCd || 0;
+      }
+    });
+    sp.addEventListener('input', (e) => {
+      const t = /** @type {HTMLInputElement} */ (e.target);
+      if (t && t.id === 'sfxVol') {
+        sfxSetVol(+t.value / 100);
+        const lb = sp.querySelector('.sfxvol b');
+        if (lb) lb.textContent = Math.round(SFX.vol * 100) + '%';
+      }
+    });
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (!sfxPopOn) return;
+    const t = evEl(e);
+    if (t.closest('#sfxPop') || t.closest('#btnSfx') || t.closest('[data-tsfx]')) return;
+    sfxPopClose();
+  });
+})();

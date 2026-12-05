@@ -1,5 +1,81 @@
 // 戰略地圖即時繪製、覆蓋層、小地圖與互動命中
 'use strict';
+let mapHeatOn = false;
+function drawHeatmap(c, x0, x1, y0, y1) {
+  const st = S.stats;
+  if (!st) return;
+  const pts = st.heat || [];
+  ctx.save();
+  if (pts.length) {
+    const rad = Math.max(c * 4.5, 22);
+    for (const p of pts) {
+      if (p.x < x0 - 6 || p.x > x1 + 6 || p.y < y0 - 6 || p.y > y1 + 6) continue;
+      const px = (p.x + 0.5) * c,
+        py = (p.y + 0.5) * c;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, rad);
+      if (p.fail) {
+        g.addColorStop(0, 'rgba(255,68,68,.38)');
+        g.addColorStop(0.5, 'rgba(226,86,79,.16)');
+        g.addColorStop(1, 'rgba(226,86,79,0)');
+      } else if (p.cls === 'fire') {
+        g.addColorStop(0, 'rgba(249,115,22,.28)');
+        g.addColorStop(0.55, 'rgba(233,161,59,.10)');
+        g.addColorStop(1, 'rgba(233,161,59,0)');
+      } else if (p.cls === 'ems') {
+        g.addColorStop(0, 'rgba(93,202,165,.24)');
+        g.addColorStop(0.55, 'rgba(93,202,165,.08)');
+        g.addColorStop(1, 'rgba(93,202,165,0)');
+      } else {
+        g.addColorStop(0, 'rgba(233,161,59,.24)');
+        g.addColorStop(0.55, 'rgba(233,161,59,.08)');
+        g.addColorStop(1, 'rgba(233,161,59,0)');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, TAU);
+      ctx.fill();
+      if (p.fail) {
+        ctx.strokeStyle = 'rgba(255,90,90,.65)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(4, c * 0.7), 0, TAU);
+        ctx.stroke();
+      }
+    }
+  }
+  // 縮小時於高負荷分隊旁顯示出勤次數徽章，輔助增車／設站評估
+  if (c < 34 && st.st) {
+    let sum = 0,
+      cnt = 0;
+    for (let i = 0; i < S.nst; i++) {
+      const r = st.st[i];
+      if (r && r.disp) {
+        sum += r.disp;
+        cnt++;
+      }
+    }
+    const avg = cnt ? sum / cnt : 0;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 ' + Math.max(9, Math.min(11, c * 0.5)) + 'px ' + FONT;
+    for (let i = 0; i < S.nst; i++) {
+      const r = st.st[i];
+      if (!r || !r.disp) continue;
+      const s = SPOT[i],
+        busy = r.disp >= Math.max(6, avg * 1.35);
+      const bx = (s.p[0] + 0.5) * c,
+        by = s.p[1] * c - Math.max(8, c * 0.45);
+      const lb = (busy ? '🔥' : '') + r.disp + '次';
+      const tw = ctx.measureText(lb).width + 8;
+      ctx.fillStyle = busy ? 'rgba(180,83,9,.92)' : 'rgba(28,36,48,.86)';
+      rr(bx - tw / 2, by - 7, tw, 14, 4);
+      ctx.fill();
+      ctx.fillStyle = busy ? '#fff4d6' : '#cbd5e1';
+      ctx.fillText(lb, bx, by);
+    }
+  }
+  ctx.restore();
+}
 function draw() {
   const c = cell(),
     m = Math.min(c, 44); // m：標記尺寸上限，放大時地圖細節變多但圖示不再無限放大
@@ -17,6 +93,7 @@ function draw() {
     drawTerrain(c, x0, x1, y0, y1);
     gridLines(c, x0, x1, y0, y1);
   }
+  if (mapHeatOn) drawHeatmap(c, x0, x1, y0, y1);
   routeShields(c, x0, x1, y0, y1);
   if (c < 40) mapLabels(c);
   ctx.fillStyle = C.hyd;

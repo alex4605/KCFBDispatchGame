@@ -7,7 +7,7 @@ const tacHotLim = (q) =>
     ? 9
     : q.sdb
       ? 0.3
-      : (q.rookie || q.sk === 'rookie' || q.sk === 'vol' || q.sk === 'volp' ? 0.45 : 0.55) +
+      : (q.rookie || q.sk === 'rookie' || q.sk === 'vol' || q.sk === 'volp' || q.sk === 'vol_log' ? 0.45 : 0.55) +
         (typeof hqGearStats === 'function' ? hqGearStats().fire.hotAdd : 0);
 // 殘火處理需要水線的空間：深層悶燒（堆積物）、鋰電池、油品、可燃物多的倉儲與賣場
 const tacOvhWet = (B, x) =>
@@ -139,13 +139,19 @@ function tacCan(B, q, k, f, c) {
     const w = tacOutCan(B, q, k, f, c) || tacHazCan(B, q, k) || tacScCan(B, q, k, f, c) || tacSdbCan(q, k);
     if (w) return w;
   }
-  if (q.sk === 'vol' && (TAC_VOLNO[k] || (k === 'dctrl' && f >= 0)))
-    return '拒絕：義消（一般）限屋外水線與乾淨無煙空間初期搜索，不執行入室攻擊或深入火場任務（可改派義消+或正職）';
-  if (q.sk === 'vol' && (k === 'search' || k === 'move') && f >= 0) {
+  if (tacIsBasicVol(q) && (TAC_VOLNO[k] || (k === 'dctrl' && f >= 0)))
+    return (
+      '拒絕：' +
+      tacSk(q).n +
+      '限屋外水線、後勤與乾淨無煙空間初期搜索，不執行入室攻擊或深入火場任務（可改派義消+或正職）'
+    );
+  if (tacIsBasicVol(q) && (k === 'search' || k === 'move') && f >= 0) {
     const vx = tacCel(B, f, c);
     if (!tacVolClean(vx) || tacRoute(B, q, f, c).some((p) => !tacVolClean(tacCel(B, p[0], p[1]))))
       return (
-        '拒絕：義消（一般）僅能在乾淨無煙的空間' +
+        '拒絕：' +
+        tacSk(q).n +
+        '僅能在乾淨無煙的空間' +
         (k === 'search' ? '進行初期搜索' : '移動') +
         '（該處或路線有煙熱／危害，請改派義消+或正職）'
       );
@@ -395,6 +401,7 @@ function tacOrder(inc, q, k, f, c, quiet, side, door) {
       q.pcI = 0;
       B.pcN = (B.pcN || 0) + 1;
       (B.pcU || (B.pcU = {}))[q.u] = 1;
+      if (!quiet && typeof TAC !== 'undefined' && TAC.open && typeof sfxPtt === 'function') sfxPtt('order');
     }
   }
   return ok;

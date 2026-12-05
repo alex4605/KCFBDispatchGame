@@ -81,7 +81,7 @@ function hqHazHTML() {
   const pv = S.units.filter((u) => u.code === '警' && !u.temp),
     pvIdle = pv.filter((u) => u.st === 'idle').length;
   let h = '';
-  // 待裁示的兩難事項
+  // 待裁示的行政裁量難題（三難／四難：含依法、折衷開限改單／寬限、從寬等選項）
   for (const g of H.dlg) {
     const s = hazSite(g.site),
       D = HAZ_DLG[g.t];
@@ -100,20 +100,23 @@ function hqHazHTML() {
       esc(g.txt) +
       '</div><div class="hz-opts">' +
       D.opt
-        .map(
-          (o) =>
+        .map((o) => {
+          const tone = o[3] || (o[0] === 'law' ? 'law' : 'risk');
+          const cls = tone === 'law' ? 'on' : tone === 'mid' ? 'hz-mid' : 'hz-risk';
+          return (
             '<button data-hzdlg="' +
             g.id +
             ':' +
             o[0] +
-            '"' +
-            (o[0] === 'law' ? ' class="on"' : '') +
-            '><b>' +
+            '" class="' +
+            cls +
+            '"><b>' +
             o[1] +
             '</b><br><span class="sub">' +
             o[2] +
-            '</span></button>',
-        )
+            '</span></button>'
+          );
+        })
         .join('') +
       '</div></div>';
   }
@@ -160,14 +163,14 @@ function hqHazHTML() {
     '</div>' +
     foldTip(
       'haz',
-      '檢查、裁處與複查全部自動執行，只有兩難事項需要局長裁示。',
+      '檢查、裁處與複查全部自動執行，僅需局長就實務裁量難題（依法／開限改單／折衷寬限／從寬）作出裁示。',
       '・<b>自動排程</b>：待複查、合規偏低、超過 ' +
         HAZ_CYCLE +
         ' 日未檢查的場所優先，派各分隊警備車執行（沒有時由指揮車）。<br>' +
         '・<b>違規</b>：依消防法裁處罰鍰，限期 ' +
         HAZ_RE_D +
         ' 日改善後複查。<br>' +
-        '・<b>兩難事項</b>：偶爾出現（每日最多一件），' +
+        '・<b>行政裁量難題</b>：偶爾出現（每日最多一件），提供 3～4 種依法、開立限期改善單、折衷減罰／寬限或從寬方案，' +
         HAZ_DLG_D +
         ' 日內未裁示即依法處理。<br>' +
         '・<b>合規率越高</b>：列管案類越少發生；近 ' +

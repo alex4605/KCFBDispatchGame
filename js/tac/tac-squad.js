@@ -80,19 +80,22 @@ function tacSquadVitals(inc, B, q, cl, dt, eff) {
     (cl.s > 0.7 ? 1.08 : 1) *
     (1 + q.fat * 0.3);
   const gs = typeof hqGearStats === 'function' ? hqGearStats() : null;
-  if (q.mk) q.air -= ((dt / TAC_AIR) * q.airK) / (q.vcfg ? q.vcfg.airMult : 1) / (gs ? gs.fire.airMult : 1);
+  const civAirM = q.civMask ? 1.1 : 1;
+  const civFatM = q.civMask ? 0.85 : 1;
+  if (q.mk) q.air -= ((dt / TAC_AIR) * q.airK) / (q.vcfg ? q.vcfg.airMult : 1) / (gs ? gs.fire.airMult : 1) / civAirM;
   q.fat = Math.min(
     1.2,
     q.fat +
       (dt / 220) *
         (hv ? 1.4 : 1) *
         tacSk(q).fat *
+        civFatM *
         (q.vcfg ? q.vcfg.fatMult : 1) *
         (gs ? (q.ty === 'resc' ? gs.rescue.fatMult : gs.fire.fatMult) : 1),
   );
-  // 一般義消所在空間進入煙熱或危害：立即撤出至屋外安全區
-  if (q.sk === 'vol' && !tacVolClean(cl) && q.task !== 'exit' && q.task !== 'carry') {
-    radio(inc, q.cs, tacNm(B, q.f, q.c) + '出現煙熱或危害，義消（一般）立即撤出至屋外安全區！');
+  // 一般義消／資通後勤義消所在空間進入煙熱或危害：立即撤出至屋外安全區
+  if (tacIsBasicVol(q) && !tacVolClean(cl) && q.task !== 'exit' && q.task !== 'carry') {
+    radio(inc, q.cs, tacNm(B, q.f, q.c) + '出現煙熱或危害，' + tacSk(q).n + '立即撤出至屋外安全區！');
     q.prev = null;
     q.task = 'exit';
     q.tf = -1;
@@ -240,10 +243,27 @@ function tacSquadVitals(inc, B, q, cl, dt, eff) {
 function tacSquadMove(inc, B, q, inside, dt, eff) {
   // 停車整裝（畫面外的車另加步行時間）完成前，屋外小組可以先下令，但還不會出發
   if (!inside && !tacReady(q)) {
+    q._wasDress = 1;
     q.nf = q.f;
     q.nc = q.c;
     q.mt = 0;
     return true;
+  }
+  if (q._wasDress && !q.passSfx) {
+    q.passSfx = 1;
+    if (
+      typeof TAC !== 'undefined' &&
+      TAC.open &&
+      TAC.id === inc.id &&
+      typeof tacNeedSCBA === 'function' &&
+      tacNeedSCBA(B) &&
+      q.ty !== 'robot' &&
+      q.ty !== 'boat' &&
+      !q.vol &&
+      !q.sdb &&
+      typeof sfxPasskey === 'function'
+    )
+      sfxPasskey();
   }
   // 移動：屋外先移車或繞到入口那側，再進出建物
   if (!inside && tacOutStep(inc, B, q, dt)) {
@@ -743,8 +763,11 @@ function tacSquad(inc, B, q, dt, eff) {
       if (u.vstats.repeater >= 2 || u.vstats.satcom) cmdRep = 1;
     }
   }
+  const hasVolLog = (B.volLog || 0) > 0;
   const repRelay =
-    !(q.vcfg && q.vcfg.repeater) && (cmdRep || B.sq.some((x) => !x.down && x.vcfg && x.vcfg.repeater)) ? 1.07 : 1;
+    !(q.vcfg && q.vcfg.repeater) && (cmdRep || hasVolLog || B.sq.some((x) => !x.down && x.vcfg && x.vcfg.repeater))
+      ? 1.07
+      : 1;
   const fireCmd = typeof hqGearStats === 'function' && q.ty !== 'robot' ? hqGearStats().fire.cmdMult : 1;
   const inside = tacIn(q),
     cl = inside ? tacCel(B, q.f, q.c) : null,

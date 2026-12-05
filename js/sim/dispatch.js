@@ -436,6 +436,7 @@ function suggested(inc) {
 }
 function crewUp(u, mode) {
   u._eq = null;
+  u.volEms = 0;
   if (!isAmb(u)) {
     u.mode = null;
     u.tp = false;
@@ -444,6 +445,14 @@ function crewUp(u, mode) {
   }
   if (mode === 'ALS') {
     if (!u.trainee && tpFree(u.si) <= 0) {
+      if (typeof civHasPhoenix === 'function' && civHasPhoenix(u.si)) {
+        u.volEms = 1;
+        u.mode = 'ALS';
+        u.crew = u.code === '95' ? 4 : 3;
+        u.tp = true;
+        u.res = false;
+        return true;
+      }
       msg = SPOT[u.si].n + '分隊已無可派遣的高級救護技術員';
       return false;
     }
@@ -451,6 +460,14 @@ function crewUp(u, mode) {
     u.crew = u.code === '95' ? 4 : 3;
     u.tp = true;
     u.res = !u.trainee;
+    return true;
+  }
+  if (!u.trainee && typeof civRollPhoenix === 'function' && civRollPhoenix(u.si, false)) {
+    u.volEms = 1;
+    u.mode = 'ALS';
+    u.crew = u.code === '95' ? 4 : 3;
+    u.tp = true;
+    u.res = false;
     return true;
   }
   u.mode = 'BLS';
@@ -465,6 +482,7 @@ function crewDown(u) {
   u.tp = false;
   u.crew = 0;
   u.res = false;
+  u.volEms = 0;
 }
 function send(inc, u, mode) {
   const p = pathTo(u, inc);
@@ -489,8 +507,18 @@ function send(inc, u, mode) {
   let cnt = 0;
   for (const v of S.units) if (v.inc === inc.id) cnt++;
   u.off = cnt - 1;
-  if (cnt <= 3) radio(inc, u.cs, '受命出動，預計 ' + (etaTo(u, inc) + Math.round(u.turn)) + ' 秒到達。');
+  if (cnt <= 3)
+    radio(
+      inc,
+      u.cs,
+      '受命出動' +
+        (u.volEms ? '（鳳凰義消第三人隨車協勤，升級 ALS 三人編組）' : '') +
+        '，預計 ' +
+        (etaTo(u, inc) + Math.round(u.turn)) +
+        ' 秒到達。',
+    );
   else if (cnt % 4 === 0) radio(inc, '受理', '已陸續增派，目前編組 ' + cnt + ' 車。');
+  if (typeof statsOnDispatch === 'function') statsOnDispatch(u);
   return true;
 }
 // 限定派遣：u.lim 為 'arff'（機場消防隊）或 'usar'（特一特二）的車，只在 opt.lim 相符、機場範圍內勤務（arff）或 USAR 需求時才派；opt.st 限定分隊
@@ -512,7 +540,7 @@ function nearest(inc, codes, als, opt) {
     const arffSub = apInc && u.code === '機' && codes.some((c) => c === '11' || c === '16' || c === '57' || c === '51');
     if (u.st !== 'idle' || (codes.indexOf(u.code) < 0 && !arffSub && !(u.usar && codes.indexOf('搜') >= 0))) continue;
     if (!limOK(u, codes, opt, inc)) continue;
-    if (als && isAmb(u) && tpFree(u.si) <= 0) continue;
+    if (als && isAmb(u) && tpFree(u.si) <= 0 && !(typeof civHasPhoenix === 'function' && civHasPhoenix(u.si))) continue;
     const e = etaTo(u, inc);
     if (e === null) continue;
     // 機場範圍內勤務優先派遣機場消防隊車輛；大量傷患優先派大傷巴士（95）
@@ -864,11 +892,19 @@ function arrive(u) {
   }
   const inc = S.inc.find((i) => i.id === u.inc);
   if (!inc) return;
+  if (typeof statsOnArrive === 'function') statsOnArrive(u, inc);
   if (!inc.rev) reveal(inc, u);
   else radio(inc, u.cs, '到達現場，加入編組。');
   if (isAmb(u)) {
     const needALS = inc.need.some((g) => g.als);
-    if (u.mode === 'ALS')
+    if (u.volEms)
+      radio(
+        inc,
+        u.cs,
+        (u.code === '95' ? '大傷巴士四人編組' : '三人編組') +
+          '（含鳳凰救護義消第三人協勤），自動升級 ALS 並採就地快速搬運（Scoop & Run）！',
+      );
+    else if (u.mode === 'ALS')
       radio(inc, u.cs, (u.code === '95' ? '大傷巴士四人編組' : '三人編組') + '，高級救護技術員在車，可執行高級處置。');
     else if (u.tp) radio(inc, u.cs, (u.code === '95' ? '大傷巴士' : '二人編組') + '，車上剛好有高級救護技術員。');
     else {

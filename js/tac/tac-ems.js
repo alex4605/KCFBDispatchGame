@@ -44,7 +44,7 @@ const tacEmsSafe = (x) => !!x && tacSafe(x) && !(x.fuel > 0 && x.h > 0) && (!x.r
 // 能否下令；'' 表示交給其他檢查，非空字串為拒絕原因
 function tacEmsCan(B, q, k, f, c) {
   if (q.ty !== 'ems' || B.psych) return '';
-  const md = tacEmsKind(B.k);
+  const md = tacEmsKind(B.k) || (q.sk === 'vol_ems' ? 'cond' : null);
   if (!md) return '';
   if (!/^(move|exit|care|search|rtf)$/.test(k))
     return '救護編組只執行先期醫療處置與安全區傷患搬運；穩固、破拆、支撐、滅火等救助作業請派救助組或幫浦組';

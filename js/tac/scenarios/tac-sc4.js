@@ -22,7 +22,7 @@ Object.assign(TACK, {
   height: { f: [6, 11], lay: 'corridor', k: [3, 3], b: 0, nofire: 1, sc: 'ledge' },
   balcony: { f: [4, 9], lay: 'corridor', k: [3, 3], b: 0, unit: 1, nofire: 1, sc: 'ledge', kid: 1 },
   aircraft: { f: [1, 1], lay: 'yard', yard: 'apron', k: [3, 3], b: 0, out: 1, sc: 'air' },
-  airlanding: { f: [1, 1], lay: 'yard', yard: 'apron', k: [3, 4], b: 0, out: 1, sc: 'air', big: 1 },
+  airlanding: { f: [1, 1], lay: 'yard', yard: 'apron', k: [3, 4], b: 0, out: 1, sc: 'air', big: 1, secs: 'air' },
   elec: { f: [1, 1], lay: 'yard', yard: 'road', k: [2, 3], b: 0, out: 1, vic: [0, 0], sc: 'elec' },
   crowd: { f: [1, 1], lay: 'yard', yard: 'plaza', k: [3, 4], b: 0, out: 1, nofire: 1, sc: 'crowd' },
   mci: { f: [1, 1], lay: 'yard', yard: 'plaza', k: [3, 3], b: 0, out: 1, nofire: 1, sc: 'crowd', mci: 1 },
@@ -522,34 +522,37 @@ function tacSc4Init(inc, B, T, put, seed) {
     const wg = rooms.filter((n) => n.kind === 'wing'),
       fs = rooms.filter((n) => /fuse|nose/.test(n.kind)),
       gr = rooms.filter((n) => n.kind === 'grass' || n.kind === 'reed');
+    const secAir = T.secAir; // 'cabin' 機身搶救區 / 'fuel' 油池與疏散區 / undefined 單區
     let tot = 0,
       pin = 0;
     for (const n of wg) cel(0, n.c).fuel = 1;
-    const fire = R() < (big ? 0.35 : 0.6);
+    const fire = secAir === 'fuel' ? true : secAir === 'cabin' ? R() < 0.4 : R() < (big ? 0.35 : 0.6);
     if (fire) {
       const w = pk(wg),
         x = cel(0, w.c);
-      x.h = 0.55;
-      x.s = 0.7;
+      x.h = secAir === 'fuel' ? 0.62 : 0.48;
+      x.s = 0.72;
     }
-    if (R() < 0.7) {
+    if (secAir === 'fuel' || (!secAir && R() < 0.7)) {
       B.chem = Object.assign({}, TAC_FUEL, { n: '航空燃油（Jet A-1）' });
       B.chemK = 1;
       B.leak = { f: 0, c: pk(wg).c, on: 1 };
     }
-    for (const n of fs) {
-      const k = n.kind === 'nose' ? tacRint(1, 2) : tacRint(big ? 2 : 1, big ? 5 : 3),
-        x = cel(0, n.c);
-      put(0, n.c, k, 0.55 + R() * 0.35, 1);
-      tot += k;
-      if (R() < 0.35) {
-        x.pin = 1;
-        pin++;
+    if (secAir !== 'fuel') {
+      for (const n of fs) {
+        const k = n.kind === 'nose' ? tacRint(1, 2) : tacRint(big ? 2 : 1, big ? 4 : 3),
+          x = cel(0, n.c);
+        put(0, n.c, k, 0.55 + R() * 0.35, 1);
+        tot += k;
+        if (R() < (secAir === 'cabin' ? 0.55 : 0.35)) {
+          x.pin = 1;
+          pin++;
+        }
       }
     }
-    if (big)
+    if ((big || secAir === 'fuel') && secAir !== 'cabin')
       for (const n of gr) {
-        const k = tacRint(3, 7);
+        const k = tacRint(secAir === 'fuel' ? 3 : 3, secAir === 'fuel' ? 6 : 7);
         put(0, n.c, k, 0.82 + R() * 0.15, 1);
         tot += k;
       }
@@ -561,20 +564,34 @@ function tacSc4Init(inc, B, T, put, seed) {
         }
     B.of = 0;
     B.oc = (fire ? wg[0] : fs[0]).c;
-    B.sc.brief =
-      (B.L.var === 'over'
-        ? '客機衝出跑道：客機降落時衝出跑道停在芒草地，乘客經滑梯撤到草地（油火會延燒芒草）'
-        : big
-          ? '客機迫降：客機迫降後衝出跑道，乘客經逃生滑梯撤到草坪'
-          : '航空器事故：小型航空器落地失事') +
-      '，傷患約 ' +
-      tot +
-      ' 名，機艙內還有 ' +
-      pin +
-      ' 名受困。' +
-      (fire ? '機翼油箱起火，火焰燒向機身：機場消防車與泡沫車以泡沫壓制、保護逃生路線；' : '') +
-      (B.leak ? '燃油外洩，禁止火源、泡沫覆蓋；' : '') +
-      '進入機艙搜救、破壞救援，大量傷病患指派檢傷官分類後送。';
+    if (secAir === 'cabin') {
+      B.sc.brief =
+        '客機迫降・機身搶救區：客機駕駛艙與客艙結構變形，機艙內約 ' +
+        tot +
+        ' 名受困乘客（' +
+        pin +
+        ' 處夾困）。請救助與特搜組破拆救援並同步防護機身周圍火煙。';
+    } else if (secAir === 'fuel') {
+      B.sc.brief =
+        '客機迫降・油池與疏散區：機翼油箱破裂外洩 Jet A-1 航空燃油並起火，草坪區另有約 ' +
+        tot +
+        ' 名經滑梯撤離之傷患集結。請以機場消防車／泡沫車壓制油火止漏，並指派檢傷官分類後送。';
+    } else {
+      B.sc.brief =
+        (B.L.var === 'over'
+          ? '客機衝出跑道：客機降落時衝出跑道停在芒草地，乘客經滑梯撤到草地（油火會延燒芒草）'
+          : big
+            ? '客機迫降：客機迫降後衝出跑道，乘客經逃生滑梯撤到草坪'
+            : '航空器事故：小型航空器落地失事') +
+        '，傷患約 ' +
+        tot +
+        ' 名，機艙內還有 ' +
+        pin +
+        ' 名受困。' +
+        (fire ? '機翼油箱起火，火焰燒向機身：機場消防車與泡沫車以泡沫壓制、保護逃生路線；' : '') +
+        (B.leak ? '燃油外洩，禁止火源、泡沫覆蓋；' : '') +
+        '進入機艙搜救、破壞救援，大量傷病患指派檢傷官分類後送。';
+    }
     return true;
   }
   if (sc === 'elec') {

@@ -36,6 +36,24 @@ function tacSecDefs(inc, T) {
     ];
   }
   if (T.secs === 'terror' && typeof tacTerrorSecDefs === 'function') return tacTerrorSecDefs(inc);
+  if (T.secs === 'air') {
+    return [
+      { n: '機身搶救區（駕駛艙・客艙搜救）', sh: '機身區', T: { secAir: 'cabin' } },
+      { n: '油池與疏散區（機翼燃油・草坪檢傷）', sh: '油池疏散區', T: { secAir: 'fuel' } },
+    ];
+  }
+  if (T.secs === 'nightmkt') {
+    return [
+      { n: '夜市東段（瓦斯起爆核心）', sh: '東段', T: { secSide: 'e' } },
+      { n: '夜市西段（攤商延燒與人潮區）', sh: '西段', T: { secSide: 'w' } },
+    ];
+  }
+  if (T.secs === 'dualbld') {
+    return [
+      { n: '前棟（起火主棟）', sh: '前棟', T: { secBld: 'main' } },
+      { n: '後棟（連棟延燒區）', sh: '後棟', T: { secBld: 'adj', gas: 0.45, vic: [1, 2] } },
+    ];
+  }
   return [{ n: '現場', sh: '現場', T: {} }];
 }
 // 分區內尚待處置的人數（受困、隱藏、待後送、搬運中）
@@ -45,9 +63,24 @@ function tacSecLeft(B) {
   for (const q of B.sq) n += q.carry + (q.bCarry ? q.bCarry.length : 0);
   return n + B.pts.length + (B.tri ? B.tri.walk.length : 0);
 }
+// 分區火勢與殘火負荷（供分派幫浦／泡沫車與頁籤顯示）
+function tacSecFire(B) {
+  let h = 0,
+    emb = 0;
+  for (const x of B.cells) {
+    if (x.h >= 0.04) h += x.h;
+    if (x.emb) emb++;
+  }
+  return h + emb * 0.25;
+}
+function tacSecPin(B) {
+  let n = 0;
+  for (const x of B.cells) if ((x.pin || x.rub) && x.vic > 0) n += x.vic;
+  return n;
+}
 // 在場的車（不經分區過濾）
 const tacSecRaw = (inc) => (S.ix && S.ix.m.get(inc.id)) || [];
-// 新到場（或轉移後無分區）的車：依需求編入分區；救護車優先去待後送最多的分區
+// 新到場（或轉移後無分區）的車：依需求與專長編入分區
 function tacSecAssign(inc, init, nInit) {
   const Bs = inc.tacS,
     n = nInit || Bs.length;
@@ -58,21 +91,39 @@ function tacSecAssign(inc, init, nInit) {
       u.tsec = rr++ % n;
       continue;
     }
-    // 化災車（A／B 級防護衣）優先編入有化學洩漏的分區
+    // 化災車（A／B 級防護衣）優先編入有毒化洩漏的分區
     if (typeof TAC_PPEK !== 'undefined' && TAC_PPEK[u.code]) {
-      const hz = Bs.find((B) => !B.done && B.chem);
+      const hz = Bs.find((B) => !B.done && B.chem && !B.chem.fuel);
       if (hz) {
         u.tsec = hz.sec.i;
         continue;
       }
     }
-    const amb = u.code === '91' || u.code === '95';
+    // 機場消防車／泡沫車優先編入有油池火或燃油外洩的分區
+    if (u.code === '機' || u.code === '57') {
+      const fl = Bs.find(
+        (B) =>
+          !B.done &&
+          (B.cells.some((x) => x.fuel && (x.h >= 0.04 || x.emb)) || (B.chem && B.chem.fuel && B.leak && B.leak.on)),
+      );
+      if (fl) {
+        u.tsec = fl.sec.i;
+        continue;
+      }
+    }
+    const amb = u.code === '91' || u.code === '95' || u.code === '99';
+    const resc = u.code === '71' || u.code === '搜';
     let best = -1,
       bv = -1;
     for (const B of Bs) {
       if (B.done) continue;
-      const sqN = B.sq.filter((q) => !q.vol && !q.epa && !q.sdb).length,
-        need = amb ? B.pts.length * 2 + tacSecLeft(B) : tacSecLeft(B) + 1;
+      const sqN = B.sq.filter((q) => !q.vol && !q.epa && !q.sdb).length;
+      const fireW = tacSecFire(B) * 3 + (B.leak && B.leak.on ? 3 : 0);
+      const need = amb
+        ? B.pts.length * 2 + tacSecLeft(B) + 0.5
+        : resc
+          ? tacSecPin(B) * 3 + tacSecLeft(B) + fireW * 0.4 + 1
+          : fireW + tacSecLeft(B) + 1;
       const v = need / (1 + sqN);
       if (v > bv) {
         bv = v;
@@ -89,7 +140,8 @@ function tacSecAutoMove(inc) {
   for (const B of inc.tacS) {
     if (!B.done || B.secMoved) continue;
     B.secMoved = 1;
-    const to = open.slice().sort((a, b) => tacSecLeft(b) - tacSecLeft(a))[0];
+    const score = (b) => tacSecLeft(b) + tacSecFire(b) * 3 + (b.leak && b.leak.on ? 3 : 0);
+    const to = open.slice().sort((a, b) => score(b) - score(a))[0];
     let n = 0;
     for (const u of tacSecRaw(inc))
       if (u.tsec === B.sec.i && u.st === 'work') {
@@ -116,9 +168,15 @@ function tacSecInit(inc, T) {
       tacSecCur = -1;
     }
   }
-  const hz = inc.tacS.find((B) => B.chem);
+  const hz = inc.tacS.find((B) => B.chem && !B.chem.fuel);
   if (hz && typeof TAC_PPEK !== 'undefined')
     for (const u of tacSecRaw(inc)) if (u.st === 'work' && TAC_PPEK[u.code]) u.tsec = hz.sec.i;
+  const fl = inc.tacS.find((B) => B.cells.some((x) => x.fuel && x.h >= 0.04) || (B.chem && B.chem.fuel && B.leak));
+  if (fl)
+    for (const u of tacSecRaw(inc)) if (u.st === 'work' && (u.code === '機' || u.code === '57')) u.tsec = fl.sec.i;
+  const pn = inc.tacS.slice().sort((a, b) => tacSecPin(b) - tacSecPin(a))[0];
+  if (pn && tacSecPin(pn) > 0)
+    for (const u of tacSecRaw(inc)) if (u.st === 'work' && (u.code === '71' || u.code === '搜')) u.tsec = pn.sec.i;
   for (const B of inc.tacS) {
     tacSecCur = B.sec.i;
     inc.tac = B;
@@ -131,24 +189,38 @@ function tacSecInit(inc, T) {
   inc.tac = inc.tacS[0];
   const tot = inc.tacS.reduce((a, B) => a + B.vtot, 0),
     pin = inc.tacS.reduce((a, B) => a + B.cells.reduce((b, x) => b + (x.pin || 0), 0), 0);
+  const lead =
+    T.secs === 'terror'
+      ? '複合式恐怖攻擊，啟動國安層級應變（警力最多 12 組，國防部支援陸戰隊特勤隊），'
+      : T.secs === 'air'
+        ? '大型客機迫降事故，同步進行機艙破拆搜救、機翼燃油泡沫壓制與草坪大量傷患檢傷，'
+        : T.secs === 'nightmkt'
+          ? '夜市主街多點瓦斯桶連環氣爆，火勢與人潮橫跨東西兩段街區，'
+          : T.secs === 'dualbld'
+            ? '大型連棟市場火警，主棟全面燃燒並向相鄰連棟延燒，'
+            : inc.pm.cars
+              ? '列車 ' + inc.pm.cars + ' 節車廂出軌，'
+              : '';
   radio(
     inc,
     '受理',
     '指揮中心接管現場戰術指揮（分區指揮）：' +
-      (T.secs === 'terror'
-        ? '複合式恐怖攻擊，啟動國安層級應變（警力最多 12 組，國防部支援陸戰隊特勤隊），'
-        : inc.pm.cars
-          ? '列車 ' + inc.pm.cars + ' 節車廂出軌，'
-          : '') +
-      '傷患約 ' +
-      tot +
-      ' 名、' +
-      pin +
-      ' 名被夾住。現場分為' +
+      lead +
+      (tot ? '傷患約 ' + tot + ' 名' + (pin ? '、' + pin + ' 名被夾住' : '') + '。' : '') +
+      '現場分為' +
       inc.tacS.map((B) => '【' + B.sec.n + '】').join('、') +
-      '，各設分區指揮官；在戰術畫面上方切換分區，小組可「轉移分區」互相支援，沒在看的分區由 AI 分區指揮官代理。',
+      '，各設分區指揮官；在戰術畫面上方切換分區（或按 Tab），小組可「轉移分區」互相支援，沒在看的分區由 AI 分區指揮官代理。',
   );
-  for (const B of inc.tacS) radio(inc, '受理', '【' + B.sec.sh + '】' + ((B.sc && B.sc.brief) || ''));
+  for (const B of inc.tacS) {
+    const br =
+      (B.sc && B.sc.brief) ||
+      (B.T && B.T.secBld === 'main'
+        ? '主棟攤商區全面燃燒，須儘速入室壓制火源並留意現場瓦斯桶，避免持續烘烤相鄰連棟！'
+        : B.T && B.T.secBld === 'adj'
+          ? '相鄰連棟受主棟高溫熱輻射影響已開始冒煙起火，請同步滅火、周界防護並疏散受困民眾！'
+          : '');
+    if (br) radio(inc, '受理', '【' + B.sec.sh + '】' + br);
+  }
 }
 // 每幀：分區分配、完成分區人車轉移、逐區模擬，最後彙整進度與結案
 function tacSecStep(inc, dt, first, flow) {
@@ -170,6 +242,28 @@ function tacSecStep(inc, dt, first, flow) {
       lines += B.nLines || 0;
     } finally {
       tacSecCur = -1;
+    }
+  }
+  // 連棟火警跨分區延燒傳導：前棟主火場高溫猛烈時，若後棟未射水防護會緩慢受熱升溫
+  if (inc.tacS.length === 2 && inc.tacS[0].T && inc.tacS[0].T.secBld === 'main') {
+    const b0 = inc.tacS[0],
+      b1 = inc.tacS[1];
+    if (!b0.done && !b1.done) {
+      let h0 = 0;
+      for (const x of b0.cells) if (x.h >= 0.04) h0 += x.h;
+      const guarded = b1.sq.some((q) => !q.down && (q.task === 'cover' || q.task === 'confine' || q.task === 'attack'));
+      if (h0 > 1.6 && !guarded) {
+        const tgt = tacCel(b1, b1.of, b1.oc);
+        if (tgt && tgt.h < 0.55) {
+          tgt.h = Math.min(0.55, tgt.h + dt * 0.01);
+          tgt.s = Math.min(0.85, tgt.s + dt * 0.012);
+          b1.peak = Math.max(b1.peak || 0, tgt.h);
+          if (!b1.secExpW) {
+            b1.secExpW = 1;
+            radio(inc, '安全官', '【連棟延燒】前棟主火場強烈熱輻射正烘烤後棟外牆，請儘速派組至後棟滅火或防護！');
+          }
+        }
+      }
     }
   }
   inc.tac = A;
@@ -268,7 +362,15 @@ function tacSecTabsHTML(inc) {
     inc.tacS
       .map((B, i) => {
         const left = tacSecLeft(B),
+          fire = tacSecFire(B) >= 0.04,
+          lk = !!(B.leak && B.leak.on),
           mv = tacSecRaw(inc).filter((u) => u.tsec === i && u.tsecT > S.t).length;
+        const st = [];
+        if (fire) st.push('🔥');
+        if (lk) st.push('☣');
+        if (left > 0 || (!fire && !lk)) st.push('待救 ' + left);
+        st.push(B.sq.length + ' 組');
+        if (mv) st.push('+' + mv + ' 轉移中');
         return (
           '<button data-tsec="' +
           i +
@@ -281,7 +383,7 @@ function tacSecTabsHTML(inc) {
           '">' +
           esc(B.sec.sh) +
           '<i>' +
-          (B.done ? '✓ 完成' : '待救 ' + left + ' · ' + B.sq.length + ' 組' + (mv ? ' · +' + mv + ' 轉移中' : '')) +
+          (B.done ? '✓ 完成' : st.join(' · ')) +
           (B.mayday ? ' ⚠' : '') +
           '</i></button>'
         );

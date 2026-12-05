@@ -34,7 +34,14 @@ function hqAcctHTML() {
     Math.round(S.rep) +
     '）</b>×' +
     nextB.repFac.toFixed(2) +
-    ' → ' +
+    '</div>' +
+    '<div><b>民力關係係數（總隊 ' +
+    (typeof civGlobalMetrics === 'function' ? civGlobalMetrics().rel : 50) +
+    '）</b><span style="color:' +
+    ((nextB.civFac || 1) > 1 ? 'var(--grn)' : (nextB.civFac || 1) < 1 ? 'var(--red)' : 'var(--fg)') +
+    '">×' +
+    (nextB.civFac || 1).toFixed(2) +
+    '</span> → ' +
     fmtMoney(nextB.gross) +
     '</div>' +
     '<div><b>指揮中心日維護</b>' +
@@ -96,6 +103,7 @@ function hqAcctHTML() {
   if (blogs.length) {
     h += '<div class="shopg">每日公務預算撥入紀錄</div><div class="sec-log">';
     for (const b of blogs.slice(0, 7)) {
+      const cf = b.civFac != null ? b.civFac : 1;
       h +=
         '<div class="sec-lr"><span>第 ' +
         b.day +
@@ -104,6 +112,11 @@ function hqAcctHTML() {
         '（×' +
         b.repFac.toFixed(2) +
         '）' +
+        ' · 民力 <b style="color:' +
+        (cf > 1 ? 'var(--grn)' : cf < 1 ? 'var(--red)' : 'var(--fg2)') +
+        '">×' +
+        cf.toFixed(2) +
+        '</b>' +
         (b.upkeep ? ' · 扣維護 ' + fmtMoney(b.upkeep) : '') +
         '</span>' +
         '<span class="mono" style="color:var(--grn)">+' +

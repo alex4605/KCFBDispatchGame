@@ -95,6 +95,7 @@ function stepIncident(i, dt) {
     S.rep -= inc.pen;
     msg = '逾時：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 -' + inc.pen + '）';
     if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 0);
+    if (typeof statsRecord === 'function') statsRecord(inc, 0, -inc.pen);
     release(inc, 0);
     S.inc.splice(i, 1);
     if (sel === inc.id) sel = null;
@@ -399,6 +400,9 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
       else if (kCls === '救助' || kCls === '車禍') vMul *= gsP.rescue.workMult;
       else if (/火警/.test(kCls)) vMul *= gsP.fire.cmdMult;
     }
+    if ((kCls === '救護' || inc.pm.cc !== undefined) && onScene(inc).some((u) => onDuty(u) && isAmb(u) && u.volEms)) {
+      vMul *= 1.3;
+    }
     inc.work +=
       dt *
       ratio *
@@ -493,7 +497,13 @@ function medReports(inc, nm, first) {
           u.st = 'tx';
           u.txT = 0;
           unpark(u);
-          radio(inc, u.cs, '病患已上車，離開現場前往' + (hb2 ? hb2.n : '醫院') + '。');
+          radio(
+            inc,
+            u.cs,
+            u.volEms
+              ? '三人編組（含鳳凰義消）採就地快速搬運（Scoop & Run），病患上車急送' + (hb2 ? hb2.n : '醫院') + '！'
+              : '病患已上車，離開現場前往' + (hb2 ? hb2.n : '醫院') + '。',
+          );
         }
       }
     }
@@ -572,6 +582,7 @@ function closeIncident(inc, i) {
   msg = '結案：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 +' + rg.toFixed(1) + '）' + tail;
   if (typeof fiOnClose === 'function') fiOnClose(inc);
   if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 1);
+  if (typeof statsRecord === 'function') statsRecord(inc, 1, rg);
   release(inc, 1);
   S.inc.splice(i, 1);
   if (sel === inc.id) sel = null;

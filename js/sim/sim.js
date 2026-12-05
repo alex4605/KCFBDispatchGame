@@ -22,6 +22,8 @@ function step0(dt) {
     if (typeof sdayDaily === 'function') sdayDaily();
     if (typeof hazDaily === 'function') hazDaily();
     if (typeof fiDaily === 'function') fiDaily();
+    if (typeof civDaily === 'function') civDaily();
+    if (typeof statsDaily === 'function') statsDaily();
     if (typeof saveAuto === 'function') saveAuto();
   }
   if (!TRAIN.inc) {
@@ -64,7 +66,9 @@ function stepCC(dt) {
   if (!cc || (!cc.disp && !cc.nurse)) return;
   cc.t = (cc.t || 0) - dt;
   if (cc.t > 0) return;
-  cc.t = cc.disp >= 4 ? 2.8 : cc.disp >= 3 ? 4.5 : cc.disp === 2 ? 7 : 10;
+  cc.t = cc.disp >= 6 ? 1.6 : cc.disp >= 5 ? 2.1 : cc.disp >= 4 ? 2.8 : cc.disp >= 3 ? 4.5 : cc.disp === 2 ? 7 : 10;
+  let dispDone = 0;
+  const dispMax = cc.disp >= 5 ? 2 : 1;
   for (const inc of S.inc) {
     if (inc.train || !addrKnown(inc)) continue;
     const d = KIND[inc.k];
@@ -93,8 +97,8 @@ function stepCC(dt) {
         inc.log.push({ w: '台', s: '（分流護理師）請先以乾淨布料直接加壓止血，切勿任意搬動傷患。', t: S.t - inc.t0 });
       }
     }
-    // 增聘派遣員：自動為已確認位置的進線案件派遣／補派、並回覆一般現場請求
-    if (cc.disp > 0 && cc.dispOn) {
+    // 增聘派遣員：自動為已確認位置的進線案件派遣／補派、並回覆一般現場請求（5～6 席可平行處理 2 案）
+    if (cc.disp > 0 && cc.dispOn && dispDone < dispMax) {
       if (inc.req) answer(inc, true, false);
       if (!onScene(inc).length) {
         if (d.cls === '火警' && !d.wild && !d.road && !(inc.al | 0)) {
@@ -103,13 +107,13 @@ function stepCC(dt) {
         }
         auto(inc);
         reindex();
-        break;
+        dispDone++;
       } else if (inc.rev && cc.disp >= 2) {
         const fw = fill(inc, 0);
         if (inc.need.some((g, idx) => fw[idx] < g.n)) {
           auto(inc);
           reindex();
-          break;
+          dispDone++;
         }
       }
     }

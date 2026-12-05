@@ -4,8 +4,9 @@
 function tacSquadOutTask(inc, B, q, k, dt, eff) {
   if (q.hp < 1) q.hp = Math.min(1, q.hp + dt * 0.03);
   const rehabU = B.st.rehab && B.st.rehab.u != null ? S.units.find((x) => x.id === B.st.rehab.u) : null;
-  const rehabMul = rehabU && rehabU.vstats ? rehabU.vstats.rehabBonus || 1 : 1;
-  q.fat = Math.max(0, q.fat - dt / (B.st.rehab ? 16 / rehabMul : 80));
+  const logSup = (B.volLog || 0) > 0 ? 1.3 : 1;
+  const rehabMul = (rehabU && rehabU.vstats ? rehabU.vstats.rehabBonus || 1 : 1) * logSup;
+  q.fat = Math.max(0, q.fat - dt / (B.st.rehab ? 16 / rehabMul : 80 / logSup));
   if (q.air < 1 && q.ty !== 'robot' && q.ty !== 'ladder') {
     // 換瓶：充填區依 71 車空壓機等級（機械 3 秒／電動 2.1 秒／數位 1.4 秒）；否則用車上備用瓶 7 秒；備用瓶用完又沒有充填區就無法換瓶（等救助器材車到場）
     if (q.refill === 'none' && B.st.air) q.refill = null;

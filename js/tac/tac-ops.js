@@ -248,12 +248,14 @@ function tacStnClose(inc, B, k, why) {
 // 幕僚使用數：職務與由幕僚開設的站點（集結區）
 const tacStaffUsed = (B) =>
   Object.values(B.role).filter(Boolean).length + TAC_STN.filter((d) => d.staff && B.st[d.k]).length;
-// 職務名額：指揮站開設後，每輛在場指揮車 2 名
+// 職務名額：指揮站開設後，每輛在場指揮車 2 名；資通後勤義消在場可額外提供幕僚協勤（最多 +2）
 function tacRoleSlots(inc, B) {
   if (!B.st.icp) return 0;
-  return onScene(inc)
+  const vehSlots = onScene(inc)
     .filter((u) => u.st === 'work')
     .reduce((a, u) => a + (u.code === '41' ? 2 : u.code === '指' ? 4 + (u.vstats && u.vstats.cmdWall ? 1 : 0) : 0), 0);
+  const logBonus = Math.min(2, B.volLog || 0);
+  return vehSlots + logBonus;
 }
 function tacRoleSet(inc, B, k, on) {
   if (on && !B.role[k]) {
@@ -570,7 +572,8 @@ function tacEMS(inc, B, dt) {
     }
     const lm =
       ((u.vstats ? (u.vstats.loadMult || 1) * (u.vstats.stairMult || 1) : 1) *
-        (emsG ? emsG.loadMult * emsG.stairMult : 1)) /
+        (emsG ? emsG.loadMult * emsG.stairMult : 1) *
+        (u.volEms ? 0.72 : 1)) /
       bestTri;
     u.carryP = take;
     u.load = (u.code === '95' ? (B.st.triage ? 6 : 9) : B.st.triage ? 4 : 7) * lm;

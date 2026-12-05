@@ -43,12 +43,12 @@ const HQ_TABS = [
   ['cc', '救災救護指揮中心', '指揮中心'],
   ['sec', '秘書室（捐贈受理・存檔）', '秘書室'],
   ['acct', '會計室（公務預算・收支帳務・保險理賠）', '會計室'],
-  ['civil', '民力運用科', '民力運用'],
-  ['ems', '緊急救護科', '緊急救護'],
   ['rescue', '災害搶救科', '災害搶救'],
+  ['ems', '緊急救護科', '緊急救護'],
   ['mgmt', '災害管理科', '災害管理'],
   ['prev', '火災預防科（危險物品管理・火災調查・預防宣導）', '火災預防'],
-  ['insp', '督察室（系統異常紀錄・卡關偵測・除錯資訊）', '督察室'],
+  ['civil', '民力運用科（雙板塊義消治理・專責分科訓練・危機裁量）', '民力運用'],
+  ['insp', '督察室（勤務戰情考評・AAR 回看・系統異常診斷）', '督察室'],
 ];
 
 // 各分隊可採購之「救護車輛」與「救災車輛」清單（取代原 SHOP_REG / SHOP_USAR / SHOP_AP）
@@ -658,19 +658,19 @@ function hqCCHTML() {
   const cc = S.cc || (S.cc = { disp: 1, nurse: 0, dispOn: 1, nurseOn: 1, t: 0 });
   const extraDisp = Math.max(0, cc.disp - 1);
   const upkeep = extraDisp * ECON.ccDispUpkeep + cc.nurse * ECON.ccNurseUpkeep;
-  let h = '<div class="ccwrap"><canvas id="ccView" width="340" height="224"></canvas></div>';
+  let h = '<div class="ccwrap"><canvas id="ccView" width="340" height="252"></canvas></div>';
   h +=
-    '<div class="sub" style="margin:6px 0 4px">開局固定編制 <b>1 名派遣員</b>（免維護費），你坐鎮中央<b>主管席</b>。每增聘一名派遣員或分流護理師，指揮中心俯視圖會即時入座一名值勤人員。</div>';
+    '<div class="sub" style="margin:6px 0 4px">開局固定編制 <b>1 名派遣員</b>（免維護費），你坐鎮中央<b>主管席</b>。最多可擴編至 <b>6 席派遣員</b>（5～6 席可平行處理多案並顯著加速派遣），每席旁設有三色柱狀燈號（紅火警／黃救助／藍救護）。</div>';
   h +=
     '<div class="shopg">指揮中心人力配置 <span class="sub">（每日增聘維護費 ' +
     fmtMoney(upkeep) +
     '）</span></div><div class="buy hqbuy">';
   h +=
     '<button data-cc="disp"' +
-    (cc.disp >= 4 || S.money < ECON.ccDispHire ? ' disabled' : '') +
+    (cc.disp >= 6 || S.money < ECON.ccDispHire ? ' disabled' : '') +
     '><b>增聘派遣員</b> <span class="sub">在席 ' +
     cc.disp +
-    '/4</span><br><span class="sub">自動依編組派遣與補派 · ' +
+    '/6</span><br><span class="sub">自動依編組派遣與補派 · ' +
     fmtMoney(ECON.ccDispHire) +
     '（維護 ' +
     fmtMoney(ECON.ccDispUpkeep) +
@@ -822,43 +822,10 @@ function hqSecHTML() {
   return h;
 }
 
-// ② 民力運用科（全市義消與民力防護裝備整備：個人肺力閥升級＋現行全市消防裝備現況）
+// ② 民力運用科（都市／鄉間雙板塊四維治理、專責分科訓練、活動排程、三～四難危機裁量與裝備同步）
 function hqCivilHTML() {
-  const gs = hqGearStats().fire;
-  const fLine = HQ_GEAR_LINES.fire.items;
-  const lbl = (k) => {
-    const it = fLine.find((x) => x.k === k);
-    const t = it && it.tiers.find((z) => z.id === gs[k]);
-    return t ? t.short : '';
-  };
-  return (
-    '<div class="sub" style="margin-bottom:6px">全市個人裝備已改採<b>裝備類型線</b>統一配發（升級即全市警消、特搜與義消同步更新）。民力運用科重點督導一般義消「個人肺力閥」補齊與協勤整備。</div>' +
-    hqGearTrackHTML('fire', ['ldv']) +
-    '<div class="shopg">現行全市消防防護裝備同步狀態</div>' +
-    '<div class="hqstlist">' +
-    '<span class="hqst' +
-    (gs.helmet !== 'en443' ? ' on' : '') +
-    '">頭盔 <i>' +
-    lbl('helmet') +
-    '</i></span>' +
-    '<span class="hqst' +
-    (gs.suit !== 'en469' ? ' on' : '') +
-    '">消防衣 <i>' +
-    lbl('suit') +
-    '</i></span>' +
-    '<span class="hqst' +
-    (gs.boots !== 'f2a' ? ' on' : '') +
-    '">消防鞋 <i>' +
-    lbl('boots') +
-    '</i></span>' +
-    '<span class="hqst' +
-    (gs.pass !== 'std' ? ' on' : '') +
-    '">救命器 <i>' +
-    lbl('pass') +
-    '</i></span>' +
-    '</div>' +
-    '<div class="sub" style="margin-top:6px">其餘消防與救助裝備線升級請至「災害搶救科」辦理；救護裝備線請至「緊急救護科」。</div>'
-  );
+  if (typeof hqCivilFullHTML === 'function') return hqCivilFullHTML();
+  return '<div class="sub">民力運用科資料載入中…</div>';
 }
 
 // ③ 緊急救護科（救護車 91/95/99、各分隊 EMT-P 招募、救護裝備線）
@@ -951,20 +918,55 @@ function hqMgmtHTML() {
   return h;
 }
 
+// 局本部各科待處理彙整（供頂欄「局本部」徽章、分頁紅點與快速跳轉條共用）
+function hqPending() {
+  const sec = (S.donations || []).length;
+  const prevBase = typeof prevPending === 'function' ? prevPending() : 0;
+  const fiOpen = ((S.fi && S.fi.cases) || []).filter((c) => c.st === 'open').length;
+  const prev = prevBase + fiOpen;
+  const civil = typeof civPending === 'function' ? civPending() : 0;
+  const mgmt = S.sday && (S.sday.cur || S.sday.wrap || (S.sday.sched && !S.sday.sched.hide)) ? 1 : 0;
+  const insp = typeof INSP !== 'undefined' ? INSP.err.length + INSP.stuck.length : 0;
+  const parts = [];
+  if (sec) parts.push('捐贈待審 ' + sec);
+  if (prev) parts.push('火災預防 ' + prev);
+  if (civil) parts.push('民力危機 ' + civil);
+  if (mgmt) parts.push(S.sday && S.sday.cur ? '特殊日應變中' : '特殊日預警');
+  return {
+    sec,
+    prev,
+    civil,
+    mgmt,
+    insp,
+    total: sec + prev + civil + mgmt,
+    tip: parts.length ? '待處理：' + parts.join(' · ') : '',
+  };
+}
+
 function hqHTML() {
   const cur = HQ_TABS.find((t) => t[0] === hqTab) || HQ_TABS[0];
-  const donN = (S.donations || []).length,
-    prevN = typeof prevPending === 'function' ? prevPending() : 0;
+  const P = hqPending();
   let body;
   if (hqTab === 'cc') body = hqCCHTML();
   else if (hqTab === 'sec') body = hqSecHTML();
   else if (hqTab === 'acct') body = hqAcctHTML();
-  else if (hqTab === 'insp') body = hqInspHTML();
+  else if (hqTab === 'insp' || hqTab === 'stats') body = hqInspHTML();
   else if (hqTab === 'prev' || hqTab === 'haz' || hqTab === 'fi') body = hqPrevHTML();
   else if (hqTab === 'civil') body = hqCivilHTML();
   else if (hqTab === 'ems') body = hqEmsHTML();
   else if (hqTab === 'rescue') body = hqRescueHTML();
   else body = hqMgmtHTML();
+  const quick = [];
+  if (P.sec) quick.push('<button class="hqqa" data-hqtab="sec">🎁 捐贈待審 ' + P.sec + '</button>');
+  if (P.prev) quick.push('<button class="hqqa" data-hqtab="prev">⚗ 火災預防 ' + P.prev + '</button>');
+  if (P.civil) quick.push('<button class="hqqa err" data-hqtab="civil">⚠ 民力危機 ' + P.civil + '</button>');
+  if (P.mgmt)
+    quick.push(
+      '<button class="hqqa sday" data-hqtab="mgmt">🌀 ' +
+        (S.sday && S.sday.cur ? '特殊日應變中' : '特殊日預警') +
+        '</button>',
+    );
+  if (P.insp) quick.push('<button class="hqqa err" data-hqtab="insp:diag">🔎 督察異常 ' + P.insp + '</button>');
   return (
     '<div class="dtop"><div class="row" style="padding:0"><span style="font-size:15px;font-weight:600">🏛️ 港都市政府消防局 · 局本部</span>' +
     '<span class="mono" style="color:var(--amb)">經費 ' +
@@ -981,22 +983,41 @@ function hqHTML() {
     cur[1] +
     ' · 點選下方各局處切換業務</div>' +
     '<div class="hqtabs">' +
-    HQ_TABS.map(
-      ([k, full, short]) =>
+    HQ_TABS.map(([k, full, short]) => {
+      const cnt =
+        k === 'sec'
+          ? P.sec
+          : k === 'prev'
+            ? P.prev
+            : k === 'civil'
+              ? P.civil
+              : k === 'mgmt'
+                ? P.mgmt
+                : k === 'insp'
+                  ? P.insp
+                  : 0;
+      const bCls = k === 'mgmt' ? 'hqbdg blu' : k === 'insp' || k === 'civil' ? 'hqbdg red' : 'hqbdg';
+      const bTxt = k === 'mgmt' ? '!' : String(cnt);
+      return (
         '<button class="hqtab' +
         (hqTab === k ? ' on' : '') +
-        ((k === 'sec' && donN) || (k === 'prev' && prevN) ? ' has-don' : '') +
+        (cnt && k !== 'insp' ? ' has-don' : '') +
         '" data-hqtab="' +
         k +
         '" title="' +
         full +
         '">' +
         short +
-        (k === 'sec' && donN ? '<span class="hqbdg">' + donN + '</span>' : '') +
-        (k === 'prev' && prevN ? '<span class="hqbdg">' + prevN + '</span>' : '') +
-        '</button>',
-    ).join('') +
-    '</div></div>' +
+        (cnt ? '<span class="' + bCls + '">' + bTxt + '</span>' : '') +
+        '</button>'
+      );
+    }).join('') +
+    '</div>' +
+    (quick.length ? '<div class="hqqbar"><span class="sub">待辦：</span>' + quick.join('') + '</div>' : '') +
+    '</div>' +
+    (hqTab !== 'cc'
+      ? '<div class="ccwrap deptwrap"><canvas id="hqDeptView" width="340" height="196"></canvas></div>'
+      : '') +
     body
   );
 }

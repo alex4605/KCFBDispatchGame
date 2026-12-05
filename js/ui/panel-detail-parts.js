@@ -431,7 +431,8 @@ function dPackages(inc, d) {
           apInc && u.code === '機' && codes.some((c) => c === '11' || c === '16' || c === '57' || c === '51');
         if (codes.indexOf(u.code) < 0 && !arffSub && !(u.usar && codes.indexOf('搜') >= 0)) continue;
         if (!limOK(u, codes, opt, inc)) continue;
-        if (it[2] && isAmb(u) && tpFree(u.si) <= 0) continue;
+        if (it[2] && isAmb(u) && tpFree(u.si) <= 0 && !(typeof civHasPhoenix === 'function' && civHasPhoenix(u.si)))
+          continue;
         if (etaTo(u, inc) === null) continue;
         used.add(u.id);
         n2 += u.code === '95' && codes.indexOf('91') >= 0 ? Math.min(3, it[1] - n2) : 1;
@@ -560,7 +561,14 @@ function dOnScene(inc) {
             ? ' · <span style="color:var(--amb)">車上無 EMT-P，未計入 ALS 需求</span>'
             : '') +
         (cap ? ' · ' + Math.round(u.tank) + '/' + cap + 'L' : '') +
-        (u.mode ? ' · ' + u.mode + ' ' + u.crew + ' 人' + (u.tp ? '、EMT-P' : '、無 P') : '') +
+        (u.mode
+          ? ' · ' +
+            u.mode +
+            ' ' +
+            u.crew +
+            ' 人' +
+            (u.volEms ? '（🦅鳳凰義消·Scoop&Run）' : u.tp ? '、EMT-P' : '、無 P')
+          : '') +
         ' · ' +
         ST[u.st][0] +
         (u.turn > 0 ? '（整裝）' : '') +
@@ -594,6 +602,8 @@ function dIndividual(inc) {
     if (unreach) btn = '<span class="sub">無法進場</span>';
     else if (isAmb(u)) {
       const free = tpFree(u.si);
+      const hasPh = free <= 0 && typeof civHasPhoenix === 'function' && civHasPhoenix(u.si);
+      const canAls = free > 0 || hasPh;
       const wantA = sg.some((g) => g.als && (g.c.indexOf('91') >= 0 || g.c.indexOf('95') >= 0));
       btn =
         '<span style="display:flex;gap:4px"><button data-send="' +
@@ -603,8 +613,11 @@ function dIndividual(inc) {
         '>BLS</button><button data-send="' +
         u.id +
         '" data-mode="ALS"' +
-        (free <= 0 ? ' disabled' : wantA ? ' class="on"' : '') +
-        '>ALS</button></span>';
+        (hasPh ? ' title="由鳳凰救護義消第三人隨車協勤升級 3 人 ALS 編組"' : '') +
+        (!canAls ? ' disabled' : wantA ? ' class="on"' : '') +
+        '>' +
+        (hasPh ? 'ALS·鳳凰' : 'ALS') +
+        '</button></span>';
     } else btn = '<button data-send="' + u.id + '"' + (o.ok ? ' class="on"' : '') + '>出動</button>';
     const cov = sg.filter((g) => match(g, u)).map((g) => g.l.replace('（ALS）', ''));
     const needALS = isAmb(u) && !o.ok && o.near && sg.some((g) => g.als);

@@ -20,7 +20,7 @@ const TACK = {
   farmfire: { f: [1, 1], lay: 'open', k: [2, 3], st: 1, b: 0, vic: [0, 1], thin: 1 },
   tinfire: { f: [1, 2], lay: 'open', k: [1, 2], st: 1, b: 0, vic: [0, 1], thin: 1 },
   chemfire: { f: [1, 2], lay: 'open', k: [3, 4], st: 1, b: 0, vic: [0, 2], gas: 0.8 },
-  market: { f: [1, 2], lay: 'open', k: [3, 4], st: 1, b: 0.3, vic: [0, 2], gas: 0.7 },
+  market: { f: [1, 2], lay: 'open', k: [3, 4], st: 1, b: 0.3, vic: [0, 2], gas: 0.7, secs: 'dualbld' },
   // 機構類：養護機構（臥床住民）、外籍移工宿舍（鐵皮隔間、防火門常被拆）
   nursing: { f: [2, 4], lay: 'corridor', k: [3, 4], b: 0, vic: [1, 2], bed: [3, 6], spk: 1, staff: 1 },
   dorm: { f: [2, 4], lay: 'corridor', k: [3, 4], b: 0, vic: [2, 5], thin: 1, poor: 0.7 },
@@ -255,10 +255,14 @@ const TAC_SKL = {
   rookie: { n: '菜鳥', t: 1.25, w: 0.7, fat: 1.3 },
   vol: { n: '義消', t: 1.25, w: 0.7, fat: 1.3 },
   civv: { n: '志願者', t: 1.4, w: 0.6, fat: 1.4 },
-  volp: { n: '義消+', t: 1.1, w: 0.9, fat: 1.15 },
+  volp: { n: '義消+', t: 1.08, w: 0.92, fat: 1.12 },
+  vol_ems: { n: '鳳凰救護', t: 1.05, w: 0.95, fat: 1.1 },
+  vol_resc: { n: '搜救義消', t: 1.06, w: 0.94, fat: 1.08 },
+  vol_log: { n: '資通後勤', t: 1.15, w: 0.82, fat: 1.15 },
   reg: { n: '正職', t: 1, w: 1, fat: 1 },
   usar: { n: '特搜', t: 0.88, w: 1.2, fat: 0.85 },
 };
+const tacIsBasicVol = (q) => !!(q && (q.sk === 'vol' || q.sk === 'vol_log'));
 // 熱顯像儀（TIC）：消防車上大多都有；義消與菜鳥沒有，濃煙中幾乎看不見
 // 入室對話泡泡（臨場感）：同一組至少間隔 12 秒
 /** @type {Record<string, string[]>} */

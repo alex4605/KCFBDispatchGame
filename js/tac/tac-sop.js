@@ -309,6 +309,26 @@ function tacFinish(inc, B) {
   return { emb, un, left, pts: B.pts.length, leak: tacLeakOn(B) };
 }
 function tacFinishGo(inc, B, k) {
+  if (k === 'auto') {
+    B.sop = 1;
+    let rel = 0;
+    for (const q of B.sq) {
+      if (q.pc && !q.down && (q.task === 'idle' || q.task === 'hold')) {
+        q.pc = 0;
+        q.pcI = 0;
+        rel++;
+      }
+    }
+    const n1 = tacFinishGo(inc, B, 'overhaul');
+    const n2 = tacFinishGo(inc, B, 'search');
+    radio(inc, '指揮官', '現場主要威脅已排除，全面啟用 SOP 自動接手殘火處理、搜索與收尾作業。');
+    msg =
+      '已啟用自動收尾（SOP 全自動' +
+      (rel ? '，釋放 ' + rel + ' 組待命' : '') +
+      (n1 + n2 ? '，立即派出 ' + (n1 + n2) + ' 組' : '') +
+      '）';
+    return rel + n1 + n2;
+  }
   const idle = B.sq.filter(
     (q) =>
       (q.task === 'idle' || q.task === 'hold') &&
@@ -365,7 +385,77 @@ function tacNextFloor(inc, B, q, k) {
     }
   return false;
 }
-// 側欄：火勢撲滅後，列出結案前還差什麼，並可一鍵派閒置小組處理
+// 統一結案條件清單（對應 tactics.js 實際結案判定，涵蓋火警、謊報、救助、水域、化災、RTF、CIT 與多區指揮）
+function tacCloseItems(inc, B) {
+  if (B.wui) return [];
+  const items = [];
+  const nf = tacNoFire(B);
+  const rfs = typeof tacRoofSumH === 'function' ? tacRoofSumH(B) : { sumH: 0, out: true, emb: false };
+  const fireOut =
+    !B.cells.some((x) => x.h >= 0.04) && rfs.out && !(B.ext && B.ext.h > 0) && !(B.rf && B.rf.h > 0 && !rfs.sumH);
+  const embN = B.cells.filter((x) => x.emb).length + (rfs.emb ? 1 : 0);
+  if (B.hoax) {
+    const hs = B.cells.filter((x) => x.f === B.hint && x.ty === 'room');
+    const ck = hs.filter((x) => x.sl >= 1).length;
+    items.push({ ok: ck >= hs.length, tx: '樓層查證 ' + ck + '/' + hs.length });
+  } else if (!nf) {
+    items.push({ ok: fireOut, tx: fireOut ? '火勢撲滅' : '火勢控制中' });
+    if (fireOut || embN > 0) items.push({ ok: embN === 0, tx: embN ? '餘燼 ' + embN + ' 處' : '殘火已清' });
+  }
+  if (B.psych) {
+    const pDone = !!(B.psych.transported || B.psych.declined);
+    items.push({ ok: pDone, tx: pDone ? '處置結案' : B.psych.assessed ? '待送醫／結案' : '待評估處置' });
+  } else {
+    if (B.rtf) {
+      const act = B.rtf.threats.filter((t) => t.state !== 'down').length;
+      items.push({ ok: !!B.rtf.cleared, tx: B.rtf.cleared ? '威脅排除' : '威脅 ' + act + ' 名' });
+    }
+    if (B.leak) {
+      const lk = tacLeakOn(B);
+      items.push({ ok: !lk, tx: lk ? (B.lift ? '待斷電鎖定' : '洩漏未止') : B.lift ? '電梯已鎖' : '已止漏' });
+    }
+    if (B.chem && !B.chem.nochem) {
+      const vp = tacVapLeft(B);
+      items.push({ ok: !vp, tx: vp ? '毒氣排煙中' : '氣體安全' });
+    }
+    if (tacCbOn(B)) {
+      const cn = B.sq.filter((q) => q.cont && q.task !== 'station').length;
+      items.push({ ok: cn === 0, tx: cn ? '待除污 ' + cn + ' 組' : '除污完成' });
+    }
+    let left = B.roofV + (typeof tacMobCivLeft === 'function' ? tacMobCivLeft(B) : 0);
+    for (const x of B.cells) left += x.vic + x.hid;
+    for (const q of B.sq) left += q.carry + (q.bCarry ? q.bCarry.length : 0);
+    if (B.tri) left += B.tri.walk.length;
+    if (B.vtot > 0 || left > 0) items.push({ ok: left === 0, tx: left ? '待救 ' + left + ' 名' : '人員救出' });
+    const evac = B.pts.length + onScene(inc).filter((u) => u.load > 0).length;
+    if (evac > 0 || B.vtot > 0) items.push({ ok: evac === 0, tx: evac ? '待後送 ' + evac + ' 名' : '後送完成' });
+    if (!tacScReadyDone(B)) items.push({ ok: false, tx: '情境作業中' });
+  }
+  if (inc.tacS && inc.tacS.length > 1) {
+    const openOther = inc.tacS.filter((s) => s !== B && !s.done).length;
+    items.push({ ok: openOther === 0, tx: openOther ? '他區尚餘 ' + openOther : '全區完成' });
+  }
+  return items;
+}
+function tacCloseHTML(inc, B) {
+  const items = tacCloseItems(inc, B);
+  if (!items.length) return '';
+  const allOk = items.every((x) => x.ok);
+  const doneTxt = B.done ? '✓ 本區已完成' : allOk ? '✓ 條件達成，即將結案…' : '結案條件';
+  return (
+    '<div class="tclose' +
+    (allOk || B.done ? ' ok' : '') +
+    '" title="達成所有項目並維持 3 秒後自動結案">' +
+    '<span class="tclb">' +
+    doneTxt +
+    '</span>' +
+    items
+      .map((x) => '<span class="tci ' + (x.ok ? 'ok' : 'todo') + '">' + (x.ok ? '✓ ' : '○ ') + esc(x.tx) + '</span>')
+      .join('') +
+    '</div>'
+  );
+}
+// 側欄：火勢撲滅後，列出結案前還差什麼，並可一鍵派閒置小組處理或全面交給 SOP 自動收尾
 function tacFinishHTML(inc, B) {
   const F = tacFinish(inc, B);
   if (!F) return '';
@@ -376,14 +466,21 @@ function tacFinishHTML(inc, B) {
   if (F.pts) it.push('傷患 ' + F.pts + ' 名待後送');
   if (F.leak) it.push('洩漏未止');
   if (!it.length && !F.un && !B.hOK) return '';
+  const canAuto =
+    !B.done &&
+    !F.leak &&
+    (F.emb || F.un || F.left) &&
+    (B.sop !== 1 || B.sq.some((q) => q.pc && !q.down && (q.task === 'idle' || q.task === 'hold')));
   let h =
     '<div class="note fin"><b>🧯 火勢已撲滅</b>　' +
     (it.length ? '結案前還需要：' + it.join('、') : '主要目標已達成，可以結案') +
     (F.un ? '；尚有 ' + F.un + ' ' + u + '未搜索（可能有人躲藏）' : '') +
-    (B.hOK
-      ? '<div class="sub" style="color:#8de5c4">✓ 已符合善後條件，可點上方「交給轄區分隊善後」提前返隊。</div>'
-      : '') +
+    (B.hOK ? '<div class="sub" style="color:#8de5c4">✓ 已符合善後條件，可交給轄區分隊善後並提前返隊。</div>' : '') +
     '<div class="finb">';
+  if (B.hOK && !B.done) h += '<button data-thand="1" class="hand">✓ 交給轄區分隊善後</button>';
+  if (canAuto)
+    h +=
+      '<button data-tfin="auto" title="啟用全自動 SOP 並釋放待命小組，自動完成剩餘殘火處理與搜索收尾">🤖 一鍵自動收尾</button>';
   if (F.emb) h += '<button data-tfin="overhaul">🧯 派閒置小組殘火處理</button>';
   if (F.un || F.left) h += '<button data-tfin="search">🔦 派閒置小組' + (F.un ? '搜索' : '次級搜索') + '</button>';
   if (!B.role.search && (F.un || F.left))

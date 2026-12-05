@@ -13,12 +13,13 @@ function econDailyBudget(day, rep, nst) {
   const base = 320 + Math.min(d - 1, 15) * 35 + Math.max(0, d - 16) * 15;
   const stBonus = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14) * 25;
   const repFac = econRepFactor(rep != null ? rep : S.rep);
-  const gross = Math.round((base + stBonus) * repFac);
+  const civFac = typeof civGlobalMetrics === 'function' ? civGlobalMetrics().budgetMul : 1;
+  const gross = Math.round((base + stBonus) * repFac * civFac);
   const cc = (S && S.cc) || { disp: 1, nurse: 0 };
   const extraDisp = Math.max(0, (cc.disp | 0) - 1);
   const nurse = cc.nurse | 0;
   const upkeep = extraDisp * ECON.ccDispUpkeep + nurse * ECON.ccNurseUpkeep;
-  return { day: d, base, stBonus, repFac, gross, upkeep, net: gross - upkeep, extraDisp, nurse };
+  return { day: d, base, stBonus, repFac, civFac, gross, upkeep, net: gross - upkeep, extraDisp, nurse };
 }
 
 function econDailyTick() {
@@ -46,9 +47,11 @@ function econDailyTick() {
     net: b.gross - paidUpkeep,
     rep: Math.round(S.rep),
     repFac: +b.repFac.toFixed(2),
+    civFac: +(b.civFac || 1).toFixed(2),
   });
   if (S.budgetLog.length > 10) S.budgetLog.length = 10;
   const gotDon = econTryDonate(false, true);
+  const civNote = b.civFac && b.civFac !== 1 ? '·民力 ×' + b.civFac.toFixed(2) : '';
   msg =
     '第 ' +
     S.day +
@@ -56,6 +59,7 @@ function econDailyTick() {
     fmtMoney(b.gross) +
     '（評鑑 ×' +
     b.repFac.toFixed(2) +
+    civNote +
     (b.upkeep ? (pausedCC ? '；經費不足，指揮中心自動輔助暫停' : '；扣指揮中心維護 -' + fmtMoney(b.upkeep)) : '') +
     '）' +
     (gotDon ? '｜秘書室收到新的民間捐贈意向！' : '');
@@ -121,11 +125,10 @@ function econDonationStations(code) {
 
 function econDonChance(rep) {
   const r = rep == null ? 100 : Number(rep);
-  if (r < 85) return 0;
-  if (r < 105) return 0.24;
-  if (r < 125) return 0.4;
-  if (r < 150) return 0.58;
-  return 0.74;
+  const base = r < 85 ? 0 : r < 105 ? 0.24 : r < 125 ? 0.4 : r < 150 ? 0.58 : 0.74;
+  const bonus = typeof civGlobalMetrics === 'function' ? civGlobalMetrics().donBonus : 0;
+  if (base <= 0 && bonus <= 0.04) return 0;
+  return Math.max(0, Math.min(0.92, base + bonus));
 }
 
 function econPickDonation(rep) {

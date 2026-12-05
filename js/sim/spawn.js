@@ -461,5 +461,9 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
   }
   if (typeof fiOnSpawn === 'function') fiOnSpawn(inc);
   S.inc.push(inc);
+  if (typeof sfxCall === 'function' && !inc.train) {
+    const kd = KIND[inc.k];
+    sfxCall(inc.al || (kd && kd.lv) || 1, inc.sd ? '重大' : (kd && kd.cat) || '');
+  }
   return inc;
 }

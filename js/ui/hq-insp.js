@@ -1,6 +1,26 @@
-// 局本部 · 督察室（除錯資訊頁）：系統異常紀錄、疑似卡關案件、效能與模擬狀態；可匯出督察報告供回報問題
+// 局本部 · 督察室：勤務戰情考評（歷史檔案・AAR 回看・分隊負荷）與系統異常診斷（卡關偵測・效能・督察報告）
 'use strict';
+let inspSub = 'stats';
+
 function hqInspHTML() {
+  const errCnt = typeof INSP !== 'undefined' ? INSP.err.length + INSP.stuck.length : 0;
+  const subBar =
+    '<div class="prev-sub">' +
+    '<button data-inspsub="stats"' +
+    (inspSub === 'stats' ? ' class="on"' : '') +
+    '>📊 勤務戰情與 AAR</button>' +
+    '<button data-inspsub="diag"' +
+    (inspSub === 'diag' ? ' class="on"' : '') +
+    '>🔎 系統異常診斷' +
+    (errCnt ? ' <span class="hqbdg red">' + errCnt + '</span>' : '') +
+    '</button></div>';
+  if (inspSub === 'stats' && typeof hqStatsHTML === 'function') {
+    return subBar + hqStatsHTML();
+  }
+  return subBar + hqInspDiagHTML();
+}
+
+function hqInspDiagHTML() {
   const F = INSP.fr,
     avg = F.n ? F.sum / F.n : 0;
   const st = {};

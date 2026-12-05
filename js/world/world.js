@@ -992,6 +992,7 @@ function reset(seed) {
             },
     })
   );
+  if (typeof civEnsure === 'function') civEnsure();
   for (let x = 0; x < N; x++)
     for (let y = 0; y < N; y++) {
       const k = K(x, y);

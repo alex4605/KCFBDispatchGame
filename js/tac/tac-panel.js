@@ -25,15 +25,15 @@ function tacTopHTML(inc) {
     esc(inc.addr) +
     '</span>' +
     tacSecTabsHTML(inc) +
-    '<span class="chip" title="自進入戰術指揮起經過的現場時間（場內以約 1:10 模擬；說明、無線電與報告的時間都以現場時間表示）。勤務總時間 ' +
+    '<span class="chip chip-time" title="自進入戰術指揮起經過的現場時間（場內以約 1:10 模擬；說明、無線電與報告的時間都以現場時間表示）。勤務總時間 ' +
     fmt(S.t) +
     '"><i>現場</i><b>' +
     fmt((S.t - (B.ti ?? (B.ti = S.t))) * TAC_RT) +
     '</b></span>' +
-    '<span class="chip"><i>進度</i><b>' +
+    '<span class="chip chip-prog"><i>進度</i><b>' +
     Math.round(Math.min(1, inc.work / inc.dur) * 100) +
     '%</b></span>' +
-    '<span class="chip"><i>評鑑</i><b>' +
+    '<span class="chip chip-rep"><i>評鑑</i><b>' +
     Math.round(S.rep) +
     '</b></span>' +
     '<span class="strat">戰略 AI 代理中：其他案件 ' +
@@ -48,6 +48,19 @@ function tacTopHTML(inc) {
     '">' +
     esc(msg || '') +
     '</span>' +
+    '<div class="tt-tools">' +
+    '<div class="msheet-hd mob-only"><b>⚙ 戰術工具與速度</b><button data-tmpane="tools">✕ 關閉</button></div>' +
+    '<div class="sub mob-only tt-mstrat">現場 ' +
+    fmt((S.t - (B.ti ?? (B.ti = S.t))) * TAC_RT) +
+    ' · 評鑑 ' +
+    Math.round(S.rep) +
+    ' · 其他案件 ' +
+    others.length +
+    ' 件' +
+    (wait ? '（待派 ' + wait + '）' : '') +
+    ' · 待命 ' +
+    idle +
+    ' 車</div>' +
     '<span class="tspd" title="戰術畫面中 1 秒相當於現實幾秒（場內動作以約 1:10 模擬，倍率 0.3 即 1:3）">時間 1:' +
     TAC_SPDS.map(
       (v) =>
@@ -61,22 +74,29 @@ function tacTopHTML(inc) {
     ).join('') +
     '</span>' +
     '<button data-tsnd="1"' +
-    (SIREN.on ? ' class="on"' : '') +
-    ' title="警笛音效：前往本案的車輛接近時聽得到（救護車 Hi-Lo、消防車 Wail、警車 Yelp）">' +
-    (SIREN.on ? '🔊' : '🔇') +
+    (SIREN.on && (typeof SFX === 'undefined' || SFX.on) ? ' class="on"' : '') +
+    ' title="快速開關警笛音效（Hi-Lo／Wail／Yelp）">' +
+    (SIREN.on && (typeof SFX === 'undefined' || SFX.on) ? '🔊' : '🔇') +
     ' 警笛</button>' +
+    '<button data-tsfx="1" title="開啟完整音效與音量設定（119 進線、緊急警報、無線電、警笛）">🎛</button>' +
     '<button data-tap="1"' +
     (TAC.autoPause ? ' class="on"' : '') +
     ' title="MAYDAY、閃燃、爆燃、結構警告等重大事件時自動暫停">事件暫停</button>' +
     '<button data-troeopen="1" title="開啟獨立 ROE 作戰規則頁面（本案即時微調／全域預設：41自動開站、幕僚優先序、進門關門、遇門鎖策略）">⚙ ROE</button>' +
-    '<span class="tspd">樓層 ' +
+    '<button data-thelp="1" title="開啟快捷鍵與操作速查表（按 ?）">?</button>' +
+    '<button data-texit="1" class="tt-exit-mob mob-only">返回指揮中心（交由 AI 指揮）</button>' +
+    '</div>' +
+    '<span class="tspd tfl-ctl"><i class="tfl-lbl">樓層 </i>' +
     tacFlr(B, TAC.vf) +
     ' <button data-tfl="1" title="上一層（]）">▲</button><button data-tfl="-1" title="下一層（[）">▼</button></span>' +
     '<button data-tpause="1">' +
     (paused ? '繼續' : '暫停') +
     '</button>' +
     handHtml +
-    '<button data-texit="1">返回指揮中心（交由 AI 指揮）</button>'
+    '<button data-texit="1" class="tt-exit-desk">返回指揮中心（交由 AI 指揮）</button>' +
+    '<button data-tmpane="tools" class="mob-only tmob-toolbtn' +
+    (TAC.mPane === 'tools' ? ' on' : '') +
+    '" aria-label="戰術工具">⋯</button>'
   );
 }
 /** @param {Incident} inc */
@@ -176,6 +196,7 @@ function tacSideHTML(inc) {
       ? chip('RIT', rit.length ? rit.join('、') : '未編成', rit.length ? '' : 'var(--amb)')
       : '') +
     '</div>';
+  h += tacCloseHTML(inc, B);
   h += tacDecHTML(B);
   h += trainGoalsHTML(inc);
   h += tacStratHTML(inc, B);
@@ -660,6 +681,7 @@ function tacSideHTML(inc) {
   ];
   const cur = TABS.some((t) => t[0] === (TAC.tab || 'ov')) ? TAC.tab || 'ov' : 'ov';
   return (
+    '<div class="msheet-hd mob-only"><b>📊 現場態勢・ICS・無線電</b><button data-tmpane="side">✕ 關閉</button></div>' +
     parts[0] +
     '<div class="ttabs">' +
     TABS.map(
@@ -682,6 +704,9 @@ function tacSideHTML(inc) {
 function tacUI() {
   const inc = S.inc.find((i) => i.id === TAC.id);
   if (!inc || !inc.tac) return;
+  const tacEl = $('tac');
+  const mp = TAC.mPane || '';
+  if (tacEl && tacEl.dataset.mpane !== mp) tacEl.dataset.mpane = mp;
   const a = tacTopHTML(inc),
     w = tacWarnHTML(inc),
     b = tacSideHTML(inc),

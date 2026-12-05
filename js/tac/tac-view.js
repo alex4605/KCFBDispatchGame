@@ -43,11 +43,15 @@ function sizeTac() {
   const mid = tcv.parentElement,
     r = mid.getBoundingClientRect(),
     sd = document.getElementById('tacSide');
-  const col = getComputedStyle(mid).flexDirection === 'column';
-  const cw = Math.max(300, Math.floor(r.width - (col ? 12 : sd.offsetWidth + 18))),
-    ch = Math.max(240, Math.floor(r.height - (col ? sd.offsetHeight + 18 : 12)));
+  const sideFloat = getComputedStyle(sd).position === 'fixed';
+  const col = !sideFloat && getComputedStyle(mid).flexDirection === 'column';
+  const cw = Math.max(260, Math.floor(r.width - (sideFloat ? 8 : col ? 12 : sd.offsetWidth + 18))),
+    ch = Math.max(220, Math.floor(r.height - (sideFloat ? 8 : col ? sd.offsetHeight + 18 : 12)));
   // 寬螢幕（1900 以上，例如 2560×1440）：整個戰術畫面（平面、樓層列、文字）等比例放大，最多 1.5 倍
-  TAC_UIS = innerWidth >= 1900 && !col ? Math.min(1.5, Math.max(1, Math.min(innerWidth / 1700, innerHeight / 950))) : 1;
+  TAC_UIS =
+    innerWidth >= 1900 && !col && !sideFloat
+      ? Math.min(1.5, Math.max(1, Math.min(innerWidth / 1700, innerHeight / 950)))
+      : 1;
   tW = Math.floor(cw / TAC_UIS);
   tH = Math.floor(ch / TAC_UIS);
   tcv.style.width = cw + 'px';
@@ -80,9 +84,12 @@ function tacOpen(inc) {
   TAC.guideTgt = null;
   TAC.pin = null;
   TAC.lastClk = null;
+  TAC.mPane = '';
   stratT = 0;
   inc.tac.played = 1;
-  document.getElementById('tac').hidden = false;
+  const tacEl = document.getElementById('tac');
+  tacEl.hidden = false;
+  tacEl.dataset.mpane = '';
   tTopH = tWarnH = tSideH = tBotH = '';
   tacUI();
   sizeTac();
@@ -102,7 +109,10 @@ function tacClose(why) {
   TAC.guideTgt = null;
   TAC.pin = null;
   TAC.lastClk = null;
-  document.getElementById('tac').hidden = true;
+  TAC.mPane = '';
+  const tacEl = document.getElementById('tac');
+  tacEl.hidden = true;
+  tacEl.dataset.mpane = '';
   if (why) msg = why;
   size();
   dirty();
@@ -317,6 +327,7 @@ function tacCmd(k) {
   if (TAC_NEEDT[k]) {
     TAC.ord = TAC.ord === k ? null : k;
     TAC.guideTgt = null;
+    if (TAC.ord && window.innerWidth <= 820) TAC.mPane = '';
     return;
   }
   let ok = 0;
@@ -326,6 +337,7 @@ function tacCmd(k) {
   if (qs.length > 1) msg = TAC_TASK[k] + '：' + ok + ' / ' + qs.length + ' 組受令';
   TAC.ord = null;
   TAC.guideTgt = null;
+  if (window.innerWidth <= 820 && TAC.mPane === 'cmd') TAC.mPane = '';
 }
 tcv.addEventListener('contextmenu', (e) => e.preventDefault());
 // 指令按鈕滑過時，說明列顯示該指令的說明與不可執行的原因
@@ -376,6 +388,11 @@ tcv.addEventListener('pointerdown', (e) => {
   const hit = TAC.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
   if (e.pointerType === 'touch') {
     TAC.hov = { x, y, pin: 1 };
+    if (TAC.mPane === 'tools' || TAC.mPane === 'side') {
+      TAC.mPane = '';
+      tTopH = tBotH = tSideH = '';
+      tacUI();
+    }
   }
   if (hit && hit.t === 'flr') {
     TAC.vf = hit.f;
@@ -634,12 +651,33 @@ const TAC_CLICK = [
   'tstrat',
   'tsec',
   'tsecmv',
+  'tsfx',
+  'thelp',
+  'tmpane',
+  'tmcancel',
 ];
 const TAC_CLICK_SEL = TAC_CLICK.map((k) => '[data-' + k + ']').join(',');
 document.getElementById('tac').addEventListener('click', (e) => {
   const b = evEl(e).closest(TAC_CLICK_SEL);
   if (!b) return;
   const D = b.dataset;
+  if (D.tmpane) {
+    TAC.mPane = TAC.mPane === D.tmpane ? '' : D.tmpane;
+    tTopH = tBotH = tSideH = '';
+    tacUI();
+    requestAnimationFrame(sizeTac);
+    return;
+  }
+  if (D.tmcancel) {
+    TAC.ord = null;
+    TAC.guideTgt = null;
+    TAC.pin = null;
+    TAC.hov = null;
+    msg = '已取消目標選擇';
+    tBotH = '';
+    tacUI();
+    return;
+  }
   msg = '';
   const ic = S.inc.find((i) => i.id === TAC.id);
   if (ic && ic.tac) {
@@ -669,8 +707,18 @@ document.getElementById('tac').addEventListener('click', (e) => {
   }
   if (D.tsnd) {
     sirenToggle();
+    if (typeof sfxSyncHeaderBtn === 'function') sfxSyncHeaderBtn();
     tTopH = '';
     tacUI();
+    return;
+  }
+  if (D.tsfx) {
+    if (typeof sfxPopToggle === 'function') sfxPopToggle();
+    return;
+  }
+  if (D.thelp) {
+    if (typeof helpToggle === 'function') helpToggle();
+    return;
   }
   if (D.troeopen) {
     if (typeof roeOpen === 'function') roeOpen('inc');
@@ -842,7 +890,9 @@ document.getElementById('tac').addEventListener('click', (e) => {
   tacUI();
 });
 document.addEventListener('keydown', (e) => {
-  if (!TAC.open || evEl(e).tagName === 'INPUT') return;
+  if (!TAC.open || /INPUT|TEXTAREA|SELECT/.test(evEl(e).tagName)) return;
+  if (typeof helpOn !== 'undefined' && helpOn) return;
+  if (typeof sfxPopOn !== 'undefined' && sfxPopOn) return;
   const inc = S.inc.find((i) => i.id === TAC.id);
   if (!inc) return;
   const k = e.key.toLowerCase();
@@ -858,6 +908,21 @@ document.addEventListener('keydown', (e) => {
       TAC.pin = null;
       TAC.hov = null;
     } else tacClose();
+  } else if (k === 'tab' || k === '`') {
+    e.preventDefault();
+    if (k === 'tab' && !e.shiftKey && inc.tacS && inc.tacS.length > 1) {
+      const next = ((inc.tacA || 0) + 1) % inc.tacS.length;
+      tacSecSwitch(inc, next);
+    } else {
+      const idle = inc.tac.sq.filter((q) => (q.task === 'idle' || q.task === 'hold') && !q.down && !q.gone);
+      if (idle.length) {
+        const curIdx = idle.findIndex((q) => q.u === TAC.sq);
+        const nxt = idle[(curIdx + 1) % idle.length];
+        tacSel(inc.tac, nxt.u);
+      } else {
+        msg = '目前沒有待命中的小組';
+      }
+    }
   } else if (k === ' ') {
     e.preventDefault();
     paused = !paused;

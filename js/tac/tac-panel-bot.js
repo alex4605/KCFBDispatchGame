@@ -295,11 +295,15 @@ function tacTagHTML(inc, B, q, i) {
   const badges = [
     q.ty === 'ems'
       ? '<i class="ppe" style="background:' +
-        (q.als ? '#0284c7' : '#2563eb') +
+        (q.volEms ? '#0369a1' : q.als ? '#0284c7' : '#2563eb') +
         '" title="' +
-        (q.als ? '高級救護技術員（ALS 3人編制）' : '中級／基礎救護組（BLS 2人編制）') +
+        (q.volEms
+          ? '鳳凰救護義消第三人協勤：3人 ALS 編組＋就地快速搬運（Scoop & Run）'
+          : q.als
+            ? '高級救護技術員（ALS 3人編制）'
+            : '中級／基礎救護組（BLS 2人編制）') +
         '">' +
-        (q.als ? 'ALS' : 'BLS') +
+        (q.volEms ? '🦅ALS·鳳凰3人' : q.als ? 'ALS' : 'BLS') +
         '</i>'
       : '',
     emsStab
@@ -337,7 +341,20 @@ function tacTagHTML(inc, B, q, i) {
     q.usar
       ? '<i class="ppe" style="background:#6a4a9a">特搜</i>'
       : (q.sk && q.sk !== 'reg') || q.rookie
-        ? '<i class="ppe" style="background:' + (q.sk === 'volp' ? '#5a7a3a' : '#7a6a3a') + '">' + sk.n + '</i>'
+        ? '<i class="ppe" style="background:' +
+          (q.sk === 'volp'
+            ? '#4e7c36'
+            : q.sk === 'vol_ems'
+              ? '#2d6fa3'
+              : q.sk === 'vol_resc'
+                ? '#b97122'
+                : q.sk === 'vol_log'
+                  ? '#3e7482'
+                  : '#7a6a3a') +
+          '">' +
+          sk.n +
+          (q.civMask ? '·面罩' : '') +
+          '</i>'
         : '',
   ].join('');
   const gearHtml =
@@ -408,8 +425,8 @@ function tacOrdWhy(B, q, k) {
             ? '駐守站點中，請先撤除站點'
             : '';
   if (k === 'dcool')
-    return q.sk === 'vol'
-      ? '拒絕：義消（一般）限屋外水線，不執行室內門控冷卻（可改派義消+或正職）'
+    return tacIsBasicVol(q)
+      ? '拒絕：' + tacSk(q).n + '限屋外水線，不執行室內門控冷卻（可改派義消+或正職）'
       : q.ty !== 'pump' && q.sk !== 'volp'
         ? '門控冷卻需要幫浦組或義消+（帶水線）'
         : q.sk === 'volp' && !tacVolPump(B) && !(B.sp && B.sp.on)
@@ -420,13 +437,15 @@ function tacOrdWhy(B, q, k) {
       ? '機器人無法執行'
       : q.sdb
         ? '自衛消防編組不執行入室搜救'
-        : q.sk === 'vol'
-          ? '拒絕：義消（一般）不執行入室搜救（可改派義消+或正職）'
+        : tacIsBasicVol(q)
+          ? '拒絕：' + tacSk(q).n + '不執行入室搜救（可改派義消+或正職）'
           : tacIn(q)
             ? '人員要在屋外（由窗口進入）'
             : B.out
               ? '室外場景不適用'
               : '';
+  if (tacIsBasicVol(q) && TAC_VOLNO[k])
+    return '拒絕：' + tacSk(q).n + '僅負責外圍水線、後勤與乾淨空間初搜，不執行高危任務（可改派義消+或正職）';
   const t = TAC_NEEDT[k],
     pr = (
       B.L.N.find((n) => n.ty === 'room' && n.wins && n.wins.some((w) => B.sd[w].road)) ||
@@ -750,6 +769,8 @@ function tacBotHTML(inc) {
     sop = tacSopOn(inc, B),
     nS = B.sq.filter((q) => !q.pc).length;
   let h =
+    '<div class="tb-board-wrap">' +
+    '<div class="msheet-hd mob-only"><b>👥 管制牌看板與 SOP</b><button data-tmpane="board">✕ 關閉</button></div>' +
     '<div class="tbhd">' +
     (idle.length
       ? '<button data-tidle="1" class="pendq" title="依序選取在屋外待命、等你下令的小組">⚑ 待分派 ' +
@@ -763,7 +784,7 @@ function tacBotHTML(inc) {
     '</span><span class="sp"></span>' +
     tacSecMoveHTML(inc, B) +
     tacGlobHTML(inc, B) +
-    '<button data-tbmin="1">' +
+    '<button data-tbmin="1" class="tb-minbtn">' +
     (TAC.bmin ? '▴ 展開看板' : '▾ 收合看板') +
     '</button></div>';
   if (TAC.bmin) {
@@ -818,6 +839,102 @@ function tacBotHTML(inc) {
     h += '</div>';
   }
   if (!B.sq.length) h += '<div class="sub">尚無可編組的小組到場（幫浦、雲梯、救助、排煙、機器人）。</div>';
-  h += tacCmdHTML(inc, B);
+  h += '</div>';
+  h +=
+    '<div class="tb-cmd-wrap">' +
+    '<div class="msheet-hd mob-only"><b>⚡ 下達戰術指令</b><button data-tmpane="cmd">✕ 關閉</button></div>' +
+    tacCmdHTML(inc, B) +
+    '</div>';
+  // 手機版常駐底部戰術操作列（目標取消橫幅＋橫向小組滑軌＋4 顆抽屜切換鍵）
+  const curOrd = TAC.ord && TAC_ORD.find((x) => x[0] === TAC.ord);
+  let tgtBanner = '';
+  if (TAC.ord && curOrd) {
+    const on2 = B.out && TAC_OUTN[TAC.ord];
+    const lbl = (TAC_EMO[TAC.ord] || '') + ' ' + (on2 ? on2[0] : curOrd[1]);
+    const stepTxt =
+      TAC.ord === 'guide'
+        ? TAC.guideTgt
+          ? '已選【' + esc(TAC.guideTgt.label) + '】→ 點目的地'
+          : '① 先點要引導對象'
+        : '請點平面圖目標';
+    tgtBanner =
+      '<div class="tmob-tgt"><span>🎯 <b>' +
+      esc(lbl) +
+      '</b> · ' +
+      stepTxt +
+      '</span><button data-tmcancel="1">✕ 取消</button></div>';
+  } else if (msg) {
+    tgtBanner = '<div class="tmob-msg">' + esc(msg) + '</div>';
+  }
+  const acc = tacAcc(B);
+  const sqStrip =
+    (idle.length ? '<button data-tidle="1" class="tmob-idle">⚑待命 ' + idle.length + '</button>' : '') +
+    (B.sq.length
+      ? B.sq
+          .map((q) => {
+            const isSel = q.u === TAC.sq || TAC.ms.indexOf(q.u) >= 0;
+            const st = q.down ? 'MAYDAY' : q.task === 'idle' ? '待命' : tacTN(B, q.task) || q.task;
+            const hasAir = q.ty !== 'robot' && q.ty !== 'ladder' && q.ty !== 'boat' && q.ty !== 'ems';
+            const tele = !!(
+              (q.vcfg && q.vcfg.scbaTele) ||
+              (typeof hqGearStats === 'function' && hqGearStats().fire.telePass)
+            );
+            const airCol = q.air < 0.33 ? 'var(--red)' : q.air < 0.5 ? 'var(--amb)' : 'var(--grn)';
+            const airBar =
+              hasAir && (acc || tele)
+                ? '<i class="tmob-air"><b style="width:' +
+                  Math.round(q.air * 100) +
+                  '%;background:' +
+                  airCol +
+                  '"></b></i>'
+                : '';
+            return (
+              '<button class="tmob-chip ty-' +
+              q.ty +
+              (isSel ? ' sel' : '') +
+              (q.down ? ' dn' : '') +
+              (q.task === 'idle' && S.t - (q.seen || 0) < 15 ? ' new' : '') +
+              '" data-tsq="' +
+              q.u +
+              '"><b>' +
+              esc(q.cs) +
+              '</b><span>' +
+              esc(st) +
+              '</span>' +
+              airBar +
+              '</button>'
+            );
+          })
+          .join('')
+      : '<span class="sub" style="padding:4px 6px">等待小組到場…</span>');
+  const qsNow = tacSelList(B);
+  const mp = TAC.mPane || '';
+  h +=
+    '<div class="tmob-dock mob-only">' +
+    tgtBanner +
+    '<div class="tmob-sq">' +
+    sqStrip +
+    '</div>' +
+    '<div class="tmob-bar">' +
+    '<button data-tmpane="cmd" class="' +
+    (mp === 'cmd' ? 'on' : '') +
+    '">⚡ 指令' +
+    (qsNow.length ? '<i>' + esc(qsNow.length === 1 ? qsNow[0].cs : qsNow.length + '組') + '</i>' : '') +
+    '</button>' +
+    '<button data-tmpane="board" class="' +
+    (mp === 'board' ? 'on' : '') +
+    '">👥 看板' +
+    (idle.length ? '<b class="bdg">' + idle.length + '</b>' : '') +
+    '</button>' +
+    '<button data-tmpane="side" class="' +
+    (mp === 'side' ? 'on' : '') +
+    (B.dec || B.mayday ? ' alert' : '') +
+    '">📊 態勢' +
+    (B.dec || B.mayday ? '<b class="bdg urg">!</b>' : '') +
+    '</button>' +
+    '<button data-tmpane="tools" class="' +
+    (mp === 'tools' ? 'on' : '') +
+    '">⚙ 工具</button>' +
+    '</div></div>';
   return h;
 }

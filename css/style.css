@@ -129,6 +129,15 @@ input:focus,select:focus{outline:none;border-color:var(--blu)}
 #detail .hqtab.on{background:#22384e;border-color:#4a7aa8;color:#e8f3ff;font-weight:600}
 #detail .hqtab.has-don:not(.on){color:#ffe09c;border-color:rgba(233,161,59,.35);background:rgba(233,161,59,.08)}
 .hqbdg{display:inline-flex;align-items:center;justify-content:center;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--amb);color:#141310;font-family:var(--mono);font-size:10px;font-weight:700;line-height:1}
+.hqbdg.blu{background:#5aa3ee;color:#0e1722}
+.hqbdg.red{background:var(--red);color:#141010}
+.hqqbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px;padding:4px 6px;background:rgba(233,161,59,.08);border:1px solid rgba(233,161,59,.28);border-radius:6px}
+.hqqa{padding:2px 7px;font-size:11px;border-color:rgba(233,161,59,.45);color:#ffe4a8;background:rgba(233,161,59,.14)}
+.hqqa:hover{background:rgba(233,161,59,.25)}
+.hqqa.sday{border-color:rgba(74,144,217,.6);color:#cfe4ff;background:rgba(74,144,217,.2)}
+.hqqa.err{border-color:rgba(226,86,79,.6);color:#ffd0cc;background:rgba(226,86,79,.18)}
+#btnSfx.on{border-color:rgba(93,202,165,.45);color:#cfece0}
+#btnHelp{min-width:26px;font-weight:700}
 .sec-box{background:var(--pnl2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;margin-bottom:6px}
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px}
 .sec-list{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
@@ -148,7 +157,9 @@ input:focus,select:focus{outline:none;border-color:var(--blu)}
 .sec-lr{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11.5px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04)}
 .sec-lr:last-child{border-bottom:0}
 .ccwrap{background:#0e1218;border:1px solid var(--line2);border-radius:8px;padding:4px;line-height:0}
-#ccView{display:block;width:100%;height:224px;border-radius:5px}
+.ccwrap.deptwrap{margin-bottom:7px}
+#ccView{display:block;width:100%;height:252px;border-radius:5px}
+#hqDeptView{display:block;width:100%;height:196px;border-radius:5px}
 .hqnewst{width:100%;text-align:left;padding:9px 10px;line-height:1.45;border-color:rgba(233,161,59,.45);background:rgba(233,161,59,.08)}
 .hqnewst:hover:not(:disabled){background:rgba(233,161,59,.16);border-color:var(--amb)}
 .hqgarbtn{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 14px;margin:2px 0 6px;border-radius:8px;border:1.5px solid #4a7aa8;background:linear-gradient(180deg,rgba(34,56,78,.92) 0%,rgba(24,40,58,.92) 100%);color:#eef6ff;box-shadow:0 2px 8px rgba(0,0,0,.28)}
@@ -246,8 +257,13 @@ main.sw.mapc #mapbar button{padding:2px 8px}
 .prev-sub{display:flex;gap:6px;margin-bottom:8px}
 .prev-sub button{flex:1}
 .fi-find{background:rgba(255,255,255,.04);border-left:3px solid var(--amb);padding:5px 8px;margin:4px 0;line-height:1.5}
-.hz-opts{display:flex;gap:6px;flex-wrap:wrap}
-.hz-opts button{flex:1 1 200px;text-align:left;white-space:normal;line-height:1.35;padding:6px 8px}
+.hz-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px}
+.hz-opts button{text-align:left;white-space:normal;line-height:1.4;padding:7px 9px;display:flex;flex-direction:column;gap:2px}
+.hz-opts button.hz-mid{border-color:rgba(233,161,59,.45);background:rgba(233,161,59,.08);color:#f3e4c3}
+.hz-opts button.hz-mid:hover:not(:disabled){background:rgba(233,161,59,.16);border-color:var(--amb)}
+.hz-opts button.hz-risk{border-color:rgba(226,86,79,.38);background:rgba(226,86,79,.07);color:#f0ceca}
+.hz-opts button.hz-risk:hover:not(:disabled){background:rgba(226,86,79,.15);border-color:var(--red)}
+@media (max-width:540px){.hz-opts{grid-template-columns:1fr}}
 .hz-act{display:flex;align-items:center;gap:8px;flex-shrink:0}
 
 /* 火災預防科：長期關係量表 */
@@ -263,3 +279,103 @@ main.sw.mapc #mapbar button{padding:2px 8px}
 .strat-box{background:#1d2a22;color:#d6eadb}
 .strat-row{display:flex;flex-direction:column;padding:3px 0;border-top:1px solid rgba(255,255,255,.08);font-size:12px}
 .strat-row i{font-style:normal;color:#9fc7a9}
+
+/* 執勤戰情室與案件熱區圖層 */
+.st-stack{display:flex;height:7px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.08);margin-top:5px}
+.st-stack i{display:block;height:100%}
+.st-grades{display:flex;gap:4px;flex-wrap:wrap}
+.stg{display:inline-block;font-size:10.5px;padding:1px 5px;border-radius:4px;font-weight:700;letter-spacing:.02em}
+.stg.s{background:rgba(245,158,11,.22);color:#fbbf24;border:1px solid rgba(245,158,11,.45)}
+.stg.a{background:rgba(93,202,165,.2);color:#6ee7b7;border:1px solid rgba(93,202,165,.42)}
+.stg.b{background:rgba(125,179,232,.2);color:#93c5fd;border:1px solid rgba(125,179,232,.42)}
+.stg.c{background:rgba(233,161,59,.16);color:#e9a13b;border:1px solid rgba(233,161,59,.35)}
+.stg.d{background:rgba(226,86,79,.2);color:#f87171;border:1px solid rgba(226,86,79,.45)}
+.st-drow{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:3px 6px;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px}
+.st-day{color:var(--fg3)}
+.st-dbar{display:flex;height:8px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden}
+.st-dbar i{display:block;height:100%}
+.st-dmeta{color:var(--fg2);font-size:10.5px;white-space:nowrap}
+.st-srow,.st-hrow{align-items:center;gap:8px}
+#zHeat.on{background:#9a3412;border-color:#f97316;color:#fff4e6}
+
+/* 行動裝置專用元件預設於桌面隱藏；次要頂欄按鈕組於桌面維持原行內排版 */
+.mob-only{display:none}
+.hdr-extra{display:contents}
+
+/* ===== 手機版戰略指揮中心 UI Overhaul（<= 820px，桌面版完全不受影響） ===== */
+@media (max-width:820px){
+ .mob-only{display:inline-flex}
+ html,body{height:100%;overflow:hidden}
+ #app{height:100dvh;min-height:0;overflow:hidden;position:relative}
+ /* 緊湊單列頂欄（~44px） */
+ header{flex-wrap:nowrap;gap:4px;padding:5px 8px;padding-top:max(5px,env(safe-area-inset-top));min-height:44px;overflow:visible;position:relative;z-index:30}
+ header .brand,header .chip-score{display:none}
+ header .chip{padding:3px 6px;gap:3px;border-radius:6px;flex-shrink:0}
+ header .chip i{font-size:9.5px}
+ header .chip b{font-size:12px}
+ header .chip-idle i{display:none}
+ header button{min-height:34px;padding:4px 8px;font-size:12px;flex-shrink:0}
+ #btnSfx{font-size:11.5px;padding:4px 7px}
+ #btnSday{max-width:88px;overflow:hidden;text-overflow:ellipsis;padding:4px 6px;font-size:11px}
+ #btnMobMenu{align-items:center;justify-content:center;width:36px;padding:0;font-size:16px;font-weight:700}
+ /* 頂欄次要功能（名冊、ROE、說明、全螢幕）收折為右上角浮動選單 */
+ .hdr-extra{display:none;position:fixed;top:calc(46px + env(safe-area-inset-top));right:8px;z-index:45;background:var(--pnl);border:1px solid var(--line2);border-radius:10px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,.72);grid-template-columns:repeat(2,minmax(108px,1fr));gap:6px;min-width:236px}
+ #app.mob-menu-open .hdr-extra{display:grid}
+ .hdr-extra button{min-height:40px;font-size:12.5px;justify-content:center}
+ #btnHQ{grid-column:1 / -1}
+ /* 單視窗主區域：依底部導覽分頁只顯示單一全高工作區 */
+ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:0;gap:0;overflow:hidden}
+ #calls,#mapwrap,#right{display:none;flex:1;min-height:0;height:auto;max-height:none;order:0;border-radius:0;border:0;box-shadow:none}
+ #app[data-mobtab="map"] #mapwrap{display:block;height:100%}
+ #app[data-mobtab="map"] main.sw #scenewrap{display:block;height:100%;border-radius:0;border:0;order:0}
+ #app[data-mobtab="map"] main.sw #mapwrap{display:none}
+ #app[data-mobtab="calls"] #calls{display:block;padding:0 10px 14px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+ #app[data-mobtab="detail"] #right{display:flex;flex-direction:column;height:100%;overflow:hidden}
+ #app[data-mobtab="detail"] #scenewrap{flex:none;max-height:28dvh;border-radius:0;border:0;border-bottom:1px solid var(--line);padding:4px}
+ #app[data-mobtab="detail"] main.sw #mapwrap{display:none}
+ #app[data-mobtab="detail"] #detail{display:block;flex:1;min-height:0;padding:10px 10px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+ /* 地圖觸控按鈕放大，圖例預設收折 */
+ #zc{right:8px;top:8px;gap:6px}
+ #zc button{width:40px;height:40px;font-size:16px;border-radius:8px;align-items:center;justify-content:center}
+ #zMin{display:none!important}
+ #zLeg.on{background:#22384e;border-color:#4a7aa8;color:#e8f3ff}
+ #legend{display:none;left:8px;right:56px;bottom:8px;font-size:11px;line-height:1.55;max-height:42dvh;overflow:auto}
+ #mapwrap.leg-open #legend{display:block}
+ /* 名冊於手機改為全畫面浮層，從任何分頁皆可開啟 */
+ #roster.open{position:fixed;inset:calc(46px + env(safe-area-inset-top)) 6px calc(60px + env(safe-area-inset-bottom)) 6px;z-index:42;border-radius:12px;padding:12px;box-shadow:0 12px 36px rgba(0,0,0,.78)}
+ #roster .rfbar button{min-height:34px;padding:5px 10px;font-size:12px}
+ #roster .ru span{padding:5px 8px;font-size:12px}
+ /* 進線案件卡片與詳情面板：觸控目標 >= 40px */
+ #calls .chd{margin:0 -10px 8px;padding:10px 12px;font-size:12.5px}
+ .call{padding:10px 11px;margin-bottom:7px;border-radius:9px}
+ .call .caddr{font-size:13px}
+ .call .cmeta,.call .calert{font-size:12px}
+ #detail .dtop{top:-10px;margin:-10px -10px 10px;padding:9px 10px 8px}
+ #detail .dtab{min-height:38px;font-size:12px}
+ #detail .hqtabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #detail .hqtab{min-height:38px;font-size:11.5px;padding:4px 2px}
+ #detail .pkg{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #detail .pkg button{min-height:44px;padding:7px 6px;font-size:12px}
+ #detail .row button{min-height:38px;padding:6px 11px;font-size:12px}
+ #detail .buy,#detail .buy.hqbuy{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #detail .buy button{min-height:44px}
+ #detail #logbox{height:min(38dvh,300px)}
+ #ccView{height:210px}
+ #hqDeptView{height:176px}
+ /* 固定底部 4 分頁導覽列（含安全區間距） */
+ #mobNav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;background:linear-gradient(180deg,#1a1a18 0%,#121211 100%);border-top:1px solid var(--line2);padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:3px;z-index:25}
+ #mobNav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:4px 2px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--fg2);font-size:11px;line-height:1.1}
+ #mobNav button i{font-style:normal;font-size:17px;line-height:1}
+ #mobNav button span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+ #mobNav button.on{background:rgba(34,56,78,.72);border-color:#4a7aa8;color:#eef6ff;font-weight:600}
+ #mobNav button b{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--amb);color:#141310;font-family:var(--mono);font-size:10px;font-weight:700;line-height:1}
+ #mobNav button b[hidden]{display:none}
+ #mobNav button b.urg{background:var(--red);color:#fff;animation:pendA 1.2s ease-in-out infinite}
+}
+@media (max-width:420px){
+ header .chip-money i,header .chip-rep i{display:none}
+ header .chip{padding:3px 5px}
+ header .chip b{font-size:11.5px}
+}
+
+

@@ -744,14 +744,25 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
 }
 
 function tacDrawFloorSidebar(g, B, G, vf, T) {
-  // 樓層概況：每層一列，寫出起火與溫度、煙、在場組數、受困、未搜索、餘燼；點選切換樓層
+  if (!G.sw || G.sw <= 0) return;
+  const slim = G.sw < 90;
+  // 樓層概況：桌面為完整側欄，手機窄螢幕縮為精簡 44px 樓層條，不遮蔽平面圖
+  const railW = G.sx + G.sw + (slim ? 4 : 10);
   g.fillStyle = '#161615';
-  g.fillRect(0, 0, G.sx + G.sw + 10, tH);
+  g.fillRect(0, 0, railW, tH);
+  if (slim) {
+    g.strokeStyle = 'rgba(255,255,255,.08)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(railW - 0.5, 0);
+    g.lineTo(railW - 0.5, tH);
+    g.stroke();
+  }
   g.fillStyle = '#9d9a92';
-  g.font = '11px ' + FONT;
-  g.textAlign = 'left';
+  g.font = (slim ? '10px ' : '11px ') + FONT;
+  g.textAlign = slim ? 'center' : 'left';
   g.textBaseline = 'top';
-  g.fillText('樓層概況', G.sx, 8);
+  g.fillText(slim ? '樓層' : '樓層概況', slim ? G.sx + G.sw / 2 : G.sx, slim ? 5 : 8);
   const ry = G.fy(B.F),
     rh = G.sh - 3;
   if (!B.out) {
@@ -781,26 +792,49 @@ function tacDrawFloorSidebar(g, B, G, vf, T) {
       g.strokeRect(G.sx - 1, ry - 1, G.sw + 2, rh + 2);
     }
     g.fillStyle = rmh > 0.05 ? '#ff8a6a' : '#eceae3';
-    g.font = '600 11px ' + FONT;
+    g.font = (slim ? '600 10.5px ' : '600 11px ') + FONT;
     g.textAlign = 'left';
     g.textBaseline = 'middle';
-    g.fillText('RF', G.sx + 4, ry + rh / 2);
+    const rty = slim && rh >= 26 ? ry + 9 : ry + rh / 2;
+    g.fillText('RF', G.sx + (slim ? 3 : 4), rty);
     if (rns) {
       g.fillStyle = '#f3c43b';
       g.textAlign = 'right';
-      g.fillText('●' + rns + ' 組', G.sx + G.sw - 4, ry + rh / 2);
+      g.font = (slim ? '600 9.5px ' : '600 11px ') + FONT;
+      g.fillText(slim ? '●' + rns : '●' + rns + ' 組', G.sx + G.sw - (slim ? 2 : 4), rty);
     }
-    g.textAlign = 'left';
-    g.font = '10px ' + FONT;
-    g.fillStyle = rmh > 0.05 || (B.roofV && (T * 2) % 1 < 0.6) ? '#ff8a6a' : '#9d9a92';
-    g.fillText(
-      (rfTag ? rfTag + ' ' : B.rf && B.rf.h > 0 ? '光電火 ' : '') +
-        (B.roof ? '排煙開 ' : '') +
-        (B.roofV ? (B.roofS ? '避難 ' + B.roofV : '通報有人') : ''),
-      G.sx + 26,
-      ry + rh / 2,
-    );
-    TAC.hits.push({ t: 'flr', f: B.F, x: G.sx, y: ry, w: G.sw, h: rh });
+    if (slim) {
+      if (rh >= 26) {
+        const badges = [];
+        if (rmh > 0.05 || (B.rf && B.rf.h > 0)) badges.push(['火', '#ff8a5a']);
+        if (B.roofV) badges.push(['人', '#e9a13b']);
+        if (B.roof) badges.push(['排', '#5dcaa5']);
+        if (badges.length) {
+          g.font = '600 9px ' + FONT;
+          g.textAlign = 'left';
+          let bx0 = G.sx + 3;
+          for (const [bt, bc] of badges) {
+            if (bx0 > G.sx + G.sw - 9) break;
+            g.fillStyle = bc;
+            g.fillText(bt, bx0, ry + rh - 9);
+            bx0 += 12;
+          }
+        }
+      }
+      TAC.hits.push({ t: 'flr', f: B.F, x: 0, y: ry, w: railW, h: rh });
+    } else {
+      g.textAlign = 'left';
+      g.font = '10px ' + FONT;
+      g.fillStyle = rmh > 0.05 || (B.roofV && (T * 2) % 1 < 0.6) ? '#ff8a6a' : '#9d9a92';
+      g.fillText(
+        (rfTag ? rfTag + ' ' : B.rf && B.rf.h > 0 ? '光電火 ' : '') +
+          (B.roof ? '排煙開 ' : '') +
+          (B.roofV ? (B.roofS ? '避難 ' + B.roofV : '通報有人') : ''),
+        G.sx + 26,
+        ry + rh / 2,
+      );
+      TAC.hits.push({ t: 'flr', f: B.F, x: G.sx, y: ry, w: G.sw, h: rh });
+    }
   }
   const smk = (v) => (v > 0.7 ? '濃煙' : v > 0.4 ? '中煙' : v > 0.15 ? '薄煙' : '');
   for (let f = 0; f < B.F; f++) {
@@ -846,6 +880,50 @@ function tacDrawFloorSidebar(g, B, G, vf, T) {
     }
     const ns = B.sq.filter((q) => q.f === f).length,
       dn = B.sq.some((q) => q.f === f && q.down);
+    const hasHint =
+      (f === B.hint && B.cells.some((x) => x.f === f && (x.vic || x.hid) && x.srch < 1)) ||
+      B.cells.some((x) => x.f === f && x.rep && x.srch < 1);
+    const hasLad = !!(B.ladders && B.ladders.some((l) => l.ready && l.f === f));
+    const hasCz = !!(B.cz && B.cz.has(f));
+
+    if (slim) {
+      const twoRow = h >= 26;
+      const ty = twoRow ? y + 9 : y + h / 2;
+      g.fillStyle = f === B.of && !B.hoax ? (tacNoFire(B) ? '#7db3e8' : '#ff8a6a') : '#eceae3';
+      g.font = '600 10.5px ' + FONT;
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillText(tacFlr(B, f), G.sx + 3, ty);
+      if (ns) {
+        g.fillStyle = dn && (T * 3) % 1 < 0.5 ? '#ff5a4a' : '#f3c43b';
+        g.font = '600 9.5px ' + FONT;
+        g.textAlign = 'right';
+        g.fillText((dn ? '!' : '●') + ns, G.sx + G.sw - 2, ty);
+      }
+      if (twoRow) {
+        const dots = [];
+        if (hasCz) dots.push(['坍', '#ff5a4a']);
+        if (mh > 0.05) dots.push(['火', '#ff8a5a']);
+        else if (emb) dots.push(['燼', '#f08a3c']);
+        if (vic) dots.push(['困', '#ff6a5a']);
+        else if (hasHint) dots.push(['人', '#e9a13b']);
+        if (hasLad) dots.push(['梯', '#5dcaa5']);
+        if (dots.length) {
+          g.font = '600 9px ' + FONT;
+          g.textAlign = 'left';
+          let dx = G.sx + 3;
+          for (const [dt, dc] of dots) {
+            if (dx > G.sx + G.sw - 9) break;
+            g.fillStyle = dc;
+            g.fillText(dt, dx, y + h - 9);
+            dx += 12;
+          }
+        }
+      }
+      TAC.hits.push({ t: 'flr', f, x: 0, y, w: railW, h });
+      continue;
+    }
+
     const big = h >= 30,
       ty = big ? y + 11 : y + h / 2;
     g.fillStyle = f === B.of && !B.hoax ? (tacNoFire(B) ? '#7db3e8' : '#ff8a6a') : '#eceae3';
@@ -866,10 +944,10 @@ function tacDrawFloorSidebar(g, B, G, vf, T) {
     else if (f === B.hint && B.cells.some((x) => x.f === f && (x.vic || x.hid) && x.srch < 1))
       parts.push(['通報有人', '#e9a13b']);
     if (B.cells.some((x) => x.f === f && x.rep && x.srch < 1)) parts.push(['民眾指稱', '#e9a13b']);
-    if (B.ladders && B.ladders.some((l) => l.ready && l.f === f)) parts.push(['🪜梯口', '#5dcaa5']);
+    if (hasLad) parts.push(['🪜梯口', '#5dcaa5']);
     if (un && (mh > 0.05 || f === B.hint || ns)) parts.push(['未搜 ' + un, '#7db3e8']);
     if (emb) parts.push(['餘燼 ' + emb, '#f08a3c']);
-    if (B.cz && B.cz.has(f)) parts.unshift(['坍塌', '#ff5a4a']);
+    if (hasCz) parts.unshift(['坍塌', '#ff5a4a']);
     g.font = '10px ' + FONT;
     g.textAlign = 'left';
     let px = big ? G.sx + 4 : G.sx + 30;
@@ -1046,26 +1124,36 @@ function tacDrawHoverCard(g, inc, B, G, L, vf) {
         }
       }
       const showBar = !oa && !nf && !isRf;
-      g.font = '12px ' + FONT;
-      const bw = Math.max(170, ...rows.map((r) => g.measureText(r[0]).width)) + 16 + (showBar ? 38 : 0),
-        bh = Math.max(rows.length * 16 + 10, showBar ? 96 : 36);
-      let bx = hv.x + 16,
-        by = hv.y + 12;
-      if (bx + bw > tW - 4) bx = hv.x - bw - 12;
-      if (by + bh > tH - 4) by = tH - bh - 4;
-      g.fillStyle = 'rgba(12,12,11,.92)';
+      const isMob = tW <= 680;
+      g.font = (isMob ? '11px ' : '12px ') + FONT;
+      const rowH = isMob ? 15 : 16;
+      const rawW = Math.max(isMob ? 150 : 170, ...rows.map((r) => g.measureText(r[0]).width)) + 16 + (showBar ? 38 : 0),
+        bw = Math.min(tW - 12, rawW),
+        bh = Math.max(rows.length * rowH + 10, showBar ? 92 : 34);
+      let bx = hv.x + 14,
+        by = hv.y + 10;
+      if (bx + bw > tW - 6) bx = hv.x - bw - 10;
+      bx = Math.max(6, Math.min(tW - bw - 6, bx));
+      if (by + bh > tH - 6) by = tH - bh - 6;
+      by = Math.max(6, by);
+      g.save();
+      g.fillStyle = 'rgba(12,12,11,.94)';
       g.fillRect(bx, by, bw, bh);
       g.strokeStyle = 'rgba(255,255,255,.18)';
       g.lineWidth = 1;
       g.strokeRect(bx, by, bw, bh);
-      g.font = '12px ' + FONT;
+      g.beginPath();
+      g.rect(bx + 1, by + 1, bw - 2, bh - 2);
+      g.clip();
+      g.font = (isMob ? '11px ' : '12px ') + FONT;
       g.textAlign = 'left';
       g.textBaseline = 'top';
       rows.forEach((r, k) => {
         g.fillStyle = r[1];
-        g.fillText(r[0], bx + 8, by + 6 + k * 16);
+        g.fillText(r[0], bx + 8, by + 6 + k * rowH);
       });
       if (showBar) tacLayBar(g, bx + bw - 30, by + 18, Math.min(bh - 26, 110), x);
+      g.restore();
     }
   }
 }

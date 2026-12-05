@@ -13,6 +13,7 @@ const ACCT_CAT = {
   station: ['新設分隊', '支出'],
   fine: ['危險物品罰鍰', '收入'],
   prev: ['火災預防宣導', '支出'],
+  civil: ['民力訓練與活動', '支出'],
   don: ['受贈車自籌補貼', '支出'],
 };
 const ACCT_KEEP = 15;

@@ -101,6 +101,8 @@ function tacIcsHTML(inc, B) {
     (!n.chem || B.chem) && (!nf || tacIcsOn(B, n) || (n.r !== 'water' && n.s !== 'fwd' && (n.s !== 'air' || needAir)));
   const all = [T.top, ...T.staff, ...T.secs.flatMap((s) => s.items.filter(show))],
     onN = all.filter((n) => tacIcsOn(B, n)).length;
+  const logB = Math.min(2, B.volLog || 0);
+  const icpOn = !!B.st.icp;
   let h =
     '<div class="hd mt">ICS 編組 <span class="sub">已開設 ' +
     onN +
@@ -110,7 +112,17 @@ function tacIcsHTML(inc, B) {
     used +
     ' / ' +
     slots +
+    (logB > 0 ? (icpOn ? '（含資通義消 +' + logB + '）' : '（資通義消已待命，開站後 +' + logB + '）') : '') +
     '</span></div>';
+  if (logB > 0) {
+    h +=
+      '<div class="sub" style="margin:2px 0 5px;color:#7dd3fc">📡 資通後勤義消在勤：' +
+      esc((B.volLogNames || []).join('、') || '資通幕僚') +
+      (icpOn
+        ? '（ICS 幕僚 +' + logB + ' · 復原加速 ×1.3 · 無線電中繼）'
+        : '（開指揮站後幕僚 +' + logB + ' · 復原加速 ×1.3 · 無線電中繼）') +
+      '</div>';
+  }
   h +=
     '<div class="icsleg"><span class="on">運作中</span><span class="av">可開設／指派</span><span class="no">條件不足</span><span class="sub">點一列開設／撤除</span></div><div class="ics2">';
   h += tacIcsNode(inc, B, T.top, 'top');

@@ -5,6 +5,11 @@
 function tacEvt(inc, B, ty, s, pause) {
   B.ev = B.ev || [];
   B.ev.push({ t: S.t - (B.t0 || S.t), ty, s });
+  if (typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id) {
+    if (ty === 'danger' && typeof sfxAlert === 'function') sfxAlert('danger');
+    else if (ty === 'warn' && typeof sfxAlert === 'function') sfxAlert('warn');
+    else if (ty === 'milestone' && typeof sfxRadio === 'function') sfxRadio(1);
+  }
   if (pause && TAC.open && TAC.id === inc.id && TAC.autoPause !== false) {
     paused = true;
     TAC.pmsg = s;
@@ -266,7 +271,8 @@ function tacReinf(inc, B, k) {
     msg = '目前無可用或可進場的' + r[1];
     return;
   }
-  if (send(inc, u, k === 'amb' ? (wantA && tpFree(u.si) > 0 ? 'ALS' : 'BLS') : null)) {
+  const canAls = tpFree(u.si) > 0 || (typeof civHasPhoenix === 'function' && civHasPhoenix(u.si));
+  if (send(inc, u, k === 'amb' ? (wantA && canAls ? 'ALS' : 'BLS') : null)) {
     reindex();
     radio(inc, '受理', '現場請求增援' + r[1] + '，' + u.cs + ' 出動。');
     tacEvt(inc, B, 'milestone', '請求增援 ' + u.cs);
@@ -300,7 +306,8 @@ function tacLvAvail(inc, to) {
           apInc && u.code === '機' && codes.some((c) => c === '11' || c === '16' || c === '57' || c === '51');
         if (codes.indexOf(u.code) < 0 && !arffSub && !(u.usar && codes.indexOf('搜') >= 0)) continue;
         if (!limOK(u, codes, opt, inc)) continue;
-        if (it[2] && isAmb(u) && tpFree(u.si) <= 0) continue;
+        if (it[2] && isAmb(u) && tpFree(u.si) <= 0 && !(typeof civHasPhoenix === 'function' && civHasPhoenix(u.si)))
+          continue;
         if (etaTo(u, inc) === null) continue;
         used.add(u.id);
         n2 += u.code === '95' && codes.indexOf('91') >= 0 ? Math.min(3, it[1] - n2) : 1;
@@ -351,7 +358,9 @@ function tacStrat(inc, B) {
       n: inc.hzDemo && !fx.includes('escape') ? '🏅 自主管理示範場所' : '🏃 火場逃生宣導',
       fx: B.fiEsc + ' 人已自行避難，受困人數減少',
     });
-  if (inc.hzInfo && B.chem && B.chemK)
+  if (B.hzFx && B.hzFx.length) {
+    for (const h of B.hzFx) L.push({ g: '預防', n: h.n, fx: h.fx });
+  } else if (inc.hzInfo && B.chem && B.chemK)
     L.push({ g: '預防', n: '📋 列管資料（檢查合格）', fx: '化學品已辨識，免化物辨識' });
   else if (inc.hzSite && !inc.hzInfo) L.push({ g: '預防', n: '⚠ 列管資料逾期／不良', fx: '危險物品種類需到場確認' });
   // 車輛改裝（到場車輛）

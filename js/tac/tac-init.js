@@ -447,6 +447,12 @@ function tacBuild(inc, T) {
   tacDoorSyncLock(B);
   if (typeof tacMobCivInit === 'function') tacMobCivInit(inc, B);
   tacSysInit(inc, B);
+  if (T.secBld === 'adj') {
+    for (const x of B.cells) {
+      if (x.h > 0) x.h = Math.max(0.18, x.h * 0.48);
+      if (x.s > 0) x.s *= 0.55;
+    }
+  }
   if (typeof hazTacInit === 'function') hazTacInit(inc, B);
   if (typeof fiTacInit === 'function') fiTacInit(inc, B);
   return B;
@@ -535,7 +541,7 @@ function tacSync(inc) {
     if (u.st !== 'work' || (!TAC_SQ[u.code] && !isPsychEms)) continue;
     if (B.sq.some((q) => q.u === u.id)) continue;
     const ty = isPsychEms ? 'ems' : TAC_SQ[u.code];
-    const isAls = isPsychEms ? !!(u.mode === 'ALS' || u.als || (u.mode !== 'BLS' && u.tp)) : false;
+    const isAls = isPsychEms ? !!(u.mode === 'ALS' || u.als || u.volEms || (u.mode !== 'BLS' && u.tp)) : false;
     const sq = {
       rookie: u.trainee ? 1 : 0,
       cafs: u.cafs || u.code === '機' ? 1 : 0,
@@ -544,11 +550,12 @@ function tacSync(inc) {
       usar: u.usar ? 1 : 0,
       ma: u.ma || null,
       als: isAls ? 1 : 0,
+      volEms: isPsychEms && u.volEms ? 1 : 0,
       u: u.id,
       cs: u.cs,
       code: u.code,
       ty,
-      n: ty === 'robot' ? 1 : isPsychEms ? (isAls ? 3 : 2) : crewOf(u),
+      n: ty === 'robot' ? 1 : isPsychEms ? (u.volEms || isAls ? 3 : 2) : crewOf(u),
       f: -1,
       c: 0,
       nf: -1,
@@ -802,6 +809,7 @@ function tacStepTime(B, q, ns) {
   if (q.task === 'attack' && q.line) t *= 1.4;
   if (q.carry && !viaLad) {
     t *= q.escort ? (q.buddyMask ? 1.2 : 1.1) : q.cbed ? tacBedSlow(q) * (B._bedSlowMult || 1) : 1.5;
+    if (q.volEms) t *= 0.8;
     if (ns[0] !== q.f && ns[0] >= 0 && q.f >= 0 && B._stairMult && B._stairMult < 1) t *= B._stairMult;
   }
   if (q.carryGas) t *= 1.35;

@@ -99,6 +99,8 @@ interface Unit {
   awayT?: number;
   awayTo?: string | null;
   load?: number;
+  /** 鳳凰救護義消第三人隨車協勤（升級 3 人 ALS 編組與 Scoop & Run） */
+  volEms?: number;
   vstats?: VehicleStats | null;
 }
 
@@ -284,6 +286,7 @@ interface GameState {
     net: number;
     rep: number;
     repFac: number;
+    civFac?: number;
   }>;
   maCredit: number;
   crashCd: number;
@@ -295,6 +298,7 @@ interface GameState {
   mr?: any[];
   brigMap?: Record<number, number>;
   repLast?: { g: number; t: number };
+  civ?: any;
 }
 
 /** 樓層平面節點（B.L.N 元素） */
@@ -419,9 +423,11 @@ interface Squad {
   ty: SquadType;
   /** 組員人數 */
   n: number;
-  sk?: 'rookie' | 'vol' | 'volp' | 'reg' | 'usar';
+  sk?: 'rookie' | 'vol' | 'volp' | 'vol_ems' | 'vol_resc' | 'vol_log' | 'civv' | 'reg' | 'usar';
   rookie?: number;
   vol?: number;
+  civMask?: number;
+  civSec?: string;
   usar?: number;
   epa?: number;
   sdb?: number;
@@ -516,6 +522,8 @@ interface Squad {
   psychTgt?: any;
   psychNeed?: number;
   psychAct?: string;
+  _wasDress?: number;
+  passSfx?: number;
 }
 
 /** 特殊戰術場景元資料（B.sc） */
@@ -718,6 +726,44 @@ declare function tacHelmetHitMult(q: Squad, isBlade?: boolean): number;
 interface GameState {
   /** 會計室帳務（js/sim/acct.js） */
   acct?: { days: { day: number; c: Record<string, number> }[]; tot: Record<string, number> };
+  /** 執勤戰情統計（js/sim/stats.js） */
+  stats?: {
+    tot: Record<string, number>;
+    days: Array<{
+      day: number;
+      ok: number;
+      fail: number;
+      fire: number;
+      ems: number;
+      resc: number;
+      other: number;
+      arrSum: number;
+      arrN: number;
+      rep: number;
+    }>;
+    st: Record<number, { disp: number; arr: number; ok: number }>;
+    heat: Array<{ x: number; y: number; cls: string; fail: number; day: number }>;
+    hist: Array<{
+      id: number;
+      day: number;
+      t: number;
+      nm: string;
+      k: string;
+      cls: string;
+      ck: string;
+      addr: string;
+      x: number;
+      y: number;
+      ok: number;
+      arr: number;
+      dur: number;
+      repD: number;
+      grade: string;
+      avg: number;
+      repObj: any;
+    }>;
+    nextId: number;
+  };
   /** 地圖版本（存檔相容） */
   mapV?: number;
   /** 下一次跨縣市互助請求時間 */
@@ -759,6 +805,9 @@ interface Incident {
   n?: string;
   /** 所屬特殊日 ID */
   sd?: number;
+  /** 多分區戰術板與目前檢視分區索引（tac-sec.js） */
+  tacS?: TacticalState[];
+  tacA?: number;
   /** 地標名稱 */
   lm?: string;
   /** 安全維護案件涵蓋範圍 */
@@ -774,6 +823,13 @@ interface Incident {
   /** 發生在列管場所（危險物品管理科）；hzInfo：近期檢查合格、已掌握化學品資料 */
   hzSite?: number;
   hzInfo?: number;
+  hzLob?: number;
+  hzHide?: number;
+  hzGrace?: number;
+  hzTip?: number;
+  /** 首車到場時間（遊戲秒）與單區戰術結案報告快取 */
+  tArr?: number;
+  _tacRep?: any;
   /** 消防學校：毒化災應變隊訓練旗標 */
   epaTr?: number;
   /** 毒化災應變隊出發據點座標 */
@@ -824,6 +880,8 @@ interface Squad {
   pcI?: number;
   /** 中繼送水對象（車輛 ID 或 'sp' 送水口） */
   rel?: number | string;
+  /** 鳳凰救護義消第三人協勤標記 */
+  volEms?: number;
 }
 interface Cell {
   bd?: number; cSwp?: number; cSwpT?: number; co2T?: number; cover?: number; deep?: number; dike?: number;
@@ -843,7 +901,7 @@ interface Cell {
   triT?: number; triX?: number; vcz?: any; vv?: number;
 }
 interface TacticalState {
-  airOff?: number; icpOff?: number; played?: number; roeSet?: any; triCall?: number;
+  airOff?: number; dec?: any; icpOff?: number; played?: number; roeSet?: any; triCall?: number;
   /** 大型案件分區（js/tac/tac-sec.js）：i 分區索引、sh 簡稱 */
   sec?: { i: number; sh: string; [k: string]: any };
   /** 指揮站關閉的幕僚角色／站點 */
@@ -852,10 +910,19 @@ interface TacticalState {
   /** 預防宣導在戰術畫面的效果：fiEsc 自行避難人數、fiAlarm 住警器提早發現；strat 戰略因素快取 */
   fiEsc?: number; fiAlarm?: number; strat?: any; stratK?: string;
   trCap?: number; trCare?: number; trRit?: number; trRtf?: number; trStab?: number; trStab0?: Set<string>; trSwr?: number;
+  /** 火災預防科安檢結果對本戰術現場造成的實體影響清單 */
+  hzFx?: Array<{ n: string; fx: string; bad?: number }>;
+  /** 連棟多區火警：已發出跨區延燒警示 */
+  secExpW?: number;
+  /** 資通／後勤義消進駐指揮幕僚組數與呼號清單（不產單位卡，直接提供 +1 ICS 幕僚、復原加速與中繼） */
+  volLog?: number;
+  volLogNames?: string[];
 }
 interface TacticalUIState {
   /** 戰略因素面板展開 */
   stratOp?: boolean;
+  /** 手機版戰術畫面目前展開之抽屜（'' | 'cmd' | 'board' | 'side' | 'tools'） */
+  mPane?: string;
   B?: any; drag?: any; hov?: any; lastClk?: any; pin?: any; pmsg?: any; sqp?: any; tgC?: any; tp?: any; vis?: any; vs?: any; vt?: any;
   /** 戰術畫面車輛位置與朝向（js/tac/tac-draw-ops.js） */
   tv?: Record<number, { x: number; y: number; vert: boolean; s: string; len: number; wid: number }>;
@@ -877,10 +944,10 @@ interface HazSite {
   re: number;
   nInsp: number;
   nViol: number;
-  /** 停工改善至該日；寬限至該日；曾遭關說免罰 */
-  shut?: number; grace?: number; lob?: number;
+  /** 停工改善至該日；寬限至該日；寬限究責扣分；曾遭關說免罰 */
+  shut?: number; grace?: number; gracePen?: number; lob?: number;
   /** 連續合格次數、自主管理示範場所 */
   good?: number; demo?: number;
-  /** 收受禮品（至該日）；檢舉未處理（至該日）；不公布違規名單 */
-  gift?: number; tipIgn?: number; hide?: number;
+  /** 收受禮品（至該日）；檢舉未處理（至該日）；檢舉未現場查核究責扣分；不公布違規名單 */
+  gift?: number; tipIgn?: number; tipPen?: number; hide?: number;
 }

@@ -24,7 +24,7 @@ Object.assign(TACK, {
   // 4 個全新複合案類
   bessfire: { f: [1, 1], lay: 'yard', yard: 'cargo', k: [3, 3], b: 0, out: 1, sc: 'cargo', bess: 1 },
   scaffold: { f: [6, 10], lay: 'corridor', k: [3, 3], b: 0, nofire: 1, sc: 'ledge', scaff: 1 },
-  nightmkt: { f: [1, 1], lay: 'yard', yard: 'nightmkt', k: [3, 3], b: 0, out: 1, sc: 'nightmkt' },
+  nightmkt: { f: [1, 1], lay: 'yard', yard: 'nightmkt', k: [3, 3], b: 0, out: 1, sc: 'nightmkt', secs: 'nightmkt' },
   subchem: { f: [1, 1], lay: 'yard', yard: 'rail', k: [3, 4], b: 0, out: 1, sc: 'rail', mrt: 1, subchem: 1 },
 });
 
@@ -264,42 +264,73 @@ function tacSc7Init(inc, B, T, put, seed) {
     });
     const blast = rooms.filter((n) => n.kind === 'stallr'),
       stalls = rooms.filter((n) => n.kind === 'stall');
+    const secSide = T.secSide; // 'e' 東段起爆核心 / 'w' 西段延燒與人潮
     const o = blast[0] || rooms[0];
     B.of = 0;
     B.oc = o.c;
-    for (const n of blast) {
-      const x = cel(0, n.c);
-      x.h = 0.58 + R() * 0.15;
-      x.s = 0.72;
-      x.rub = 1;
-      x.srch = 0;
-      x.sl = 0;
-      put(0, n.c, tacRint(1, 2), 0.55 + R() * 0.22, 1);
-      x.pin = 1;
-    }
-    for (const n of stalls.slice(0, 3)) {
-      const x = cel(0, n.c);
-      if (R() < 0.45) x.h = 0.28 + R() * 0.18;
-      x.crowd = 0.5 + R() * 0.25;
-      if (R() < 0.5) {
-        put(0, n.c, 1, 0.7 + R() * 0.2, 1);
+    if (secSide === 'w') {
+      // 西段：鄰近攤位延燒、密集受驚人潮待疏導、1 處倒塌壓傷與 1 支過熱瓦斯桶
+      if (blast[0]) {
+        const x = cel(0, blast[0].c);
+        x.h = 0.44 + R() * 0.14;
+        x.s = 0.62;
+        x.rub = 1;
+        x.srch = 0;
+        x.sl = 0;
+        put(0, blast[0].c, 1, 0.62 + R() * 0.2, 1);
+        x.pin = 1;
       }
+      for (const n of stalls.slice(0, 4)) {
+        const x = cel(0, n.c);
+        if (R() < 0.5) x.h = 0.3 + R() * 0.18;
+        x.crowd = 0.62 + R() * 0.22;
+        if (R() < 0.55) put(0, n.c, 1, 0.72 + R() * 0.18, 1);
+      }
+      const gCell = stalls[0] || o;
+      B.gas = gCell.c;
+      B.gasF = 0;
+      B.gasK = 1;
+      B.gasOut = 0;
+      seed(20);
+      B.sc.brief =
+        '夜市瓦斯連環氣爆・西段：氣爆波及西段攤商延燒且大量逛街民眾驚慌推擠，另有過熱瓦斯桶待降溫搬離。請同步「人潮疏導」、射水侷限延燒並救出受傷民眾。';
+    } else {
+      for (const n of blast) {
+        const x = cel(0, n.c);
+        x.h = 0.58 + R() * 0.15;
+        x.s = 0.72;
+        x.rub = 1;
+        x.srch = 0;
+        x.sl = 0;
+        put(0, n.c, tacRint(1, 2), 0.55 + R() * 0.22, 1);
+        x.pin = 1;
+      }
+      for (const n of stalls.slice(0, 3)) {
+        const x = cel(0, n.c);
+        if (R() < 0.45) x.h = 0.28 + R() * 0.18;
+        x.crowd = 0.5 + R() * 0.25;
+        if (R() < 0.5) {
+          put(0, n.c, 1, 0.7 + R() * 0.2, 1);
+        }
+      }
+      // 瓦斯鋼瓶＋天然氣管線殘火
+      const gCell = blast[1] || stalls[0] || o;
+      B.gas = gCell.c;
+      B.gasF = 0;
+      B.gasK = 1;
+      B.gasOut = 0;
+      B.gasL = { f: 0, c: o.c, t: 180 };
+      B.chem = Object.assign({}, TAC_SCCHEM.lpg, { fuel: 1, tox: 0 });
+      B.chemK = 1;
+      B.leak = { f: 0, c: o.c, on: 1 };
+      seed(25);
+      B.sc.brief =
+        '夜市攤販瓦斯連環氣爆' +
+        (secSide === 'e' ? '・東段' : '') +
+        '：' +
+        tacNm(B, 0, o.c) +
+        '發生桶裝瓦斯氣爆並引發連環火警，攤架倒塌壓傷民眾且現場人潮混亂、另有過熱瓦斯桶待冷卻搬離！請同步射水壓制火勢、降溫後「搬離瓦斯桶」與「止漏」關斷氣源，並派員「人潮疏導」、支撐破壞救出壓傷民眾。';
     }
-    // 瓦斯鋼瓶＋天然氣管線殘火
-    const gCell = blast[1] || stalls[0] || o;
-    B.gas = gCell.c;
-    B.gasF = 0;
-    B.gasK = 1;
-    B.gasOut = 0;
-    B.gasL = { f: 0, c: o.c, t: 180 };
-    B.chem = Object.assign({}, TAC_SCCHEM.lpg, { fuel: 1, tox: 0 });
-    B.chemK = 1;
-    B.leak = { f: 0, c: o.c, on: 1 };
-    seed(25);
-    B.sc.brief =
-      '夜市攤販瓦斯連環氣爆：' +
-      tacNm(B, 0, o.c) +
-      '發生桶裝瓦斯氣爆並引發連環火警，攤架倒塌壓傷民眾且現場人潮混亂、另有過熱瓦斯桶待冷卻搬離！請同步射水壓制火勢、降溫後「搬離瓦斯桶」與「止漏」關斷氣源，並派員「人潮疏導」、支撐破壞救出壓傷民眾。';
     B.sc.done = '夜市瓦斯氣爆火勢撲滅、鋼瓶安全移除且所有傷患皆已救出後送';
     return true;
   }

@@ -211,7 +211,14 @@ function unitHTML(u, inRoster) {
     '</span>' +
     (u.turn > 0 ? '（整裝中 ' + Math.ceil(u.turn) + ' 秒）' : '') +
     (u.st === 'oos' ? '（' + (u.oosReason ? u.oosReason + '・' : '') + Math.ceil(u.oosT) + ' 秒後復歸）' : '') +
-    (u.mode ? ' · ' + u.mode + ' 編組 ' + u.crew + ' 人' + (u.tp ? '、EMT-P 隨車' : '、無 EMT-P') : '') +
+    (u.mode
+      ? ' · ' +
+        u.mode +
+        ' 編組 ' +
+        u.crew +
+        ' 人' +
+        (u.volEms ? '（🦅鳳凰義消第三人協勤·Scoop & Run）' : u.tp ? '、EMT-P 隨車' : '、無 EMT-P')
+      : '') +
     (inc ? ' · 執行 ' + KIND[inc.k].n + ' ' + esc(inc.addr) : '') +
     (dy ? ' · ' + dy.n : '') +
     '</div>';
@@ -263,12 +270,17 @@ function rosterHTML() {
       '" data-ru="' +
       u.id +
       '" title="' +
-      esc(LB[u.code] + ' · ' + st[0] + (u.mode ? ' (' + u.mode + ')' : '')) +
+      esc(LB[u.code] + ' · ' + st[0] + (u.mode ? ' (' + u.mode + (u.volEms ? '·鳳凰協勤' : '') + ')' : '')) +
       '"><i style="background:' +
       st[1] +
       '"></i><b class="mono">' +
       u.cs +
-      (u.mode ? '<small style="color:var(--fg3);margin-left:1px">' + (u.mode === 'ALS' ? 'ᴀ' : 'ʙ') + '</small>' : '') +
+      (u.mode
+        ? '<small style="color:var(--fg3);margin-left:1px">' +
+          (u.mode === 'ALS' ? 'ᴀ' : 'ʙ') +
+          (u.volEms ? '🦅' : '') +
+          '</small>'
+        : '') +
       '</b><em class="sub">' +
       LB[u.code] +
       '</em></span>'

@@ -510,6 +510,7 @@ function tacIncident0(inc, dt, first, flow) {
       }
       tacEvt(inc, B, 'milestone', '結案');
       B.report = tacReport(inc, B);
+      if (!sec) inc._tacRep = B.report;
       if (B.played) tacShowRep(B.report);
     }
   } else B.doneT = 0;
@@ -569,47 +570,187 @@ function tacExtFire(inc, B, dt) {
   }
 }
 
-// ===== 義消 =====
-// 中大型火場偶爾有義消徒步到場（人到、不綁車），呼號為轄區與鄰近分隊名加「義」或「義+」。
-// 義消能力等同菜鳥、不執行高危險任務；義消+ 受過火場搶救訓練、平時配合出勤，能力接近正職，可入室
+// ===== 義消（雙板塊四維參數＋專責分科合併動員） =====
+// 依災害所在之都市／鄉間板塊參數（專業度、資訊度、年齡結構、總隊關係度與專責分科等級）決定集結速度、組數與兵力組合：
+// - 一般義消（vol）：外圍水線、無煙空間初搜與後勤
+// - 火場搶救義消+（volp）：可拉水線入室攻堅、門控、深搜（鄉間因長期與缺人正職併肩，起步占比顯著較高）
+// - 山域／水域搜救義消（vol_resc）：山林野火、水域、倒塌與救助場支援開防火線與破壞搜救
+// - 資通／後勤義消（vol_log）：進駐指揮站不佔小組卡，提供 +1 ICS 幕僚（上限 +2）、復原區加速與無線電中繼加成
+// （註：鳳凰救護義消改採隨 91／95 救護車第三人協勤，自動升級 3 人 ALS 編組與 Scoop & Run，不另生徒步小組卡）
 function tacVolPlan(inc, B) {
   if (B.volQ) return;
   B.volQ = [];
   if (inc.train) {
-    if (inc.train >= 1 && inc.train <= 4) B.volQ.push({ t: S.t + 8, cs: '訓中義', sk: 'vol', n: 3 });
+    if (inc.train >= 1 && inc.train <= 4) B.volQ.push({ t: S.t + 8, cs: '訓中義', sk: 'vol', ty: 'crew', n: 3 });
     return;
   }
-  const big = (inc.pm && inc.pm.lvl >= 2) || B.F >= 4 || B.L.N.filter((n) => n.ty === 'room').length * B.F >= 20;
-  if (!big || B.out || B.wui || !KIND[inc.k] || !/火警/.test(KIND[inc.k].cls) || rng() > 0.3) return;
-  const r = rng(),
-    kinds = r < 0.4 ? ['vol'] : r < 0.7 ? ['volp'] : ['vol', 'volp'];
-  const st = SPOT.filter((s) => !/^特|^機場|^局本部/.test(s.n) && s.p)
+  const kd = KIND[inc.k];
+  if (!kd) return;
+  const isFire = /火警/.test(kd.cls) && !B.out && !B.wui;
+  const isWildOrWater = !!(B.wild || B.wui || B.water);
+  const isResc = /救助/.test(kd.cls) || isWildOrWater;
+  const isEmsScn = !!(typeof tacEmsKind === 'function' && tacEmsKind(inc.k));
+  const bigFire =
+    isFire && ((inc.pm && inc.pm.lvl >= 2) || B.F >= 4 || B.L.N.filter((n) => n.ty === 'room').length * B.F >= 20);
+  const bigScene = bigFire || isWildOrWater || (isResc && inc.pm && (inc.pm.lvl >= 2 || inc.pm.trap > 0)) || isEmsScn;
+  if (!bigScene) return;
+
+  const hasCiv = typeof civMetrics === 'function' && typeof civSectorOfInc === 'function';
+  const secKey = hasCiv ? civSectorOfInc(inc) : 'urban';
+  const m = hasCiv ? civMetrics(secKey) : null;
+  const civ = hasCiv ? civEnsure() : null;
+  const crossBonus = civ && secKey === 'rural' && (civ.crossSupportUntil || 0) >= S.day ? 12 : 0;
+
+  const isMajor = bigFire || isWildOrWater || (inc.pm && (inc.pm.lvl >= 2 || inc.pm.trap >= 3)) || inc.k === 'mci';
+
+  // 集結動員機率：重大案件出勤意願明顯提高，但仍受日間正職上班（daytimeMul）制約，無法脫鉤
+  const baseCallP = m ? Math.min(0.95, m.callProb + (isMajor ? 0.18 : 0)) : isMajor ? 0.45 : 0.3;
+  const callProb = m ? Math.min(0.92, baseCallP * m.daytimeMul) : baseCallP;
+  const initHit = rng() <= callProb;
+  const canAfterWork = !!(isMajor && m && m.isDay);
+  if (!initHit && !canAfterWork) return;
+
+  // 呼號嚴格對應同板塊（優先選已開站分隊；若該板塊開站數不足 2 站，再補入同板塊未開站鄉鎮義消呼號）
+  const sameSec = (s) => s && s.p && !/^特|^機場|^局本部/.test(s.n) && (!hasCiv || civSectorOfStation(s.n) === secKey);
+  const estSt = SPOT.slice(0, S.nst)
+    .filter(sameSec)
     .map((s) => /** @type {[number,string]} */ ([Math.hypot(s.p[0] - inc.x, s.p[1] - inc.y), s.n]))
-    .sort((a, b) => a[0] - b[0])
-    .slice(0, 4)
-    .map((x) => x[1]);
-  const nG = 1 + Math.floor(rng() * rng() * 4),
-    used = new Set();
-  for (let i = 0; i < nG; i++) {
-    const sk = kinds[i % kinds.length],
-      nm = st[Math.min(st.length - 1, Math.floor(rng() * rng() * st.length))] + (sk === 'vol' ? '義' : '義+');
-    if (used.has(nm)) continue;
-    used.add(nm);
-    B.volQ.push({ t: S.t + 60 + rng() * 240, cs: nm, sk, n: 3 + (rng() < 0.4 ? 1 : 0) });
+    .sort((a, b) => a[0] - b[0]);
+  let stPool = estSt.slice(0, 5);
+  if (stPool.length < 2) {
+    const unbuilt = SPOT.slice(S.nst)
+      .filter(sameSec)
+      .map((s) => /** @type {[number,string]} */ ([Math.hypot(s.p[0] - inc.x, s.p[1] - inc.y), s.n]))
+      .sort((a, b) => a[0] - b[0]);
+    stPool = stPool.concat(unbuilt.slice(0, Math.max(0, 4 - stPool.length)));
+  }
+  const st = stPool.map((x) => x[1]);
+  if (!st.length) return;
+
+  const etaMin = m ? m.etaMin : 60;
+  const etaMax = m ? m.etaMax : 240;
+  const rollEta = (fastMul, afterWork) => {
+    const raw = Math.round((etaMin + rng() * Math.max(15, etaMax - etaMin)) * (fastMul || 1));
+    return S.t + Math.max(afterWork ? 135 : 25, raw);
+  };
+  const pickSt = () => st[Math.min(st.length - 1, Math.floor(rng() * rng() * st.length))];
+
+  const used = new Set();
+  const pushVol = (sk, ty, suffix, nMin, nMax, fastMul, afterWork) => {
+    const base = pickSt();
+    let cs = base + suffix;
+    if (used.has(cs)) {
+      const alt = st.find((x) => !used.has(x + suffix));
+      if (!alt) return false;
+      cs = alt + suffix;
+    }
+    used.add(cs);
+    const n = nMin + (nMax > nMin && rng() < 0.45 ? 1 : 0);
+    B.volQ.push({
+      t: rollEta(fastMul, afterWork),
+      cs,
+      sk,
+      ty,
+      n,
+      sec: secKey,
+      civMask: sk === 'volp' && m && m.maskEquipped ? 1 : 0,
+      afterWork: afterWork ? 1 : 0,
+    });
+    return true;
+  };
+
+  const volpP = m ? Math.min(0.88, (m.volpRate + crossBonus) / 100) : 0.45;
+  const rescLv = m && m.specs ? m.specs.resc || 0 : 0;
+  const logLv = m && m.specs ? m.specs.log || 0 : 0;
+  let logQueued = 0;
+
+  if (initHit) {
+    // 1) 建築／中大型火警：依該板塊 volpRate 決定義消／義消+ 比例與組數
+    if (bigFire) {
+      const infoScale = m ? (m.info >= 70 ? 3 : m.info >= 48 ? 2 : 1) : 2;
+      const nG = Math.max(1, Math.min(3, Math.round((1 + rng() * infoScale) * (m ? m.daytimeMul : 1))));
+      for (let i = 0; i < nG; i++) {
+        const isP = rng() < volpP;
+        pushVol(isP ? 'volp' : 'vol', 'crew', isP ? '義+' : '義', 3, 4, 1, 0);
+      }
+    }
+
+    // 2) 山域／水域／倒塌／重大救助：山域水域搜救義消（vol_resc）
+    if (isResc && rescLv > 0 && rng() < (rescLv >= 2 ? 0.85 : 0.58)) {
+      pushVol('vol_resc', 'resc', '搜義', 3, 4, 0.95, 0);
+      if (rescLv >= 2 && (isWildOrWater || (inc.pm && inc.pm.lvl >= 2)) && rng() < 0.5) {
+        pushVol('vol_resc', 'resc', '搜義', 3, 3, 1.1, 0);
+      }
+    }
+
+    // 3) 中大型災害 ICS 幕僚支援：資通後勤義消（vol_log，不產戰術小組卡，直接提供 ICS 幕僚＋復原／中繼加成）
+    if (logLv > 0 && (bigFire || isWildOrWater || isEmsScn) && rng() < (logLv >= 2 ? 0.85 : 0.58)) {
+      if (pushVol('vol_log', 'crew', '資通', 2, 3, 0.75, 0)) logQueued++;
+      if (logLv >= 2 && (bigFire || isWildOrWater) && rng() < 0.45) {
+        if (pushVol('vol_log', 'crew', '資通', 2, 2, 0.95, 0)) logQueued++;
+      }
+    }
+  }
+
+  // 4) 重大案件日間「下班趕赴」延後波次：白天上班當下無法脫鉤全到，但熱血在職義消會於下班／請假後陸續趕赴接力
+  if (canAfterWork) {
+    const afterWorkP = Math.min(0.88, m.callProb + 0.24);
+    if (rng() < afterWorkP) {
+      const awMul = 1.65 + rng() * 0.4;
+      if (bigFire) {
+        const awN = !initHit ? (rng() < 0.55 ? 2 : 1) : 1;
+        for (let i = 0; i < awN; i++) {
+          const isP = rng() < volpP;
+          pushVol(isP ? 'volp' : 'vol', 'crew', isP ? '義+' : '義', 3, 4, awMul + i * 0.25, 1);
+        }
+      } else if (isResc && rescLv > 0) {
+        pushVol('vol_resc', 'resc', '搜義', 3, 4, awMul, 1);
+      }
+      if (
+        logLv > 0 &&
+        logQueued < 2 &&
+        (bigFire || isWildOrWater || isEmsScn) &&
+        rng() < (logQueued === 0 ? 0.65 : 0.35)
+      ) {
+        pushVol('vol_log', 'crew', '資通', 2, 3, awMul * 0.9, 1);
+      }
+    }
   }
 }
+
 function tacVolSync(inc, B) {
   tacVolPlan(inc, B);
   for (const v of B.volQ) {
     if (v.on || S.t < v.t) continue;
     v.on = 1;
+    // 資通／後勤義消直接進駐指揮幕僚（+1 ICS 幕僚名額、復原加速、無線電中繼），不產單位小組卡
+    if (v.sk === 'vol_log') {
+      B.volLog = (B.volLog || 0) + 1;
+      if (!B.volLogNames) B.volLogNames = [];
+      B.volLogNames.push(v.cs);
+      radio(
+        inc,
+        v.cs,
+        (v.afterWork ? '剛下班趕赴指揮站！' : '') +
+          '資通／後勤義消 ' +
+          v.n +
+          ' 名進駐指揮幕僚編制（ICS 幕僚名額 +' +
+          Math.min(2, B.volLog) +
+          '、復原照護加速與無線電中繼）。',
+      );
+      tacEvt(inc, B, 'milestone', v.cs + (v.afterWork ? ' 下班趕赴幕僚（ICS +1）' : ' 進駐幕僚（ICS +1）'));
+      continue;
+    }
+    const ty = v.ty || (v.sk === 'vol_resc' ? 'resc' : 'crew');
     B.sq.push({
       u: 'vol:' + v.cs,
       vol: 1,
       sk: v.sk,
+      civMask: v.civMask || 0,
+      civSec: v.sec || 'urban',
       cs: v.cs,
       code: '義',
-      ty: 'crew',
+      ty,
       n: v.n,
       f: -1,
       c: 0,
@@ -642,15 +783,22 @@ function tacVolSync(inc, B) {
       fat: 0,
       cyl: 1,
     });
-    radio(
+    const roleDesc =
+      v.sk === 'volp'
+        ? '火場搶救義消+ ' +
+          v.n +
+          ' 名徒步到場' +
+          (v.civMask ? '（配發個人面罩／肺力閥）' : '') +
+          '，向指揮站報到，可配合拉水線入室作業。'
+        : v.sk === 'vol_resc'
+          ? '山域／水域搜救義消 ' + v.n + ' 名攜帶輕型破壞與搜救裝備報到，支援救助與防線作業。'
+          : '一般義消 ' + v.n + ' 名徒步到場，向指揮站報到，支援外圍與後勤作業。';
+    radio(inc, v.cs, (v.afterWork ? '剛下班趕赴現場報到！' : '') + roleDesc);
+    tacEvt(
       inc,
-      v.cs,
-      (v.sk === 'vol' ? '義消' : '義消（具火場搶救訓練）') +
-        ' ' +
-        v.n +
-        ' 名徒步到場，向指揮站報到' +
-        (v.sk === 'vol' ? '，支援外圍與後勤作業。' : '，可配合入室作業。'),
+      B,
+      'milestone',
+      v.cs + (v.afterWork ? ' 下班趕赴（' : ' 到場（') + (TAC_SKL[v.sk] ? TAC_SKL[v.sk].n : '義消') + '）',
     );
-    tacEvt(inc, B, 'milestone', v.cs + ' 到場（' + TAC_SKL[v.sk].n + '）');
   }
 }
