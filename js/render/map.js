@@ -53,6 +53,7 @@ function draw(){
   if(c>=13){ctx.fillStyle='#eceae3';ctx.font='500 '+(m*.3)+'px '+FONT;ctx.fillText('公',x,y)}
   if(sel===d.id){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);
    ctx.beginPath();ctx.arc(x,y,m*.66,0,TAU);ctx.stroke();ctx.setLineDash([])}}
+ if(typeof hazDrawMap==='function')hazDrawMap(ctx,c);
  if(typeof sdayDrawMap==='function')sdayDrawMap(ctx,c,x0,x1,y0,y1);
  if(typeof tacSecDrawMap==='function')tacSecDrawMap(ctx,c);
  wfDrawMap(ctx,c);

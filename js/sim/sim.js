@@ -13,6 +13,7 @@ function step0(dt){
   S.day++;
   if(typeof econDailyTick==='function')econDailyTick();
   if(typeof sdayDaily==='function')sdayDaily();
+  if(typeof hazDaily==='function')hazDaily();
   if(typeof saveAuto==='function')saveAuto();
  }
  if(!TRAIN.inc){
@@ -102,6 +103,7 @@ function stepUnit(u,dt){
    else{d.run-=dt;
     if(d.run<=0){const g=repGain(d.rep||2);S.score+=(d.sc||50);
      msg='公務完成：'+d.n+'（評鑑 +'+g.toFixed(1)+'）';
+     if(d.haz&&typeof hazInspDone==='function')hazInspDone(d);
      S.duties.splice(S.duties.indexOf(d),1);u.duty=null;home(u)}}
    return}
   if(u.path.length){

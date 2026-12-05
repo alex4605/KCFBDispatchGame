@@ -1,4 +1,4 @@
-// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|rules|tac|handoff|school|wall|sday|sec|mci|save|soak]
+// 回歸測試（Playwright，無頭 Chromium）：node tests/regress.js [all|lint|load|map|normal|dispatch|rules|tac|handoff|school|wall|sday|haz|sec|mci|save|soak]
 // 需要可 require('playwright') 的環境；直接開啟 index.html，不需要伺服器
 // 亂數固定種子（預設 1，可用 SEED=123 指定），同一種子每次結果相同；失敗時會印出重現指令
 // soak：每個戰術案類跑多個種子（SEEDS=5），統計各案類結案率，用來找出「看運氣」的案類
@@ -200,6 +200,29 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    for(t=0;t<30000&&TRAIN.inc;t++){step(.05);trainStep();if(inc.req&&t%20===0)answer(inc,true,false);mk=Math.max(mk,B.sq.filter(x=>x.mk).length)}
    return{veh:!!B.chem.veh,mk,plugged:!B.leak.on,absorbed:B.cells.some(x=>x.cover),pass:TRAIN.pass[7]}});
   ok('車禍漏油：不必接肺力閥、止漏、木屑吸附，第八關通過',v.veh&&!v.mk&&v.plugged&&v.absorbed&&v.pass&&!q.errs.length,{...v,errs:q.errs.slice(0,3)});await q.p.close()}
+ if(which==='all'||which==='haz'){const {p,errs}=await page(b);
+  // 危險物品管理科：列管場所依種子固定、合規率影響發生權重、檢查派車與裁處、案件導向列管場所、戰術免化物辨識
+  const r=await p.evaluate(()=>{const H=hazEnsure(),out={n:H.sites.length,pos:H.sites.map(s=>s.x+','+s.y).join(' ')};
+   for(const s of H.sites)s.comp=.95;out.hi=hazKindMult('chemfire');
+   for(const s of H.sites)s.comp=.2;out.lo=hazKindMult('chemfire');out.plain=hazKindMult('ems');
+   const s=H.sites[0];s.comp=.05;out.err=hazInspect(s.id);out.dup=hazInspect(s.id);
+   let n=0;while(S.duties.some(d=>d.haz===s.id)&&n<20000){step(.05);n++}
+   out.done={n,last:s.last,nInsp:s.nInsp,re:s.re,comp:s.comp,fine:(S.acct&&S.acct.tot.fine)||0,log:H.log.length};
+   const cs=H.sites.filter(x=>x.t==='chem');for(const c of cs){c.comp=.95;c.last=S.day}let inc=null;
+   for(let i=0;i<60&&!inc;i++)inc=hazSpawn('chemfire');
+   out.inc=inc?{site:cs.some(c=>c.id===inc.hzSite),info:inc.hzInfo,log:inc.log.some(l=>/列管/.test(l.s))}:null;
+   if(inc){tacInit(inc);const B=inc.tac;out.tac={chem:!!B.chem,known:B.chemK}}
+   const sv=saveSnapshot();out.saved=!!(sv.s.hz&&sv.s.hz.sites.length===H.sites.length);
+   hqTab='haz';out.html=hqHazHTML().length;
+   return out});
+  const r2=await p.evaluate(()=>{reset(S.seed);return hazEnsure().sites.map(s=>s.x+','+s.y).join(' ')});
+  ok('危險物品：列管場所依種子固定',r.n>=8&&r2===r.pos,{n:r.n,same:r2===r.pos});
+  ok('危險物品：合規率影響發生權重',r.hi<.6&&r.lo>1.3&&r.plain===1,{hi:r.hi,lo:r.lo,plain:r.plain});
+  ok('危險物品：檢查派車、不重複派、完成後記錄',r.err===''&&/檢查中/.test(r.dup)&&r.done.last>0&&r.done.nInsp===1&&r.done.log>0&&(r.done.re>0?r.done.fine>0:r.done.comp>.3),r.done);
+  ok('危險物品：案件導向列管場所並帶入列管資料',!!r.inc&&r.inc.site&&r.inc.info===1&&r.inc.log,r.inc);
+  ok('危險物品：近期合格場所戰術免化物辨識',!r.tac||!r.tac.chem||r.tac.known===1,r.tac);
+  ok('危險物品：存檔與頁面',r.saved&&r.html>500&&!errs.length,{saved:r.saved,html:r.html,errs:errs.slice(0,3)});
+  await p.close()}
  if(which==='all'||which==='sday'){const {p,errs}=await page(b);
   // 特殊日：四種災害（重大等級）都能預警→發生→額外進線→結算；停電疑似火警有誤判與真火警；義消車不存檔
   const r=await p.evaluate(()=>{const out={};S.day=21;S.money=99999;S.rep=300;

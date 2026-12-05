@@ -34,6 +34,7 @@ function spawn(o){
  const pool=((bigOK?POOL:POOLB)[z]||POOL.city)[3]||['ems'];
  if(!pool.length)return;
  const k=pickKindW(pool,z);
+ {const hi=typeof hazSpawn==='function'&&hazSpawn(k);if(hi)return hi}
  {const li=lmkSpawn(k);if(li)return li}
  return makeInc(k,c,a,z,bigOK,probe)}
 // 建立一件案件並加入進線列表（spawn 與消防學校訓練共用）；c 為災點格、a 為臨路進場格

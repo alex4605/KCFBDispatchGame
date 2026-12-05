@@ -726,6 +726,8 @@ interface GameState {
   sday?: any;
   /** 地圖種子 */
   seed?: number;
+  /** 危險物品管理科：列管場所、檢查紀錄、罰鍰累計 */
+  hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number };
 }
 interface Incident {
   /** 案名（覆寫 KIND[k].n） */
@@ -740,6 +742,9 @@ interface Incident {
   dk?: any;
   /** 山林火災：已脫離戰術範圍 */
   wfAbs?: number;
+  /** 發生在列管場所（危險物品管理科）；hzInfo：近期檢查合格、已掌握化學品資料 */
+  hzSite?: number;
+  hzInfo?: number;
   /** 消防學校：毒化災應變隊訓練旗標 */
   epaTr?: number;
   /** 毒化災應變隊出發據點座標 */
@@ -749,6 +754,8 @@ interface Duty {
   wf?: any;
   ax?: number;
   ay?: number;
+  /** 危險物品檢查：列管場所 ID（js/sim/prev-haz.js） */
+  haz?: number;
 }
 interface Unit {
   /** 高級救護（ALS）能力 */
@@ -813,4 +820,22 @@ interface TacticalState {
 }
 interface TacticalUIState {
   B?: any; drag?: any; hov?: any; lastClk?: any; pin?: any; pmsg?: any; sqp?: any; tgC?: any; tp?: any; vis?: any; vs?: any; vt?: any;
+}
+
+/** 危險物品列管場所（js/sim/prev-haz.js） */
+interface HazSite {
+  id: number;
+  /** 類型（HAZ_T 的鍵：gas、lpg、chem、cold、dust、bess） */
+  t: string;
+  n: string;
+  addr: string;
+  x: number; y: number; ax: number; ay: number;
+  /** 合規率 0.15～0.97 */
+  comp: number;
+  /** 上次檢查日（0 為未檢查） */
+  last: number;
+  /** 限期改善的複查期限日（0 為無） */
+  re: number;
+  nInsp: number;
+  nViol: number;
 }
