@@ -416,7 +416,7 @@ function tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt) {
         if (x.vic > 0) {
           const cols = Math.min(x.vic, x.vic > 2 ? 2 : x.vic),
             rows = Math.ceil(x.vic / cols),
-            sc = Math.max(5.5, tacPR(t) * 1.95);
+            sc = tacVicSc(t);
           for (let k = 0; k < x.vic; k++) {
             const ci = k % cols,
               ri = Math.floor(k / cols),

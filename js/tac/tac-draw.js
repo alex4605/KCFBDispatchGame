@@ -660,13 +660,12 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
     if (q.ext >= 1) {
       tacMan(g, ex, ey, tacPR(G.t), '#f3c43b', a, { scba: 1, rookie: !!q.rookie });
       if (q.task === 'master' && q.line && q.pf > 0) {
-        const c = G.ctr(q.lc);
-        g.fillStyle = 'rgba(170,210,245,.5)';
+        const c = G.ctr(q.lc),
+          fm = !!q.foam;
+        if (fm) tacFoamPad(g, c[0], c[1], G.t * 0.22, T, q.u);
         for (let k = 0; k < 6; k++) {
-          const ph = (T * 2 + k / 6) % 1;
-          g.beginPath();
-          g.arc(ex + (c[0] - ex) * ph, ey + (c[1] - ey) * ph, 3 + ph * 7, 0, TAU);
-          g.fill();
+          const ph = (T * (fm ? 1.3 : 2) + k / 6) % 1;
+          tacJetDot(g, ex + (c[0] - ex) * ph, ey + (c[1] - ey) * ph, fm ? 4 + ph * 5 : 3 + ph * 7, fm, k, ph);
         }
       }
     }

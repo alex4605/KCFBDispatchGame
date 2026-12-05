@@ -5,6 +5,8 @@
 function tacPR(t) {
   return Math.max(3.6, Math.min(7.2, t * 0.065));
 }
+// 倒地／擔架上傷患的統一尺寸（地上、擔架搬運、救護車裝載、精神急症個案都用同一個比例）
+const tacVicSc = (t) => Math.max(5.5, tacPR(t) * 1.95);
 function tacPShadow(g, r, k) {
   g.fillStyle = 'rgba(0,0,0,.34)';
   g.beginPath();
@@ -501,7 +503,7 @@ function tacPHaz(g, r, lv, o) {
 // 消防／救助／救護人員（面向 +x）
 // opt：role fire|rescue|ems、lead 小隊長、rookie 菜鳥、haz 防護等級（F/A/B/C）、hiRisk RTF／精神急症高危現場、
 //      armor iiia|plate、stab 防刺背心、scba、step、kit、pose、down、
-//      emsR 救護分工：als 高級救護技術員（金色肩章＋ALS 臂章）、vol 鳳凰救護義消（橘色反光背心＋橘帽）
+//      emsR 救護分工：als 高級救護技術員（金色肩帶＋ALS 臂章）、vol 鳳凰救護義消（淡藍制服＋淡藍帽）
 function tacMan(g, x, y, r, col, a, opt) {
   opt = opt || {};
   const rookie = !!opt.rookie,
@@ -689,11 +691,23 @@ function tacMan(g, x, y, r, col, a, opt) {
 function tacManEms(g, r, gs, o) {
   const e = gs ? gs.ems : { helmet: 'cap', vest: 'std', pants: 'cargo', boots: 'steel', stabVest: 0 };
   tacPFeet(g, r, o.step, e.boots === 'comp' ? '#334155' : '#14141a', e.boots === 'comp' ? '#94a3b8' : null);
-  tacPArms(g, r, o.pose, o.step, '#1e3a5f', '#60a5fa', undefined, o.t);
-  tacPTorso(g, r, '#1f2a44', 'rgba(0,0,0,.4)');
+  // 鳳凰救護義消：制服比正職救護淡一階的藍，背心款式跟著全市救護裝備線變化
   const vol = o.emsR === 'vol',
-    vT = vol ? 'vol' : e.vest;
-  g.fillStyle = vol ? '#f97316' : vT === 'hiviz' ? '#bef264' : vT === 'molle' ? '#1e3a5f' : '#2563eb';
+    vT = e.vest;
+  tacPArms(g, r, o.pose, o.step, vol ? '#3d6b9e' : '#1e3a5f', vol ? '#93c5fd' : '#60a5fa', undefined, o.t);
+  tacPTorso(g, r, vol ? '#3a5a85' : '#1f2a44', 'rgba(0,0,0,.4)');
+  g.fillStyle =
+    vT === 'hiviz'
+      ? vol
+        ? '#d9f99d'
+        : '#bef264'
+      : vT === 'molle'
+        ? vol
+          ? '#4a7db3'
+          : '#1e3a5f'
+        : vol
+          ? '#60a5fa'
+          : '#2563eb';
   g.beginPath();
   g.ellipse(0, 0, r * 0.68, r * 1.0, 0, 0, TAU);
   g.fill();
@@ -713,11 +727,6 @@ function tacManEms(g, r, gs, o) {
   } else if (vT === 'hiviz') {
     g.fillStyle = '#f8fafc';
     g.fillRect(-r * 0.1, -r * 0.9, r * 0.18, r * 1.8);
-  } else if (vol) {
-    // 義消背心：雙道銀色反光條橫過肩背
-    g.fillStyle = '#e2e8f0';
-    g.fillRect(-r * 0.32, -r * 0.95, r * 0.14, r * 1.9);
-    g.fillRect(r * 0.1, -r * 0.95, r * 0.14, r * 1.9);
   }
   if (o.emsR === 'als' && !o.armor) {
     // 高級救護技術員：金色肩帶橫過雙肩＋紅色 ALS 臂章
@@ -791,7 +800,7 @@ function tacManEms(g, r, gs, o) {
   }
   const abs = e.helmet === 'abs',
     hr = r * (abs ? 0.52 : 0.48);
-  g.fillStyle = abs ? '#f8fafc' : vol ? '#ea580c' : '#1e3a8a';
+  g.fillStyle = abs ? '#f8fafc' : vol ? '#3b82f6' : '#1e3a8a';
   g.beginPath();
   g.arc(r * 0.08, 0, hr, 0, TAU);
   g.fill();
@@ -804,7 +813,7 @@ function tacManEms(g, r, gs, o) {
     g.arc(r * 0.5, 0, r * 0.12, 0, TAU);
     g.fill();
   } else {
-    g.fillStyle = vol ? '#9a3412' : '#172554';
+    g.fillStyle = vol ? '#1d4ed8' : '#172554';
     g.beginPath();
     g.ellipse(r * 0.5, 0, r * 0.16, r * 0.36, 0, 0, TAU);
     g.fill();
