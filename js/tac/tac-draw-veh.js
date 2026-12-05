@@ -335,7 +335,7 @@ function tacVeh(g,u,T,L,W,mv){
    g.strokeStyle='#38bdf8';g.lineWidth=.8;g.stroke();
    g.strokeStyle='#f8fafc';g.lineWidth=.9;g.beginPath();g.moveTo(rx,ry2);g.lineTo(rx-W*.18,ry2+W*.26);g.stroke()}}
  // 車頂警示燈（傳統燈具一律紅色主視覺；改裝「高亮度矩陣爆閃燈」後才加入藍色與白色）
- const bx=lbX,bw=lbW,bc=bx+bw/2;
+ const bx=lbX,bw=lbW,bc=bx+bw/2,lOff=u.st==='idle'||u.st==='oos';   // 在隊待命或報停：警示燈不亮
  if(!strobe){
   const ph=(T*2.6+u.id*.37)%1,on=ph<.5;
   if(lv===0){
@@ -343,29 +343,29 @@ function tacVeh(g,u,T,L,W,mv){
    const rr=Math.max(1.4,Math.min(W*.13,cabL*.12));
    for(const sy of [-1,1]){
     const cy=sy*hw*.48,a0=(T*7+u.id+(sy>0?Math.PI:0));
-    const gr=g.createRadialGradient(bc,cy,0,bc,cy,W*.75);gr.addColorStop(0,'rgba(255,48,40,.3)');gr.addColorStop(1,'rgba(255,48,40,0)');
-    g.fillStyle=gr;g.beginPath();g.moveTo(bc,cy);g.arc(bc,cy,W*.75,a0-.45,a0+.45);g.closePath();g.fill();
+    if(!lOff){const gr=g.createRadialGradient(bc,cy,0,bc,cy,W*.75);gr.addColorStop(0,'rgba(255,48,40,.3)');gr.addColorStop(1,'rgba(255,48,40,0)');
+    g.fillStyle=gr;g.beginPath();g.moveTo(bc,cy);g.arc(bc,cy,W*.75,a0-.45,a0+.45);g.closePath();g.fill()}
     g.fillStyle='#3b1111';g.beginPath();g.arc(bc,cy,rr+.5,0,TAU);g.fill();
-    g.fillStyle='#e11d1d';g.beginPath();g.arc(bc,cy,rr,0,TAU);g.fill();
-    g.fillStyle='rgba(255,220,210,.85)';g.beginPath();g.arc(bc+Math.cos(a0)*rr*.45,cy+Math.sin(a0)*rr*.45,rr*.38,0,TAU);g.fill()}
+    g.fillStyle=lOff?'#7a1c1c':'#e11d1d';g.beginPath();g.arc(bc,cy,rr,0,TAU);g.fill();
+    if(!lOff)g.fillStyle='rgba(255,220,210,.85)';else g.fillStyle='rgba(0,0,0,0)';g.beginPath();g.arc(bc+Math.cos(a0)*rr*.45,cy+Math.sin(a0)*rr*.45,rr*.38,0,TAU);g.fill()}
   }else{
    // Lv.1 鹵素雙區紅色燈條／Lv.2～3 分段式紅色 LED 燈條（左右兩區輪流閃爍）
    g.fillStyle='#1f2937';scRR(g,bx-.5,-hw*.8,bw+1,hw*1.6,Math.min(1.2,bw*.3));g.fill();
    g.strokeStyle='rgba(226,232,240,.55)';g.lineWidth=.5;g.stroke();
    const segN=lv===1?1:3,sh=hw*.7/segN;
    for(const sy of [-1,1]){
-    const lit=sy<0?on:!on;
+    const lit=!lOff&&(sy<0?on:!on);
     for(let k=0;k<segN;k++){
      const y0=sy<0?-hw*.76+k*sh:hw*.06+k*sh;
      g.fillStyle=lit?'#ff2d26':'#8a1c1c';g.fillRect(bx,y0+.25,bw,sh-.5);
      if(lit&&lv>=2){g.fillStyle='rgba(255,210,200,.8)';g.fillRect(bx+bw*.3,y0+sh*.3,bw*.4,sh*.4)}}}
    const gy=on?-hw*.4:hw*.4;
-   const gl=g.createRadialGradient(bc,gy,0,bc,gy,W*.9);gl.addColorStop(0,'rgba(255,45,38,.26)');gl.addColorStop(1,'rgba(255,45,38,0)');
-   g.fillStyle=gl;g.beginPath();g.arc(bc,gy,W*.9,0,TAU);g.fill()}
+   if(!lOff){const gl=g.createRadialGradient(bc,gy,0,bc,gy,W*.9);gl.addColorStop(0,'rgba(255,45,38,.26)');gl.addColorStop(1,'rgba(255,45,38,0)');
+   g.fillStyle=gl;g.beginPath();g.arc(bc,gy,W*.9,0,TAU);g.fill()}}
  }else{
   // 高亮度矩陣爆閃燈：薄型全幅透明燈罩，左紅／中白／右藍三區；紅藍雙連閃交替＋白光插閃
   const p=(T*5.5+u.id*.37)%1;
-  const fR=p<.14||(p>.2&&p<.34),fB=p>=.5&&(p<.64||(p>.7&&p<.84)),fW=(p>.4&&p<.46)||(p>.9&&p<.96);
+  const fR=!lOff&&(p<.14||(p>.2&&p<.34)),fB=!lOff&&p>=.5&&(p<.64||(p>.7&&p<.84)),fW=!lOff&&((p>.4&&p<.46)||(p>.9&&p<.96));
   g.fillStyle='rgba(226,232,240,.9)';scRR(g,bx-.45,-hw*.88,bw+.9,hw*1.76,bw*.4);g.fill();
   g.fillStyle='#0f172a';g.fillRect(bx,-hw*.84,bw,hw*1.68);
   const seg=(y0,h,col,dim,lit)=>{g.fillStyle=lit?col:dim;g.fillRect(bx+.2,y0,bw-.4,h);
@@ -379,7 +379,7 @@ function tacVeh(g,u,T,L,W,mv){
    gl.addColorStop(0,fR?'rgba(255,40,40,.42)':fB?'rgba(47,107,255,.42)':'rgba(255,255,255,.34)');gl.addColorStop(1,'rgba(0,0,0,0)');
    g.fillStyle=gl;g.beginPath();g.arc(bc,gy,gr2,0,TAU);g.fill()}}
  // 車側警示燈（傳統：紅色；爆閃：紅藍交替＋白色光芯）
- tacSideLights(g,[hl-cabL*.18,x0+bl*.5,-hl+W*.14],hw,W,T*(strobe?6.5:3.2)+u.id*.37,strobe?'#2f6bff':null,strobe);
+ if(!lOff)tacSideLights(g,[hl-cabL*.18,x0+bl*.5,-hl+W*.14],hw,W,T*(strobe?6.5:3.2)+u.id*.37,strobe?'#2f6bff':null,strobe);
  // 頭燈（駛入中）與煞車燈（減速時）
  if(mv>0){
   const hg=g.createRadialGradient(hl,0,0,hl,0,W*1.6);hg.addColorStop(0,'rgba(255,250,220,'+(.35*mv).toFixed(2)+')');hg.addColorStop(1,'rgba(255,250,220,0)');

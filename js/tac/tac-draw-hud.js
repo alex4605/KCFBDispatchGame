@@ -209,7 +209,11 @@ function tacDrawSquads(g,inc,B,G,TP,vf,t,T){
    g.fillStyle='#1e293b';scRR(g,-fr*1.4,-fr*.7,fr*2.6,fr*1.4,fr*.4);g.fill();
    if(q.bCarry&&q.bCarry.length){g.fillStyle='#fde047';g.beginPath();g.arc(fr*.4,0,fr*.55,0,TAU);g.fill()}
    g.restore()}
-  else{const pr0=tacTaskProg(inc,B,q);for(let i=0;i<n;i++){
+  else{const pr0=tacTaskProg(inc,B,q),gear=typeof tacGearing==='function'&&tacGearing(B,q);for(let i=0;i<n;i++){
+   // 停車整裝：隊員排在車側取器材、背氣瓶、戴面罩
+   const gm=gear?tacGearMember(B,q,i,n,fr,T):null;
+   if(gm){if(gm.cyl)tacScbaProp(g,gm.cyl[0],gm.cyl[1],fr,gm.a);
+    tacMan(g,gm.x,gm.y,fr,'#f3c43b',gm.a,{scba:gm.scba,role:q.ty==='resc'?'rescue':'fire',lead:i===0,rookie:!!q.rookie,act:gm.act,pose:gm.pose,t:T+i*.37+qun*.11,haz:q.ppe||''});continue}
    // 行進時成縱隊、步伐擺動；靜止時散開成小圈
    const gait=moving?Math.sin(T*11+i*1.7):0,sp2=moving?1.9:1.5,lat=moving?((i%2)-.5)*fr*1.1:Math.sin(i*2.1+qun)*fr*1.3;
    const ox=Math.cos(a)*(-i*fr*sp2)+Math.cos(a+Math.PI/2)*lat+Math.cos(a)*gait*fr*.15,oy=Math.sin(a)*(-i*fr*sp2)+Math.sin(a+Math.PI/2)*lat+Math.sin(a)*gait*fr*.15;
