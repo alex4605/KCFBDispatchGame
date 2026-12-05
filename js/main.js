@@ -89,7 +89,7 @@ document.addEventListener('keydown',e=>{
 const MAIN_CLICK=[
  'mrsend','mrno','ma','wfpri','wfu','wfauto','wfheli','wfcrew','wfhs','wfcs',
  'sel','u','uc','oos','ret','duty','pkg','note','auto','rc','send','req','ext',
- 'inspexp','inspclr','hzinsp','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
+ 'inspexp','inspclr','hzdlg','fiinv','fiact','dai','defl','stand','tac','buy','hire','newst','cc','cctog','hqtab','hqgear',
  'donopen','doncfg','donrej','rosterclose','gosch','train','trainstop','trainskip','trbrief',
  'dtab','rf','ru','ruc','ucenter','garage','save','mgmtrun','sdprep','sdgo'];
 const MAIN_CLICK_SEL=MAIN_CLICK.map(k=>'[data-'+k+']').join(',')+',#rs';
@@ -102,7 +102,9 @@ document.body.addEventListener('click',e=>{
  if(D.hqtab){hqTab=D.hqtab;hqLastBuy=null;dirty();ui();return}
  if(D.inspexp){inspExport();return}
  if(D.inspclr){inspClear();dirty();ui();return}
- if(D.hzinsp){const e=hazInspect(+D.hzinsp);msg=e||'已派車執行'+(hazSite(+D.hzinsp)||{n:''}).n+'危險物品檢查';dirty();ui();return}
+ if(D.hzdlg){const[a,b]=D.hzdlg.split(':');msg=hazDecide(+a,b)||msg;dirty();ui();return}
+ if(D.fiinv){const e=fiInvestigate(+D.fiinv);msg=e||'已派員前往火場勘查：'+(fiCase(+D.fiinv)||{n:''}).n;dirty();ui();return}
+ if(D.fiact){const[a,b]=D.fiact.split(':');msg=fiAct(+a,b)||msg;dirty();ui();return}
  if(D.save){saveAction(D.save);dirty();ui();return}
  if(D.sdprep){sdayPrep(D.sdprep);dirty();ui();return}
  if(D.sdgo){const[k2,l2]=String(D.sdgo).split(':');const er=sdaySchedule(k2,+l2,true);if(er)msg=er;dirty();ui();return}
@@ -143,11 +145,11 @@ document.body.addEventListener('click',e=>{
   const totP=CODE[c].c+tplExtra;
   if(shopOK(shopSt)&&shopList(shopSt).some(g=>g[1].includes(c))&&S.money>=totP){S.money-=totP;acctLog('veh',-totP);const u=addU(shopSt,c,true);hqLastBuy=u.id;msg='已增購 '+u.cs+'（'+CODE[c].n+'，-'+fmtMoney(totP)+'）'}dirty();ui();return}
  if(D.newst){if(S.money>=ECON.newStation&&S.nst<SPOT.length){S.money-=ECON.newStation;acctLog('station',-ECON.newStation);
-  const i=S.nst++;addU(i,'11');addU(i,'91');
+  const i=S.nst++;addU(i,'11');addU(i,'91');addU(i,'警');
   // 鄉間分隊另配越野警備車；其餘車輛由局庫增購或待民間捐贈充實
   if(SABS[SPOT[i].n]||SABSN[SPOT[i].n])addU(i,'43');
   const nb=mcvBrigades();
-  msg='已成立 '+SPOT[i].n+'分隊（-'+fmtMoney(ECON.newStation)+'，配屬 1 幫浦 1 救護'+(SABS[SPOT[i].n]||SABSN[SPOT[i].n]?' 1 越野警備':'')+'）'+(nb&&nb.length?'，並新成立 '+nb.join('、')+'！':'，每日公務預算基本額度 +25萬。')}dirty();ui();return}
+  msg='已成立 '+SPOT[i].n+'分隊（-'+fmtMoney(ECON.newStation)+'，配屬 1 幫浦 1 救護 1 警備'+(SABS[SPOT[i].n]||SABSN[SPOT[i].n]?' 1 越野警備':'')+'）'+(nb&&nb.length?'，並新成立 '+nb.join('、')+'！':'，每日公務預算基本額度 +25萬。')}dirty();ui();return}
  if(D.u){selU=+D.u;const u=S.units.find(x=>x.id===selU);if(u&&u.st!=='idle')center(u);dirty();return}
  if(D.uc){selU=null;dirty();return}
  if(D.oos){const u=S.units.find(x=>x.id===+D.oos);if(u&&u.st==='idle'){u.st='oos';u.oosT=60;u.oosReason='例行保養'}dirty();return}

@@ -3,7 +3,7 @@
 'use strict';
 const ACCT_CAT={
  budget:['公務預算撥款','收入'],bonus:['戰術專案獎金','收入'],ins:['車損保險理賠','收入'],sday:['特殊日整備／災害準備金','收支'],
- upkeep:['指揮中心日維護','支出'],veh:['購車與改裝','支出'],gear:['裝備採購','支出'],staff:['增聘人力','支出'],station:['新設分隊','支出'],fine:['危險物品罰鍰','收入'],don:['受贈車自籌補貼','支出']};
+ upkeep:['指揮中心日維護','支出'],veh:['購車與改裝','支出'],gear:['裝備採購','支出'],staff:['增聘人力','支出'],station:['新設分隊','支出'],fine:['危險物品罰鍰','收入'],prev:['火災預防宣導','支出'],don:['受贈車自籌補貼','支出']};
 const ACCT_KEEP=15;
 function acctLog(cat,amt){
  if(!amt)return;

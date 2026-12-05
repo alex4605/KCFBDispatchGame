@@ -14,6 +14,7 @@ function step0(dt){
   if(typeof econDailyTick==='function')econDailyTick();
   if(typeof sdayDaily==='function')sdayDaily();
   if(typeof hazDaily==='function')hazDaily();
+  if(typeof fiDaily==='function')fiDaily();
   if(typeof saveAuto==='function')saveAuto();
  }
  if(!TRAIN.inc){
@@ -27,6 +28,7 @@ function step0(dt){
  for(const u of S.units)stepUnit(u,dt);
  if(S.units.some(u=>u.gone)){S.units=S.units.filter(u=>!u.gone);if(selU&&!S.units.some(u=>u.id===selU))selU=null;reindex()}
  stepDuties(dt);
+ if(typeof hazAuto==='function')hazAuto();
  if(!TRAIN.inc)mrStep(dt);
  // 玩家在戰術畫面時，由戰略 AI 代理指揮中心；平時若有增聘派遣員／護理師則由指揮中心人力協助
  if(TAC.open)stratAI(dt);
@@ -104,6 +106,7 @@ function stepUnit(u,dt){
     if(d.run<=0){const g=repGain(d.rep||2);S.score+=(d.sc||50);
      msg='公務完成：'+d.n+'（評鑑 +'+g.toFixed(1)+'）';
      if(d.haz&&typeof hazInspDone==='function')hazInspDone(d);
+     if(d.fi&&typeof fiDutyDone==='function')fiDutyDone(d);
      S.duties.splice(S.duties.indexOf(d),1);u.duty=null;home(u)}}
    return}
   if(u.path.length){

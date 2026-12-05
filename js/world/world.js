@@ -305,6 +305,7 @@ function addU(si,code,useTpl){
  const u=/** @type {Unit} */(/** @type {any} */({id:uid++,si,code,cs:unitCsNext(si,code),usar:/^特/.test(st.n)?1:0,lim:/^特/.test(st.n)?'usar':st.n==='機場'?'arff':null,x:st.x[0],y:st.x[1],path:[],st:'idle',
   inc:null,duty:null,off:0,wait:0,turn:0,oosT:0,mode:null,tp:false,crew:0,res:false,
   slot:null,arm:null,parked:0,ox:0,oy:0,hd:0,tank:CODE[code].cap||0,back:null}));
+ if(code==='警')u.pv=PV_KEYS[(si+S.units.filter(x=>x.si===si&&x.code==='警').length)%3];   // 警備車外型（民車加警示燈），各分隊輪流配置
  if(typeof vehInitUnit==='function'&&vehSupports(code))vehInitUnit(u,!!useTpl,false);
  S.units.push(u);return u}
 // 評鑑：累積制，增加有邊際效應（評鑑越高，同樣的表現加得越少）；扣分不打折，歸零即失去指揮權
@@ -409,22 +410,24 @@ function reset(seed){
  const roster=[
   [0,'11','16','71','71','99'],
   [1,'11','16','71','99'],
-  [2,'11','11','16','31','21','41','61','91','91','71','75'],
-  [3,'11','11','11','57','61','91','91','71'],
+  [2,'11','11','16','31','21','41','61','91','91','71','75','警'],
+  [3,'11','11','11','57','61','91','91','71','警'],
   [4,'11','11','16','61','91','91','71','警'],
-  [5,'11','11','16','51','91','91','41'],
-  [6,'11','11','16','21','91','91','61'],
-  [7,'11','11','16','艇','71','91','91'],
+  [5,'11','11','16','51','91','91','41','警'],
+  [6,'11','11','16','21','91','91','61','警'],
+  [7,'11','11','16','艇','71','91','91','警'],
   [8,'16','11','11','艇','57','91','91','警'],
-  [9,'11','11','16','41','91','91','71'],
-  [10,'11','16','61','91','71','43'],
-  [11,'11','16','61','91','91'],
-  [12,'機','機','機','機','機','71','91'],
-  [13,'11','11','16','91','71','41','41','指']];
+  [9,'11','11','16','41','91','91','71','警'],
+  [10,'11','16','61','91','71','43','警'],
+  [11,'11','16','61','91','91','警'],
+  [12,'機','機','機','機','機','71','91','警'],
+  [13,'11','11','16','91','71','41','41','指','警','警','警','警']];
  roster.forEach(r=>{const si=r[0];for(let i=1;i<r.length;i++)addU(si,r[i])});
  for(const u of S.units)if(CAFS_CS.includes(u.cs)){u.cafs=1;if(typeof vehInitUnit==='function'&&vehSupports(u.code))vehInitUnit(u,false,true)}
  // 局本部（與成功分隊同一廳舍辦公）：局本部41、42 與局本部行動指揮車；特一、特二各有行動指揮車
- {const hq=SNAME.indexOf('成功');let n41=41;for(const u of S.units)if(u.si===hq&&(u.code==='41'||u.code==='指')){u.hq=1;u.cs=u.code==='指'?'局本部指':'局本部'+(n41++)}}
+ {const hq=SNAME.indexOf('成功');let n41=41;for(const u of S.units)if(u.si===hq&&(u.code==='41'||u.code==='指')){u.hq=1;u.cs=u.code==='指'?'局本部指':'局本部'+(n41++)}
+  // 局本部配屬 3 輛警備車（廂型、轎車、休旅各一），成功分隊自有 1 輛
+  const pw=S.units.filter(u=>u.si===hq&&u.code==='警');pw.slice(1).forEach((u,i)=>{u.hq=1;u.cs='局本部警'+(i+1);u.pv=PV_KEYS[i]})}
  for(const n of['特一','特二']){addU(SNAME.indexOf(n),'指');S.units[S.units.length-1].cs=n+'指'}
  mcvBrigades();
  S.ix=null;reindex();sel=selU=null;paused=false;zoom=2;

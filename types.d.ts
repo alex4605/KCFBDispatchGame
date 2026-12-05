@@ -727,7 +727,25 @@ interface GameState {
   /** 地圖種子 */
   seed?: number;
   /** 危險物品管理科：列管場所、檢查紀錄、罰鍰累計 */
-  hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number };
+  hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number;
+    /** 待裁示兩難事項（lobby 關說、grace 寬限） */
+    dlg?: { id: number; t: string; site: number; fine: number; txt: string; day: number }[];
+    /** 今日已自動排定件數 */
+    q?: { day: number; n: number };
+    /** 下次排程檢查時間；民代刪減預算（萬，次日扣） */
+    nextT?: number; budCut?: number };
+  /** 火災調查科（js/sim/prev-fi.js）：調查案件、宣導活動效果 */
+  fi?: { cases: FiCase[]; fx: { a: string; x: number; y: number; until: number; src: string }[]; log: { day: number; s: string }[]; nDone: number; nFail: number };
+}
+/** 火災調查案件 */
+interface FiCase {
+  id: number; n: string; k: string; addr: string; x: number; y: number; ax: number; ay: number;
+  day: number; due: number; why: string[];
+  /** 社會矚目（逾期扣分較重） */
+  hi: number;
+  /** open 待勘查、lab 鑑定報告、act 待選宣導、done 結案、fail 逾期 */
+  st: string;
+  rdy: number; act: string; actDue?: number;
 }
 interface Incident {
   /** 案名（覆寫 KIND[k].n） */
@@ -738,6 +756,8 @@ interface Incident {
   lm?: string;
   /** 安全維護案件涵蓋範圍 */
   foot?: any;
+  /** 火災調查科：逃生宣導範圍內，受困者自行避難機率 */
+  fiEsc?: number;
   /** 民眾通報細節 */
   dk?: any;
   /** 山林火災：已脫離戰術範圍 */
@@ -756,6 +776,8 @@ interface Duty {
   ay?: number;
   /** 危險物品檢查：列管場所 ID（js/sim/prev-haz.js） */
   haz?: number;
+  /** 火災調查案件 ID */
+  fi?: number;
 }
 interface Unit {
   /** 高級救護（ALS）能力 */
@@ -783,6 +805,8 @@ interface Unit {
   /** 受贈車：捐贈者與受贈日 */
   donor?: string;
   donDay?: number;
+  /** 警備車外型（van 廂型、sedan 轎車、suv 休旅）；_dp 公務派車暫存路徑 */
+  pv?: string; _dp?: any;
 }
 interface Squad {
   cwS?: number;
@@ -838,4 +862,6 @@ interface HazSite {
   re: number;
   nInsp: number;
   nViol: number;
+  /** 停工改善至該日；寬限至該日；曾遭關說免罰 */
+  shut?: number; grace?: number; lob?: number;
 }

@@ -249,5 +249,6 @@ function closeIncident(inc,i){
    if(Kd.hoax&&inc.pm.mal&&inc.pol===2){S.score+=65;rg+=repGain(1.4);tail+='；惡意謊報移送警方究辦'}
    S.score+=Math.round((inc.pay||400)/10);S.solved++;rg+=repGain(1.2+(KIND[inc.k].lv||0)*.55);
    msg='結案：'+(inc.nm||Kd.n)+' '+inc.addr+'（評鑑 +'+rg.toFixed(1)+'）'+tail;
+   if(typeof fiOnClose==='function')fiOnClose(inc);
    if(inc.sd&&typeof sdayDone==='function')sdayDone(inc,1);
    release(inc,1);S.inc.splice(i,1);if(sel===inc.id)sel=null}
