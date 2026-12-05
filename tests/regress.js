@@ -262,7 +262,7 @@ function lint(){const fs=require('fs'),vm=require('vm'),root=path.resolve(__dirn
    s5.lob=1;hazOld('lob',s5,'某立委辦公室');let d=0;for(;d<200&&H.old.length;d++){H.rel.med=0;H.old[0].day=S.day-5;hazRelDaily()}rel.dig={days:d,left:H.old.length,lob:s5.lob};
    // 議會關係差 → 刪預算；好 → 補助
    H.budCut=0;let cut=0;for(let i=0;i<60;i++){H.rel.pol=10;hazRelDaily();cut+=H.budCut||0;H.budCut=0}
-   const m0=S.money;let give=0;for(let i=0;i<120;i++){H.rel.pol=90;const mm=S.money;hazRelDaily();if(S.money>mm)give++}rel.council={cut,give};
+   let give=0;for(let i=0;i<120;i++){H.rel.pol=90;const mm=S.money;hazRelDaily();if(S.money>mm)give++}rel.council={cut,give};
    // 宣導成效倍率
    H.rel.med=100;rel.fx=[+hazMedFx().toFixed(2)];H.rel.med=0;rel.fx.push(+hazMedFx().toFixed(2));
    // 舊存檔補欄位、頁面
