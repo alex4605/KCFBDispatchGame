@@ -483,6 +483,9 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
           oy = Math.sin(a) * (-i * fr * sp2) + Math.sin(a + Math.PI / 2) * lat + Math.sin(a) * gait * fr * 0.15;
         const role = q.ty === 'resc' ? 'rescue' : q.ty === 'med' || q.ty === 'ems' ? 'ems' : 'fire';
         const isEms = q.ty === 'ems' || q.ty === 'med';
+        // 救護分工：ALS 組由第一員（高級救護技術員）背心電監視器；鳳凰義消協勤時最後一員是義消，攜鏟式擔架
+        const emsR =
+          q.ty !== 'ems' ? '' : q.volEms && i === n - 1 ? 'vol' : (q.als || q.volEms) && i === 0 ? 'als' : '';
         const act =
           q.down || q.carry || q.psychCarry
             ? ''
@@ -497,7 +500,8 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
           hiRisk,
           armor: armKind,
           stab: !!(gsD && gsD.ems.stabVest),
-          kit: isEms ? i % 4 : undefined,
+          kit: !isEms ? undefined : emsR === 'vol' ? 4 : emsR === 'als' ? 1 : i % 4,
+          emsR,
           act,
           t: T + i * 0.37 + qun * 0.11,
           pose:

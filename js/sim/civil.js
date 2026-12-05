@@ -674,8 +674,7 @@ const CIV_CRISES = {
     tag: '資訊外洩危機',
     title: '義消通報群組搶快外流傷患與火場內部照',
     desc: (secN) =>
-      secN +
-      '板塊的民間即時通報群組為求搶快集結，有成員將現場重傷患與屋主個資照片轉傳至公開社團，遭家屬與議員強烈抗議，媒體已來電查證。',
+      secN + '板塊的義消通報群組有成員把重傷患與屋主個資照片轉到公開社團，家屬與議員強烈抗議，媒體已來電查證。',
     opts: [
       {
         k: 'strict',
@@ -709,8 +708,7 @@ const CIV_CRISES = {
     tag: '資訊外洩危機',
     title: '記者從義消群組截圖搶先報導未證實死傷',
     desc: (secN) =>
-      secN +
-      '板塊災情通報網權限過於寬鬆，記者直接取得內部文字快訊截圖，在現場尚未清點完畢前即發出錯誤死傷快報，引發家屬恐慌與議會質詢。',
+      secN + '板塊通報群組權限太寬，記者拿到內部快訊截圖，在現場清點完成前就報出錯誤死傷數字，家屬恐慌、議會質詢。',
     opts: [
       {
         k: 'audit',
@@ -743,8 +741,7 @@ const CIV_CRISES = {
     tag: '組織失衡危機',
     title: '高強度訓練引發資深幹部串連反彈、揚言集體退隊',
     desc: (secN) =>
-      secN +
-      '板塊多名資深分隊長抗議局本部操課過於嚴苛且忽視老幹部尊嚴，聯合要求放寬火場認證門檻，否則將動員基層集體請辭並向議會陳情。',
+      secN + '板塊多名資深分隊長認為操課太嚴、不尊重老幹部，聯合要求放寬入室認證門檻，否則集體請辭並向議會陳情。',
     opts: [
       {
         k: 'firm',
@@ -811,8 +808,7 @@ const CIV_CRISES = {
   rural_gap: {
     tag: '世代斷層危機',
     title: '鄉間主力義消+ 接連屆齡退居二線，偏鄉火場入室面臨斷層',
-    desc: () =>
-      '鄉間板塊長年仰賴在地義消+ 與缺人的正職分隊併肩入室，但近期多名主力骨幹相繼屆齡退休，青壯年占比滑落至警戒線以下，恐衝擊偏鄉火場戰力。',
+    desc: () => '鄉間分隊長年靠在地義消一起入室，但主力骨幹陸續屆齡退休，青壯年比例已跌破警戒線，偏鄉火場戰力吃緊。',
     opts: [
       {
         k: 'subsidy',
@@ -842,7 +838,7 @@ const CIV_CRISES = {
     title: '義消協勤嗆傷與肌腱拉傷，基層要求提高醫療與意外險補助',
     desc: (secN) =>
       secN +
-      '板塊一名義消在近次搶救現場因濃煙與重物搬運負傷送醫，總隊幹部反映現行法定給付偏低，若局本部不加碼慰問或補強團保，恐動搖在職志工與家屬的出勤意願。',
+      '板塊一名義消在火場吸入濃煙並搬重物受傷送醫。幹部反映法定給付太低，若局本部不加碼慰問或補強團保，志工與家屬的出勤意願會動搖。',
     opts: [
       {
         k: 'full',
@@ -878,7 +874,7 @@ const CIV_CRISES = {
     title: '急救責任醫院反映鳳凰志工處置界線模糊、請求釐清授權',
     desc: (secN) =>
       secN +
-      '板塊多名鳳凰救護義消熱心協勤、積極推動快速搬運與危急處置，但醫院急診室向醫療指導醫師反映部分志工交班紀錄不全且偶有逾越權限情形，要求局本部訂明規範。',
+      '板塊鳳凰救護義消協勤積極，但急診向醫療指導醫師反映：部分志工交班紀錄不全、偶有逾越處置權限，要求局本部訂出規範。',
     opts: [
       {
         k: 'sop',
@@ -913,7 +909,7 @@ const CIV_CRISES = {
     title: '在職義消白天協勤遭民營雇主刁難公假並扣發全勤獎金',
     desc: (secN) =>
       secN +
-      '板塊近期幾起日間大型火警拉長戰線，多名有正職工作的青壯年義消反映返崗後遭公司拒給法定公假、甚至扣薪，基層陳情盼局本部出面協調保障職場權益。',
+      '板塊近期幾起日間大火拖得很久，有正職的青壯年義消回公司後被拒給公假、甚至扣薪，基層陳情希望局本部出面協調。',
     opts: [
       {
         k: 'labor',
@@ -948,7 +944,7 @@ const CIV_CRISES = {
     tag: '資源分配議題',
     title: '企業指定捐贈高階裝備給都市指標分隊，引發鄉間義消抗議不公',
     desc: () =>
-      '地方企業主動捐贈一批熱顯像儀與高階面罩，卻指定全數配發給曝光度高的都市旗艦分隊；長年與缺人分隊併肩入室的鄉間義消幹部得知後強烈不滿，質疑局本部重都輕鄉。',
+      '企業捐贈一批熱顯像儀與面罩，指定全數給曝光度高的都市分隊；長年支援缺人分隊入室的鄉間義消幹部不滿，質疑局本部重都輕鄉。',
     opts: [
       {
         k: 'match',
@@ -981,6 +977,139 @@ const CIV_CRISES = {
   },
 };
 
+// ===== 資料驅動的民力事件（正面機會、社區協力與一般行政議題）：選項以 fx 描述效果，由 civApplyFx 統一結算 =====
+// fx：rel／prof／info／youth 為該板塊數值；pol／med 為議會／媒體；rep 評鑑；give 收入（萬）
+const CIV_FX_N = { rel: '關係', prof: '專業', info: '資訊', youth: '青壯年', pol: '議會', med: '媒體', rep: '評鑑' };
+function civFxTxt(fx) {
+  const t = [];
+  for (const k in CIV_FX_N)
+    if (fx[k]) t.push(CIV_FX_N[k] + (fx[k] > 0 ? ' +' : ' ') + fx[k] + (k === 'youth' ? '%' : ''));
+  if (fx.give) t.push('收入 +' + fx.give + '萬');
+  return t.join('、');
+}
+/** @param {string} t @param {string} d @param {Record<string, number>} fx @param {string} tone @param {number} [cost] */
+const civOpt = (k, t, d, fx, tone, cost) => ({ k, t, tone, cost, fx, sub: d + '（' + civFxTxt(fx) + '）' });
+function civApplyFx(s, fx) {
+  for (const k of ['rel', 'prof', 'info', 'youth']) if (fx[k]) s[k] = civClamp(+(s[k] + fx[k]).toFixed(2), 0, 100);
+  if (fx.pol || fx.med) civAdjPolMed(fx.pol || 0, fx.med || 0);
+  if (fx.rep) S.rep = Math.max(5, S.rep + fx.rep);
+  if (fx.give) {
+    S.money += fx.give;
+    acctLog('civil', fx.give);
+  }
+  return civFxTxt(fx);
+}
+Object.assign(CIV_CRISES, {
+  temple_parade: {
+    tag: '社區協力',
+    good: 1,
+    title: '宮廟遶境主委邀請義消沿線協勤',
+    desc: (secN) => secN + '板塊年度遶境預估湧入數萬信眾，主委透過里長邀請義消沿線設置救護站、協助交管與鞭炮火警警戒。',
+    opts: [
+      civOpt(
+        'full',
+        '全程沿線協勤',
+        '義消排班跟隨陣頭，消防局派救護車待命',
+        { rel: 6, prof: 1, pol: 2, med: 1 },
+        'mid',
+      ),
+      civOpt('post', '只設固定救護站', '在廟埕與終點各設一站，兼做防火宣導', { rel: 3, med: 2 }, 'law'),
+      civOpt('no', '婉拒，請主辦單位自聘保全', '避免占用勤務人力', { rel: -5, pol: -2 }, 'risk'),
+    ],
+  },
+  hero_offduty: {
+    tag: '好人好事',
+    good: 1,
+    title: '義消下班途中衝入火場救出獨居長者',
+    desc: (secN) =>
+      secN + '板塊一名義消下班騎車經過，發現民宅冒煙，以濕毛巾掩口鼻將受困長者背出，影片在網路瘋傳，媒體爭相採訪。',
+    opts: [
+      civOpt('press', '局長公開表揚並開記者會', '藉機宣導「小火快逃、濃煙關門」', { med: 5, rel: 4, youth: 2 }, 'mid'),
+      civOpt('quiet', '低調頒發獎狀', '同時提醒未著裝入室的風險', { rel: 3, prof: 1 }, 'law'),
+      civOpt('nation', '提報全國好人好事代表', '協助整理事蹟、安排受獎', { med: 3, youth: 3, rel: 2 }, 'mid', 10),
+    ],
+  },
+  recruit_wave: {
+    tag: '招募契機',
+    good: 1,
+    title: '重大災害後青年踴躍報名義消',
+    desc: (secN) =>
+      secN + '板塊在大型災害新聞後，一週內湧入上百份義消報名表，多數是大學生與年輕上班族，但訓練量能有限。',
+    opts: [
+      civOpt('wide', '擴大招募、全部錄取', '加開基礎訓練梯次', { youth: 6, prof: -3, rel: 1 }, 'risk', 40),
+      civOpt('strict', '依體能與訓練成績擇優錄取', '寧缺勿濫', { youth: 2, prof: 2 }, 'law'),
+      civOpt(
+        'cadet',
+        '成立青年預備隊',
+        '先參與宣導與後勤，滿一年再升正式隊員',
+        { youth: 5, rel: 2, prof: 1 },
+        'mid',
+        60,
+      ),
+    ],
+  },
+  school_cpr: {
+    tag: '社區協力',
+    good: 1,
+    title: '國中小邀請義消到校教授 CPR＋AED',
+    desc: (secN) => secN + '板塊多所學校響應「全民 CPR」，希望義消到校示範並讓學生實際操作安妮假人。',
+    opts: [
+      civOpt('teach', '派義消教官到校', '以分隊為單位認養學校', { prof: 2, med: 2, youth: 1 }, 'law'),
+      civOpt('recruit', '結合義消招募說明會', '邀家長一起參加', { youth: 3, med: 1, rel: 1 }, 'mid', 10),
+      civOpt('no', '人力不足，婉拒', '改提供教學影片', { med: -1 }, 'risk'),
+    ],
+  },
+  typhoon_cleanup: {
+    tag: '社區協力',
+    title: '颱風過後里長請義消協助清理家園',
+    desc: (secN) => secN + '板塊颱風過後多處淹水、倒樹，里長聯名請求義消協助清淤與搬運家具，但隊員已連續出勤多日。',
+    opts: [
+      civOpt('all', '全面動員協助清理', '義消輪班、局本部提供便當與保險', { rel: 3, pol: 4, prof: -1 }, 'mid', 15),
+      civOpt('elder', '只支援獨居長者與身障家戶', '由社會局提供名單', { rel: 1, pol: 2, med: 2 }, 'law'),
+      civOpt('epa', '轉請環保局與國軍支援', '讓隊員休息', { pol: -3, rel: -1 }, 'risk'),
+    ],
+  },
+  uniform_rally: {
+    tag: '行政中立',
+    title: '義消穿著制服出席候選人造勢活動',
+    desc: (secN) =>
+      secN + '板塊數名義消幹部穿著義消制服站上候選人造勢舞台，照片被對手陣營貼上網，質疑消防局行政不中立。',
+    opts: [
+      civOpt('law', '依規定議處並重申行政中立', '當事幹部記過、停職一個月', { rel: -6, med: 4, pol: -1 }, 'law'),
+      civOpt('warn', '發函全體義消提醒', '不點名處分，下不為例', { rel: -2, med: 1 }, 'mid'),
+      civOpt('none', '個人行為，不予處理', '幹部私下表示感謝', { rel: 2, med: -5, pol: 1 }, 'risk'),
+    ],
+  },
+  fund_dispute: {
+    tag: '經費管理',
+    title: '義消分隊樂捐款帳目不清遭隊員檢舉',
+    desc: (secN) => secN + '板塊一個義消分隊多年收受地方樂捐，未入帳也未公開用途，隊員向議員陳情後，媒體開始追問。',
+    opts: [
+      civOpt('audit', '會計室查帳並公開結果', '建立樂捐款專戶', { rel: -4, med: 4, prof: 1 }, 'law', 20),
+      civOpt('coach', '輔導建立帳冊、限期補正', '不追究過往', { rel: -1, med: 1 }, 'mid', 10),
+      civOpt('inside', '由分隊長內部處理', '避免傷了義消士氣', { rel: 2, med: -4, rep: -1 }, 'risk'),
+    ],
+  },
+  corp_vehicle: {
+    tag: '企業捐贈',
+    good: 1,
+    title: '企業擬捐贈義消救災車並要求車身冠名',
+    desc: (secN) => secN + '板塊在地企業願捐一輛四輪傳動救災車給義消，但希望車身漆上企業標誌與「愛心捐贈」字樣。',
+    opts: [
+      civOpt('name', '接受並以小字標示捐贈', '依捐贈規範保留消防局識別', { rel: 3, prof: 3, med: -1 }, 'mid'),
+      civOpt('fund', '改捐義消訓練基金、不冠名', '企業同意折現', { give: 60, rel: 1 }, 'law'),
+      civOpt('no', '婉拒，避免利益衝突疑慮', '感謝企業心意', { pol: -1, med: 1 }, 'risk'),
+    ],
+  },
+});
+// 依板塊數值挑一件資料驅動事件（正面機會在關係好時較常出現）
+function civPickEvt(c, g) {
+  const good = ['temple_parade', 'hero_offduty', 'recruit_wave', 'school_cpr', 'corp_vehicle'],
+    other = ['typhoon_cleanup', 'uniform_rally', 'fund_dispute'];
+  const pool = (g.rel >= 50 && civRoll(61) < 0.65 ? good : other.concat(good)).filter((t) => civCrisisReady(c, t));
+  return pool.length ? pool[Math.floor(civRoll(62) * pool.length)] : '';
+}
+
 function civCrisisReady(c, typeKey) {
   const last = (c.crisisHistory && c.crisisHistory[typeKey]) || -99;
   return S.day - last >= CIV_CRISIS_TOPIC_CD;
@@ -1000,8 +1129,8 @@ function civTriggerCrisis(typeKey, secKey) {
   if (!c.crisisHistory) c.crisisHistory = {};
   c.crisisHistory[typeKey] = S.day;
   const secN = CIV_SEC_META[secKey].short;
-  civLogAdd('【' + def.tag + '】' + secN + '板塊：' + def.title, 'warn');
-  msg = '⚠ 民力運用科急件：' + def.title + '（請至局本部「民力運用科」裁示）';
+  civLogAdd('【' + def.tag + '】' + secN + '板塊：' + def.title, def.good ? 'good' : 'warn');
+  msg = (def.good ? '✨ 民力運用科：' : '⚠ 民力運用科急件：') + def.title + '（請至局本部「民力運用科」裁示）';
   return true;
 }
 
@@ -1182,6 +1311,8 @@ function civDecideCrisis(optKey) {
       s.rel = civClamp(s.rel - 7, 0, 100);
       summary = '未介入民間勞資爭議（青壯年 -4%、關係 -7、' + civAdjPolMed(0, -3) + '）';
     }
+  } else if (def.opts[0].fx) {
+    summary = def.title + '：' + opt.t + '（' + civApplyFx(s, opt.fx) + '）';
   } else if (cr.type === 'equip_turf') {
     const u = c.sectors.urban;
     const r = c.sectors.rural;
@@ -1256,6 +1387,16 @@ function civDaily() {
 
   // 5) 未處理危機逾期懲罰
   if (c.crisis) {
+    const cd = CIV_CRISES[c.crisis.type];
+    if (cd && cd.good) {
+      // 正面機會不扣分：3 日未回覆就自然失效
+      if (S.day - c.crisis.day >= 3) {
+        civLogAdd('機會已過期：' + cd.title, 'info');
+        c.crisis = null;
+        c.crisisDoneDay = S.day;
+      }
+      return;
+    }
     if (S.day - c.crisis.day >= 2) {
       civAdjPolMed(-2, -2);
       civLogAdd('待裁示危機已逾期，議會與媒體評價持續流失', 'warn');
@@ -1330,6 +1471,9 @@ function civDaily() {
             : 'rural';
       pool.push(['phoenix_scope', pSec]);
     }
+    // 社區協力、好人好事、招募契機等資料驅動事件與行政議題同池輪動，降低危機比重
+    const ev = civPickEvt(c, g);
+    if (ev) pool.push([ev, randSec()], [ev, randSec()]);
     if (pool.length) {
       const [pickType, pickSec] = pool[Math.floor(civRoll(56) * pool.length)];
       civTriggerCrisis(pickType, pickSec);

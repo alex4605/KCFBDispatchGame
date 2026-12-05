@@ -36,17 +36,24 @@ function civCrisisHTML() {
     })
     .join('');
   return (
-    '<div class="sec-box hz-dlg civ-crisis">' +
-    '<div class="sec-h"><b>⚠ ' +
+    '<div class="sec-box hz-dlg civ-crisis' +
+    (def.good ? ' civ-good' : '') +
+    '">' +
+    '<div class="sec-h"><b>' +
+    (def.good ? '✨ ' : '⚠ ') +
     esc(def.tag) +
     ' · ' +
     secM.ic +
     ' ' +
     secM.short +
     '板塊</b><span class="sub" style="color:' +
-    (age >= 2 ? 'var(--red)' : 'var(--amb)') +
+    (def.good ? 'var(--grn)' : age >= 2 ? 'var(--red)' : 'var(--amb)') +
     '">' +
-    (age >= 2 ? '已逾期 ' + age + ' 日（持續失分）' : '第 ' + cr.day + ' 日急件 · 請裁示') +
+    (def.good
+      ? '機會 · ' + Math.max(0, 3 - age) + ' 日內回覆（逾期失效，不扣分）'
+      : age >= 2
+        ? '已逾期 ' + age + ' 日（持續失分）'
+        : '第 ' + cr.day + ' 日急件 · 請裁示') +
     '</span></div>' +
     '<div class="civ-cr-title">' +
     esc(def.title) +

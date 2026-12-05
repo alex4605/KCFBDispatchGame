@@ -45,21 +45,39 @@ const TAC_HIDE = { bath: 0.12, store: 0.12, bed: 0.1, bunk: 0.1, shop: 0.05, liv
 function tacVicMove(inc, B, dt) {
   B.vmT = (B.vmT || 0) - dt;
   if (B.vmT > 0) return;
-  B.vmT = 5;
+  // 室外（草坪、停機坪、路面）：能走的人看到火燒過來會整群跑開，反應比室內快
+  const out = !!B.out;
+  B.vmT = out ? 2 : 5;
   const W = B.W,
-    bad = (x) => x.s + x.h * 1.5;
+    // 室外另計相鄰格的火勢（草地延燒很快，看到旁邊燒起來就先跑）
+    nbH = (x) => {
+      let m = 0;
+      for (const o of tacNb(B, x.f, x.c)) m = Math.max(m, B.cells[x.f * W + o].h);
+      return m;
+    },
+    bad = out ? (x) => x.s + x.h * 1.5 + nbH(x) * 0.6 : (x) => x.s + x.h * 1.5;
   for (const x of B.cells) {
     const mob = x.vic - (x.bedv || 0);
-    if (mob <= 0 || x.vh < 0.55 || (x.s < 0.35 && x.h < 0.25) || rng() > 0.35) continue;
+    if (mob <= 0 || x.vh < 0.55) continue;
+    if (out ? x.s < 0.3 && x.h < 0.08 && nbH(x) < 0.3 : (x.s < 0.35 && x.h < 0.25) || rng() > 0.35) continue;
     if (B.sq.some((q) => q.f === x.f && q.c === x.c && tacIn(q))) continue;
     let best = null;
     for (const o of tacNb(B, x.f, x.c)) {
       if (tacShut(B, x.f, x.c, o) || B.lk.has(tacDK(B, x.f, x.c, o))) continue;
       const y = B.cells[x.f * W + o];
       if (inc.train && y.ty === 'stair') continue;
-      if (bad(y) < bad(x) - 0.2 && (!best || bad(y) < bad(best))) best = y;
+      if (bad(y) < bad(x) - (out ? 0.1 : 0.2) && (!best || bad(y) < bad(best))) best = y;
     }
     if (!best) continue;
+    // 室外整群移動（每次最多 4 人）；室內一次一人
+    if (out && mob > 1) {
+      const k = Math.min(4, mob);
+      x.vic -= k;
+      best.vh = best.vic ? Math.min(best.vh, x.vh) : x.vh;
+      best.vic += k;
+      B.vmN = (B.vmN || 0) + k;
+      continue;
+    }
     x.vic--;
     if (best.ty === 'stair') {
       B.esc = (B.esc || 0) + 1;

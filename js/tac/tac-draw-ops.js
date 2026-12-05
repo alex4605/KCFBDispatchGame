@@ -119,8 +119,66 @@ function tacScbaProp(g, x, y, r, a) {
   g.fillRect(r * 0.75, -r * 0.12, r * 0.25, r * 0.24);
   g.restore();
 }
+// 救護車組員：站在車尾後門。BLS 2 人；ALS 3 人（第一員為高級救護技術員，金色肩章＋ALS 臂章）；
+// 鳳凰救護義消協勤時最後一員為義消（橘色反光背心、橘帽、攜鏟式擔架）。裝載傷患時兩人抬擔架上車
+function tacAmbOps(g, u, v, T, fr) {
+  const n = Math.max(2, Math.min(4, u.crew || 2)),
+    hl = v.len / 2,
+    hw = v.wid / 2,
+    als = u.mode === 'ALS',
+    load = u.load > 0;
+  // 後門左右打開
+  g.fillStyle = '#e5e7eb';
+  g.fillRect(-hl - fr * 0.9, -hw - fr * 0.1, fr * 0.9, fr * 0.22);
+  g.fillRect(-hl - fr * 0.9, hw - fr * 0.12, fr * 0.9, fr * 0.22);
+  // 站位（車尾後方，面向車尾）：待命時散開；裝載時兩人在擔架兩側抬、其餘殿後
+  const P = load
+    ? [
+        [-hl - fr * 2.4, -fr * 1.5],
+        [-hl - fr * 2.4, fr * 1.5],
+        [-hl - fr * 5.0, 0],
+        [-hl - fr * 5.0, fr * 2.2],
+      ]
+    : [
+        [-hl - fr * 3.8, 0],
+        [-hl - fr * 1.9, -fr * 1.7],
+        [-hl - fr * 1.9, fr * 1.7],
+        [-hl - fr * 3.8, fr * 2.6],
+      ];
+  // BLS 二人站兩側（i=0 不站中間）
+  const pos = (i) => (n === 2 && !load ? P[i + 1] : P[i]);
+  for (let i = 0; i < n; i++) {
+    const emsR = u.volEms && i === n - 1 ? 'vol' : als && i === 0 ? 'als' : '';
+    const [x, y] = pos(i),
+      side = y < 0 ? -1 : y > 0 ? 1 : 0;
+    tacMan(g, x, y, fr, '#f3c43b', load && i < 2 ? side * (Math.PI / 2) * -1 : side * -0.35, {
+      role: 'ems',
+      emsR,
+      kit: load && i < 2 ? undefined : emsR === 'vol' ? 4 : emsR === 'als' ? 1 : i === 1 ? 0 : 2,
+      pose: load && i < 2 ? 'carry' : '',
+      act: !load && i === 0 && (T + u.id) % 6 < 2 ? 'radio' : '',
+      t: T + i * 0.4 + u.id * 0.2,
+    });
+  }
+  if (load) {
+    // 擔架床與傷患（往車尾推入）
+    const sx = -hl - fr * 2.4 + Math.sin(T * 1.4 + u.id) * fr * 0.25;
+    g.fillStyle = '#94a3b8';
+    g.fillRect(sx - fr * 1.8, -fr * 0.7, fr * 3.6, fr * 1.4);
+    g.fillStyle = '#f8fafc';
+    g.fillRect(sx - fr * 1.5, -fr * 0.55, fr * 3.0, fr * 1.1);
+    g.fillStyle = '#e8b796';
+    g.beginPath();
+    g.arc(sx + fr * 1.0, 0, fr * 0.42, 0, TAU);
+    g.fill();
+  }
+}
 // 車輛座標系內（已平移旋轉、車頭 +x）的作業繪製：器材箱、幫浦面板、機關員
 function tacVehOps(g, inc, B, u, v, T, fr) {
+  if (isAmb(u)) {
+    if (!B.sq.some((q) => q.u === u.id)) tacAmbOps(g, u, v, T, fr); // 已編成徒步救護組（精神急症）時由小組繪製
+    return;
+  }
   const st = TAC_VSTYLE[u.code];
   if (!TAC_CMP_ST[st]) return;
   const L = v.len,

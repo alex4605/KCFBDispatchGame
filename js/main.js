@@ -332,6 +332,7 @@ const MAIN_CLICK = [
   'hzdlg',
   'fiinv',
   'fiact',
+  'fievt',
   'prevsub',
   'civsub',
   'civsec',
@@ -533,6 +534,12 @@ document.body.addEventListener('click', (e) => {
   if (D.fiinv) {
     const e = fiInvestigate(+D.fiinv);
     msg = e || '已派員前往火場勘查：' + (fiCase(+D.fiinv) || { n: '' }).n;
+    dirty();
+    ui();
+    return;
+  }
+  if (D.fievt) {
+    msg = fiEvtDecide(D.fievt) || msg;
     dirty();
     ui();
     return;

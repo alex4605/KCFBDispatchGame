@@ -500,7 +500,8 @@ function tacPHaz(g, r, lv, o) {
 
 // 消防／救助／救護人員（面向 +x）
 // opt：role fire|rescue|ems、lead 小隊長、rookie 菜鳥、haz 防護等級（F/A/B/C）、hiRisk RTF／精神急症高危現場、
-//      armor iiia|plate、stab 防刺背心、scba、step、kit、pose、down
+//      armor iiia|plate、stab 防刺背心、scba、step、kit、pose、down、
+//      emsR 救護分工：als 高級救護技術員（金色肩章＋ALS 臂章）、vol 鳳凰救護義消（橘色反光背心＋橘帽）
 function tacMan(g, x, y, r, col, a, opt) {
   opt = opt || {};
   const rookie = !!opt.rookie,
@@ -525,7 +526,7 @@ function tacMan(g, x, y, r, col, a, opt) {
     return;
   }
   if (role === 'ems') {
-    tacManEms(g, r, gs, { pose, step, t, kit: act ? undefined : opt.kit, armor, stab, rookie });
+    tacManEms(g, r, gs, { pose, step, t, kit: act ? undefined : opt.kit, armor, stab, rookie, emsR: opt.emsR || '' });
     tacPProp(g, r, act, t);
     g.restore();
     return;
@@ -690,8 +691,9 @@ function tacManEms(g, r, gs, o) {
   tacPFeet(g, r, o.step, e.boots === 'comp' ? '#334155' : '#14141a', e.boots === 'comp' ? '#94a3b8' : null);
   tacPArms(g, r, o.pose, o.step, '#1e3a5f', '#60a5fa', undefined, o.t);
   tacPTorso(g, r, '#1f2a44', 'rgba(0,0,0,.4)');
-  const vT = e.vest;
-  g.fillStyle = vT === 'hiviz' ? '#bef264' : vT === 'molle' ? '#1e3a5f' : '#2563eb';
+  const vol = o.emsR === 'vol',
+    vT = vol ? 'vol' : e.vest;
+  g.fillStyle = vol ? '#f97316' : vT === 'hiviz' ? '#bef264' : vT === 'molle' ? '#1e3a5f' : '#2563eb';
   g.beginPath();
   g.ellipse(0, 0, r * 0.68, r * 1.0, 0, 0, TAU);
   g.fill();
@@ -711,6 +713,19 @@ function tacManEms(g, r, gs, o) {
   } else if (vT === 'hiviz') {
     g.fillStyle = '#f8fafc';
     g.fillRect(-r * 0.1, -r * 0.9, r * 0.18, r * 1.8);
+  } else if (vol) {
+    // 義消背心：雙道銀色反光條橫過肩背
+    g.fillStyle = '#e2e8f0';
+    g.fillRect(-r * 0.32, -r * 0.95, r * 0.14, r * 1.9);
+    g.fillRect(r * 0.1, -r * 0.95, r * 0.14, r * 1.9);
+  }
+  if (o.emsR === 'als' && !o.armor) {
+    // 高級救護技術員：金色肩帶橫過雙肩＋紅色 ALS 臂章
+    g.fillStyle = '#fbbf24';
+    g.fillRect(r * 0.12, -r * 1.0, r * 0.26, r * 2.0);
+    g.fillStyle = '#dc2626';
+    g.fillRect(-r * 0.2, -r * 1.12, r * 0.36, r * 0.26);
+    g.fillRect(-r * 0.2, r * 0.86, r * 0.36, r * 0.26);
   }
   if (o.armor) tacPArmor(g, r, o.armor, '#ef4444');
   else if (o.stab) tacPStab(g, r);
@@ -732,7 +747,7 @@ function tacManEms(g, r, gs, o) {
     }
     g.stroke();
   }
-  // 隨身器材（依組員分工）：0 急救包、1 AED／心電監視器、2 氧氣瓶、3 長背板
+  // 隨身器材（依組員分工）：0 急救包、1 AED／心電監視器、2 氧氣瓶、3 長背板、4 鏟式擔架（義消）
   const kit = o.kit;
   if (kit === 0) {
     g.fillStyle = '#dc2626';
@@ -757,6 +772,17 @@ function tacManEms(g, r, gs, o) {
     g.fillStyle = '#f97316';
     scRR(g, -r * 1.15, -r * 0.55, r * 0.3, r * 1.1, r * 0.1);
     g.fill();
+  } else if (kit === 4) {
+    // 鏟式擔架（Scoop & Run）：兩片可分離的鋁合金骨架
+    g.strokeStyle = '#cbd5e1';
+    g.lineWidth = Math.max(0.6, r * 0.1);
+    g.strokeRect(-r * 1.3, -r * 0.62, r * 0.36, r * 1.24);
+    g.beginPath();
+    g.moveTo(-r * 1.12, -r * 0.62);
+    g.lineTo(-r * 1.12, r * 0.62);
+    g.stroke();
+    g.fillStyle = '#dc2626';
+    g.fillRect(-r * 1.3, -r * 0.7, r * 0.36, r * 0.1);
   }
   // 頭部：彈道頭盔（防彈裝備）／ABS 救護岩盔／救護便帽
   if (o.armor) {
@@ -765,7 +791,7 @@ function tacManEms(g, r, gs, o) {
   }
   const abs = e.helmet === 'abs',
     hr = r * (abs ? 0.52 : 0.48);
-  g.fillStyle = abs ? '#f8fafc' : '#1e3a8a';
+  g.fillStyle = abs ? '#f8fafc' : vol ? '#ea580c' : '#1e3a8a';
   g.beginPath();
   g.arc(r * 0.08, 0, hr, 0, TAU);
   g.fill();
@@ -778,7 +804,7 @@ function tacManEms(g, r, gs, o) {
     g.arc(r * 0.5, 0, r * 0.12, 0, TAU);
     g.fill();
   } else {
-    g.fillStyle = '#172554';
+    g.fillStyle = vol ? '#9a3412' : '#172554';
     g.beginPath();
     g.ellipse(r * 0.5, 0, r * 0.16, r * 0.36, 0, 0, TAU);
     g.fill();
