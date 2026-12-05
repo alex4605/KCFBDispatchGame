@@ -408,11 +408,12 @@ function tacSideLights(g,xs,hw,W,ph,col2,hi){
 // 警備車：民用廂型車／轎車／休旅車加裝車頂紅色警示燈條（執行公務檢查時不開警示燈）
 // 警備車外型：未指定時依車輛編號輪替
 const pvOf=u=>(u&&u.pv)||PV_KEYS[Math.abs((u&&u.id)||0)%3];
-const PV_PAINT=['#ecebe6','#b4b9bf','#5b6168','#1b1d21','#22324a'];
+// 消防紅塗裝（各外型深淺略有不同），車身側面白色反光飾條
+const PV_PAINT={van:'#c8332c',sedan:'#d12d26',suv:'#b92a24'};
 function tacPvCar(g,u,T,L,W,mv){
- const hl=L/2,hw=W/2,t=pvOf(u),body=PV_PAINT[(u.id*3+(u.si||0))%PV_PAINT.length],dark=body==='#1b1d21'||body==='#22324a';
+ const hl=L/2,hw=W/2,t=pvOf(u),body=PV_PAINT[t]||'#c8332c';
  const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
- const glass=dark?'#4b5f74':'#2a3644',roofC=dark?'#2a2d33':t==='van'?body:'rgba(0,0,0,.08)';
+ const glass='#2a3644',roofC=t==='van'?body:'rgba(0,0,0,.1)';
  // 車身比例：[車頭蓋長, 前擋, 車頂長, 後擋]（佔車長比例）
  const P=t==='van'?[.13,.1,.66,.05]:t==='suv'?[.22,.12,.46,.08]:[.27,.13,.3,.11];
  const rad=t==='van'?W*.16:W*.3;
@@ -420,6 +421,7 @@ function tacPvCar(g,u,T,L,W,mv){
  g.fillStyle='#0b0d10';for(const x of [hl-L*.2,-hl+L*.2]){g.fillRect(x-W*.17,-hw-W*.05,W*.34,W*.12);g.fillRect(x-W*.17,hw-W*.07,W*.34,W*.12)}
  g.fillStyle=body;scRR(g,-hl,-hw,L,W,rad);g.fill();
  g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=.7;g.stroke();
+ R(-hl+L*.08,-hw,L*.84,Math.max(.5,W*.05),'rgba(255,255,255,.75)');R(-hl+L*.08,hw-Math.max(.5,W*.05),L*.84,Math.max(.5,W*.05),'rgba(255,255,255,.75)');   // 白色反光飾條
  let x=hl-L*P[0];
  g.strokeStyle='rgba(0,0,0,.22)';g.lineWidth=.5;g.beginPath();g.moveTo(hl-L*.03,-hw*.5);g.lineTo(x,-hw*.6);g.moveTo(hl-L*.03,hw*.5);g.lineTo(x,hw*.6);g.stroke();   // 引擎蓋壓線
  const ws=L*P[1];g.fillStyle=glass;g.beginPath();g.moveTo(x,-hw*.82);g.lineTo(x-ws,-hw*.74);g.lineTo(x-ws,hw*.74);g.lineTo(x,hw*.82);g.closePath();g.fill();   // 前擋
