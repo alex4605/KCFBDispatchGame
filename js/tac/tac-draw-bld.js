@@ -277,6 +277,8 @@ function tacSqPos(B,G,q,i){
  const vf=TAC.vf;
  const at=(f,c)=>{
   if(f<0){if(q.ty==='ladder')return null;
+   // 停車整裝：在自己車側的器材箱前
+   if(typeof tacGearing==='function'&&tacGearing(B,q)){const gp=tacGearCtr(q,tacPR(G.t));if(gp)return gp}
    if(B.st.decon&&q.task==='decon'){const dg=tacDeconGeom(G,B);
     if(B.dq===q.u||(!B.dq&&!q.dqw))return[dg.inX,dg.inY];
     const ws=B.sq.filter(y=>y.task==='decon'&&y.u!==B.dq);

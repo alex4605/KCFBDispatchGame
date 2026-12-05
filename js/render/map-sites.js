@@ -20,17 +20,27 @@ function stationSite(s,i,c){
  ctx.fillStyle='#3a3833';ctx.fillRect(-h,-h,c,c);                        // 場區鋪面
  ctx.fillStyle=s.n==='機場'?'#6a5a2a':'#7a3428';ctx.fillRect(-h*.92,-h*.92,c*.92,c*.5);   // 屋頂
  ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(-h*.92,-h*.92,c*.92,c*.08);
- const n=Math.max(2,Math.min(4,Math.ceil(us.length/2))),dw=c*.86/n;
- for(let k=0;k<n;k++){const open=us[k]&&us[k].st!=='idle';
-  ctx.fillStyle=open?'#14120f':'#8a8a84';ctx.fillRect(-h*.86+k*dw+dw*.08,-h*.92+c*.5-c*.06,dw*.84,c*.06);
-  if(!open){ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;for(let j=1;j<3;j++){ctx.beginPath();ctx.moveTo(-h*.86+k*dw+dw*.08,-h*.92+c*.5-c*.06+j*c*.02);ctx.lineTo(-h*.86+k*dw+dw*.92,-h*.92+c*.5-c*.06+j*c*.02);ctx.stroke()}}}
- // 前坪：待命車車頭朝路
- const show=idle.slice(0,n);
- {const pv=idle.find(u=>u.code==='警');if(pv&&n>1&&!show.includes(pv))show[n-1]=pv}   // 最後一格固定停警備車
- show.forEach((u,k)=>{const col=u.code==='91'?'#efefe9':u.code==='機'?'#d8b83a':CODE[u.code].col==='#d8b83a'?'#d8b83a':'#c8332c';
-  if(u.code==='警'&&typeof tacVeh==='function'){   // 警備車：民車外型
-   ctx.save();ctx.translate(-h*.86+k*dw+dw/2,h*.32);ctx.rotate(Math.PI/2);tacVeh(ctx,u,S.t,c*.25,Math.min(dw*.62,c*.12),0);ctx.restore()}
-  else siteTruck(-h*.86+k*dw+dw/2,h*.32,Math.PI/2,c*.34,Math.min(dw*.7,c*.16),col,u)});
+ // 車庫門與前坪車位：每輛配屬車一門一位（依編制順序），在隊的車停在車位上，出勤中的車位空著、車庫門開著
+ const at=u=>u.st==='idle'||u.st==='oos';
+ const list=us.slice().sort((a,b)=>a.id-b.id),N=Math.max(1,list.length),dw=c*.86/N;
+ for(let k=0;k<N;k++){const u=list[k],open=!u||!at(u);
+  const x0=-h*.86+k*dw+dw*.08,y0=-h*.92+c*.5-c*.06;
+  ctx.fillStyle=open?'#14120f':'#8a8a84';ctx.fillRect(x0,y0,dw*.84,c*.06);
+  if(!open&&dw>6){ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;for(let j=1;j<3;j++){ctx.beginPath();ctx.moveTo(x0,y0+j*c*.02);ctx.lineTo(x0+dw*.84,y0+j*c*.02);ctx.stroke()}}}
+ // 前坪：一排或兩排，車頭朝路；車身依真實車長等比例（與戰術畫面同一套繪製，反映車種、底盤世代與改裝）
+ const rows=N>5?2:1,per=Math.ceil(N/rows),sw=c*.86/per,top=-h*.92+c*.5+c*.02,depth=h-top-c*.02,rowD=depth/rows;
+ const mpx=Math.min(rowD*.92/12,sw*.8/2.6);   // 每公尺像素：最長車（約 12 公尺）放得進一排、最寬車放得進一格
+ list.forEach((u,k)=>{const r=Math.floor(k/per),col=k%per,cx2=-h*.86+col*sw+sw/2,cy2=top+r*rowD+rowD/2;
+  // 車位標線
+  ctx.strokeStyle='rgba(233,231,224,.22)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx2-sw/2,cy2-rowD*.46);ctx.lineTo(cx2-sw/2,cy2+rowD*.46);ctx.stroke();
+  if(!at(u)){if(c>=60){ctx.fillStyle='rgba(233,231,224,.35)';ctx.font=Math.max(8,Math.min(11,sw*.22))+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.save();ctx.translate(cx2,cy2);ctx.rotate(-a);ctx.fillText('出勤',0,0);ctx.restore()}return}
+  if(typeof tacVeh==='function'&&typeof tacVehDim==='function'){
+   const [L,W]=tacVehDim(u.code,mpx,0,u);
+   ctx.save();ctx.translate(cx2,cy2);ctx.rotate(Math.PI/2);tacVeh(ctx,u,S.t,Math.min(L,rowD*.94),Math.min(W*1.0,sw*.8),0);ctx.restore()}
+  else siteTruck(cx2,cy2,Math.PI/2,rowD*.8,sw*.6,u.code==='91'?'#efefe9':'#c8332c',u);
+  if(u.st==='oos'){ctx.fillStyle='rgba(20,20,20,.55)';ctx.fillRect(cx2-sw*.42,cy2-rowD*.46,sw*.84,rowD*.92);
+   ctx.font=Math.max(9,sw*.4)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.save();ctx.translate(cx2,cy2);ctx.rotate(-a);ctx.fillText('🔧',0,0);ctx.restore()}});
  // 旗桿
  ctx.fillStyle='#ddd';ctx.fillRect(h*.82,-h*.2,c*.015,c*.3);ctx.fillStyle='#c8332c';ctx.fillRect(h*.83,-h*.2,c*.08,c*.05);
  ctx.restore();

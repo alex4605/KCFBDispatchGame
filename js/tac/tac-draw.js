@@ -25,7 +25,7 @@ function tacDrawSurroundings(g,G,B,T){
 
 function tacDrawVehicles(g,inc,B,G,T){
  // 車輛：依真實車長與間距停在建物各側道路上（見 tacParkPlan）；停不下的列為「已抵達（畫面外）」
- const TP={},PL=tacParkPlan(inc,B,G);TAC.off=PL.off;TAC.tp=TP;
+ const TP={},PL=tacParkPlan(inc,B,G);TAC.off=PL.off;TAC.tp=TP;TAC.tv={};
  const bd=G.band;
  for(const v of PL.cars){const u=v.u;
   // 駛入動畫：到場（u.at）後約 1.5 秒遊戲時間內，從畫面外那一端沿道路滑入並減速停進車位
@@ -35,7 +35,9 @@ function tacDrawVehicles(g,inc,B,G,T){
   TP[u.id]=[x,y];
   g.save();if(v.ghost)g.globalAlpha=.45;
   g.translate(x,y);g.rotate(v.vert?-Math.PI/2:Math.PI);   // 車頭朝行駛方向
-  tacVeh(g,u,T,v.len,v.wid,ar<1?.35+(1-ease)*.65:0);g.restore();
+  tacVeh(g,u,T,v.len,v.wid,ar<1?.35+(1-ease)*.65:0);
+  if(!v.ghost){TAC.tv[u.id]={x:v.x,y:v.y,vert:v.vert,s:v.s,len:v.len,wid:v.wid};if(ar>=1&&typeof tacVehOps==='function')tacVehOps(g,inc,B,u,v,T,tacPR(G.t))}   // 停妥位置（整裝隊員站位用）
+  g.restore();
   g.fillStyle='rgba(236,234,227,'+(.55*ar).toFixed(2)+')';g.font='9px '+FONT;g.textAlign='center';
   const lo=v.wid/2+4;
   if(v.vert){g.save();g.translate(x+(v.s==='w'?lo+6:-lo-6),y);g.rotate(-Math.PI/2);g.textBaseline='middle';g.fillText(u.cs,0,0);g.restore()}
