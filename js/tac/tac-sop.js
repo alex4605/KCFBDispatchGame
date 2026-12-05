@@ -236,7 +236,8 @@ function tacAlerts(inc, B) {
   if (B.pwOn || (B.rf && B.rf.h > 0 && inc.pow < 2))
     out.push({
       lv: 'warn',
-      tx: '現場尚未斷電（' + (inc.pow === 1 ? '台電前往斷電中' : '請於側欄通知斷電') + '）：帶電區禁止射水或進入軌道',
+      tx:
+        '現場尚未斷電（' + (inc.pow === 1 ? '電力公司前往斷電中' : '請於側欄通知斷電') + '）：帶電區禁止射水或進入軌道',
     });
   if (
     (B.traf && inc.pol < 2 && !B.traf.ok) ||

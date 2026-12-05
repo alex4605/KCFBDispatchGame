@@ -213,13 +213,13 @@ function sceneLayers(inc, g, c, X, Y, x0, x1, y0, y1, nf, onMap) {
   scEmsCare(inc, g, ambV, safeNow, c, cx, cy);
   // 救助作業動畫
   scRescueOps(inc, g, rescV, c, cx, cy);
-  // ===== 台電：斷電確認後，工程車停靠、人員作業 =====
+  // ===== 電力公司：斷電確認後，工程車停靠、人員作業 =====
   scPowerCrew(inc, g, c, X, Y, cx, cy);
-  // ===== 台電：斷電完成後工程車進駐 =====
+  // ===== 電力公司：斷電完成後工程車進駐 =====
   scPowerArrive(inc, g, c, X, Y, cx, cy);
   // ===== 警方人員：依案件性質分層 =====
   scPolice(inc, g, d, c, X, Y, cx, cy);
-  // ===== 台電工程車與人員（斷電確認後到場） =====
+  // ===== 電力公司工程車與人員（斷電確認後到場） =====
   scPowerTruck(inc, g, c, X, Y, cx, cy);
   scEpaTruck(inc, g, c, X, Y, cx, cy);
   // 照明燈塔

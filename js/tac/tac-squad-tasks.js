@@ -323,7 +323,7 @@ function tacSquadOutTask(inc, B, q, k, dt, eff) {
           const pw = inc.pow >= 2;
           if (!pw && !B.rfW) {
             B.rfW = 1;
-            radio(inc, '安全官', '屋頂光電板仍帶電，只能以水霧遠距射水，等待台電斷電！');
+            radio(inc, '安全官', '屋頂光電板仍帶電，只能以水霧遠距射水，等待電力公司斷電！');
           }
           B.rf.h = Math.max(0, B.rf.h - dt * 0.035 * eff * q.pf * lm * (pw ? 1 : 0.3));
           if (B.rf.h <= 0) radio(inc, q.cs, '屋頂光電板火勢已撲滅。');

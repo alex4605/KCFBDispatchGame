@@ -474,12 +474,12 @@ function hqBuyGear(lineKey, itemKey, tierId) {
   return true;
 }
 
-// 取得局本部（成功分隊）座標並選取開啟右欄局處選單
+// 取得局本部（成德分隊）座標並選取開啟右欄局處選單
 function hqFocus(tab) {
   if (tab) hqTab = tab;
   sel = HQ_ID;
   selU = null;
-  const hq = SPOT.find((s) => s.n === '成功');
+  const hq = SPOT.find((s) => s.n === '成德');
   if (hq && hq.p) {
     const p = hq.cells && hq.cells[1] ? hq.cells[1] : hq.p;
     center({ x: p[0], y: p[1] });
@@ -966,7 +966,7 @@ function hqHTML() {
   else if (hqTab === 'rescue') body = hqRescueHTML();
   else body = hqMgmtHTML();
   return (
-    '<div class="dtop"><div class="row" style="padding:0"><span style="font-size:15px;font-weight:600">🏛️ 高雄市政府消防局 · 局本部</span>' +
+    '<div class="dtop"><div class="row" style="padding:0"><span style="font-size:15px;font-weight:600">🏛️ 港都市政府消防局 · 局本部</span>' +
     '<span class="mono" style="color:var(--amb)">經費 ' +
     fmtMoney(S.money) +
     '</span></div>' +

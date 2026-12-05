@@ -1,5 +1,5 @@
 // 戰術指揮：請求增援面板（側欄「概況」分頁）
-// 1) 火警升級與車種增援  2) 外部支援（110、台電斷電、毒化災應變隊、急救先鋒、跨縣市支援；原本只能在戰略畫面按）
+// 1) 火警升級與車種增援  2) 外部支援（110、電力公司斷電、毒化災應變隊、急救先鋒、跨縣市支援；原本只能在戰略畫面按）
 // 3) 單位動態：在路上（含預估到達）、循環送水、送醫／醫院交接／清消整備（可設定完成後返回現場）
 'use strict';
 const tacEta = (u) => {
@@ -171,7 +171,7 @@ function tacReinfHTML(inc, B, nf) {
     inc.pow === 0
       ? '<button data-text="pow"' +
         (Kx.pow || B.pwScn ? ' class="on"' : '') +
-        ' title="通報台電（或廠方、軌道營運單位）斷電；未確認斷電前不得射水">⚡ 通報斷電</button>'
+        ' title="通報電力公司（或廠方、軌道營運單位）斷電；未確認斷電前不得射水">⚡ 通報斷電</button>'
       : tag(
           inc.pow === 1 ? '⚡ 斷電處理中 ' + tacRS(inc.powT) : '⚡ 已確認斷電',
           inc.pow === 1 ? 'var(--amb)' : 'var(--grn)',
@@ -179,7 +179,7 @@ function tacReinfHTML(inc, B, nf) {
   h += !inc.epa
     ? '<button data-tepa="1"' +
       (EPA_K(inc.k) ? ' class="on"' : '') +
-      ' title="環境部／高雄毒化災應變隊（集結約 5～8 分鐘，自備 A/B/C 級防護與偵檢止漏裝備）">☣️ 毒化災應變隊</button>'
+      ' title="環境部／港都毒化災應變隊（集結約 5～8 分鐘，自備 A/B/C 級防護與偵檢止漏裝備）">☣️ 毒化災應變隊</button>'
     : tag(
         '☣️ 毒化災應變隊：' +
           (inc.epa === 1 ? '集結中 ' + tacRF(inc.epaT) : inc.epa === 2 ? '前往中 ' + tacRS(inc.epaT) : '已到場'),

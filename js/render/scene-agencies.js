@@ -1,8 +1,8 @@
-// 現場畫面：警方人員與台電工程車
+// 現場畫面：警方人員與電力公司工程車
 // 由 drawScene() 依序呼叫；參數皆為 drawScene 內算好的區域變數
 'use strict';
 function scPowerCrew(inc, g, c, X, Y, cx, cy) {
-  // ===== 台電：斷電確認後，工程車停靠、人員作業 =====
+  // ===== 電力公司：斷電確認後，工程車停靠、人員作業 =====
   if (inc.pow === 2 && c >= 12) {
     const pkS2 = (inc.pk && inc.pk.spots) || [];
     const used2 = new Set();
@@ -40,7 +40,7 @@ function scPowerCrew(inc, g, c, X, Y, cx, cy) {
       g.font = '700 ' + c * 0.16 + 'px ' + FONT;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('台電', tx, ty);
+      g.fillText('電力公司', tx, ty);
     }
     const TPC = { coat: '#2f5fb3', leg: '#161616', stripe: null, helmet: '#f2c21b', skin: '#e6c0a8', vest: '#d8362f' };
     const rT = Math.max(1.8, c * 0.12);
@@ -57,12 +57,12 @@ function scPowerCrew(inc, g, c, X, Y, cx, cy) {
       g.fill();
       g.fillStyle = '#ffd27a';
       g.font = '600 ' + c * 0.15 + 'px ' + FONT;
-      g.fillText('台電人員', lx, ly - c * 0.52);
+      g.fillText('電力公司人員', lx, ly - c * 0.52);
     }
   }
 }
 function scPowerArrive(inc, g, c, X, Y, cx, cy) {
-  // ===== 台電：斷電完成後工程車進駐 =====
+  // ===== 電力公司：斷電完成後工程車進駐 =====
   if (inc.pow === 2 && c >= 12) {
     const spots = (inc.pk && inc.pk.spots) || [];
     const used = new Set();
@@ -111,7 +111,7 @@ function scPowerArrive(inc, g, c, X, Y, cx, cy) {
       g.font = '600 ' + c * 0.15 + 'px ' + FONT;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('台電', tx, ty - c * 0.42);
+      g.fillText('電力公司', tx, ty - c * 0.42);
     }
   }
 }
@@ -322,7 +322,7 @@ function scPolice(inc, g, d, c, X, Y, cx, cy) {
   })();
 }
 function scPowerTruck(inc, g, c, X, Y, cx, cy) {
-  // ===== 台電工程車與人員（斷電確認後到場） =====
+  // ===== 電力公司工程車與人員（斷電確認後到場） =====
   if (inc.pow === 2 && c >= 12) {
     const spots = (inc.pk && inc.pk.spots) || [],
       used = new Set();
@@ -371,7 +371,7 @@ function scPowerTruck(inc, g, c, X, Y, cx, cy) {
       g.font = '600 ' + c * 0.14 + 'px ' + FONT;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('台電', px, py - c * 0.41);
+      g.fillText('電力公司', px, py - c * 0.41);
     }
     const TPC = { coat: '#2c5fb5', leg: '#161616', stripe: null, helmet: '#f3c43b', skin: '#e6c0a8', vest: '#d8362f' };
     const rT = Math.max(1.8, c * 0.12),

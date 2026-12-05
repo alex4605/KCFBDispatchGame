@@ -14,10 +14,10 @@ const EPA_KS = [
   'terror',
 ];
 const EPA_K = (k) => !!(KIND[k] && (KIND[k].hz || EPA_KS.includes(k)));
-// 應變隊駐地：林園（工業區附近），找不到就用大寮或第一個分隊
-/** 毒化災應變隊出發據點（林園／大寮分隊旁） @returns {[number,number]} */
+// 應變隊駐地：林港（工業區附近），找不到就用大埕或第一個分隊
+/** 毒化災應變隊出發據點（林港／大埕分隊旁） @returns {[number,number]} */
 function epaBase() {
-  const s = SPOT.find((x) => x.n === '林園') || SPOT.find((x) => x.n === '大寮') || SPOT[0];
+  const s = SPOT.find((x) => x.n === '林港') || SPOT.find((x) => x.n === '大埕') || SPOT[0];
   return s ? [s.p[0], s.p[1]] : [N - 2, N - 2];
 }
 function epaCall(inc, ai) {

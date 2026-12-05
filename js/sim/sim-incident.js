@@ -247,7 +247,7 @@ function stepWater(inc, dt, first) {
   }
   return flow;
 }
-// 外部單位：警方到場、台電斷電、高危情境淨空的倒數與通報
+// 外部單位：警方到場、電力公司斷電、高危情境淨空的倒數與通報
 function stepAgencies(inc, Kd, dt, first) {
   if (inc.pol === 1) {
     inc.polT -= dt;
@@ -261,7 +261,7 @@ function stepAgencies(inc, Kd, dt, first) {
     inc.powT -= dt;
     if (inc.powT <= 0) {
       inc.pow = 2;
-      radio(inc, '台電', '台電回報該區已停電，確認無電壓。');
+      radio(inc, '電力公司', '電力公司回報該區已停電，確認無電壓。');
     }
   }
   if (inc.pio === 1) {

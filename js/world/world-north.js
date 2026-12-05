@@ -1,5 +1,5 @@
-// 地圖位移與北側擴展：基礎地圖生成完後整體位移 (dx,dy)，在北側補上岡山以北的郊區鄉間（路竹、阿蓮、湖內一帶、田寮丘陵），
-// 西側補上海面；國道一號、台 1、台 17 往北延伸到臺南界的二仁溪
+// 地圖位移與北側擴展：基礎地圖生成完後整體位移 (dx,dy)，在北側補上岡原以北的郊區鄉間（路田、阿荷、湖濱一帶、田埔丘陵），
+// 西側補上海面；國道一號、台 1、台 17 往北延伸到府城界的二仁溪
 'use strict';
 function shiftWorld(dx, dy) {
   const mv = (A, fill) => {
@@ -46,7 +46,7 @@ function shiftWorld(dx, dy) {
 function extendNorth() {
   const T = {};
   for (const t of RTOWN) T[t.n] = t.c;
-  // 地形：西側整條海面；北側由西往東為海岸、魚塭（永安、彌陀）、農田（湖內、路竹、阿蓮）、丘陵（田寮），最北是二仁溪（臺南界）
+  // 地形：西側整條海面；北側由西往東為海岸、魚塭（永泰、彌岸）、農田（湖濱、路田、阿荷）、丘陵（田埔），最北是二仁溪（府城界）
   for (let x = 0; x < N; x++)
     for (let y = 0; y < OY; y++) {
       const k = K(x, y),
@@ -57,7 +57,7 @@ function extendNorth() {
       else if (Math.abs(y - 2.5 - 0.8 * Math.sin(x / 7)) < 1.1 && lx < 88)
         t = 1; // 二仁溪
       else if (lx > 78 + 6 * Math.sin(y / 4) - (OY - y) * 0.25)
-        t = 2; // 田寮丘陵，往東接市區東北山林
+        t = 2; // 田埔丘陵，往東接市區東北山林
       else if (lx < 18 && Math.sin(x * 1.7 + y * 2.3) > -0.2 && (x * 7 + y * 13) % 5 !== 0) t = 6; // 沿海魚塭
       TR[k] = t;
     }
@@ -66,8 +66,8 @@ function extendNorth() {
       TR[K(x, y)] = 1;
       RD[K(x, y)] = 0;
     }
-  // 鄉鎮：路竹、阿蓮、湖內、茄萣（沿海）、田寮（丘陵）
-  for (const n of ['路竹', '阿蓮', '湖內', '茄萣', '田寮']) {
+  // 鄉鎮：路田、阿荷、湖濱、茄萊（沿海）、田埔（丘陵）
+  for (const n of ['路田', '阿荷', '湖濱', '茄萊', '田埔']) {
     const t = RTOWN.find((z) => z.n === n),
       [cx, cy] = t.c;
     for (let x = cx - t.r; x <= cx + t.r; x++)
@@ -80,7 +80,7 @@ function extendNorth() {
       rset(cx, cy + d, 2, RGK.TWN);
     }
   }
-  // 國道一號往北（平面，交叉道路走地下道），並在路竹設交流道
+  // 國道一號往北（平面，交叉道路走地下道），並在路田設交流道
   const c1 = [];
   for (let y = 0; y < OY; y++) {
     layHW(FX, y, RGK.HWG);
@@ -92,25 +92,25 @@ function extendNorth() {
   suburbNorth();
   // 市區北緣接到各鄉鎮的省道、縣道
   const top = (x) => cityEntry(x, OY);
-  rroad(top(OX + 36), T['路竹'], 3, 0.1, RGK.PROV, '台1');
-  rroad(T['路竹'], [OX + 38, 0], 3, 0.1, RGK.PROV);
-  rroad(top(OX + 8), T['茄萣'], 3, 0.1, RGK.PROV, '台17');
-  rroad(T['茄萣'], [OX + 7, 0], 3, 0.1, RGK.PROV);
-  rroad(T['路竹'], T['阿蓮'], 3, 0.12, RGK.PROV, '台28');
-  rroad(T['阿蓮'], top(OX + 70), 2, 0.15, RGK.CNTY, '縣182');
-  rroad(T['阿蓮'], [OX + 66, 0], 2, 0.15, RGK.TWN, '高19');
-  rroad(top(OX + 20), T['湖內'], 2, 0.15, RGK.CNTY, '高17');
-  rroad(T['湖內'], T['路竹'], 2, 0.15, RGK.TWN, '高18');
-  rroad(T['湖內'], T['茄萣'], 2, 0.15, RGK.TWN, '高13');
-  rroad(T['湖內'], [OX + 24, 0], 2, 0.15, RGK.TWN);
-  rroad(T['阿蓮'], T['田寮'], 2, 0.2, RGK.CNTY, '高38');
-  rroad(T['田寮'], [OX + 90, 0], 2, 0.2, RGK.IND);
-  // 台 28 經田寮丘陵往東到旗山（省道，可通大型車）
-  rroad(T['阿蓮'], T['旗山'], 3, 0.1, RGK.PROV, '台28');
-  // 國一路竹交流道：台 28 與國道交會處改為匝道
+  rroad(top(OX + 36), T['路田'], 3, 0.1, RGK.PROV, '台1');
+  rroad(T['路田'], [OX + 38, 0], 3, 0.1, RGK.PROV);
+  rroad(top(OX + 8), T['茄萊'], 3, 0.1, RGK.PROV, '台17');
+  rroad(T['茄萊'], [OX + 7, 0], 3, 0.1, RGK.PROV);
+  rroad(T['路田'], T['阿荷'], 3, 0.12, RGK.PROV, '台28');
+  rroad(T['阿荷'], top(OX + 70), 2, 0.15, RGK.CNTY, '縣182');
+  rroad(T['阿荷'], [OX + 66, 0], 2, 0.15, RGK.TWN, '港19');
+  rroad(top(OX + 20), T['湖濱'], 2, 0.15, RGK.CNTY, '港17');
+  rroad(T['湖濱'], T['路田'], 2, 0.15, RGK.TWN, '港18');
+  rroad(T['湖濱'], T['茄萊'], 2, 0.15, RGK.TWN, '港13');
+  rroad(T['湖濱'], [OX + 24, 0], 2, 0.15, RGK.TWN);
+  rroad(T['阿荷'], T['田埔'], 2, 0.2, RGK.CNTY, '港38');
+  rroad(T['田埔'], [OX + 90, 0], 2, 0.2, RGK.IND);
+  // 台 28 經田埔丘陵往東到旗峰（省道，可通大型車）
+  rroad(T['阿荷'], T['旗峰'], 3, 0.1, RGK.PROV, '台28');
+  // 國一路田交流道：台 28 與國道交會處改為匝道
   for (let y = 0; y < OY; y++) {
     const k = K(FX, y);
-    if (HWL[k] && RD[k] >= 2 && RD[k] <= 3 && Math.abs(y - T['路竹'][1]) < 8) {
+    if (HWL[k] && RD[k] >= 2 && RD[k] <= 3 && Math.abs(y - T['路田'][1]) < 8) {
       RD[k] = 7;
       HWL[k] = 0;
       break;
@@ -156,13 +156,13 @@ function extendNorth() {
       }
       if (near && rng() < (isSub(x, y) ? 0.6 : 0.18)) TR[k] = 0;
     }
-  // 台 20 往北延伸到地圖邊（往甲仙、那瑪夏）
+  // 台 20 往北延伸到地圖邊（往甲嵐、那瑪拉）
   rroad([OX + 136, OY + 2], [OX + 138, 0], 5, 0.2, RGK.IND);
   // 全區鄉間稀疏增加農路（可接回既有道路形成小環路）
   farmRoads(140);
   // 山區稀疏增加產業道路（只保留兩端都接上道路的，形成山路網）
   mtnRoads(60);
-  // 區域加密：林園、大樹以東南的平原，田寮、六龜一帶的山區
+  // 區域加密：林港、大榕以東南的平原，田埔、六溪一帶的山區
   {
     const T = {};
     for (const t of RTOWN) T[t.n] = t.c;
@@ -187,8 +187,8 @@ function extendNorth() {
       const b = nr(p[0], p[1]);
       if (b) rroad(a, b, c, 0.2, g);
     };
-    const [lx, ly] = T['林園'],
-      [dx, dy] = T['大樹'];
+    const [lx, ly] = T['林港'],
+      [dx, dy] = T['大榕'];
     for (const p of [
       [lx + 30, ly + 4],
       [lx + 52, ly - 6],
@@ -196,9 +196,9 @@ function extendNorth() {
       [dx + 40, dy + 30],
       [dx + 48, dy + 8],
     ])
-      link(nr(lx + (p[0] - lx) * 0.4, ly + (p[1] - ly) * 0.4) || T['林園'], p, 2, RGK.TWN);
-    // 田寮、六龜：在鎮外山區繞兩個小環（鎮 → 甲點 → 乙點 → 鎮），山路網往外蔓延
-    for (const n of ['田寮', '六龜']) {
+      link(nr(lx + (p[0] - lx) * 0.4, ly + (p[1] - ly) * 0.4) || T['林港'], p, 2, RGK.TWN);
+    // 田埔、六溪：在鎮外山區繞兩個小環（鎮 → 甲點 → 乙點 → 鎮），山路網往外蔓延
+    for (const n of ['田埔', '六溪']) {
       const [cx, cy] = T[n];
       for (const [a, b] of [
         [
@@ -218,7 +218,7 @@ function extendNorth() {
       }
     }
     farmRoads(140, [lx - 4, dy - 4, N - 2, N - 2]);
-    for (const n of ['田寮', '六龜']) {
+    for (const n of ['田埔', '六溪']) {
       const [cx, cy] = T[n];
       mtnRoads(30, [cx - 14, cy - 14, cx + 14, cy + 14]);
       farmRoads(12, [cx - 10, cy - 10, cx + 10, cy + 10]);
@@ -443,7 +443,7 @@ function mtnRoads(n, box) {
       }
   }
 }
-// 沿海小漁村與漁港：在指定海岸附近找臨海陸地，挖出小港池（港區格，畫漁船與碼頭），旁邊一小片聚落，接到最近的道路
+// 沿海小漁村與漁港：在指定海岸附近找臨海陸地，挖出小澳池（港區格，畫漁船與碼頭），旁邊一小片聚落，接到最近的道路
 let FPORT = new Set(),
   FVIL = [];
 function fishPorts() {
@@ -451,11 +451,11 @@ function fishPorts() {
   FVIL = [];
   /** @type {Array<[string,number,number]>} */
   const spots = [
-    ['興達港', OX + 10, OY - 42],
-    ['永安漁港', OX + 6, OY - 22],
-    ['彌陀漁港', OX + 6, OY - 8],
-    ['中芸漁港', OX + 66, OY + 137],
-    ['汕尾漁港', OX + 80, OY + 141],
+    ['興津港', OX + 10, OY - 42],
+    ['永泰漁港', OX + 6, OY - 22],
+    ['彌岸漁港', OX + 6, OY - 8],
+    ['中澳漁港', OX + 66, OY + 137],
+    ['汕岸漁港', OX + 80, OY + 141],
   ];
   const sea = (x, y) => x >= 0 && y >= 0 && x < N && y < N && TR[K(x, y)] === 1;
   for (const [nm, tx, ty] of spots) {

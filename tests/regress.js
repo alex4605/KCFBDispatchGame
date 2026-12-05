@@ -228,10 +228,10 @@ function lint() {
       const un = SPOT.filter((s) => f.D[K(s.x[0], s.x[1])] === INF).map((s) => s.n);
       let bad = 0;
       const pairs = [
-        ['岡山', '林園'],
-        ['左營', '旗山'],
-        ['旗津', '美濃'],
-        ['燕巢', '小港'],
+        ['岡原', '林港'],
+        ['左屯', '旗峰'],
+        ['旗洲', '美里'],
+        ['燕坪', '小澳'],
       ];
       for (const [a, c] of pairs) {
         const A = SPOT.find((s) => s.n === a),
@@ -1002,7 +1002,7 @@ function lint() {
       const miss = [];
       for (let i = 2; i < 14; i++) if (!pv.some((u) => u.si === i && !u.hq)) miss.push(SPOT[i].n);
       const hq = pv.filter((u) => u.hq);
-      const si = SNAME.indexOf('苓雅'),
+      const si = SNAME.indexOf('苓和'),
         u2 = addU(si, '警');
       return {
         miss,
@@ -1019,7 +1019,7 @@ function lint() {
         fl.hq.join() === '局本部警1,局本部警2,局本部警3' &&
         fl.hqPv === 3 &&
         fl.allPv &&
-        fl.cs2 === '苓雅警2' &&
+        fl.cs2 === '苓和警2' &&
         fl.dim,
       fl,
     );

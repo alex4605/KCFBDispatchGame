@@ -135,7 +135,7 @@ function stationSite(s, i, c) {
   ctx.fillStyle = '#c8332c';
   ctx.fillRect(h * 0.83, -h * 0.2, c * 0.08, c * 0.05);
   ctx.restore();
-  // 局本部辦公大樓（成功分隊第二格）
+  // 局本部辦公大樓（成德分隊第二格）
   if (s.cells && s.cells[1]) {
     const bx = s.cells[1][0] * c,
       by = s.cells[1][1] * c;
@@ -301,7 +301,7 @@ function airportSite(c, x0, x1, y0, y1) {
     ctx.fillStyle = '#e8dca8';
     ctx.fillText(s, X(i), Y(j));
   };
-  lab('高雄國際機場 航廈', (AL.term[0] + AL.term[1] + 1) / 2, AL.term[2] - 0.6);
+  lab('港都國際機場 航廈', (AL.term[0] + AL.term[1] + 1) / 2, AL.term[2] - 0.6);
   lab('塔台', AL.tower[0] + 0.5, AL.tower[1] - 0.3);
   lab('貨運站', (AL.cargo[0] + AL.cargo[1] + 1) / 2, AL.cargo[2] - 0.4);
   lab('修護棚廠', (AL.hangar[0] + AL.hangar[1] + 1) / 2, AL.hangar[2] - 0.4);

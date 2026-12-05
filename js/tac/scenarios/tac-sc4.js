@@ -130,7 +130,7 @@ function tacSc4Lay(T, K, L, add, room, cuts, R) {
     L.varN = T.lrt
       ? '輕軌平面路口'
       : T.tra && mrt
-        ? '台鐵車站月台'
+        ? '國鐵車站月台'
         : { mrt: '車站月台', cross: '市區平交道', derail: '郊區出軌路段', line: '郊區軌道' }[L.var];
     const y1 = 0.55,
       y2 = y1 + 0.7,
@@ -360,7 +360,7 @@ function tacSc4Init(inc, B, T, put, seed) {
       (T4.lrt
         ? '輕軌路口事故'
         : T4.tra && mrt
-          ? '台鐵月台事故'
+          ? '國鐵月台事故'
           : mrt
             ? '捷運／輕軌事故'
             : B.L.var === 'cross'
@@ -603,7 +603,7 @@ function tacSc4Init(inc, B, T, put, seed) {
     B.sc.brief =
       '變電箱起火：路邊' +
       tacNm(B, 0, o.c) +
-      '冒火、有爆裂聲，旁邊停著車、騎樓店面。斷電前禁止射水（觸電危險）：先用 CO₂ 或乾粉滅火器壓制（「滅火器」），通知台電斷電（側欄），斷電後才能射水；保護旁邊的車輛與店面。';
+      '冒火、有爆裂聲，旁邊停著車、騎樓店面。斷電前禁止射水（觸電危險）：先用 CO₂ 或乾粉滅火器壓制（「滅火器」），通知電力公司斷電（側欄），斷電後才能射水；保護旁邊的車輛與店面。';
     return true;
   }
   if (sc === 'crowd') {
@@ -729,7 +729,7 @@ function tacSc4Refuse(B, q, k, f, c, rt) {
   )
     return '拒絕：' + tacRailPw(B) + '還沒斷電，進入軌道有觸電危險；先通知斷電（側欄）';
   if (sc === 'elec' && B.pwOn && c === B.ebx && /attack|sky|trans|confine|master|hydro|guard/.test(k))
-    return '拒絕：變電箱帶電，禁止射水（觸電危險）；改用滅火器，或等台電斷電';
+    return '拒絕：變電箱帶電，禁止射水（觸電危險）；改用滅火器，或等電力公司斷電';
   if (sc === 'crowd' && k !== 'clear') {
     const x = tacCel(B, f, c);
     if (x.crowd > 0.5) return '拒絕：' + tacNm(B, f, c) + '人潮太擠進不去，先人潮疏導';
@@ -863,9 +863,9 @@ function tacSc4HTML(inc, B) {
   if (B.pwScn)
     h += rw(
       B.mach
-        ? '機台電源（上鎖掛牌）'
+        ? '機電力公司源（上鎖掛牌）'
         : B.wire !== undefined
-          ? '掉落電線（台電）'
+          ? '掉落電線（電力公司）'
           : sc === 'elec'
             ? '變電箱電力'
             : tacRailPw(B),
@@ -897,7 +897,7 @@ function tacPowReq(inc, B, quiet) {
       ? '通知廠方機台斷電、上鎖掛牌（LOTO）'
       : B.sc && B.sc.k === 'rail'
         ? '通知' + (B.L.var === 'mrt' ? '捷運行控中心' : '鐵路調度中心') + '斷電'
-        : '通知台電斷電') +
+        : '通知電力公司斷電') +
       '，預估 ' +
       tacRS(inc.powT) +
       '完成。',
@@ -1023,7 +1023,7 @@ function tacSc4Civ(inc, B, k) {
   };
   return (C[sc] || {})[k];
 }
-// 軌道電源名稱：輕軌（高雄環狀輕軌為車載超級電容）、捷運第三軌、台鐵電車線
+// 軌道電源名稱：輕軌（港都環狀輕軌為車載超級電容）、捷運第三軌、國鐵電車線
 const tacRailPw = (B) =>
   B.T && B.T.lrt ? '輕軌車輛電源' : B.L.var === 'mrt' && !(B.T && B.T.tra) ? '第三軌' : '電車線';
 const tacSc4Done = (B) =>
@@ -1267,7 +1267,7 @@ function tacTrainDraw(g, B, n, r, k, dark) {
     g.restore();
     return;
   }
-  // 兩側色帶（台鐵電聯車藍色、捷運綠色、機車頭白色）
+  // 兩側色帶（國鐵電聯車藍色、捷運綠色、機車頭白色）
   const sx = x0 + (nL ? nose : 0),
     sl = len - (nL || nR ? nose : 0),
     sw = Math.max(1.5, wid * 0.09);
@@ -1296,7 +1296,7 @@ function tacTrainDraw(g, B, n, r, k, dark) {
   g.fillStyle = 'rgba(30,40,55,.85)';
   if (nL) g.fillRect(x0 + len * 0.08, y0 + wid * 0.22, len * 0.07, wid * 0.56);
   if (nR) g.fillRect(x0 + len * 0.85, y0 + wid * 0.22, len * 0.07, wid * 0.56);
-  // 集電弓（台鐵機車頭與第二節；捷運走第三軌沒有）
+  // 集電弓（國鐵機車頭與第二節；捷運走第三軌沒有）
   if (!mrt && (k === 'loco' || i === 1 || i === mates.length - 2)) {
     const px = x0 + len * (nL ? 0.6 : nR ? 0.4 : 0.5),
       py = y0 + wid / 2,

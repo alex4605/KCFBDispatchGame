@@ -563,7 +563,7 @@ function drawCanal(x, y, px, py, c, r) {
   }
   ctx.lineCap = 'butt';
 }
-// 堤防：鄰接高屏溪的田邊畫一道堤
+// 堤防：鄰接港屏溪的田邊畫一道堤
 function levee(x, y, px, py, c) {
   for (let i = 0; i < 4; i++) {
     const a = x + DIR[i][0],

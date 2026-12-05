@@ -118,7 +118,7 @@ function tacTaskProg(inc, B, q) {
         : { p: clamp((q.wk || 0) / 8), l: '接送水口', col: '#38bdf8' };
     if (k === 'cush') return { p: clamp((q.wk || 0) / 15), l: '架設氣墊', col: '#34d399' };
     if (k === 'drain') {
-      if (B.pwOn) return { wait: '待台電斷電', col: '#ef4444' };
+      if (B.pwOn) return { wait: '待電力公司斷電', col: '#ef4444' };
       const lv = B.water && B.water.floodLv !== undefined ? B.water.floodLv : 0;
       return { p: clamp(1 - lv), l: '抽水排水', col: '#38bdf8' };
     }
@@ -917,7 +917,7 @@ function tacDrawHoverCard(g, inc, B, G, L, vf) {
         if (x.rfKind === 'solar')
           rows.push([
             inc.pow >= 2
-              ? '✓ 太陽能光電板：台電已斷電，可正常射水'
+              ? '✓ 太陽能光電板：電力公司已斷電，可正常射水'
               : '⚡ 帶電限制：未斷電水柱受限（0.28×），建議斷電或滅火器',
             inc.pow >= 2 ? '#5dcaa5' : '#fbbf24',
           ]);

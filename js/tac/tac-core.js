@@ -34,7 +34,7 @@ const TACK = {
   evfire: { f: [4, 7], lay: 'corridor', k: [3, 3], b: 1, bfN: 1, ofB: 0, unit: 1, li: 1, vic: [0, 1] },
   // 冷氣室外機：火在外牆，經窗戶燒進室內並往上層延燒
   acfire: { f: [4, 8], lay: 'corridor', k: [3, 3], b: 0, unit: 1, ext: 1, vic: [0, 1] },
-  // 太陽能板屋頂：火在屋頂，往頂樓延燒；台電斷電前只能水霧遠距射水
+  // 太陽能板屋頂：火在屋頂，往頂樓延燒；電力公司斷電前只能水霧遠距射水
   solarfire: { f: [1, 1], lay: 'open', k: [2, 3], st: 1, b: 0, roofF: 1, vic: [0, 0], kinds: ['rack', 'store'] },
   // 氣爆（建物）：1F 炸毀成瓦礫，瓦斯持續供氣
   gasblast: { f: [4, 7], lay: 'corridor', k: [3, 3], b: 0, unit: 1, blast: 1, only: 1, vic: [2, 4] },
@@ -185,7 +185,7 @@ function tacVar(inc) {
   T.txt = t;
   for (const v of TAC_VAR[inc.k] || []) if (v[0].test(t)) Object.assign(T, v[1]);
   if (inc.k === 'forest' && inc.wf) T.fdir = wfFireDir(inc); // 建物防護：林地朝向作戰圖上火的來向
-  if (inc.tfl) T.f = inc.tfl; // 地標超高層（85 大樓、50 層大樓）
+  if (inc.tfl) T.f = inc.tfl; // 地標超高層（88 天際大樓、50 層大樓）
   if (typeof tacRtfScale === 'function') tacRtfScale(inc, T); // 高危情境：樓層與空間隨難度複雜化（tac-rtf.js）
   return T;
 }

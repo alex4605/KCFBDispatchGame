@@ -72,7 +72,7 @@ function dBlockers(inc) {
   if (!blk.length) return '';
   const btns = [];
   if (blk.some((b) => b.k === 'pol')) btns.push('<button data-ext="pol" class="on">立即轉報 110</button>');
-  if (blk.some((b) => b.k === 'pow')) btns.push('<button data-ext="pow" class="on">立即通報台電斷電</button>');
+  if (blk.some((b) => b.k === 'pow')) btns.push('<button data-ext="pow" class="on">立即通報電力公司斷電</button>');
   return (
     '<div class="req"><div class="txt">⚠ 現場作業卡關：' +
     blk.map((b) => b.l).join('、') +
@@ -355,9 +355,9 @@ function dExternal(inc) {
         : '<span class="tag" style="background:var(--grn)">警方已到場</span>';
   h +=
     inc.pow === 0
-      ? '<button data-ext="pow"' + (inc.rev && Kx.pow ? ' class="on"' : '') + '>通報台電斷電</button>'
+      ? '<button data-ext="pow"' + (inc.rev && Kx.pow ? ' class="on"' : '') + '>通報電力公司斷電</button>'
       : inc.pow === 1
-        ? '<span class="tag" style="background:var(--amb)">台電處理中 ' + Math.ceil(inc.powT) + ' 秒</span>'
+        ? '<span class="tag" style="background:var(--amb)">電力公司處理中 ' + Math.ceil(inc.powT) + ' 秒</span>'
         : '<span class="tag" style="background:var(--grn)">已確認斷電</span>';
   h += maHTML(inc);
   h += !inc.epa

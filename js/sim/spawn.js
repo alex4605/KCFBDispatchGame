@@ -203,7 +203,7 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
   const baseAddr = LMK_NEXT
     ? LMK_NEXT.n + (LMK_NEXT.sub ? '（' + LMK_NEXT.sub + '）' : '')
     : z === 'airport'
-      ? '高雄國際機場 ' +
+      ? '港都國際機場 ' +
         ({ 10: '航廈', 11: '停機坪', 12: '塔台周邊', 19: '貨運站', 20: '修護棚廠', 21: '油庫' }[CROP[K(c[0], c[1])]] ||
           '管制區')
       : z === 'forest'
@@ -215,7 +215,7 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     z === 'hiway'
       ? '國道沿線'
       : z === 'airport'
-        ? '小港機場周邊'
+        ? '小澳機場周邊'
         : z === 'port'
           ? '港區周邊'
           : z === 'forest'
@@ -223,7 +223,7 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
             : z === 'rural'
               ? '鄉間／郊區'
               : '市區基地台';
-  // 台灣 119 多元報地址方式：里程碑、地標前／附近、台電電箱／電桿編號、路燈編號、門牌
+  // 台灣 119 多元報地址方式：里程碑、地標前／附近、電力公司電箱／電桿編號、路燈編號、門牌
   const nearL = (() => {
     if (typeof LMK === 'undefined' || LMK_NEXT) return null;
     let b = null,
@@ -267,7 +267,7 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
   ) {
     const isBox = rng() < 0.45;
     const cue = isBox
-      ? '台電電箱 ' +
+      ? '電力公司電箱 ' +
         pick(['A', 'B', 'C', 'G', 'K']) +
         (10 + Math.floor(rng() * 89)) +
         '-' +
@@ -293,8 +293,8 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     inc.addrCue = cue;
   } else if ((z === 'city' || z === 'water' || z === 'port') && r0 < 0.25) {
     const cue =
-      '路燈編號 高市' +
-      pick(['三民', '左營', '苓雅', '前鎮', '鼓山', '鳳山', '小港', '楠梓', '旗津']) +
+      '路燈編號 港市' +
+      pick(['三榮', '左屯', '苓和', '前津', '鼓嶺', '鳳岡', '小澳', '楠林', '旗洲']) +
       ' ' +
       String(10000 + Math.floor(rng() * 89999));
     inc.addr = cue + '（' + baseAddr + '）';

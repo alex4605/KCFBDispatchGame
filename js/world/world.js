@@ -7,7 +7,7 @@ const RD = new Uint8Array(N * N),
 // 鄉間地貌細節（只影響繪製）：CROP 作物／設施種類、CANAL 灌溉水圳
 const CROP = new Uint8Array(N * N),
   CANAL = new Uint8Array(N * N);
-// 山坡郊區：市區與東北山區交界的過渡帶（燕巢、澄清湖、遊樂園、長庚一帶），值為離平地的距離（1～7）
+// 山坡郊區：市區與東北山區交界的過渡帶（燕坪、澄碧湖、遊樂園、長青一帶），值為離平地的距離（1～7）
 const HILL = new Uint8Array(N * N);
 // 道路分層與分級
 // HWL：此格有「高速公路層」從地面道路／水面上方（高架）或下方（地下道）交錯通過，兩層不互通
@@ -51,7 +51,7 @@ let ROUTES = []; // 有編號的路線：{n:'台3', g, cells}
 // 郊區：市區外圍（含機場一帶）與鄉間緊鄰市區的一圈，街廓較大、混有農地與工廠
 const SUBX = 74,
   SUBY = 86;
-// 北側（岡山、橋頭以北）的郊區帶較寬，約 12 格才過渡到鄉間
+// 北側（岡原、橋尾以北）的郊區帶較寬，約 12 格才過渡到鄉間
 const isSub = (x, y) =>
   (x >= 0 && y >= 0 && x < N && y < N && HILL[K(x, y)] > 0) ||
   (inCity(x, y)
@@ -196,7 +196,7 @@ function inFacility(x, y) {
   return false;
 }
 // 山坡郊區過渡帶：東北山區靠市區的一側約 7 格改為坡地住宅區（市區棋盤幹道延伸進來、次要道路稀疏）
-// HILL 值代表坡度高低：市區側約 6 格為 1～4（山腳的低密度住宅，高雄長庚、澄清湖在這一帶），原本山林的一側 5～11（坡地住宅、果園與樹林）
+// HILL 值代表坡度高低：市區側約 6 格為 1～4（山腳的低密度住宅，港都長青、澄碧湖在這一帶），原本山林的一側 5～11（坡地住宅、果園與樹林）
 function hillBelt() {
   HILL.fill(0);
   const bfs = (seed, into, D) => {
@@ -301,7 +301,7 @@ function build() {
     const cx = Math.round(17 * MF) + (y >= CITY ? 3 * Math.sin(y / 7) + (y - CITY) * 0.18 : 0);
     for (let x = 0; x < cx; x++) TR[K(x, y)] = 1;
   }
-  // 市中心運河（愛河型）：由河道向東南蜿蜒
+  // 市中心運河（戀河型）：由河道向東南蜿蜒
   for (let x = Math.round(14 * MF); x < Math.round(40 * MF); x++) {
     const cy = Math.round(34 * MF + 3 * Math.sin(x / 5));
     for (let d = -1; d <= 0; d++) if (cy + d > 0 && cy + d < N) TR[K(x, cy + d)] = 1;
@@ -391,7 +391,7 @@ function build() {
   // 國道：南北 + 東西，交會處互通
   FX = Math.round(41 * MF);
   FY = RR[Math.round(9 * MF)] + 2;
-  // 國道一號止於市區南緣；國道十號向東延伸到旗山。市區內高架（地面道路從橋下通過），郊區與鄉間為平面（交叉道路走地下道）
+  // 國道一號止於市區南緣；國道十號向東延伸到旗峰。市區內高架（地面道路從橋下通過），郊區與鄉間為平面（交叉道路走地下道）
   const c1 = [],
     c10 = [];
   for (let y = 0; y < CITY; y++) {
@@ -493,9 +493,9 @@ function build() {
     return { n, p: [px, py], w, h: h2, cells };
   });
   spreadStations();
-  // 成功分隊（局本部）：廳舍較大，佔 2 格（分隊車庫＋局本部辦公大樓），第二格取相鄰、非道路的陸地
+  // 成德分隊（局本部）：廳舍較大，佔 2 格（分隊車庫＋局本部辦公大樓），第二格取相鄰、非道路的陸地
   {
-    const hq = SPOT.find((s) => s.n === '成功');
+    const hq = SPOT.find((s) => s.n === '成德');
     if (hq && hq.p)
       for (const d of DIR) {
         const x = hq.p[0] + d[0],
@@ -871,7 +871,7 @@ function mcvBrigades() {
     }
     sx /= Math.max(1, g.length);
     sy /= Math.max(1, g.length);
-    const pool = g.filter((i) => SPOT[i].n !== '成功' && !usedSi.has(i));
+    const pool = g.filter((i) => SPOT[i].n !== '成德' && !usedSi.has(i));
     const list = pool.length ? pool : g.filter((i) => !usedSi.has(i));
     const src = list.length ? list : g;
     return src
@@ -911,7 +911,7 @@ function mcvBrigades() {
   return created;
 }
 // 車輛所屬分隊名稱（跨縣市支援車隊用原單位分隊）
-const ST_FULL = { 特一: '第一特搜', 特二: '第二特搜', 機場: '機場消防隊', 成功: '成功分隊（局本部）' };
+const ST_FULL = { 特一: '第一特搜', 特二: '第二特搜', 機場: '機場消防隊', 成德: '成德分隊（局本部）' };
 const stName = (u) => u.stn || ST_FULL[SPOT[u.si].n] || SPOT[u.si].n;
 function tpFree(si) {
   let n = 0;
@@ -1039,16 +1039,16 @@ function reset(seed) {
       u.cafs = 1;
       if (typeof vehInitUnit === 'function' && vehSupports(u.code)) vehInitUnit(u, false, true);
     }
-  // 局本部（與成功分隊同一廳舍辦公）：局本部41、42 與局本部行動指揮車；特一、特二各有行動指揮車
+  // 局本部（與成德分隊同一廳舍辦公）：局本部41、42 與局本部行動指揮車；特一、特二各有行動指揮車
   {
-    const hq = SNAME.indexOf('成功');
+    const hq = SNAME.indexOf('成德');
     let n41 = 41;
     for (const u of S.units)
       if (u.si === hq && (u.code === '41' || u.code === '指')) {
         u.hq = 1;
         u.cs = u.code === '指' ? '局本部指' : '局本部' + n41++;
       }
-    // 局本部配屬 3 輛警備車（廂型、轎車、休旅各一），成功分隊自有 1 輛
+    // 局本部配屬 3 輛警備車（廂型、轎車、休旅各一），成德分隊自有 1 輛
     const pw = S.units.filter((u) => u.si === hq && u.code === '警');
     pw.slice(1).forEach((u, i) => {
       u.hq = 1;

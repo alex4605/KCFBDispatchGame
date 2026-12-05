@@ -719,7 +719,7 @@ document.body.addEventListener('click', (e) => {
     if (D.ext === 'pow' && inc.pow === 0) {
       inc.pow = 1;
       inc.powT = 30 + rng() * 30;
-      radio(inc, '受理', '已通報台電，預估 ' + Math.ceil(inc.powT) + ' 秒完成斷電。');
+      radio(inc, '受理', '已通報電力公司，預估 ' + Math.ceil(inc.powT) + ' 秒完成斷電。');
     }
     dirty();
     return;
@@ -949,9 +949,9 @@ cv.addEventListener('pointerup', (e) => {
       return;
     }
   }
-  // 點到局本部（成功分隊／局本部辦公大樓）於右欄開啟各局處選單
+  // 點到局本部（成德分隊／局本部辦公大樓）於右欄開啟各局處選單
   if (best === null && typeof HQ_ID !== 'undefined') {
-    const hq = SPOT.find((s) => s.n === '成功'),
+    const hq = SPOT.find((s) => s.n === '成德'),
       cs = hq && (hq.cells || (hq.p ? [hq.p] : null));
     if (
       cs &&

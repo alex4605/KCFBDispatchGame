@@ -1,4 +1,4 @@
-// 消防學校（楠梓分隊旁）與緊鄰之高雄市政府警察局訓練中心（2 格）：
+// 消防學校（楠林分隊旁）與緊鄰之港都市政府警察局訓練中心（2 格）：
 // 前三關為基礎教學，通過後解鎖現場指揮權；第四～九關為進階專精（化災／SWR 水域急流／高危情境 RTF／CIT 警消衛聯合訓練／車禍破壞救援／大量傷病患檢傷）
 'use strict';
 const SCHOOL_ID = -7,
@@ -160,7 +160,7 @@ const TRAIN_LV = [
     trap: 0,
     polSite: 1,
     brief:
-      '於高雄市政府警察局訓練中心辦理警消聯合演訓，場內有移動中的持械威脅與多名傷患。操作重點：① 開設「指揮站」；② 紅色熱區嚴禁消防進入，警方（員警 2～4 人／霹靂小組 4～6 人／NPASOG 4～6 人，最多 8 組）將自主增援壓制威脅；③ 對黃色暖區傷患可對消防組下達「編成 RTF」，由警方武裝護衛進入急救（隨警期間暫時鎖控，返抵冷區或威脅排除後自動恢復指揮權）；④ 待警方排除全部威脅後全面搜救並全數後送即過關。',
+      '於港都市政府警察局訓練中心辦理警消聯合演訓，場內有移動中的持械威脅與多名傷患。操作重點：① 開設「指揮站」；② 紅色熱區嚴禁消防進入，警方（員警 2～4 人／霹靂小組 4～6 人／NPASOG 4～6 人，最多 8 組）將自主增援壓制威脅；③ 對黃色暖區傷患可對消防組下達「編成 RTF」，由警方武裝護衛進入急救（隨警期間暫時鎖控，返抵冷區或威脅排除後自動恢復指揮權）；④ 待警方排除全部威脅後全面搜救並全數後送即過關。',
     goals: [
       ['開設指揮站', (inc, B) => !!B.st.icp],
       ['警方排除所有武裝威脅', (inc, B) => !!(B.rtf && B.rtf.cleared)],
@@ -219,12 +219,12 @@ const TRAIN_LV = [
   },
 ];
 const tacFireOut = (B) => B.peak > 0 && !B.cells.some((x) => x.h > 0.05);
-// 地圖生成後：在楠梓分隊附近找一塊沒有道路、一側臨一般道路或幹道的 2×2 陸地設消防訓練中心，並緊鄰配置 2 格高雄市政府警察局訓練中心
+// 地圖生成後：在楠林分隊附近找一塊沒有道路、一側臨一般道路或幹道的 2×2 陸地設消防訓練中心，並緊鄰配置 2 格港都市政府警察局訓練中心
 // 前排（臨路）：除役消防車停車場、火災模擬屋；後排：操場、訓練塔；緊鄰 2 格：警訓主大樓／靶場＋戰術模擬場
 function placeSchool() {
   SCHOOL = null;
   POL_TC = null;
-  const s = SPOT.find((x) => x.n === '楠梓');
+  const s = SPOT.find((x) => x.n === '楠林');
   if (!s || !s.p) return;
   const land = (x, y) => {
     if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) return false;
@@ -361,7 +361,7 @@ function placeSchool() {
   S0.x = out(bi);
   if (!road(S0.x[0], S0.x[1])) S0.x = nbRoad(S0.burn[0], S0.burn[1]) || S0.x;
   S0.p = [S0.x0 + (S0.w - 1) / 2, S0.y0 + (S0.h - 1) / 2];
-  // 配置緊鄰的 2 格「高雄市政府警察局訓練中心」
+  // 配置緊鄰的 2 格「港都市政府警察局訓練中心」
   if (bestPol) {
     const P = bestPol,
       pcells = [],
@@ -388,7 +388,7 @@ function placeSchool() {
 function schoolHTML() {
   const advDone = TRAIN.pass.slice(3).filter(Boolean).length;
   let h =
-    '<div class="dh"><b>🎓 消防學校（楠梓教育訓練中心）</b></div><div class="sub" style="margin:4px 0 10px">通過第 1～3 關基礎訓練即可取得現場指揮權，並同步解鎖第 4～9 關進階專精（化災機器人／SWR 水域急流／警消聯合高危 RTF／CIT 警消衛精神急症／車禍破壞救援／大量傷病患檢傷）。訓練期間暫停新案派發與案件倒數，不影響評鑑與經費。</div>';
+    '<div class="dh"><b>🎓 消防學校（楠林教育訓練中心）</b></div><div class="sub" style="margin:4px 0 10px">通過第 1～3 關基礎訓練即可取得現場指揮權，並同步解鎖第 4～9 關進階專精（化災機器人／SWR 水域急流／警消聯合高危 RTF／CIT 警消衛精神急症／車禍破壞救援／大量傷病患檢傷）。訓練期間暫停新案派發與案件倒數，不影響評鑑與經費。</div>';
   TRAIN_LV.forEach((L, i) => {
     h += trainCard(i);
   });
@@ -412,7 +412,7 @@ function schoolHTML() {
 }
 function polTcHTML() {
   let h =
-    '<div class="dh"><b>🛡️ 高雄市政府警察局訓練中心（楠梓）</b></div>' +
+    '<div class="dh"><b>🛡️ 港都市政府警察局訓練中心（楠林）</b></div>' +
     '<div class="sub" style="margin:4px 0 10px">緊鄰消防局教育訓練中心，設有室內射擊靶場、CQB 戰術模擬場與警車演練區，提供員警、霹靂小組與保一總隊維安特勤隊（NPASOG）常訓，並與消防局、衛生局共同辦理高危情境 RTF 與 CIT 警消衛聯合演訓。</div>' +
     trainCard(5, '開始演訓') +
     trainCard(6, '開始演訓') +
@@ -438,7 +438,7 @@ function trainStart(lv) {
     inc.epaB = epaBase();
   } // 實習毒化災應變隊已在訓練場
   inc.nm = (usePol ? '警消聯合演訓（' : '消防學校訓練（') + L.n.split('：')[0] + '）';
-  inc.addr = usePol ? '高雄市政府警察局訓練中心（警消聯合演訓場）' : '楠梓消防學校訓練場';
+  inc.addr = usePol ? '港都市政府警察局訓練中心（警消聯合演訓場）' : '楠林消防學校訓練場';
   inc.pay = 0;
   inc.pen = 0;
   inc.left = inc.max = 99999;
@@ -473,7 +473,7 @@ function trainStart(lv) {
           extraTag +
           '）出動' +
           (usePol
-            ? '，並由高雄市政府警察局訓練中心警力（員警／霹靂小組／NPASOG）自主投入聯合演訓。'
+            ? '，並由港都市政府警察局訓練中心警力（員警／霹靂小組／NPASOG）自主投入聯合演訓。'
             : '，車輛為訓練中心的除役／演訓消防車。'),
       t: 0,
     },
@@ -481,7 +481,7 @@ function trainStart(lv) {
   TRAIN.inc = inc.id;
   TRAIN.lv = lv;
   // 訓練假想單位：訓中11、訓中12、訓中16…（訓練結束即解散）
-  const st = SPOT.findIndex((s) => s.n === '楠梓'),
+  const st = SPOT.findIndex((s) => s.n === '楠林'),
     cnt = {};
   for (const code of L.units) {
     const baseN = parseInt(code, 10),

@@ -59,7 +59,7 @@ function draw() {
       ctx.fillText(sub, cx, py + ph + Math.max(7, m * 0.28));
     }
   };
-  // 消防學校（楠梓）與緊鄰之警訓中心（依實際佔地格數繪製，隨縮放等比例縮放）
+  // 消防學校（楠林）與緊鄰之警訓中心（依實際佔地格數繪製，隨縮放等比例縮放）
   if (SCHOOL) {
     schoolLive(c);
     if (c < 34) box(SCHOOL.x0, SCHOOL.y0, SCHOOL.w || 2, SCHOOL.h || 2, '#6a4fb0', '校', '訓練中心');
@@ -105,7 +105,7 @@ function draw() {
       );
     }
   if (typeof HQ_ID !== 'undefined' && sel === HQ_ID) {
-    const hq = SPOT.find((s) => s.n === '成功'),
+    const hq = SPOT.find((s) => s.n === '成德'),
       cs = hq && (hq.cells || (hq.p ? [hq.p] : null));
     if (cs && cs.length) {
       const hx0 = Math.min(...cs.map((q) => q[0])),
@@ -685,7 +685,7 @@ function mapNight(c, x0, x1, y0, y1, nf) {
     }
 }
 
-// 地名：鄉鎮、高屏溪、台灣海峽（中低倍率時顯示，放大後隱藏）
+// 地名：鄉鎮、港屏溪、台灣海峽（中低倍率時顯示，放大後隱藏）
 function mapLabels(c) {
   const al = Math.min(1, (40 - c) / 12);
   ctx.save();
@@ -707,23 +707,23 @@ function mapLabels(c) {
   const usz = c < 7 ? 11 : 12;
   /** @type {Array<[string,number,number]>} */
   const UDIST = [
-    ['岡山', 52, 3],
-    ['燕巢', 71, 12],
-    ['左營', 14, 10],
-    ['楠梓', 37, 6],
-    ['仁武', 54, 28],
-    ['鼓山', 17, 39],
-    ['三民', 45, 42],
-    ['鳥松', 83, 42],
-    ['鹽埕', 17, 58],
-    ['前金', 28, 58],
-    ['新興', 44, 59],
-    ['苓雅', 62, 56],
-    ['鳳山', 93, 62],
-    ['旗津', 9, 84],
-    ['前鎮', 31, 75],
-    ['小港', 52, 89],
-    ['大寮', 90, 91],
+    ['岡原', 52, 3],
+    ['燕坪', 71, 12],
+    ['左屯', 14, 10],
+    ['楠林', 37, 6],
+    ['仁和', 54, 28],
+    ['鼓嶺', 17, 39],
+    ['三榮', 45, 42],
+    ['鳥柏', 83, 42],
+    ['鹽洲', 17, 58],
+    ['前鑫', 28, 58],
+    ['新榮', 44, 59],
+    ['苓和', 62, 56],
+    ['鳳岡', 93, 62],
+    ['旗洲', 9, 84],
+    ['前津', 31, 75],
+    ['小澳', 52, 89],
+    ['大埕', 90, 91],
   ];
   for (const [nm, dx, dy] of UDIST) lb(nm + '區', OX + dx, OY + dy, usz, 'rgba(232,226,208,A)');
   lb('高 屏 溪', riverX(84) + 0.5, 84, 13, 'rgba(125,179,232,A)', Math.PI / 2);
@@ -732,7 +732,7 @@ function mapLabels(c) {
   lb('山　區', OX + 128, OY + 14, 13, 'rgba(140,190,140,A)');
   lb('屏 東', Math.min(N - 3, riverX(OY + 110) + 6), OY + 110, 13, 'rgba(200,200,180,A)', Math.PI / 2);
   lb('二 仁 溪', OX + 40, 3.5, 12, 'rgba(125,179,232,A)');
-  lb('林園工業區', OX + 93, OY + 131, 12, 'rgba(200,205,215,A)');
+  lb('林港工業區', OX + 93, OY + 131, 12, 'rgba(200,205,215,A)');
   for (const v of FVIL) lb(v.n, v.p[0] + 0.5, v.p[1] + (v.p[1] < 8 ? 2.2 : -1.2), 11, 'rgba(160,200,230,A)');
   if (SCHOOL) lb('消防訓練中心', SCHOOL.p[0] + 0.5, SCHOOL.y0 - 0.6, 12, 'rgba(190,170,240,A)');
   ctx.restore();

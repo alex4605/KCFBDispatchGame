@@ -274,7 +274,7 @@ function addAddrExchange(L, inc, ask, fallback) {
   if (ak === 'pole') {
     add('台', ask || '附近有門牌，或電線桿、電箱編號嗎？');
     add('民', '這邊沒有門牌，我看到旁邊寫著「' + cue + '」。', { addrLine: 1 });
-    add('台', '收到，已用台電電力座標反查定位。');
+    add('台', '收到，已用電力公司電力座標反查定位。');
     return;
   }
   if (ak === 'lamp') {
@@ -400,7 +400,7 @@ function mkLog(k, d, inc) {
   } else if (d.police) {
     const sc = inc.pm.sc || pick(d.dlg),
       W = '警';
-    add('台', '高雄市政府消防局，請說。');
+    add('台', '港都市政府消防局，請說。');
     add(W, sc[0]);
     add('台', '確切位置？');
     add(W, inc.addr + '，我們的人在現場。', { addrLine: 1 });
@@ -431,7 +431,7 @@ function mkLog(k, d, inc) {
       add(
         '台',
         k === 'elec'
-          ? '請不要靠近變電箱，也不要用水潑，我們馬上安排派遣並通報台電斷電。'
+          ? '請不要靠近變電箱，也不要用水潑，我們馬上安排派遣並通報電力公司斷電。'
           : '請遠離帶電區域與設備，切勿觸碰或潑水，我們馬上安排派遣並通知相關單位斷電。',
       );
     else if (k === 'birth') add('台', '讓產婦側躺、不要用力，我們馬上派救護車，我會在線上指導您。');

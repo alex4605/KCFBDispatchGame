@@ -192,8 +192,8 @@ function tacSc5Post(inc, B, T) {
     B.sc.brief =
       '電線掉落：颱風吹斷的電線垂到路面，還在冒火花' +
       (cr ? '，壓在旁邊' + tacNm(B, 0, cr.c) + '上，車上的人被困在車內' : '') +
-      '。電線還帶電：請車上的人留在車內不要下車，所有人遠離電線，通知台電斷電；斷電前不能接近電線與車輛，斷電後再救出。';
-    B.sc.done = '台電已斷電、車上民眾已救出';
+      '。電線還帶電：請車上的人留在車內不要下車，所有人遠離電線，通知電力公司斷電；斷電前不能接近電線與車輛，斷電後再救出。';
+    B.sc.done = '電力公司已斷電、車上民眾已救出';
     return d;
   }
   if (k === 'foodpois') {
@@ -221,7 +221,7 @@ function tacSc5Refuse(B, q, k, f, c, rt) {
   if (B.wire !== undefined && B.pwOn) {
     const bad = (p) => p === B.wire || tacCel(B, 0, p).inCar;
     if (bad(c) || rt.some((p) => p[1] === B.wire))
-      return '拒絕：電線還帶電，接近電線與被壓住的車輛有觸電危險；先通知台電斷電（側欄）';
+      return '拒絕：電線還帶電，接近電線與被壓住的車輛有觸電危險；先通知電力公司斷電（側欄）';
   }
   return '';
 }

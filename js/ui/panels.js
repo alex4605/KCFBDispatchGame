@@ -26,7 +26,7 @@ function incBlockers(i) {
   const d = KIND[i.k],
     out = [];
   if (d.pol && i.pol === 0) out.push({ k: 'pol', l: '未轉報 110' });
-  if (d.pow && i.pow === 0) out.push({ k: 'pow', l: '未通報台電斷電' });
+  if (d.pow && i.pow === 0) out.push({ k: 'pow', l: '未通報電力公司斷電' });
   if (d.w && i.dry) out.push({ k: 'dry', l: '水箱見底' });
   const gm = i.ph >= 0 && typeof phaseMiss === 'function' ? phaseMiss(i) : null;
   if (gm && gm.length) out.push({ k: 'eq', l: '缺' + gm[0] });
@@ -61,7 +61,7 @@ function callsHTML() {
     const meta = ['編組 ' + got + '/' + (i.rev ? tot : '?')];
     if (i.rev && i.ph >= 0) meta.push(i.phs[i.ph]);
     if (i.rev && d.pol && i.pol === 1) meta.push('警方出動中');
-    if (i.rev && d.pow && i.pow === 1) meta.push('台電處理中');
+    if (i.rev && d.pow && i.pow === 1) meta.push('電力公司處理中');
     if (i.note) meta.push(esc(i.note));
     const alerts = [];
     if (i.req) alerts.push('<span class="pendb">⚑ 待回覆 ' + Math.ceil(i.reqT) + ' 秒</span>');
@@ -285,7 +285,7 @@ function rosterHTML() {
   const ownAll = S.units.filter(own),
     idleN = ownAll.filter((u) => u.st === 'idle').length;
   let h =
-    '<div class="row" style="padding:0"><span class="hd" style="margin:0">高雄市政府消防局 · 名冊與車輛燈號 <span class="sub">待命 <b class="mono" style="color:var(--grn)">' +
+    '<div class="row" style="padding:0"><span class="hd" style="margin:0">港都市政府消防局 · 名冊與車輛燈號 <span class="sub">待命 <b class="mono" style="color:var(--grn)">' +
     idleN +
     '</b>/' +
     ownAll.length +
@@ -321,7 +321,7 @@ function rosterHTML() {
   const hqRow = row('局本部', hq, -1);
   if (hqRow)
     h +=
-      '<div class="rg" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>局本部 <span class="sub">與成功分隊同一廳舍辦公</span></span><button data-garage="tpl:11" style="padding:2px 8px;font-size:11px">消防車改裝中心</button></div>' +
+      '<div class="rg" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>局本部 <span class="sub">與成德分隊同一廳舍辦公</span></span><button data-garage="tpl:11" style="padding:2px 8px;font-size:11px">消防車改裝中心</button></div>' +
       hqRow;
   {
     let sr = '';

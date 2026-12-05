@@ -339,7 +339,7 @@ function tacSc7Post(inc, B, T, seed) {
     B.sc.brief =
       '儲能貨櫃／大型鋰電池倉儲火警：' +
       tacNm(B, 0, B.oc) +
-      '發生鋰電池熱失控起火，產生大量高溫氟化氫毒煙並極易復燃及延燒相鄰電池櫃！請通知台電切斷儲能站高壓電（側欄），以消防機器人（履）、車頂砲塔與大水量多線持續冷卻降溫，嚴防火勢竄入鄰櫃與爆燃。';
+      '發生鋰電池熱失控起火，產生大量高溫氟化氫毒煙並極易復燃及延燒相鄰電池櫃！請通知電力公司切斷儲能站高壓電（側欄），以消防機器人（履）、車頂砲塔與大水量多線持續冷卻降溫，嚴防火勢竄入鄰櫃與爆燃。';
     B.sc.done = '儲能貨櫃熱失控已徹底冷卻控制，殘火監測無復燃';
     return d;
   }
@@ -562,7 +562,7 @@ function tacSc7Refuse(B, q, k, f, c, rt) {
       return '拒絕：可疑爆裂物尚未由防爆小組拆解排除，人員不可貿然靠近（請先派機器人或化災組偵檢並淨空人潮）';
   }
   if (B.bess && B.pwOn && k === 'attack' && B.L.N[c] && B.L.N[c].kind === 'bess' && q.ty !== 'robot') {
-    return '拒絕：儲能貨櫃高壓電尚未切斷，近距離射水有感電危險；請先通知台電斷電（側欄）或派消防機器人／車頂砲塔遠距降溫';
+    return '拒絕：儲能貨櫃高壓電尚未切斷，近距離射水有感電危險；請先通知電力公司斷電（側欄）或派消防機器人／車頂砲塔遠距降溫';
   }
   return '';
 }
@@ -629,7 +629,7 @@ function tacSc7Task(inc, B, q, k, cl, dt) {
     if (B.pwOn) {
       if (!(q._pwWarn > S.t)) {
         q._pwWarn = S.t + 18;
-        radio(inc, q.cs, '積水地下道配電箱仍帶電，抽水作業暫緩，等待台電斷電（側欄）！');
+        radio(inc, q.cs, '積水地下道配電箱仍帶電，抽水作業暫緩，等待電力公司斷電（側欄）！');
       }
       return true;
     }
@@ -847,7 +847,7 @@ function tacSc7Done(B) {
 
 function tacSc7Hints(inc, B, add) {
   if (B.water && B.water.mode === 'flood') {
-    if (B.pwOn) add(0, '地下道配電箱帶電中：請先於側欄通知台電斷電，方可安全啟動抽水！');
+    if (B.pwOn) add(0, '地下道配電箱帶電中：請先於側欄通知電力公司斷電，方可安全啟動抽水！');
     if (B.water.floodLv > 0.25 && !B.sq.some((q) => q.task === 'drain'))
       add(1, '積水深度 ' + Math.round(B.water.floodLv * 100) + '%，請派幫浦車執行「抽水排水」降低水位。');
     else if (B.water.floodLv <= 0.25 && B.cells.some((x) => x.vic > 0))
@@ -870,7 +870,7 @@ function tacSc7Hints(inc, B, add) {
     return;
   }
   if (B.bess) {
-    if (B.pwOn) add(0, '儲能貨櫃高壓電未切斷：請先於側欄通知台電斷電，或由機器人／砲塔遠距冷卻！');
+    if (B.pwOn) add(0, '儲能貨櫃高壓電未切斷：請先於側欄通知電力公司斷電，或由機器人／砲塔遠距冷卻！');
     add(2, '鋰電池熱失控易復燃：請以多線持續冷卻降溫並警戒相鄰電池櫃。');
   }
 }
@@ -929,7 +929,7 @@ function tacSc7HTML(inc, B) {
       '%</b>' +
       (lv <= 25 ? '（已達人員可涉水救援深度）' : '（水位過深，須先抽水）') +
       '</div>';
-    if (B.pwOn) h += '<div class="sub" style="color:#fca5a5">⚡ 配電箱帶電中（抽水暫停，請通知台電斷電）</div>';
+    if (B.pwOn) h += '<div class="sub" style="color:#fca5a5">⚡ 配電箱帶電中（抽水暫停，請通知電力公司斷電）</div>';
     else if (drainQs.length)
       h +=
         '<div class="sub" style="color:#86efac">🌀 抽水幫浦運轉中（' +
@@ -993,7 +993,7 @@ function tacSc7HTML(inc, B) {
       '<div class="sub">高壓電源：' +
       (B.pwOn
         ? '<b style="color:#fbbf24">帶電中（限遠距射水／機器人）</b>'
-        : '<b style="color:#86efac">台電已斷電</b>') +
+        : '<b style="color:#86efac">電力公司已斷電</b>') +
       '</div>';
     h += '<div class="sub" style="color:#cbd5e1">鋰電池櫃極易復燃，請持續大水量降溫並防範鄰櫃延燒。</div></div>';
     return h;
