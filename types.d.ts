@@ -746,6 +746,8 @@ interface FiCase {
   /** open 待勘查、lab 鑑定報告、act 待選宣導、done 結案、fail 逾期 */
   st: string;
   rdy: number; act: string; actDue?: number;
+  /** 調查發現（FI_CAUSE 鍵：起火原因在前，延伸發現在後） */
+  find?: string[];
 }
 interface Incident {
   /** 案名（覆寫 KIND[k].n） */
@@ -864,4 +866,6 @@ interface HazSite {
   nViol: number;
   /** 停工改善至該日；寬限至該日；曾遭關說免罰 */
   shut?: number; grace?: number; lob?: number;
+  /** 收受禮品（至該日）；檢舉未處理（至該日）；不公布違規名單 */
+  gift?: number; tipIgn?: number; hide?: number;
 }

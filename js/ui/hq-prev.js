@@ -1,5 +1,12 @@
-// 局本部 · 危險物品管理科（日後併入「火災預防科」，本檔的 hqHazHTML 即為其中一個區塊）
+// 局本部 · 火災預防科：危險物品管理（hqHazHTML）與火災調查（hqFiHTML）兩個子頁
 'use strict';
+let prevSub='haz';
+// 待局長處理的事項（兩難裁示＋待選宣導）
+function prevPending(){return((S.hz&&S.hz.dlg)||[]).length+((S.fi&&S.fi.cases)||[]).filter(c=>c.st==='act').length}
+function hqPrevHTML(){
+ const nd=((S.hz&&S.hz.dlg)||[]).length,F=S.fi,na=F?F.cases.filter(c=>c.st==='act').length:0,no=F?F.cases.filter(c=>c.st==='open').length:0;
+ const b=(k,t,n)=>'<button data-prevsub="'+k+'"'+(prevSub===k?' class="on"':'')+'>'+t+(n?' <span class="hqbdg">'+n+'</span>':'')+'</button>';
+ return'<div class="prev-sub">'+b('haz','⚗ 危險物品管理',nd)+b('fi','🔍 火災調查',na+no)+'</div>'+(prevSub==='fi'?hqFiHTML():hqHazHTML())}
 function hqHazHTML(){
  const H=hazEnsure();
  if(!H)return'<div class="sub">地圖生成中…</div>';
@@ -11,7 +18,7 @@ function hqHazHTML(){
  let h='';
  // 待裁示的兩難事項
  for(const g of H.dlg){const s=hazSite(g.site),D=HAZ_DLG[g.t];if(!s)continue;
-  h+='<div class="sec-box hz-dlg"><div class="sec-h"><b>⚖ '+D.n+'：'+esc(s.n)+'</b><span class="sub">第 '+(g.day+HAZ_DLG_D)+' 日前未裁示即依法處理</span></div>'+
+  h+='<div class="sec-box hz-dlg"><div class="sec-h"><b>'+D.ic+' '+D.n+'：'+esc(s.n)+'</b><span class="sub">第 '+(g.day+HAZ_DLG_D)+' 日前未裁示即依法處理</span></div>'+
    '<div style="margin:4px 0 6px">'+esc(g.txt)+'</div><div class="hz-opts">'+
    D.opt.map(o=>'<button data-hzdlg="'+g.id+':'+o[0]+'"'+(o[0]==='law'?' class="on"':'')+'><b>'+o[1]+'</b><br><span class="sub">'+o[2]+'</span></button>').join('')+'</div></div>'}
  h+='<div class="sec-box">'+
@@ -26,7 +33,7 @@ function hqHazHTML(){
    '<div><b>列管案類發生率</b><span style="color:'+(mult<=1?'var(--grn)':'var(--red)')+'">×'+mult.toFixed(2)+'</span></div>'+
    '<div><b>合規率每日下滑</b>'+(HAZ_DECAY*100).toFixed(1)+'%</div>'+
   '</div>'+
-  '<div class="sub">安全檢查由科內自動排程：待複查、合規偏低與超過 '+HAZ_CYCLE+' 日未檢查的場所優先，派各分隊待命的警備車以公務執行（無警備車時由指揮車執行）；違規依消防法自動裁處罰鍰並限期 '+HAZ_RE_D+' 日改善。遇民代關說或業者請求寬限時，由局長裁示。合規率越高，加油站、化工廠、氣爆、液氨與粉塵爆炸等案件越少發生；近 '+HAZ_FRESH_D+' 日內檢查合格的場所出事時，已掌握危險物品資料（戰術畫面免化物辨識、處置較快）。</div>'+
+  '<div class="sub">安全檢查由火災預防科自動排程：待複查、合規偏低與超過 '+HAZ_CYCLE+' 日未檢查的場所優先，派各分隊待命的警備車以公務執行（無警備車時由指揮車執行）；違規依消防法自動裁處罰鍰並限期 '+HAZ_RE_D+' 日改善。遇民代關說、業者寬限、送禮、訴願、民眾檢舉或媒體追問違規名單時，由局長裁示（'+HAZ_DLG_D+' 日內未裁示即依法處理）。合規率越高，加油站、化工廠、氣爆、液氨與粉塵爆炸等案件越少發生；近 '+HAZ_FRESH_D+' 日內檢查合格的場所出事時，已掌握危險物品資料（戰術畫面免化物辨識、處置較快）。</div>'+
  '</div>';
  for(const t of Object.keys(HAZ_T)){const T=HAZ_T[t],ss=H.sites.filter(s=>s.t===t);if(!ss.length)continue;
   h+='<div class="shopg">'+T.ic+' '+T.n+' <span class="sub">影響：'+T.k.map(k=>KIND[k]?KIND[k].n:k).join('、')+'</span></div><div class="sec-log">';
@@ -56,25 +63,28 @@ function hazDrawMap(g,c){
   g.strokeStyle=col;g.lineWidth=Math.max(1.5,c*.07);g.beginPath();g.arc(x,y,m*.62,0,TAU);g.stroke();
   if(c>=13){g.font=(m*.62)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(HAZ_T[s.t].ic,x,y+.5)}}}
 
-// 局本部 · 火災調查科：調查案件、宣導活動
+// 火災預防科 · 火災調查：調查案件、宣導活動
 function hqFiHTML(){
  const F=fiEnsure(),act=F.cases.filter(c=>c.st==='act'),open=F.cases.filter(c=>c.st==='open'||c.st==='lab');
  let h='';
  for(const c of act){
   h+='<div class="sec-box hz-dlg"><div class="sec-h"><b>📋 調查完成：'+esc(c.n)+'</b><span class="sub">第 '+c.actDue+' 日前選擇</span></div>'+
-   '<div class="sub" style="margin:2px 0 6px">'+esc(c.addr)+' · '+c.why.map(esc).join('、')+'。可於火場周邊 '+FI_FX_R+' 格內辦理一項預防宣導：</div><div class="hz-opts">';
-  for(const a of Object.keys(FI_ACT)){const A=FI_ACT[a];
+   '<div class="sub" style="margin:2px 0 4px">'+esc(c.addr)+' · '+c.why.map(esc).join('、')+'</div>'+
+   '<div class="fi-find">'+(c.find||['wire']).map((f,i)=>'<div>'+(i?'▸ ':'🔥 起火原因：')+FI_CAUSE[f].n+'</div>').join('')+'</div>'+
+   '<div class="sub" style="margin:4px 0">依調查發現，可於火場周邊 '+FI_FX_R+' 格內辦理一項預防宣導：</div><div class="hz-opts">';
+  for(const a of fiActs(c)){const A=FI_ACT[a];
    h+='<button data-fiact="'+c.id+':'+a+'"'+(S.money<A.cost?' disabled':'')+'><b>'+A.ic+' '+A.n+'</b> <span class="mono">'+A.cost+' 萬 · '+A.d+' 日</span><br><span class="sub">'+A.fx+'</span></button>'}
+  h+='<button data-fiact="'+c.id+':none"><b>不辦理宣導</b><br><span class="sub">直接結案</span></button>';
   h+='</div></div>'}
- h+='<div class="sec-box"><div class="sec-h"><b>火災調查科</b><span class="sub">完成 '+F.nDone+' 件 · 逾期 '+F.nFail+' 件</span></div>'+
-  '<div class="sub">社會矚目（重大火災、有人罹難或殉職、地標建物）或涉及責任歸屬（列管場所、工廠倉儲、機構、疑似縱火）的火災結案後立案。請在 '+FI_DUE+' 日內派員勘查（優先派局本部警備車），返隊後鑑定報告需 '+FI_LAB+' 日；逾期未完成會遭議會與媒體質疑而扣評鑑（矚目案件 -4、其餘 -2）。完成調查後可擇一辦理預防宣導，短期降低火場周邊相關案類。</div></div>';
+ h+='<div class="sec-box"><div class="sec-h"><b>火災調查</b><span class="sub">完成 '+F.nDone+' 件 · 逾期 '+F.nFail+' 件</span></div>'+
+  '<div class="sub">社會矚目（重大火災、有人罹難或殉職、地標建物）或涉及責任歸屬（列管場所、工廠倉儲、機構、疑似縱火）的火災結案後立案。請在 '+FI_DUE+' 日內派員勘查（優先派局本部警備車），返隊後鑑定報告需 '+FI_LAB+' 日；逾期未完成會遭議會與媒體質疑而扣評鑑（矚目案件 -4、其餘 -2）。鑑定會釐清起火原因（例如離火未熄、電線走火、縱火）與延伸發現（住警器是否發揮作用、受困者是否躲在浴室），完成後可辦理與發現有因果關係的宣導，短期降低火場周邊相關案類。</div></div>';
  h+='<div class="shopg">調查中案件</div>';
  if(!open.length)h+='<div class="sub" style="padding:4px 8px">目前沒有待調查的火災案件。</div>';
  else{h+='<div class="sec-log">';
   for(const c of open){const busy=S.duties.find(d=>d.fi===c.id),bu=busy&&S.units.find(u=>u.id===busy.unit),left=c.due-S.day;
    const st=c.st==='lab'?'<span class="tag" style="background:var(--blu)">鑑定報告撰寫中・第 '+c.rdy+' 日完成</span>':
     busy?'<span class="tag" style="background:var(--blu)">勘查中'+(bu?'・'+esc(bu.cs):'')+'</span>':'<span class="tag" style="background:'+(left<=1?'var(--red)':'var(--amb)')+'">期限 第 '+c.due+' 日（剩 '+left+' 日）</span>';
-   h+='<div class="sec-lr hz-row"><span><b>'+esc(c.n)+'</b> '+(c.hi?'<span class="tag" style="background:var(--red)">矚目</span> ':'')+st+'<br><span class="sub">第 '+c.day+' 日 · '+esc(c.addr)+' · '+c.why.map(esc).join('、')+'</span></span>'+
+   h+='<div class="sec-lr hz-row"><span><b>'+esc(c.n)+'</b> '+(c.hi?'<span class="tag" style="background:var(--red)">矚目</span> ':'')+st+'<br><span class="sub">第 '+c.day+' 日 · '+esc(c.addr)+' · '+c.why.map(esc).join('、')+(c.st==='lab'?' · 起火原因鑑定中':'')+'</span></span>'+
     '<span class="hz-act">'+(c.st==='open'&&!busy?'<button data-fiinv="'+c.id+'" class="on">派員勘查</button>':'')+'</span></div>'}
   h+='</div>'}
  if(F.fx.length){h+='<div class="shopg">進行中的宣導活動</div><div class="sec-log">';
