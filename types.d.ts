@@ -729,13 +729,17 @@ interface GameState {
   /** 危險物品管理科：列管場所、檢查紀錄、罰鍰累計 */
   hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number;
     /** 待裁示兩難事項（lobby 關說、grace 寬限） */
-    dlg?: { id: number; t: string; site: number; fine: number; txt: string; day: number }[];
+    dlg?: { id: number; t: string; site: number; fine: number; txt: string; day: number; who?: string }[];
     /** 今日已自動排定件數 */
     q?: { day: number; n: number };
     /** 下次排程檢查時間；民代刪減預算（萬，次日扣） */
-    nextT?: number; budCut?: number };
+    nextT?: number; budCut?: number;
+    /** 長期關係（0～100）：議會關係、媒體信任 */
+    rel?: { pol: number; med: number };
+    /** 可能被翻出的舊案（關說免罰、收禮、隱匿名單） */
+    old?: { t: string; site: number; n: string; day: number; who: string }[] };
   /** 火災調查科（js/sim/prev-fi.js）：調查案件、宣導活動效果 */
-  fi?: { cases: FiCase[]; fx: { a: string; x: number; y: number; until: number; src: string }[]; log: { day: number; s: string }[]; nDone: number; nFail: number };
+  fi?: { cases: FiCase[]; fx: { a: string; x: number; y: number; until: number; src: string; m?: number }[]; log: { day: number; s: string }[]; nDone: number; nFail: number };
 }
 /** 火災調查案件 */
 interface FiCase {

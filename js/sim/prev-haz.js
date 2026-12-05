@@ -2,6 +2,8 @@
 // 列管場所（加油站、液化石油氣分裝場、化工廠、冷凍倉儲、粉塵工廠、儲能案場）的合規率會逐日下滑；
 // 科內每日自動排定安全檢查（以各分隊警備車公務執行），違規依消防法自動裁處罰鍰並限期改善、到期複查；
 // 玩家只需決定兩難事項：民代關說、業者寬限、送禮、訴願、民眾檢舉、媒體詢問違規名單。
+// 長期關係：議會關係（pol）與媒體信任（med）隨裁示累積，影響預算、關說頻率、曝光時的追究力道與宣導成效；
+// 關說、收禮、隱匿名單會記入「舊案」，日後可能被媒體追蹤報導翻出來（不必等到出事）。
 // 合規率影響：(1) 對應案類的發生權重 (2) 該類案件發生在列管場所的機率
 // (3) 發生在近期檢查合格的場所時，已掌握化學品資料（戰術畫面免化物辨識）、處置時間縮短
 'use strict';
@@ -38,8 +40,46 @@ function hazGen(){
  return{sites,log:[],fineTot:0}}
 function hazEnsure(){
  if(!S.hz&&SPAWNC.length)S.hz=hazGen();
- if(S.hz){if(!S.hz.dlg)S.hz.dlg=[];if(!S.hz.q)S.hz.q={day:0,n:0}}   // 舊存檔補欄位
+ if(S.hz){if(!S.hz.dlg)S.hz.dlg=[];if(!S.hz.q)S.hz.q={day:0,n:0};if(!S.hz.rel)S.hz.rel={pol:50,med:50};if(!S.hz.old)S.hz.old=[]}   // 舊存檔補欄位
  return S.hz}
+// ── 長期關係 ──
+const HAZ_OLD_D=30;                 // 舊案被翻出的追溯期（日）
+const HAZ_REL_N={pol:'議會關係',med:'媒體信任'};
+/** 調整關係值（0～100），回傳變動說明文字 @param {'pol'|'med'} k @param {number} d */
+function hazRel(k,d){const r=hazEnsure().rel;r[k]=Math.max(0,Math.min(100,r[k]+d));return HAZ_REL_N[k]+(d>0?' +':' ')+d}
+// 曝光時的追究倍率：媒體信任 50 → ×1；0 → ×1.5；100 → ×0.5
+const hazMedK=()=>1+(50-((S.hz&&S.hz.rel)?S.hz.rel.med:50))/100;
+// 宣導成效倍率（媒體願意幫忙宣傳）：信任 50 → ×1；0 → ×0.8；100 → ×1.2
+const hazMedFx=()=>.8+((S.hz&&S.hz.rel)?S.hz.rel.med:50)/250;
+// 民代關說機率門檻（重罰時）：議會關係越好，民代越認為「找局長說得上話」；50 → 40%
+const hazLobbyP=()=>.25+((S.hz&&S.hz.rel)?S.hz.rel.pol:50)*.003;
+// 記一筆舊案（關說免罰、收禮、隱匿名單）
+function hazOld(t,s,who){hazEnsure().old.push({t,site:s.id,n:s.n,day:S.day,who:who||''})}
+/** @type {Record<string,{n:string,d:(o:any)=>string,pen:number,med:number,pol:number}>} */
+const HAZ_OLD_T={lob:{n:'關說免罰',d:o=>'違規經'+(o.who||'民代')+'關說而免罰',pen:6,med:-8,pol:-8},
+ gift:{n:'收受禮品',d:()=>'檢查人員收受業者禮品後放水',pen:5,med:-10,pol:0},
+ hide:{n:'隱匿名單',d:()=>'違規業者名單遭消防局隱匿不公布',pen:3,med:-6,pol:0}};
+// 舊案曝光：評鑑依媒體信任加重、關係下滑；場所的對應旗標一併解除（之後出事不再重複追究）
+function hazExpose(o,how){
+ const H=S.hz,T=HAZ_OLD_T[o.t],s=hazSite(o.site),pen=Math.round(T.pen*hazMedK());
+ H.old=H.old.filter(x=>x!==o);S.rep-=pen;hazRel('med',T.med);if(T.pol)hazRel('pol',T.pol);
+ if(s){if(o.t==='lob')s.lob=0;if(o.t==='hide')s.hide=0}
+ const t=how+'：'+o.n+'（'+(S.day-o.day)+' 日前）'+T.d(o)+'（評鑑 -'+pen+'）';
+ if(s)hazLog(s,t);msg=t;return pen}
+// 每日：關係回歸中性、議會與媒體的後續動作、舊案追蹤報導
+function hazRelDaily(){
+ const H=hazEnsure();if(!H)return;const r=H.rel;
+ // 媒體追蹤報導：信任越低越愛挖（50 → 每案每日 4.5%）；超過追溯期就沒人記得了
+ H.old=H.old.filter(o=>S.day-o.day<=HAZ_OLD_D);
+ for(const o of H.old.slice())if(S.day-o.day>=3&&rng()<.02+(100-r.med)/100*.05)hazExpose(o,'媒體追蹤報導');
+ // 議會：關係差 → 質詢刪預算；關係好 → 議員爭取消防補助
+ if(r.pol<30&&rng()<.15){const c=5+Math.round((30-r.pol)/3);H.budCut=(H.budCut||0)+c;msg='議會質詢火災預防科執法爭議，揚言刪減預算 '+c+' 萬'}
+ else if(r.pol>=75&&rng()<.08){S.money+=10;acctLog('budget',10);msg='議員爭取消防安全補助：公務預算 +10 萬'}
+ // 媒體：信任低 → 負面專題；信任高 → 正面報導
+ if(r.med<30&&rng()<.1){S.rep-=2;msg='媒體專題質疑消防局稽查不力（評鑑 -2）'}
+ else if(r.med>=75&&rng()<.08){S.rep+=1;msg='媒體報導消防局公安稽查成效（評鑑 +1）'}
+ // 緩慢回歸中性
+ for(const k of ['pol','med'])if(r[k]!==50)r[k]+=r[k]>50?-1:1}
 const hazSite=id=>(S.hz&&S.hz.sites.find(s=>s.id===id))||null;
 const hazRun=()=>S.duties.filter(d=>d.haz).length;
 function hazLog(s,t){S.hz.log.unshift({day:S.day,t:Math.round(S.t),n:s.n,s:t});if(S.hz.log.length>24)S.hz.log.length=24}
@@ -83,11 +123,12 @@ function hazDaily(){
  // 民眾檢舉：每日約 12%，合規偏低的場所
  if(rng()<.12){const c=H.sites.filter(s=>s.comp<.6&&!H.dlg.some(g=>g.site===s.id)&&!S.duties.some(d=>d.haz===s.id));
   if(c.length){const s=pick(c);hazDlg('tip',s,0,'民眾檢舉'+s.n+pick(['夜間以桶裝違規灌裝','後巷堆放大量未列管容器','深夜有刺鼻氣味外洩','偷偷擴建儲槽'])+'，要求立即稽查')}}
+ hazRelDaily();
  if(H.budCut){const c=Math.min(S.money,H.budCut);S.money-=c;acctLog('budget',-c);H.budCut=0;if(c)msg='議會刪減預算：公務預算 -'+c+' 萬'}
  for(const s of H.sites){
   if(s.shut&&S.day>s.shut)s.shut=0;
   if(s.grace&&S.day>s.grace)s.grace=0;
-  if(s.gift&&S.day<=s.gift&&rng()<.12){s.gift=0;S.rep-=6;hazLog(s,'檢查人員收受業者禮品遭檢舉，政風介入調查（評鑑 -6）');msg='收受禮品遭檢舉：'+s.n+'（評鑑 -6）'}
+  if(s.gift&&S.day<=s.gift&&rng()<.12){s.gift=0;const o=H.old.find(x=>x.t==='gift'&&x.site===s.id);if(o)hazExpose(o,'檢查人員收禮遭檢舉、政風介入');else{S.rep-=6;hazLog(s,'檢查人員收受業者禮品遭檢舉，政風介入調查（評鑑 -6）')}}
   else if(s.gift&&S.day>s.gift)s.gift=0;
   s.comp=Math.max(.15,+(s.comp-HAZ_DECAY).toFixed(3));
   if(s.re&&S.day>s.re){s.re=0;s.comp=Math.max(.15,s.comp-.15);hazLog(s,'逾期未複查：業者未完成改善，合規率下降')}}
@@ -152,7 +193,7 @@ function hazInspDone(d){
   const txt='查獲違規 '+items+' 項（'+what.join('、')+'）';
   // 重罰時民代常出面關說；違規業者多時媒體會追問名單；重罰業者可能提起訴願
   const r=rng();
-  if(f>=8&&r<.4){hazDlg('lobby',s,f,txt+'，擬罰鍰 '+f+' 萬；'+pick(['轄區市議員服務處','地方里長','業者所屬公會理事長','某立委辦公室'])+'來電，希望「從輕發落、給業者一次機會」');return}
+  if(f>=8&&r<hazLobbyP()){const who=pick(['轄區市議員服務處','地方里長','業者所屬公會理事長','某立委辦公室']);hazDlg('lobby',s,f,txt+'，擬罰鍰 '+f+' 萬；'+who+'來電，希望「從輕發落、給業者一次機會」',who);return}
   hazFine(s,f,txt+'：罰鍰 '+f+' 萬，限期 '+HAZ_RE_D+' 日改善（第 '+(S.day+HAZ_RE_D)+' 日前複查）');
   msg='危險物品檢查：'+s.n+' 查獲違規，罰鍰 '+f+' 萬';
   if(f>=10&&r<.65)hazDlg('appeal',s,f,'業者不服 '+f+' 萬罰鍰，委任律師提起訴願，主張「'+pick(['檢查程序未會同業者代表','超量是盤點誤差','設備已在檢查前報修'])+'」');
@@ -165,14 +206,14 @@ function hazFine(s,f,txt){
  S.money+=f;acctLog('fine',f);S.hz.fineTot+=f;s.re=S.day+HAZ_RE_D;s.comp=+Math.max(s.comp,.55).toFixed(2);hazLog(s,txt)}
 // 兩難事項：第一個選項一律為「依法」處理，逾期未裁示時採用
 const HAZ_DLG={
- lobby:{n:'民代關說',ic:'⚖',opt:[['law','依法裁處','收取罰鍰並限期改善；民代不滿，明日公務預算 -8 萬'],['soft','從輕發落','免罰、不列複查；場所合規維持偏低，日後該場所出事且被媒體追查時評鑑 -8']]},
- grace:{n:'業者請求寬限',ic:'⏳',opt:[['law','依法處分','再處罰鍰並勒令停工改善 3 日（停工期間不會發生事故）；業者陳情，評鑑 -0.5'],['grace','同意寬限 7 日','暫不處罰，7 日後複查；寬限期間若發生事故，評鑑 -5']]},
- gift:{n:'業者送禮',ic:'🎁',opt:[['law','退回並簽報政風','評鑑 +0.5；業者日後配合度不變'],['take','收下，人情世故','未來 10 日檢查一律「合格」但實際未改善；每日 12% 被檢舉曝光，評鑑 -6']]},
- appeal:{n:'業者提起訴願',ic:'📜',opt:[['law','維持原處分','法務作業 -2 萬；約 80% 訴願駁回，20% 原處分撤銷並退還罰鍰（評鑑 -1）'],['drop','自行撤銷處分','退還罰鍰，不必應訴；業者認為罰則可談，合規率 -5%']]},
- tip:{n:'民眾檢舉',ic:'📞',opt:[['law','立即夜間突擊檢查','加班費 -3 萬；約 70% 當場查獲，重罰並限期改善'],['skip','排入例行檢查','不需加班；合規 -8%，5 日內該場所出事時評鑑 -4（檢舉未處理）']]},
- pub:{n:'媒體詢問違規名單',ic:'📰',opt:[['law','公布業者名稱','同類場所合規 +6%（嚇阻效果）；公會抗議，明日公務預算 -5 萬'],['hide','不公布','無立即影響；該場所日後出事時被指隱匿違規，評鑑 -3']]}};
-function hazDlg(t,s,f,txt){
- S.hz.dlg.push({id:uid++,t,site:s.id,fine:f,txt,day:S.day});
+ lobby:{n:'民代關說',ic:'⚖',opt:[['law','依法裁處','收取罰鍰並限期改善；民代不滿，明日公務預算 -8 萬，議會關係 -12'],['soft','從輕發落','免罰、不列複查，議會關係 +10；記為舊案：日後出事或被媒體追蹤報導時評鑑 -8／-6（媒體信任低時加重）']]},
+ grace:{n:'業者請求寬限',ic:'⏳',opt:[['law','依法處分','再處罰鍰並勒令停工改善 3 日（停工期間不會發生事故）；業者陳情，評鑑 -0.5，議會關係 -4'],['grace','同意寬限 7 日','暫不處罰，7 日後複查，議會關係 +3；寬限期間若發生事故，評鑑 -5']]},
+ gift:{n:'業者送禮',ic:'🎁',opt:[['law','退回並簽報政風','評鑑 +0.5，媒體信任 +4'],['take','收下，人情世故','未來 10 日檢查一律「合格」但實際未改善；記為舊案，可能被檢舉或媒體翻出（評鑑 -5 起，媒體信任 -10）']]},
+ appeal:{n:'業者提起訴願',ic:'📜',opt:[['law','維持原處分','法務作業 -2 萬，議會關係 -2；約 80% 訴願駁回，20% 原處分撤銷並退還罰鍰（評鑑 -1）'],['drop','自行撤銷處分','退還罰鍰，不必應訴，議會關係 +3；業者認為罰則可談，合規率 -5%，媒體信任 -2']]},
+ tip:{n:'民眾檢舉',ic:'📞',opt:[['law','立即夜間突擊檢查','加班費 -3 萬，媒體信任 +4；約 70% 當場查獲，重罰並限期改善'],['skip','排入例行檢查','不需加班；合規 -8%，媒體信任 -3；5 日內該場所出事時評鑑 -4（檢舉未處理）']]},
+ pub:{n:'媒體詢問違規名單',ic:'📰',opt:[['law','公布業者名稱','同類場所合規 +6%（嚇阻效果），媒體信任 +8；公會透過民代抗議，明日公務預算 -5 萬，議會關係 -5'],['hide','不公布','媒體信任 -4；記為舊案：日後出事或被追蹤報導時被指隱匿，評鑑 -3 起']]}};
+function hazDlg(t,s,f,txt,who){
+ S.hz.dlg.push({id:uid++,t,site:s.id,fine:f,txt,day:S.day,who:who||''});
  hazLog(s,txt+'（待局長裁示）');
  msg='火災預防科：'+s.n+' '+HAZ_DLG[t].n+'，請至局本部「火災預防」頁裁示'}
 // 裁示（opt 為 HAZ_DLG 選項代碼）；回傳訊息
@@ -180,28 +221,30 @@ function hazDecide(id,opt){
  const H=hazEnsure(),i=H?H.dlg.findIndex(g=>g.id===id):-1;if(i<0)return'';
  const g=H.dlg[i],s=hazSite(g.site);H.dlg.splice(i,1);if(!s)return'';
  switch(g.t+':'+opt){
-  case'lobby:law':hazFine(s,g.fine,'拒絕關說，依法裁處：罰鍰 '+g.fine+' 萬，限期 '+HAZ_RE_D+' 日改善');H.budCut=(H.budCut||0)+8;return'已依法裁處 '+s.n+'（罰鍰 '+g.fine+' 萬），民代揚言刪減預算';
-  case'lobby:soft':s.lob=1;s.re=0;hazLog(s,'局長裁示從輕發落：免罰、不列複查');return'已從輕發落 '+s.n;
-  case'grace:law':hazFine(s,g.fine,'駁回寬限，依法處分：罰鍰 '+g.fine+' 萬，勒令停工改善 3 日');s.shut=S.day+3;s.re=S.day+3;S.rep-=.5;return'已勒令 '+s.n+' 停工改善 3 日（罰鍰 '+g.fine+' 萬）';
-  case'grace:grace':s.re=S.day+7;s.grace=S.day+7;hazLog(s,'同意寬限至第 '+s.re+' 日複查');return'已同意 '+s.n+' 寬限 7 日';
-  case'gift:law':S.rep+=.5;hazLog(s,'禮品退回並簽報政風室');return'已退回 '+s.n+' 的禮品並簽報政風（評鑑 +0.5）';
-  case'gift:take':s.gift=S.day+10;hazLog(s,'檢查人員收下業者禮品');return'檢查人員收下 '+s.n+' 的禮品';
-  case'appeal:law':{const c=Math.min(S.money,2);S.money-=c;acctLog('fine',-c);
+  case'lobby:law':hazFine(s,g.fine,'拒絕關說，依法裁處：罰鍰 '+g.fine+' 萬，限期 '+HAZ_RE_D+' 日改善');H.budCut=(H.budCut||0)+8;hazRel('pol',-12);return'已依法裁處 '+s.n+'（罰鍰 '+g.fine+' 萬），民代揚言刪減預算（議會關係 -12）';
+  case'lobby:soft':s.lob=1;s.re=0;hazOld('lob',s,g.who);hazRel('pol',10);hazLog(s,'局長裁示從輕發落：免罰、不列複查');return'已從輕發落 '+s.n+'（議會關係 +10）';
+  case'grace:law':hazFine(s,g.fine,'駁回寬限，依法處分：罰鍰 '+g.fine+' 萬，勒令停工改善 3 日');s.shut=S.day+3;s.re=S.day+3;S.rep-=.5;hazRel('pol',-4);return'已勒令 '+s.n+' 停工改善 3 日（罰鍰 '+g.fine+' 萬）';
+  case'grace:grace':s.re=S.day+7;hazRel('pol',3);s.grace=S.day+7;hazLog(s,'同意寬限至第 '+s.re+' 日複查');return'已同意 '+s.n+' 寬限 7 日';
+  case'gift:law':S.rep+=.5;hazRel('med',4);hazLog(s,'禮品退回並簽報政風室');return'已退回 '+s.n+' 的禮品並簽報政風（評鑑 +0.5）';
+  case'gift:take':s.gift=S.day+10;hazOld('gift',s);hazLog(s,'檢查人員收下業者禮品');return'檢查人員收下 '+s.n+' 的禮品';
+  case'appeal:law':{const c=Math.min(S.money,2);S.money-=c;acctLog('fine',-c);hazRel('pol',-2);
    if(rng()<.8){hazLog(s,'訴願駁回，維持原處分');return s.n+' 訴願駁回，維持原處分（法務 -2 萬）'}
    S.money-=g.fine;acctLog('fine',-g.fine);H.fineTot-=g.fine;S.rep-=1;hazLog(s,'訴願成立，原處分撤銷並退還罰鍰 '+g.fine+' 萬（評鑑 -1）');return s.n+' 訴願成立，退還罰鍰 '+g.fine+' 萬（評鑑 -1）'}
-  case'appeal:drop':S.money-=g.fine;acctLog('fine',-g.fine);H.fineTot-=g.fine;s.comp=Math.max(.15,+(s.comp-.05).toFixed(2));hazLog(s,'自行撤銷處分，退還罰鍰 '+g.fine+' 萬');return'已撤銷 '+s.n+' 的處分';
-  case'tip:law':{S.money-=Math.min(S.money,3);acctLog('staff',-3);s.last=S.day;s.nInsp++;
+  case'appeal:drop':S.money-=g.fine;hazRel('pol',3);hazRel('med',-2);acctLog('fine',-g.fine);H.fineTot-=g.fine;s.comp=Math.max(.15,+(s.comp-.05).toFixed(2));hazLog(s,'自行撤銷處分，退還罰鍰 '+g.fine+' 萬');return'已撤銷 '+s.n+' 的處分';
+  case'tip:law':{S.money-=Math.min(S.money,3);acctLog('staff',-3);hazRel('med',4);s.last=S.day;s.nInsp++;
    if(rng()<.7){const f=Math.round(10+rng()*8);s.nViol++;hazFine(s,f,'夜間突擊檢查當場查獲違規灌裝：罰鍰 '+f+' 萬，限期 '+HAZ_RE_D+' 日改善');return'夜間突擊檢查 '+s.n+' 查獲違規，罰鍰 '+f+' 萬'}
    hazLog(s,'夜間突擊檢查未發現違規');return'夜間突擊檢查 '+s.n+' 未發現違規'}
-  case'tip:skip':s.comp=Math.max(.15,+(s.comp-.08).toFixed(2));s.tipIgn=S.day+5;hazLog(s,'檢舉排入例行檢查');return'檢舉已排入例行檢查';
-  case'pub:law':for(const x of H.sites)if(x.t===s.t)x.comp=+Math.min(.97,x.comp+.06).toFixed(2);H.budCut=(H.budCut||0)+5;hazLog(s,'公布違規業者名稱，同業加強自主管理');return'已公布違規名單，同類場所合規提升';
-  case'pub:hide':s.hide=1;hazLog(s,'不公布違規業者名稱');return'不公布違規名單'}
+  case'tip:skip':hazRel('med',-3);s.comp=Math.max(.15,+(s.comp-.08).toFixed(2));s.tipIgn=S.day+5;hazLog(s,'檢舉排入例行檢查');return'檢舉已排入例行檢查';
+  case'pub:law':for(const x of H.sites)if(x.t===s.t)x.comp=+Math.min(.97,x.comp+.06).toFixed(2);H.budCut=(H.budCut||0)+5;hazRel('med',8);hazRel('pol',-5);hazLog(s,'公布違規業者名稱，同業加強自主管理');return'已公布違規名單，同類場所合規提升';
+  case'pub:hide':s.hide=1;hazOld('hide',s);hazRel('med',-4);hazLog(s,'不公布違規業者名稱');return'不公布違規名單'}
  return''}
 // 列管場所發生事故時的追究（由 hazSpawn 呼叫）
+// 關說、隱匿屬於「被揭露」的追究：依媒體信任加重或減輕，並記入關係；寬限、檢舉未處理屬於行政疏失，固定扣分
 function hazBlame(inc,s){
  const pen=(n,t)=>{S.rep-=n;hazLog(s,t+'（評鑑 -'+n+'）');msg=t+'：'+s.n+'（評鑑 -'+n+'）'};
- if(s.lob){s.lob=0;pen(8,'發生事故，媒體揭露先前遭關說免罰');radio(inc,'受理','媒體已披露本場所先前違規遭關說免罰，輿論譁然！')}
+ const H=S.hz,old=t=>{const i=H.old?H.old.findIndex(x=>x.t===t&&x.site===s.id):-1;if(i>=0)H.old.splice(i,1)};
+ if(s.lob){s.lob=0;old('lob');pen(Math.round(8*hazMedK()),'發生事故，媒體揭露先前遭關說免罰');hazRel('med',-10);hazRel('pol',-8);radio(inc,'受理','媒體已披露本場所先前違規遭關說免罰，輿論譁然！')}
  else if(s.grace&&S.day<=s.grace)pen(5,'寬限期間發生事故');
  if(s.tipIgn&&S.day<=s.tipIgn){s.tipIgn=0;pen(4,'民眾檢舉未即時處理即發生事故')}
- if(s.hide){s.hide=0;pen(3,'事故後遭批隱匿違規名單')}
+ if(s.hide){s.hide=0;old('hide');pen(Math.round(3*hazMedK()),'事故後遭批隱匿違規名單');hazRel('med',-6)}
  if(S.rep<=0){S.rep=0;S.over=true}}

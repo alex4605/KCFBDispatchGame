@@ -6,7 +6,23 @@ function prevPending(){return((S.hz&&S.hz.dlg)||[]).length+((S.fi&&S.fi.cases)||
 function hqPrevHTML(){
  const nd=((S.hz&&S.hz.dlg)||[]).length,F=S.fi,na=F?F.cases.filter(c=>c.st==='act').length:0,no=F?F.cases.filter(c=>c.st==='open').length:0;
  const b=(k,t,n)=>'<button data-prevsub="'+k+'"'+(prevSub===k?' class="on"':'')+'>'+t+(n?' <span class="hqbdg">'+n+'</span>':'')+'</button>';
- return'<div class="prev-sub">'+b('haz','⚗ 危險物品管理',nd)+b('fi','🔍 火災調查',na+no)+'</div>'+(prevSub==='fi'?hqFiHTML():hqHazHTML())}
+ return'<div class="prev-sub">'+b('haz','⚗ 危險物品管理',nd)+b('fi','🔍 火災調查',na+no)+'</div>'+prevRelHTML()+(prevSub==='fi'?hqFiHTML():hqHazHTML())}
+// 長期關係：議會關係／媒體信任兩條量表，與目前生效的後果；以及可能被翻出的舊案
+function prevRelHTML(){
+ const H=S.hz;if(!H||!H.rel)return'';const r=H.rel;
+ const col=v=>v>=60?'var(--grn)':v>=35?'var(--amb)':'var(--red)';
+ const bar=(k,v,eff)=>'<div class="rel-row"><b>'+HAZ_REL_N[k]+'</b><span class="rel-bar"><i style="width:'+v+'%;background:'+col(v)+'"></i></span>'+
+  '<span class="mono" style="color:'+col(v)+'">'+v+'</span></div><div class="sub rel-eff">'+eff+'</div>';
+ const pe=r.pol<30?'議會質詢刪預算（每日 15%） · ':r.pol>=75?'議員爭取補助（每日 8%） · ':'';
+ const lp=Math.round(hazLobbyP()*100);
+ const me=r.med<30?'負面專題（每日 10%） · ':r.med>=75?'正面報導（每日 8%） · ':'';
+ const oldP=Math.round((.02+(100-r.med)/100*.05)*100*10)/10;
+ let h='<div class="sec-box rel-box">'+bar('pol',r.pol,pe+'重罰時被關說機率 '+lp+'%')+
+  bar('med',r.med,me+'曝光追究 ×'+hazMedK().toFixed(2)+' · 宣導成效 ×'+hazMedFx().toFixed(2));
+ const old=(H.old||[]);
+ if(old.length)h+='<div class="sub" style="margin-top:4px">⚠ 可能被媒體翻出的舊案（每案每日約 '+oldP+'%，'+HAZ_OLD_D+' 日後淡出）：'+
+  old.map(o=>esc(o.n)+'「'+HAZ_OLD_T[o.t].n+'」第 '+o.day+' 日').join('、')+'</div>';
+ return h+'<div class="sub" style="margin-top:2px">關係每日向 50 緩慢回歸；裁示選項會標明對關係的影響</div></div>'}
 function hqHazHTML(){
  const H=hazEnsure();
  if(!H)return'<div class="sub">地圖生成中…</div>';

@@ -249,3 +249,9 @@ main.sw.mapc #mapbar button{padding:2px 8px}
 .hz-opts{display:flex;gap:6px;flex-wrap:wrap}
 .hz-opts button{flex:1 1 200px;text-align:left;white-space:normal;line-height:1.35;padding:6px 8px}
 .hz-act{display:flex;align-items:center;gap:8px;flex-shrink:0}
+
+/* 火災預防科：長期關係量表 */
+.rel-box .rel-row{display:grid;grid-template-columns:72px 1fr 28px;gap:8px;align-items:center;margin:4px 0 0}
+.rel-box .rel-eff{margin:1px 0 2px 80px}
+.rel-bar{height:7px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden}
+.rel-bar i{display:block;height:100%}

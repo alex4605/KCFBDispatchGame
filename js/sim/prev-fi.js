@@ -116,8 +116,8 @@ function fiDaily(){
  for(const c of F.cases){
   if(c.st==='lab'&&S.day>=c.rdy){c.st='act';c.actDue=S.day+FI_ACT_D;F.nDone++;const g=repGain(c.hi?2:1.2);
    fiLog(c.n+'：鑑定完成，'+FI_CAUSE[(c.find||['wire'])[0]].n+'（評鑑 +'+g.toFixed(1)+'）');msg='火災調查完成：'+c.n+'，可選擇預防宣導活動'}
-  else if(c.st==='open'&&S.day>c.due){c.st='fail';F.nFail++;const p=c.hi?4:2;S.rep-=p;
-   fiLog(c.n+'：逾期未完成調查，遭議會與媒體質疑（評鑑 -'+p+'）');msg='火災調查逾期：'+c.n+'（評鑑 -'+p+'）'}
+  else if(c.st==='open'&&S.day>c.due){c.st='fail';F.nFail++;const p=c.hi?4:2;S.rep-=p;if(typeof hazRel==='function'&&S.hz){hazRel('med',-5);hazRel('pol',-3)}
+   fiLog(c.n+'：逾期未完成調查，遭議會與媒體質疑（評鑑 -'+p+'，媒體信任 -5、議會關係 -3）');msg='火災調查逾期：'+c.n+'（評鑑 -'+p+'）'}
   else if(c.st==='act'&&S.day>c.actDue){c.st='done';fiLog(c.n+'：未辦理宣導活動，結案')}}
  if(S.rep<=0){S.rep=0;S.over=true}
  F.fx=F.fx.filter(f=>S.day<=f.until);
@@ -130,8 +130,9 @@ function fiAct(id,a){
  if(S.money<A.cost)return'經費不足（需 '+A.cost+' 萬）';
  S.money-=A.cost;acctLog('prev',-A.cost);
  c.st='done';c.act=a;
- fiEnsure().fx.push({a,x:c.x,y:c.y,until:S.day+A.d,src:c.n});
- fiLog(c.n+'：於周邊辦理「'+A.n+'」，為期 '+A.d+' 日');
+ const m=typeof hazMedFx==='function'?+hazMedFx().toFixed(2):1;   // 媒體信任高時願意協助宣傳
+ fiEnsure().fx.push({a,x:c.x,y:c.y,until:S.day+A.d,src:c.n,m});if(typeof hazRel==='function'&&S.hz)hazRel('med',2);
+ fiLog(c.n+'：於周邊辦理「'+A.n+'」，為期 '+A.d+' 日'+(m!==1?'（媒體協助宣傳 ×'+m+'）':''));
  return'已於 '+c.addr+' 周邊辦理'+A.n+'（-'+A.cost+' 萬，'+A.d+' 日）'}
 // 宣導效果：位置 (x,y) 上對案類 k 有效的活動
 function fiFx(k,x,y){
@@ -140,7 +141,7 @@ function fiFx(k,x,y){
 // 進線時：宣導範圍內的案類有機率不發生（spawn 呼叫，回傳 true 表示取消）
 function fiCut(k,c){
  const fs=fiFx(k,c[0],c[1]);if(!fs.length)return false;
- const cut=Math.max(...fs.map(f=>FI_ACT[f.a].cut||0));
+ const cut=Math.max(...fs.map(f=>(FI_ACT[f.a].cut||0)*(f.m||1)));
  return cut>0&&rng()<cut}
 // 案件建立後：早期偵知縮短處置、逃生宣導標記
 function fiOnSpawn(inc){

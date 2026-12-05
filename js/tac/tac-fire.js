@@ -42,6 +42,17 @@ function tacFlowPath(B,npv){
 function tacToxV(B,x){
  const sm=Math.max(0,(18-x.o2)/6),co=(x.s*700+x.h*1400+(x.gh||0)*450)*(1+sm),hf=x.ty==='room'?(TAC_HCNK[tacK(B,x.f,x.c)]||1):1,hcn=(x.s*22+x.h*18)*hf;
  return(x.s*.0012+Math.min(2,co/800)*.002+Math.min(2.5,hcn/25)*.002)*tacLayTox(x)}
+// 靜止空間：無火、無煙、無熱煙氣、含氧正常、未濕未燒、無閃燃。對這種空間，主迴圈各項更新都是原值寫回，可整格略過（結果逐位元相同）
+const tacQuiet=x=>x.h===0&&x.s===0&&x.gh===0&&x.o2===20.9&&!x.wet&&!(x.wmark>0)&&!x.bd&&!x.fl;
+// 同層相鄰空間配對（煙熱交換用）：佈局在 tacInit 後固定，第一次用到時依原本巢狀迴圈順序展開成平面陣列
+// pf 樓層、pa/pb 兩側節點、pi/pj 兩側格索引、pst 樓梯旗標（1＝a 是樓梯、2＝b 是樓梯）
+function tacPairs(B){
+ if(B._pp&&B._pp.L===B.L)return B._pp;
+ const W=B.W,F=B.F,pf=[],pa=[],pb=[],pst=[];
+ for(let f=0;f<F;f++)for(const n of B.L.N)for(const cc of tacNb(B,f,n.c)){if(cc<n.c)continue;
+  pf.push(f);pa.push(n.c);pb.push(cc);pst.push((n.ty==='stair'?1:0)|(B.L.N[cc].ty==='stair'?2:0))}
+ const pi=pf.map((f,k)=>f*W+pa[k]),pj=pf.map((f,k)=>f*W+pb[k]);
+ return B._pp={L:B.L,n:pf.length,pf:Int32Array.from(pf),pa:Int32Array.from(pa),pb:Int32Array.from(pb),pi:Int32Array.from(pi),pj:Int32Array.from(pj),pst:Uint8Array.from(pst)}}
 // 火煙動態：成長、延燒、閃燃、通風路徑、熱煙層傳導、外牆竄火、漸進炭化、排煙、受困者存活
 function tacFire(inc,B,dt){
  const W=B.W,F=B.F,N=B.cells.length,dh=(B._dh&&B._dh.length===N?B._dh:(B._dh=new Float32Array(N))).fill(0);
@@ -60,7 +71,8 @@ function tacFire(inc,B,dt){
  const pset=B.ppvS||TAC_ESET,fp=B.fp||TAC_FP0;
  const thinWall=!!(B.thin||B.L.thinW);
  for(let idx=0;idx<N;idx++){
-  const x=B.cells[idx],nd=B.L.N[x.c];
+  const x=B.cells[idx];if(tacQuiet(x))continue;
+  const nd=B.L.N[x.c];
   // 含氧量：火燒與濃煙消耗，開口與通風路徑越多回復越快（8% 以下幾乎無法燃燒）
   const op=x.v||x.vv||npv.has(idx);
   const onFP=fp.hotNodes.has(idx);
@@ -156,13 +168,15 @@ function tacFire(inc,B,dt){
   if(x.ae>0&&!x.v){const dn=x.f>B.bf?B.cells[(x.f-1)*W+x.c]:null;if(x.wet||!dn||!dn.v||dn.h<.45)x.ae=Math.max(0,x.ae-dt*(x.wet?.035:.006))}}
  // 煙與高溫熱煙氣（gh）流動：同層經門／開放口交換（含通風路徑加速），樓梯間與挑空區往上竄（煙囪效應同步帶熱）
  const stk=B.out?0:tacStack(B),midF=B.bf+(F-B.bf)/2;
- for(let f=0;f<F;f++)for(const n of B.L.N)for(const cc of tacNb(B,f,n.c)){if(cc<n.c)continue;
-  const ia=f*W+n.c,ib=f*W+cc,a=B.cells[ia],b=B.cells[ib];
+ const PP=tacPairs(B);
+ for(let p=0;p<PP.n;p++){
+  const ia=PP.pi[p],ib=PP.pj[p],a=B.cells[ia],b=B.cells[ib];
   if(a.s===b.s&&(a.gh||0)===(b.gh||0))continue;   // 兩側煙與熱煙氣相同：交換量為 0，略過門窗狀態查詢
-  const opA=tacOpn(B,n.c,cc,f),sh=!opA&&tacShut(B,f,n.c,cc),lc=!opA&&!sh&&tacLeakC(B,f,n.c,cc);
+  const f=PP.pf[p],na=PP.pa[p],cc=PP.pb[p];
+  const opA=tacOpn(B,na,cc,f),sh=!opA&&tacShut(B,f,na,cc),lc=!opA&&!sh&&tacLeakC(B,f,na,cc);
   let k=opA?.42:sh?.035:lc?.14:.25;
-  if(stk&&f>=midF){const sa=n.ty==='stair',sb=B.L.N[cc].ty==='stair';if((sa&&a.s>b.s)||(sb&&b.s>a.s))k*=1+stk*.85}
-  if(B.out&&B.wind)k*=a.s>b.s?tacWF(B,n.c,cc):tacWF(B,cc,n.c);
+  if(stk&&f>=midF){const sa=PP.pst[p]&1,sb=PP.pst[p]&2;if((sa&&a.s>b.s)||(sb&&b.s>a.s))k*=1+stk*.85}
+  if(B.out&&B.wind)k*=a.s>b.s?tacWF(B,na,cc):tacWF(B,cc,na);
   // 通風路徑（Flow Path）加速熱煙流往排氣口方向
   const fpAB=fp.hotEdges.has(ia*N+ib),fpBA=fp.hotEdges.has(ib*N+ia);
   const kS=k*(fpAB&&a.s>=b.s?1.9:fpBA&&b.s>=a.s?1.9:1);
@@ -193,7 +207,7 @@ function tacFire(inc,B,dt){
   if(q.task==='npv'&&tacIn(q)){if((q.vcfg.ventMult||1)>npvM)npvM=q.vcfg.ventMult;if(q.vcfg.ventCool)npvCool=1}
   if(q.ty==='robot'&&q.vcfg.roboVent&&tacIn(q))rvSet.add(q.f*W+q.c)}
  for(let idx=0;idx<N;idx++){
-  const x=B.cells[idx];
+  const x=B.cells[idx];if(tacQuiet(x)&&!x.emb&&!(x.vic>0))continue;   // 無煙可排、無餘燼、無受困者：本段全為原值寫回
   let out=tacOpenAir(B,x)?tacOutSmokeOut(B):.004; // 露天的煙順風飄散
   const onP=pset.has(idx);
   if(x.v)out+=.1+(onP?.18*ppvM:0);
