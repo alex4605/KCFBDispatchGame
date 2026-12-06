@@ -479,6 +479,24 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
       inc.log.push({ w: '民', s: '（' + extra[i2][0] + '）' + extra[i2][1], t: tBase + i2 * 5.5 });
     inc.log.sort((a2, b2) => a2.t - b2.t);
   }
+  // 社區防災士（T-CERT）：部分鄰里災情在消防到場前即已就近展開輕搜救與疏導
+  if (
+    !inc.tcert &&
+    !inc.train &&
+    !inc.sd &&
+    !(S.sday && S.sday.cur) &&
+    (z === 'city' || z === 'rural') &&
+    /^(collapse|flood|slide|mfire|crowd|tree|sinkhole|mci)$/.test(k) &&
+    rng() < 0.14
+  ) {
+    inc.tcert = 1;
+    inc.tcertN = pick(['興中', '光華', '民權', '忠孝', '福德', '仁愛', '中正', '復興', '大同', '和平']) + '里';
+    inc.log.push({
+      w: '民',
+      s: '（' + inc.tcertN + ' T-CERT 防災士）我們社區防災士已先在現場安全區進行初期輕搜救與民眾疏導，請消防隊支援！',
+      t: (inc.log.length ? inc.log[inc.log.length - 1].t : 0) + 3,
+    });
+  }
   if (typeof fiOnSpawn === 'function') fiOnSpawn(inc);
   S.inc.push(inc);
   if (typeof sfxCall === 'function' && !inc.train) {

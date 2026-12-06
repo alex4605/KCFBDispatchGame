@@ -69,6 +69,7 @@ const KIT = {
   hzB: { coat: '#f0c53a', leg: '#c99f22', stripe: '#6f6c66', helmet: '#f0c53a', skin: '#e6c0a8' },
   hzC: { coat: '#dfe7ef', leg: '#b9c4cf', stripe: '#2f6fd0', helmet: '#dfe7ef', skin: '#e6c0a8' },
   mcmd: { coat: '#f2f2ee', leg: '#d8d8d2', stripe: '#f3c43b', helmet: '#f6f6f2', skin: '#e6c0a8', vest: '#3fae86' },
+  tcert: { coat: '#334155', leg: '#1e293b', stripe: '#fde047', helmet: '#f8fafc', skin: '#e6c0a8', vest: '#f97316' },
 };
 function figure(g, x, y, r, kit, opt) {
   opt = opt || {};
@@ -393,6 +394,7 @@ function figure(g, x, y, r, kit, opt) {
     g.arc(x + r * 1.05, y - r * 0.05, r * 0.3, 0, TAU);
     g.stroke();
   } else if (gr === 'spreader') {
+    g.fillStyle = '#f0c53a';
     g.strokeStyle = '#f0c53a';
     g.lineWidth = Math.max(1, r * 0.24);
     g.lineCap = 'round';
@@ -405,6 +407,18 @@ function figure(g, x, y, r, kit, opt) {
     g.lineTo(x + r * 1.4, y + r * 0.28);
     g.stroke();
     g.lineCap = 'butt';
+  } else if (gr === 'tcert') {
+    g.fillStyle = '#0f172a';
+    g.fillRect(x + r * 0.34, y - r * 0.14, r * 0.42, r * 0.16);
+    g.fillStyle = 'rgba(254,240,138,.28)';
+    g.beginPath();
+    g.moveTo(x + r * 0.76, y - r * 0.06);
+    g.lineTo(x + r * 1.65, y - r * 0.42);
+    g.lineTo(x + r * 1.65, y + r * 0.3);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#f97316';
+    g.fillRect(x - r * 0.52, y - r * 1.32, r * 1.04, r * 0.14);
   }
   if (gr === 'cutter' && !mv) spark(g, x + r * 1.05, y - r * 0.05, r * 0.7, 'rgba(255,205,90,A)', 5, T + ph, r * 0.5);
   if (opt.hose) {

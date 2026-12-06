@@ -495,7 +495,9 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
       const pr0 = tacTaskProg(inc, B, q),
         gear = typeof tacGearing === 'function' && tacGearing(B, q),
         isEms = q.ty === 'ems' || q.ty === 'med',
-        role = q.ty === 'resc' ? 'rescue' : isEms ? 'ems' : 'fire';
+        isTc = !!q.tcert,
+        role = isTc ? 'tcert' : q.ty === 'resc' ? 'rescue' : isEms ? 'ems' : 'fire',
+        hazLv = isTc || q.sdb ? '' : q.ppe || '';
       for (let i = 0; i < n; i++) {
         // 救護分工：ALS 組由第一員（高級救護技術員）背心電監視器；鳳凰義消協勤時最後一員是義消，攜鏟式擔架
         const emsR =
@@ -503,11 +505,11 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
         // 停車整裝：消防／救助隊員在車側背氣瓶、戴面罩；救護人員剛下車即穿救護背心取救護包
         const gm = gear ? tacGearMember(B, q, i, n, fr, T) : null;
         if (gm) {
-          if (!isEms && gm.cyl) tacScbaProp(g, gm.cyl[0], gm.cyl[1], fr, gm.a);
+          if (!isEms && !isTc && gm.cyl) tacScbaProp(g, gm.cyl[0], gm.cyl[1], fr, gm.a);
           tacMan(g, gm.x, gm.y, fr, '#f3c43b', gm.a, {
-            scba: !isEms && gm.scba,
+            scba: !isEms && !isTc && !q.sdb && gm.scba,
             role,
-            lead: i === 0 && !isEms,
+            lead: i === 0 && !isEms && !isTc,
             rookie: !!q.rookie,
             hiRisk,
             armor: armKind,
@@ -517,7 +519,7 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
             act: gm.act,
             pose: gm.pose,
             t: T + i * 0.37 + qun * 0.11,
-            haz: q.ppe || '',
+            haz: hazLv,
           });
           continue;
         }
@@ -533,10 +535,10 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
             : tacSqAct(pr0, i, moving) ||
               (!moving && i === 0 && (q.task === 'idle' || q.task === 'station') ? 'radio' : '');
         tacMan(g, p[0] + ox, p[1] + oy, fr, '#f3c43b', q.down ? a + Math.PI / 2 : a + gait * 0.18, {
-          scba: !isEms && (q.f >= 0 || q.task === 'rit' || act === 'mask'),
+          scba: !isEms && !isTc && !q.sdb && (q.f >= 0 || q.task === 'rit' || act === 'mask'),
           step: gait,
           role,
-          lead: i === 0 && !isEms,
+          lead: i === 0 && !isEms && !isTc,
           rookie: !!q.rookie,
           hiRisk,
           armor: armKind,
@@ -551,7 +553,7 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
               : !moving && (q.task === 'deesc' || q.task === 'assess' || q.task === 'restrain')
                 ? q.task
                 : '',
-          haz: q.ppe || '',
+          haz: hazLv,
           down: !!q.down,
         });
       }

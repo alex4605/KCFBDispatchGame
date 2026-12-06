@@ -261,6 +261,7 @@ function tacSquadMove(inc, B, q, inside, dt, eff) {
       q.ty !== 'boat' &&
       !q.vol &&
       !q.sdb &&
+      !q.tcert &&
       typeof sfxPasskey === 'function'
     )
       sfxPasskey();
@@ -512,6 +513,7 @@ function tacSquadMove(inc, B, q, inside, dt, eff) {
           q.ty !== 'robot' &&
           q.sk !== 'vol' &&
           !q.sdb &&
+          !q.tcert &&
           farCel &&
           (farCel.h > 0.2 || farCel.s > 0.5 || (farCel.gh || 0) > 0.35);
         if (lockE) {
@@ -589,6 +591,7 @@ function tacSquadMove(inc, B, q, inside, dt, eff) {
     q.ty !== 'robot' &&
     q.sk !== 'vol' &&
     !q.sdb &&
+    !q.tcert &&
     (tacEntryMode(B, q) === 'dctrl' || hotHandle || openIntRisk || openEntRisk || resumingDp);
   if (wantDctrl) {
     if ((closedInt || closedEnt) && hotHandle && tacEntryMode(B, q) !== 'dctrl' && !openIntRisk && !openEntRisk) {
@@ -800,6 +803,7 @@ function tacSquad(inc, B, q, dt, eff) {
         u.oosAfter = 900;
       }
       tacEvt(inc, B, 'danger', '殉職：' + q.cs, 1);
+      if (typeof lodRegister === 'function') lodRegister(inc, B, q, 'lodd');
       q.gone = 1;
       if (S.rep <= 0) {
         S.rep = 0;
@@ -941,6 +945,7 @@ function tacOutside(inc, B, q) {
     const u = S.units.find((x) => x.id === q.u);
     radio(inc, q.cs, '受傷隊員已撤出送醫，本車人力不足，報停返隊。');
     tacEvt(inc, B, 'warn', q.cs + ' 隊員受傷送醫，報停');
+    if (typeof lodRegister === 'function') lodRegister(inc, B, q, 'injury');
     if (u) {
       u.inc = null;
       crewDown(u);

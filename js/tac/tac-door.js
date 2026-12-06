@@ -168,7 +168,7 @@ function tacDPClear(q) {
   q.dpOpen = 0;
 }
 function tacDPulse(inc, B, q, y, key, dt, info) {
-  if (q.ty === 'robot' || q.task === 'exit' || q.sdb) {
+  if (q.ty === 'robot' || q.task === 'exit' || q.sdb || q.tcert) {
     tacDPClear(q);
     return false;
   }
@@ -320,6 +320,7 @@ function tacCeilSweep(inc, B, q, y, key, dt, info) {
     q.ty === 'robot' ||
     q.task === 'exit' ||
     q.sdb ||
+    q.tcert ||
     q.sk === 'vol' ||
     !(q.line && q.pf > 0) ||
     !y ||

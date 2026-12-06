@@ -445,7 +445,32 @@ function tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt) {
             }
           }
         }
-        if (!x.vic && !B.wild && !(B.sc && B.out) && !n.court) {
+        if (x.doa) {
+          const dcx = r[0] + r[2] * 0.5,
+            dcy = r[1] + r[3] * 0.55;
+          tacVicDraw(g, dcx, dcy, tacVicSc(t), 0.12, { pose: 'doa', pol: inc.pol >= 2, seed: n.c, T });
+          if (inc.pol >= 2) {
+            g.save();
+            g.strokeStyle = '#facc15';
+            g.lineWidth = 2;
+            g.strokeRect(r[0] + 4, r[1] + 4, r[2] - 8, r[3] - 8);
+            g.strokeStyle = '#111827';
+            g.setLineDash([4, 4]);
+            g.strokeRect(r[0] + 4, r[1] + 4, r[2] - 8, r[3] - 8);
+            g.restore();
+          }
+          const dlb = inc.pol >= 2 ? '明顯死亡・警方保全' : '明顯死亡・待警保全';
+          g.font = '600 9.5px ' + FONT;
+          const dtw = g.measureText(dlb).width + 8;
+          g.fillStyle = 'rgba(15,23,42,.88)';
+          scRR(g, dcx - dtw / 2, r[1] + r[3] - 18, dtw, 14, 3);
+          g.fill();
+          g.fillStyle = inc.pol >= 2 ? '#facc15' : '#e2e8f0';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(dlb, dcx, r[1] + r[3] - 11);
+        }
+        if (!x.vic && !x.doa && !B.wild && !(B.sc && B.out) && !n.court) {
           g.fillStyle = x.sl >= 2 ? 'rgba(93,202,165,.75)' : 'rgba(233,161,59,.75)';
           g.font = '600 10px ' + FONT;
           g.textAlign = 'left';

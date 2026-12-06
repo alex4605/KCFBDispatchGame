@@ -442,6 +442,7 @@ function tacBuild(inc, T) {
     B.roe = B.roeCfg.entryMode;
   }
   tacSdbInit(inc, B);
+  if (typeof tacTcertInit === 'function') tacTcertInit(inc, B);
   if (T.sc) tacScInit(inc, B, T);
   if (B.out && typeof tacOutPerimInit === 'function') tacOutPerimInit(B, T);
   tacDoorSyncLock(B);
@@ -592,6 +593,7 @@ function tacSync(inc) {
   }
   tacEpaSync(inc, B);
   tacSdbSync(inc, B);
+  if (typeof tacTcertSync === 'function') tacTcertSync(inc, B);
   // 集結區開設後，新到小組直接在集結區那側整裝待命
   if (B.st && B.st.stage)
     for (const q of B.sq)
@@ -601,7 +603,7 @@ function tacSync(inc) {
       }
   tacVolSync(inc, B);
   B.sq = B.sq.filter((q) => {
-    if (q.epa || q.vol || q.sdb) return true;
+    if (q.epa || q.vol || q.sdb || q.tcert) return true;
     const u = S.units.find((x) => x.id === q.u);
     if (
       u &&

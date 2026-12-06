@@ -5,10 +5,12 @@
 const tacHotLim = (q) =>
   q.ty === 'robot'
     ? 9
-    : q.sdb
-      ? 0.3
-      : (q.rookie || q.sk === 'rookie' || q.sk === 'vol' || q.sk === 'volp' || q.sk === 'vol_log' ? 0.45 : 0.55) +
-        (typeof hqGearStats === 'function' ? hqGearStats().fire.hotAdd : 0);
+    : q.tcert
+      ? 0.22
+      : q.sdb
+        ? 0.3
+        : (q.rookie || q.sk === 'rookie' || q.sk === 'vol' || q.sk === 'volp' || q.sk === 'vol_log' ? 0.45 : 0.55) +
+          (typeof hqGearStats === 'function' ? hqGearStats().fire.hotAdd : 0);
 // 殘火處理需要水線的空間：深層悶燒（堆積物）、鋰電池、油品、可燃物多的倉儲與賣場
 const tacOvhWet = (B, x) =>
   !!(x && (x.deep || x.li || x.fuel || (x.ty === 'room' && (TAC_RK[tacK(B, x.f, x.c)] || { fk: 1 }).fk >= 1.4)));
@@ -76,7 +78,8 @@ function tacRefuse(B, q, k, f, c) {
   )
     return '';
   {
-    const w = tacSdbRefuse(B, q, k, f, c);
+    const w =
+      tacSdbRefuse(B, q, k, f, c) || (typeof tacTcertRefuse === 'function' ? tacTcertRefuse(B, q, k, f, c) : '');
     if (w) return w;
   }
   if (q.fat >= 0.85 && (f === undefined || f >= 0 || k === 'roof' || k === 'roofres'))
@@ -136,7 +139,12 @@ function tacCan(B, q, k, f, c) {
     if (lc !== null) return lc;
   }
   {
-    const w = tacOutCan(B, q, k, f, c) || tacHazCan(B, q, k) || tacScCan(B, q, k, f, c) || tacSdbCan(q, k);
+    const w =
+      tacOutCan(B, q, k, f, c) ||
+      tacHazCan(B, q, k) ||
+      tacScCan(B, q, k, f, c) ||
+      tacSdbCan(q, k) ||
+      (typeof tacTcertCan === 'function' ? tacTcertCan(B, q, k, f, c) : '');
     if (w) return w;
   }
   if (tacIsBasicVol(q) && (TAC_VOLNO[k] || (k === 'dctrl' && f >= 0)))
@@ -345,7 +353,15 @@ function tacCan(B, q, k, f, c) {
         ? '只有房間需要搜索'
         : '';
   if (k === 'carrygas') {
-    if (q.ty === 'robot' || q.ty === 'ladder' || q.ty === 'boat' || q.ty === 'med' || q.sk === 'vol' || q.sdb)
+    if (
+      q.ty === 'robot' ||
+      q.ty === 'ladder' ||
+      q.ty === 'boat' ||
+      q.ty === 'med' ||
+      q.sk === 'vol' ||
+      q.sdb ||
+      q.tcert
+    )
       return '此組無法執行搬離瓦斯桶（需正職或義消+）';
     if (B.gas === undefined || !B.gasK || B.gasX || B.gasOut === 2) return '現場無待搬離的瓦斯桶';
     if (B.gasOut === 1) return '已有其他小組正在搬離瓦斯桶';
@@ -832,6 +848,7 @@ function tacDown(inc, B, q, why) {
   B.mayday++;
   B.mdN = (B.mdN || 0) + 1;
   q.inj = 1;
+  q.downWhy = why || q.downWhy || '現場救災重傷';
   tacEvt(inc, B, 'mayday', 'MAYDAY：' + q.cs + ' ' + why + '（' + tacNm(B, q.f, q.c) + '）', 1);
   radio(inc, q.cs, 'MAYDAY！MAYDAY！MAYDAY！' + why + '，位置 ' + tacNm(B, q.f, q.c) + '，' + q.n + ' 名隊員。');
   const r = B.sq.find((x) => x.task === 'rit' && !x.down);

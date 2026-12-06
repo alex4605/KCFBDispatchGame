@@ -146,7 +146,8 @@ function scPolice(inc, g, d, c, X, Y, cx, cy) {
       g.stroke();
       g.restore();
     };
-    const PSY = ['psych', 'crisis', 'suicall', 'selfharm', 'overdose', 'drunk'];
+    const PSY = ['psych', 'crisis', 'suicall', 'selfharm', 'overdose', 'drunk', 'dv', 'campus'];
+    const role = typeof polRoleOf === 'function' ? polRoleOf(inc) : d.tac ? 'tac' : d.road ? 'traffic' : '';
     // 警用車輛：停在消救車輛外側的停車點
     const pkS = (inc.pk && inc.pk.spots) || [];
     const usedS = new Set();
@@ -243,6 +244,15 @@ function scPolice(inc, g, d, c, X, Y, cx, cy) {
         for (let v2 = 0; v2 < 4; v2++) polVeh('car');
         if (inc.id % 2 === 0) for (let m2 = 0; m2 < 4 + 2 * (inc.id % 3); m2++) polVeh('moto');
       }
+    } else if (role === 'doa') {
+      polVeh('car');
+      if (inc.k === 'doacrime') polVeh('car');
+    } else if (role === 'traffic') {
+      polVeh('car');
+      polVeh('moto');
+    } else if (role === 'cordon') {
+      polVeh('car');
+      polVeh('moto');
     } else if (PSY.indexOf(inc.k) >= 0) polVeh('car');
     else {
       polVeh('moto');
@@ -288,16 +298,43 @@ function scPolice(inc, g, d, c, X, Y, cx, cy) {
       }
       return;
     }
+    if (role === 'doa') {
+      // 明顯死亡現場保全：拉設黃黑封鎖線＋員警守衛兩側
+      const hs = c * 0.95;
+      g.strokeStyle = '#facc15';
+      g.lineWidth = Math.max(1.4, c * 0.06);
+      g.strokeRect(cx - hs, cy - hs * 0.85, hs * 2, hs * 1.7);
+      g.strokeStyle = '#111827';
+      g.setLineDash([c * 0.14, c * 0.14]);
+      g.strokeRect(cx - hs, cy - hs * 0.85, hs * 2, hs * 1.7);
+      g.setLineDash([]);
+      const gn = inc.k === 'doacrime' ? 3 : 2;
+      for (let i = 0; i < gn; i++) {
+        const a = 0.6 + i * ((TAU * 0.72) / gn) + Math.sin(S.t * 0.25 + i) * 0.04;
+        figure(g, cx + Math.cos(a) * c * 1.18, cy + Math.sin(a) * c * 1.02, r4, PAT, { ph: i * 2.1 });
+      }
+      if (c >= 17) {
+        g.fillStyle = 'rgba(15,23,42,.86)';
+        scRR(g, cx - c * 0.48, cy + hs * 0.9, c * 0.96, c * 0.22, c * 0.04);
+        g.fill();
+        g.fillStyle = '#facc15';
+        g.font = '600 ' + c * 0.14 + 'px ' + FONT;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(inc.k === 'doacrime' ? '警方封鎖・刑案保全' : '警方保全現場', cx, cy + hs * 0.9 + c * 0.11);
+      }
+      return;
+    }
     if (PSY.indexOf(inc.k) >= 0) {
-      // 精神急症：警察進入內圈，著防彈背心
+      // 精神急症／家暴／危機處置：警察進入內圈，著防彈背心戒護
       for (let i = 0; i < 2; i++) {
         const a = 0.8 + i * 1.4 + Math.sin(S.t * 0.5 + i) * 0.05;
         figure(g, cx + Math.cos(a) * c * 0.55, cy + Math.sin(a) * c * 0.5, r4, VEST, { ph: i * 2 });
       }
       return;
     }
-    if (d.road) {
-      // 交通事故：交通隊反光背心，指揮車流
+    if (role === 'traffic' || d.road) {
+      // 交通事故／道路災害：交通隊反光背心，揮動指揮棒疏導車流
       const ra = RD[K(inc.x + 1, inc.y)] || RD[K(inc.x - 1, inc.y)] ? 0 : Math.PI / 2;
       for (let i = 0; i < 2; i++) {
         const sgn = i ? 1 : -1;
@@ -312,14 +349,74 @@ function scPolice(inc, g, d, c, X, Y, cx, cy) {
         g.lineTo(px + r4 * 0.4 + Math.cos(wv - 1) * r4 * 1.4, py - r4 * 0.3 + Math.sin(wv - 1) * r4 * 1.4);
         g.stroke();
       }
+      if (c >= 17) {
+        const lx = cx + Math.cos(ra) * c * 1.9,
+          ly = cy + Math.sin(ra) * c * 1.9 - c * 0.48;
+        g.fillStyle = 'rgba(15,23,42,.84)';
+        scRR(g, lx - c * 0.34, ly - c * 0.1, c * 0.68, c * 0.2, c * 0.04);
+        g.fill();
+        g.fillStyle = '#c8f04a';
+        g.font = '600 ' + c * 0.13 + 'px ' + FONT;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('警方交通疏導', lx, ly);
+      }
       return;
     }
-    // 一般案件：外圍警戒
-    for (let i = 0; i < 2; i++) {
-      const a4 = 1.9 + i * 1.5 + Math.sin(S.t * 0.3 + i) * 0.05;
-      figure(g, cx + Math.cos(a4) * c * 1.6, cy + Math.sin(a4) * c * 1.5, r4, PAT, { ph: i * 3 });
+    // 外圍警戒／人潮疏導：拉設黃黑警戒線＋員警外圍戒護
+    if (role === 'cordon') {
+      g.strokeStyle = '#facc15';
+      g.lineWidth = Math.max(1.2, c * 0.05);
+      g.beginPath();
+      g.arc(cx, cy, c * 1.52, 0, TAU);
+      g.stroke();
+      g.strokeStyle = '#111827';
+      g.setLineDash([c * 0.16, c * 0.16]);
+      g.beginPath();
+      g.arc(cx, cy, c * 1.52, 0, TAU);
+      g.stroke();
+      g.setLineDash([]);
+    }
+    const pn = role === 'cordon' ? 3 : 2;
+    for (let i = 0; i < pn; i++) {
+      const a4 = 1.6 + i * ((TAU * 0.65) / pn) + Math.sin(S.t * 0.3 + i) * 0.05;
+      figure(g, cx + Math.cos(a4) * c * 1.62, cy + Math.sin(a4) * c * 1.52, r4, PAT, { ph: i * 3 });
+    }
+    if (role === 'cordon' && c >= 17) {
+      g.fillStyle = 'rgba(15,23,42,.84)';
+      scRR(g, cx - c * 0.42, cy - c * 1.72, c * 0.84, c * 0.2, c * 0.04);
+      g.fill();
+      g.fillStyle = '#93c5fd';
+      g.font = '600 ' + c * 0.13 + 'px ' + FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(inc.k === 'crowd' || inc.k === 'mci' ? '警方警戒疏導' : '警方外圍警戒', cx, cy - c * 1.62);
     }
   })();
+}
+function scTcert(inc, g, d, c, X, Y, cx, cy) {
+  // ===== T-CERT 社區防災士：玩家剛到時即正在外圍安全區進行初期輕搜救與疏導 =====
+  if (!inc.tcert || c < 12) return;
+  const r = Math.max(1.7, c * 0.115);
+  for (let i = 0; i < 3; i++) {
+    const a = S.t * 0.42 + i * 2.09 + (inc.id % 5) * 0.3;
+    const rad = c * (1.05 + 0.16 * Math.sin(S.t * 0.9 + i));
+    const px = cx + Math.cos(a) * rad,
+      py = cy + Math.sin(a) * rad * 0.9;
+    figure(g, px, py, r, 'tcert', { ph: i * 2.1, moving: 1, helmet: true, gear: 'tcert', face: cx < px ? -1 : 1 });
+  }
+  if (c >= 17) {
+    const lb = (inc.tcertN || '社區') + ' T-CERT 輕搜救中';
+    g.font = '600 ' + c * 0.13 + 'px ' + FONT;
+    const tw = g.measureText(lb).width + c * 0.16;
+    g.fillStyle = 'rgba(30,20,12,.86)';
+    scRR(g, cx - tw / 2, cy + c * 1.18, tw, c * 0.2, c * 0.04);
+    g.fill();
+    g.fillStyle = '#fb923c';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(lb, cx, cy + c * 1.28);
+  }
 }
 function scPowerTruck(inc, g, c, X, Y, cx, cy) {
   // ===== 電力公司工程車與人員（斷電確認後到場） =====

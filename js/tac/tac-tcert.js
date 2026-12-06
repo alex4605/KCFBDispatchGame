@@ -1,0 +1,250 @@
+// 戰術指揮：T-CERT 社區防災士（臺灣防災士輕搜救編組）
+// 玩家到場前即在現場安全區進行初期輕搜救與疏導，玩家剛到時會看見他們正在救災；
+// 僅受過輕搜救訓練，沒有空氣呼吸器與重型機具，能力低於消防菜鳥與義消（移動慢、效率低、易疲勞、耐熱極低）。
+'use strict';
+
+TAC_SKL.tcert = { n: '防災士', t: 1.5, w: 0.45, fat: 1.55 };
+
+// T-CERT 僅能進入完全無煙、無熱、無毒氣、無瓦礫的安全區執行輕搜救
+function tacTcertSafe(x) {
+  return (
+    !!x &&
+    !x.rub &&
+    x.h < 0.02 &&
+    x.s < 0.08 &&
+    (x.gh || 0) < 0.1 &&
+    !(x.hz > 0) &&
+    x.o2 >= 19.5 &&
+    !((x.cz || 0) > 0.02)
+  );
+}
+
+// 輕搜救允許的指令：安全區初期輕搜救、人潮疏導、關門控煙、移動與撤出
+const TAC_TCERTOK = { move: 1, exit: 1, search: 1, clear: 1, dctrl: 1 };
+
+function tacTcertCan(B, q, k, f, c) {
+  if (!q || !q.tcert) return '';
+  if (!TAC_TCERTOK[k]) return 'T-CERT 防災士僅受過輕搜救訓練，限安全區輕搜救、疏導與撤離（不執行滅火、破門或重型救助）';
+  if (k === 'search' && f !== undefined && f >= 0) {
+    const x = tacCel(B, f, c);
+    if (x && x.vic > 0 && x.pin > 0 && typeof tacPinFree === 'function' && tacPinFree(x) <= 0)
+      return '傷患受夾／重壓，超出防災士輕搜救能力，請改派消防救助組';
+  }
+  return '';
+}
+
+function tacTcertRefuse(B, q, k, f, c) {
+  if (!q || !q.tcert || k === 'exit' || f === undefined || f < 0) return '';
+  const rt = tacRoute(B, q, f, c).concat([[f, c]]);
+  const bad = rt.find((p) => !tacTcertSafe(tacCel(B, p[0], p[1])));
+  return bad
+    ? '拒絕：T-CERT 防災士未配備呼吸器與重型防護，無法進入有煙熱／危害／瓦礫的' + tacNm(B, bad[0], bad[1])
+    : '';
+}
+
+function tacTcertPickTarget(B, q) {
+  // 優先尋找人潮需疏導或安全區尚未搜畢的空間（限地面層／安全層）
+  const cands = [];
+  for (const x of B.cells) {
+    if (!tacTcertSafe(x)) continue;
+    if (!B.out && x.f !== B.bf && Math.abs(x.f - B.bf) > 1) continue;
+    if ((x.crowd || 0) > 0.35 && !B.sq.some((y) => y !== q && y.task === 'clear' && y.tf === x.f && y.tc === x.c)) {
+      cands.push({ k: 'clear', x, pr: 20 + x.crowd * 10 });
+      continue;
+    }
+    if (
+      x.ty === 'room' &&
+      !B.L.N[x.c].court &&
+      x.srch < 1 &&
+      !(x.pin > 0 && typeof tacPinFree === 'function' && tacPinFree(x) <= 0) &&
+      !B.sq.some((y) => y !== q && y.task === 'search' && y.tf === x.f && y.tc === x.c)
+    ) {
+      cands.push({ k: 'search', x, pr: (x.f === B.bf ? 10 : 4) + (x.vic > 0 ? 5 : 0) });
+    }
+  }
+  cands.sort((a, b) => b.pr - a.pr);
+  for (const it of cands) {
+    if (q) {
+      if (tacTcertCan(B, q, it.k, it.x.f, it.x.c)) continue;
+      if (tacTcertRefuse(B, q, it.k, it.x.f, it.x.c)) continue;
+    } else {
+      const ent = B.ents && B.ents[0];
+      if (!ent) continue;
+      const rt = tacPath(B, tacEF(B, ent), ent.c, it.x.f, it.x.c);
+      if (rt.some((p) => !tacTcertSafe(tacCel(B, p[0], p[1])))) continue;
+    }
+    return it;
+  }
+  return null;
+}
+
+// 戰術板初始化：在消防隊到場前，模擬防災士已展開初期輕搜救，使玩家打開戰術畫面時即見其正在救災
+function tacTcertInit(inc, B) {
+  if (!inc || !inc.tcert || B.rtf || B.water || B.psych) return;
+  const vil = inc.tcertN || '社區';
+  const n = tacRint(2, 4);
+  const T2 = (B.tcert = {
+    vil,
+    n,
+    on: 0,
+    gone: 0,
+    act: [],
+    start: null,
+    handT: 0,
+    aiT: 0,
+  });
+  const first = tacTcertPickTarget(B, null);
+  if (first) {
+    T2.start = { k: first.k, f: first.x.f, c: first.x.c };
+    if (first.k === 'search') {
+      first.x.srch = Math.max(first.x.srch || 0, 0.35 + rng() * 0.3);
+      T2.act.push('正在' + tacNm(B, first.x.f, first.x.c) + '進行輕搜救');
+    } else if (first.k === 'clear') {
+      first.x.crowd = Math.max(0.35, (first.x.crowd || 0) - 0.12);
+      T2.act.push('正在' + tacNm(B, first.x.f, first.x.c) + '協助民眾疏導');
+    }
+  } else {
+    T2.act.push('在外圍安全區引導民眾疏散與清點');
+  }
+}
+
+// 同步至戰術小組：玩家一進場即看到防災士正在作業（而非閒置）
+function tacTcertSync(inc, B) {
+  const T2 = B.tcert;
+  if (!T2 || T2.on || T2.gone) return;
+  T2.on = 1;
+  T2.t0 = S.t;
+  T2.handT = S.t + 75;
+  const st = T2.start && tacTcertSafe(tacCel(B, T2.start.f, T2.start.c)) ? T2.start : null;
+  const q = {
+    u: 'tcert',
+    tcert: 1,
+    sk: 'tcert',
+    ppe: 'C',
+    cs: T2.vil + '防災士',
+    code: '防',
+    ty: 'crew',
+    n: T2.n,
+    f: st ? st.f : -1,
+    c: st ? st.c : 0,
+    nf: st ? st.f : -1,
+    nc: st ? st.c : 0,
+    mt: 0,
+    tf: st ? st.f : -1,
+    tc: st ? st.c : 0,
+    task: st ? st.k : 'idle',
+    air: 1,
+    hp: 1,
+    down: 0,
+    carry: 0,
+    line: 0,
+    lt: 0,
+    prev: null,
+    resc: null,
+    low: 0,
+    ext: 0,
+    wk: st ? 1.2 : 0,
+    tside: B.arr,
+    side: B.arr,
+    tmv: 0,
+    pf: 0,
+    len: 0,
+    src: null,
+    burst: 0,
+    ent: null,
+    ws: null,
+    fat: 0.12,
+    cyl: 0,
+  };
+  B.sq.push(q);
+  radio(
+    inc,
+    T2.vil + ' T-CERT',
+    '我們是' +
+      T2.vil +
+      ' T-CERT 防災士（' +
+      T2.n +
+      ' 人），' +
+      T2.act.join('、') +
+      '；我們僅受過輕搜救訓練，火場主攻與重型救助請消防隊接手！',
+  );
+  tacEvt(inc, B, 'milestone', T2.vil + ' T-CERT 防災士現場輕搜救協勤（' + T2.n + ' 人）');
+}
+
+// 每幀：防災士自主執行安全區輕搜救，遇煙熱立即撤出、體力透支或交接後退居外圍
+function tacTcertStep(inc, B, dt) {
+  const T2 = B.tcert;
+  if (!T2 || !T2.on || T2.gone) return;
+  const q = B.sq.find((x) => x.tcert);
+  if (!q) {
+    T2.gone = 1;
+    return;
+  }
+  // 若所在位置突然出現煙熱／危險，立即安全撤出
+  if (tacIn(q) && !q.down && q.task !== 'exit' && !tacTcertSafe(tacCel(B, q.f, q.c))) {
+    q.prev = null;
+    q.task = 'exit';
+    q.tf = -1;
+    q.tc = 0;
+    if (!T2.retW) {
+      T2.retW = 1;
+      radio(inc, q.cs, '煙熱逼近！防災士沒有呼吸器，立即撤退至外圍安全區！');
+    }
+    return;
+  }
+  T2.aiT = (T2.aiT || 0) - (dt || 0.25);
+  if (T2.aiT > 0) return;
+  T2.aiT = 1.8;
+  if (q.down || q.carry || q.tmv || q.task !== 'idle') return;
+  // 體力不支或已完成交接時退居外圍
+  const hasPro = B.sq.some((x) => !x.tcert && !x.sdb && !x.vol && !x.epa);
+  if (q.fat >= 0.72 || (S.t >= T2.handT && hasPro && !tacTcertPickTarget(B, q))) {
+    if (tacIn(q)) {
+      q.task = 'exit';
+      q.tf = -1;
+      q.tc = 0;
+      return;
+    }
+    T2.gone = 1;
+    q.gone = 1;
+    radio(
+      inc,
+      q.cs,
+      q.fat >= 0.72
+        ? '防災士體力消耗過大，現場輕搜救已交接給消防隊，退居外圍協助民眾安置。'
+        : '安全區輕搜救與疏導已交接給消防隊，T-CERT 防災士退居外圍協助安置。',
+    );
+    tacEvt(inc, B, 'milestone', T2.vil + ' T-CERT 完成交接退居外圍');
+    return;
+  }
+  // 玩家未手動接管時，主動持續安全區輕搜救與疏導
+  if (!q.pc) {
+    const tg = tacTcertPickTarget(B, q);
+    if (tg && tacOrder(inc, q, tg.k, tg.x.f, tg.x.c, 1)) {
+      if (tg.k === 'search') T2.lastAct = '輕搜救 ' + tacNm(B, tg.x.f, tg.x.c);
+      else T2.lastAct = '疏導 ' + tacNm(B, tg.x.f, tg.x.c);
+    }
+  }
+}
+
+function tacTcertHTML(B) {
+  const T2 = B.tcert;
+  if (!T2) return '';
+  const q = B.sq.find((x) => x.tcert);
+  const st = T2.gone
+    ? '已交接退居外圍'
+    : !T2.on
+      ? '現場準備中'
+      : q && q.task !== 'idle'
+        ? '輕搜救中（' + (q.n || T2.n) + ' 人）'
+        : '安全區待命（' + (q ? q.n : T2.n) + ' 人）';
+  let h =
+    '<div class="row"><span>T-CERT 防災士</span><span>' +
+    '<b style="color:#fb923c">' +
+    esc(T2.vil) +
+    '</b>　' +
+    st +
+    '</span></div>';
+  if (typeof portraitTcertHTML === 'function') h += portraitTcertHTML({ tcert: 1, tcertN: T2.vil }, { compact: 1, st });
+  return h;
+}

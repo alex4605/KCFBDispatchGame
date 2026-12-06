@@ -351,7 +351,9 @@ function tacPsychInit(inc, B, T) {
   const polHere = prof.polMode === 'none' || prof.polMode === 'present' || isTrain7 || inc.pol >= 2;
   const pol = polHere ? polPlan : [];
   const health = healthPlan && (!tacPsychCollabMeta(healthPlan).waitWithPol || polHere) ? healthPlan : null;
-  const vehs = polHere ? vehsPlan : [];
+  const vehs = polHere
+    ? vehsPlan.map((v, idx) => Object.assign({}, v, { arrT: (inc.polAt !== undefined ? inc.polAt : S.t) + idx * 0.28 }))
+    : [];
 
   B.psych = {
     emo,
@@ -516,7 +518,7 @@ function tacPsychArrivePolHealth(inc, B) {
   const hadHealth = !!P.health;
   if (!P.health && P.healthPlan) P.health = P.healthPlan;
   const newH = !hadHealth && P.health ? tacPsychCollabMeta(P.health) : null;
-  P.vehs = P.vehsPlan || [];
+  P.vehs = (P.vehsPlan || []).map((v, idx) => Object.assign({}, v, { arrT: S.t + idx * 0.35 }));
   const ent0 = (B.ents && B.ents.find((e) => e.side === B.arr)) || (B.ents && B.ents[0]);
   const entF = B.bf || 0,
     entC = ent0 && ent0.c !== undefined ? ent0.c : P.pat.c;
@@ -540,6 +542,7 @@ function tacPsychArrivePolHealth(inc, B) {
         cs: op.cs,
         tier: 'patrol',
         n: op.n || 2,
+        arrT: S.t + (seq - 1) * 0.3,
         f: sf,
         c: sc2,
         vf: sf,

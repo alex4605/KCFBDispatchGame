@@ -566,6 +566,7 @@ Object.assign(KIND, {
     carry: 1,
     z: 'city',
     cls: '救護',
+    pol: 1,
     quiet: 1,
     base: [GB('ems', 1)],
     dur: 13,

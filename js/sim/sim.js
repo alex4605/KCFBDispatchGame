@@ -23,6 +23,7 @@ function step0(dt) {
     if (typeof hazDaily === 'function') hazDaily();
     if (typeof fiDaily === 'function') fiDaily();
     if (typeof civDaily === 'function') civDaily();
+    if (typeof lodDaily === 'function') lodDaily();
     if (typeof statsDaily === 'function') statsDaily();
     if (typeof saveAuto === 'function') saveAuto();
   }

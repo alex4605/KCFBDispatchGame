@@ -62,6 +62,17 @@ function tacAI(inc, B, dt, M) {
     if (B.pts.length > tacAmbFree(inc, B) && B.ambT <= 0 && !inc.req) tacAmbReq(inc, B, 1);
   }
   // 高樓（AI）：前進指揮所、消防專用升降機
+  // 現場需要警方警戒／交管／保全或人潮疏導時，自動通報 110 到場
+  if (
+    !inc.train &&
+    inc.pol === 0 &&
+    typeof callPol === 'function' &&
+    (B.traf ||
+      (B.sc && /^(crowd|odor|forced|eod|haz|rail|mvc|sink)$/.test(B.sc.k)) ||
+      (typeof polNeedsAuto === 'function' && polNeedsAuto(inc)))
+  ) {
+    callPol(inc);
+  }
   // 屋頂光電板起火：通報電力公司斷電（斷電前雲梯只能水霧遠距射水）
   if ((M.stn || M.water) && B.rf && B.rf.h > 0 && inc.pow === 0) {
     inc.pow = 1;
@@ -144,6 +155,7 @@ function tacAI(inc, B, dt, M) {
           q.ty !== 'boat' &&
           !q.vol &&
           !q.sdb &&
+          !q.tcert &&
           !tacIn(q) &&
           q.ty !== 'pump' &&
           !(hzBusy && (q.ty === 'hazmat' || q.epa)),

@@ -240,8 +240,45 @@ function tacVicDraw(g, x, y, sc, ang, opt) {
     g.restore();
     return;
   }
-  // 倒地（lie）／臥床（bed）／擔架搬運（carry）：人朝 +x（頭在右、腳在左）
+  // 倒地（lie）／臥床（bed）／擔架搬運（carry）／明顯死亡（doa）：人朝 +x（頭在右、腳在左）
   const L = sc;
+  if (pose === 'doa') {
+    // 明顯死亡：白布覆蓋輪廓＋布摺陰影＋鑑識標記（01）與靜止警戒框
+    g.fillStyle = 'rgba(0,0,0,.38)';
+    g.beginPath();
+    g.ellipse(1, 1.8, L * 1.04, L * 0.5, 0, 0, TAU);
+    g.fill();
+    // 白布覆蓋本體（頭側微隆、腳側略收）
+    g.fillStyle = '#f1f5f9';
+    scRR(g, -L * 0.96, -L * 0.42, L * 1.92, L * 0.84, L * 0.34);
+    g.fill();
+    g.strokeStyle = '#94a3b8';
+    g.lineWidth = Math.max(0.8, L * 0.08);
+    g.stroke();
+    // 頭部覆蓋隆起與自然布褶
+    g.fillStyle = '#e2e8f0';
+    g.beginPath();
+    g.ellipse(L * 0.56, 0, L * 0.26, L * 0.22, 0, 0, TAU);
+    g.fill();
+    g.strokeStyle = 'rgba(100,116,139,.48)';
+    g.lineWidth = Math.max(0.6, L * 0.06);
+    g.beginPath();
+    g.moveTo(L * 0.24, -L * 0.34);
+    g.quadraticCurveTo(L * 0.16, 0, L * 0.28, L * 0.34);
+    g.moveTo(-L * 0.32, -L * 0.36);
+    g.quadraticCurveTo(-L * 0.4, 0, -L * 0.26, L * 0.36);
+    g.stroke();
+    // 鑑識標示牌（警方到場保全或刑案）
+    if (opt.pol) {
+      g.fillStyle = '#facc15';
+      g.fillRect(L * 0.92, -L * 0.62, L * 0.42, L * 0.36);
+      g.strokeStyle = '#854d0e';
+      g.lineWidth = 0.7;
+      g.strokeRect(L * 0.92, -L * 0.62, L * 0.42, L * 0.36);
+    }
+    g.restore();
+    return;
+  }
   if (pose === 'bed') {
     // 病床／床墊、枕頭、棉被
     const crit = vh < 0.5,

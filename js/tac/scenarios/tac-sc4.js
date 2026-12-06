@@ -708,7 +708,12 @@ function tacSc4Step(inc, B, dt) {
         }
       }
     }
-  if (sc === 'crowd') for (const x of B.cells) if (x.crowd > 0.3 && x.vic > 0) x.vh -= dt * 0.0015 * x.crowd;
+  if (sc === 'crowd') {
+    for (const x of B.cells) {
+      if (x.crowd > 0.3 && x.vic > 0) x.vh -= dt * 0.0015 * x.crowd;
+      if (inc.pol === 2 && x.crowd > 0.3) x.crowd = Math.max(0.28, x.crowd - dt * 0.008);
+    }
+  }
   if (sc === 'elec' && B.ebx !== undefined) {
     const x = tacCel(B, 0, B.ebx);
     if (B.pwOn && x.fu > 0 && !(x.co2T > S.t)) x.h = Math.max(x.h, 0.3);

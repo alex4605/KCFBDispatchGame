@@ -15,6 +15,7 @@ const ACCT_CAT = {
   prev: ['火災預防宣導', '支出'],
   civil: ['民力訓練與活動', '支出'],
   don: ['受贈車自籌補貼', '支出'],
+  comp: ['因公傷亡賠償／撫卹', '支出'],
 };
 const ACCT_KEEP = 15;
 function acctLog(cat, amt) {

@@ -243,6 +243,94 @@ function civSecPickerHTML(secKey) {
   );
 }
 
+function civChiefHTML() {
+  if (typeof civChiefAdvise !== 'function') return '';
+  const c = civEnsure();
+  const ch = c.chief;
+  const adv = civChiefAdvise();
+  const modeBtns = CIV_CHIEF_MODES.map(
+    (m) =>
+      '<button data-civmode="' +
+      m.k +
+      '" class="' +
+      (ch.mode === m.k ? 'on' : '') +
+      '" title="' +
+      esc(m.desc) +
+      '">' +
+      m.ic +
+      ' ' +
+      esc(m.n) +
+      (adv.recMode === m.k && ch.mode === 'off' ? ' ★' : '') +
+      '</button>',
+  ).join('');
+  const resBtns = [200, 400, 800]
+    .map(
+      (v) =>
+        '<button data-civres="' +
+        v +
+        '" class="' +
+        (ch.reserve === v ? 'on' : '') +
+        '">留存 ' +
+        fmtMoney(v) +
+        '</button>',
+    )
+    .join('');
+  const nx = adv.next;
+  const canRunNow = !!(nx && S.money >= nx.cost);
+  const urgCol = adv.urgency === 'danger' ? 'var(--red)' : adv.urgency === 'warn' ? 'var(--amb)' : 'var(--grn)';
+  const curDef = CIV_CHIEF_MODES.find((m) => m.k === ch.mode) || CIV_CHIEF_MODES[0];
+  return (
+    '<div class="sec-box" style="margin-bottom:10px;border-color:' +
+    (ch.mode !== 'off' ? 'rgba(93,202,165,.45)' : 'var(--line2)') +
+    '">' +
+    '<div class="sec-h"><b>🧭 民力運用科科長建議' +
+    (ch.mode !== 'off' ? ' · 自動代理中（' + esc(curDef.n) + '）' : ' · 手動管理') +
+    '</b><span class="sub" style="color:' +
+    urgCol +
+    '">' +
+    (adv.urgency === 'danger' ? '⚠ 急需處置' : adv.urgency === 'warn' ? '● 建議關注' : '✓ 運作穩健') +
+    '</span></div>' +
+    '<div style="font-size:12px;margin:4px 0 6px;line-height:1.5">' +
+    '<b>科長評估：</b>' +
+    esc(adv.headline) +
+    '</div>' +
+    (nx
+      ? '<div class="row" style="padding:5px 7px;margin:4px 0 6px;border-radius:5px;background:rgba(255,255,255,.04);gap:8px;align-items:center">' +
+        '<div style="min-width:0;flex:1"><b>建議下一步：' +
+        esc(nx.name) +
+        '</b> <span class="mono" style="color:var(--amb)">' +
+        fmtMoney(nx.cost) +
+        '</span><div class="sub">' +
+        esc(nx.reason) +
+        '</div></div>' +
+        '<button data-civchief="exec" class="' +
+        (canRunNow ? 'on' : '') +
+        '"' +
+        (canRunNow ? '' : ' disabled title="經費不足"') +
+        '>立即採納執行</button></div>'
+      : '<div class="sub" style="margin:4px 0 6px">目前各項目皆在冷卻或已達階段目標，無須立即支出。</div>') +
+    '<div class="sub" style="margin:4px 0 3px">設定科長治理大方向（選非「手動」即每日自動依方向編排，★ 為科長目前最建議方向）：</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">' +
+    modeBtns +
+    '</div>' +
+    '<div class="sub" style="margin-bottom:5px">' +
+    esc(curDef.desc) +
+    '</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between">' +
+    '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><span class="sub">自動代理安全底線</span>' +
+    resBtns +
+    '</div>' +
+    '<button data-civchief="crisis" class="' +
+    (ch.autoCrisis ? 'on' : '') +
+    '" title="開啟後，若已設定自動大方向，待裁示危機／機會亦由科長依大方向代批">' +
+    (ch.autoCrisis ? '✓ 危機事件自動代批' : '危機事件由局長親批') +
+    '</button>' +
+    '</div>' +
+    (ch.last ? '<div class="sub" style="margin-top:5px;color:#93c5fd">最近動作：' + esc(ch.last) + '</div>' : '') +
+    '</div>'
+  );
+}
+
 function civOverviewHTML() {
   const g = civGlobalMetrics();
   const pol = S.hz && S.hz.rel ? S.hz.rel.pol : 50;
@@ -258,6 +346,7 @@ function civOverviewHTML() {
   };
 
   return (
+    civChiefHTML() +
     '<div class="civ-grid">' +
     civSectorCardHTML('urban') +
     civSectorCardHTML('rural') +
@@ -347,6 +436,17 @@ function civOverviewHTML() {
 function civTrainHTML(secKey) {
   const m = civMetrics(secKey);
   const M = m.meta;
+  const sp = m.specProg || {};
+  const specTxt = (sk, maxLv, extra) => {
+    const lv = m.specs[sk] || 0;
+    const pr = sp[sk] || 0;
+    const base = lv
+      ? 'Lv.' + lv + '/' + maxLv + (lv < maxLv && pr > 0 ? '（往 Lv.' + (lv + 1) + '：' + pr + '%）' : '')
+      : pr > 0
+        ? '籌訓中 ' + pr + '%'
+        : '未編成';
+    return extra ? base + extra : base;
+  };
   const rosterRows = [
     ['義', '#7a6a3a', '一般義消', '常備', '外圍水線、鄰棟防護與乾淨無煙空間初搜'],
     [
@@ -360,19 +460,31 @@ function civTrainHTML(secKey) {
       '鳳凰',
       '#2d6fa3',
       '鳳凰救護義消',
-      m.specs.ems
-        ? 'Lv.' +
-          m.specs.ems +
-          '/' +
-          (typeof CIV_SPEC_MAX !== 'undefined' ? CIV_SPEC_MAX.ems : 3) +
-          ' · 現時協勤約 ' +
-          Math.round((typeof civPhoenixRate === 'function' ? civPhoenixRate(secKey) : 0.25) * 100) +
-          '%'
-        : '未編成',
+      specTxt(
+        'ems',
+        typeof CIV_SPEC_MAX !== 'undefined' ? CIV_SPEC_MAX.ems : 3,
+        m.specs.ems
+          ? ' · 現時協勤約 ' +
+              Math.round((typeof civPhoenixRate === 'function' ? civPhoenixRate(secKey) : 0.25) * 100) +
+              '%'
+          : '',
+      ),
       CIV_SPEC_META.ems.desc,
     ],
-    ['搜義', '#b97122', '山域／水域搜救義消', m.specs.resc ? 'Lv.' + m.specs.resc : '未編成', CIV_SPEC_META.resc.desc],
-    ['資通', '#3e7482', '資通／後勤支援義消', m.specs.log ? 'Lv.' + m.specs.log : '未編成', CIV_SPEC_META.log.desc],
+    [
+      '搜義',
+      '#b97122',
+      '山域／水域搜救義消',
+      specTxt('resc', typeof CIV_SPEC_MAX !== 'undefined' ? CIV_SPEC_MAX.resc : 2, ''),
+      CIV_SPEC_META.resc.desc,
+    ],
+    [
+      '資通',
+      '#3e7482',
+      '資通／後勤支援義消',
+      specTxt('log', typeof CIV_SPEC_MAX !== 'undefined' ? CIV_SPEC_MAX.log : 2, ''),
+      CIV_SPEC_META.log.desc,
+    ],
   ];
   let h = civSecPickerHTML(secKey);
   h += '<div class="shopg">' + M.short + '板塊義消兵力編成（合併戰術動員）</div><div class="civ-roster">';
@@ -402,6 +514,9 @@ function civTrainHTML(secKey) {
     const cost = d.k === 'mask_pkg' ? m.maskCost : d.cost;
     const noCash = S.money < cost;
     const dis = doneOnce || maxSpec || lowProf || cd > 0 || noCash;
+    const specLv = d.spec ? m.specs[d.spec] || 0 : 0;
+    const specPr = d.spec ? sp[d.spec] || 0 : 0;
+    const specStep = d.spec && !maxSpec && typeof civSpecStep === 'function' ? civSpecStep(secKey, d.spec) : 0;
     const btnTxt = doneOnce
       ? '✓ 已配發'
       : maxSpec
@@ -416,6 +531,17 @@ function civTrainHTML(secKey) {
       '<div class="civ-ih"><div><b>' +
       esc(d.n) +
       '</b>' +
+      (d.spec && !maxSpec
+        ? ' <span class="civ-disc" style="background:rgba(45,111,163,.2);color:#93c5fd">Lv.' +
+          specLv +
+          '/' +
+          maxLv +
+          ' · 進度 ' +
+          specPr +
+          '%（本次 +' +
+          specStep +
+          '%）</span>'
+        : '') +
       (d.k === 'mask_pkg' && m.maskDiscount && !doneOnce ? ' <span class="civ-disc">宮廟／企業贊助 -35%</span>' : '') +
       '<div class="civ-gain">' +
       esc(d.gain) +

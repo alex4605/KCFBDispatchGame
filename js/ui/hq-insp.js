@@ -4,16 +4,25 @@ let inspSub = 'stats';
 
 function hqInspHTML() {
   const errCnt = typeof INSP !== 'undefined' ? INSP.err.length + INSP.stuck.length : 0;
+  const lodCnt = typeof lodPending === 'function' ? lodPending() : 0;
   const subBar =
     '<div class="prev-sub">' +
     '<button data-inspsub="stats"' +
     (inspSub === 'stats' ? ' class="on"' : '') +
     '>📊 勤務戰情與 AAR</button>' +
+    '<button data-inspsub="lod"' +
+    (inspSub === 'lod' ? ' class="on"' : '') +
+    '>⚖️ 職安調查與撫卹' +
+    (lodCnt ? ' <span class="hqbdg red">' + lodCnt + '</span>' : '') +
+    '</button>' +
     '<button data-inspsub="diag"' +
     (inspSub === 'diag' ? ' class="on"' : '') +
     '>🔎 系統異常診斷' +
     (errCnt ? ' <span class="hqbdg red">' + errCnt + '</span>' : '') +
     '</button></div>';
+  if (inspSub === 'lod' && typeof hqLodHTML === 'function') {
+    return subBar + hqLodHTML();
+  }
   if (inspSub === 'stats' && typeof hqStatsHTML === 'function') {
     return subBar + hqStatsHTML();
   }

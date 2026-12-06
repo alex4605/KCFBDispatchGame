@@ -13,6 +13,58 @@ function scBystanders(inc, g, c, cx, cy) {
   }
 }
 function scPatients(inc, g, c, cx, cy) {
+  // 明顯死亡現場：白布覆蓋人形＋鑑識標記（避免與一般活體傷患混同）
+  const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
+  if (inc.rev && isDoa && c >= 10) {
+    g.save();
+    g.translate(cx, cy + c * 0.08);
+    g.fillStyle = 'rgba(0,0,0,.38)';
+    g.beginPath();
+    g.ellipse(0, c * 0.04, c * 0.34, c * 0.14, 0, 0, TAU);
+    g.fill();
+    // 白布覆蓋輪廓（頭端微隆、腳端收斂）
+    g.fillStyle = '#f1f5f9';
+    scRR(g, -c * 0.28, -c * 0.11, c * 0.56, c * 0.22, c * 0.09);
+    g.fill();
+    g.strokeStyle = '#94a3b8';
+    g.lineWidth = Math.max(0.8, c * 0.025);
+    g.stroke();
+    // 頭部微隆陰影與布摺線
+    g.fillStyle = '#e2e8f0';
+    g.beginPath();
+    g.arc(-c * 0.16, 0, c * 0.075, 0, TAU);
+    g.fill();
+    g.strokeStyle = 'rgba(148,163,184,.7)';
+    g.lineWidth = Math.max(0.7, c * 0.02);
+    g.beginPath();
+    g.moveTo(-c * 0.06, -c * 0.09);
+    g.lineTo(-c * 0.09, c * 0.09);
+    g.moveTo(c * 0.1, -c * 0.09);
+    g.lineTo(c * 0.07, c * 0.09);
+    g.stroke();
+    // 鑑識標牌（01）
+    if (inc.pol === 2 || inc.k === 'doacrime') {
+      g.fillStyle = '#facc15';
+      g.fillRect(c * 0.26, -c * 0.18, c * 0.12, c * 0.11);
+      g.strokeStyle = '#854d0e';
+      g.lineWidth = 0.7;
+      g.strokeRect(c * 0.26, -c * 0.18, c * 0.12, c * 0.11);
+    }
+    g.restore();
+    if (c >= 16) {
+      const lb = inc.pol === 2 ? '明顯死亡・警方保全' : '明顯死亡（待警保全）';
+      g.font = '600 ' + c * 0.14 + 'px ' + FONT;
+      const tw = g.measureText(lb).width + c * 0.16;
+      g.fillStyle = 'rgba(15,23,42,.85)';
+      scRR(g, cx - tw / 2, cy - c * 0.34, tw, c * 0.2, c * 0.04);
+      g.fill();
+      g.fillStyle = inc.pol === 2 ? '#fde047' : '#e2e8f0';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(lb, cx, cy - c * 0.24);
+    }
+    return;
+  }
   // 傷患
   if (inc.rev && inc.pm.trap > 0) {
     const left = Math.max(0, Math.round(inc.pm.trap * (1 - Math.min(1, inc.work / inc.dur))));

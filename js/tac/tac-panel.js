@@ -404,6 +404,9 @@ function tacSideHTML(inc) {
   }
   sh += tacSysHTML(B);
   sh += tacSdbHTML(B);
+  if (typeof tacTcertHTML === 'function') sh += tacTcertHTML(B);
+  if (B.chk && tacCel(B, B.chk.f, B.chk.c).doa && typeof portraitDoaHTML === 'function')
+    sh += portraitDoaHTML(inc, { compact: 1 });
   sh += tacScStructHTML(inc, B);
   if (B.lift)
     sh +=

@@ -444,7 +444,7 @@ function tacSay(q, k) {
   q.say = { s: a[Math.floor(rng() * a.length)], t: performance.now() };
 }
 /** @param {Squad} q */
-const tacTIC = (q) => (q && q.vcfg ? q.vcfg.ticLv > 0 : !q.vol && !q.rookie && q.ty !== 'robot');
+const tacTIC = (q) => (q && q.vcfg ? q.vcfg.ticLv > 0 : !q.vol && !q.rookie && !q.tcert && q.ty !== 'robot');
 // 能見度（濃煙）對作業效率的影響：煙濃到能見度近 0 時，沒有 TIC 的小組效率大減；高解析／個人用 TIC 可進一步提升能見度
 // 煙層還高（下緣在一半以上）時，蹲低就看得到地面：濃煙的影響打七折
 /** @param {Squad} q @param {Cell | null} x */

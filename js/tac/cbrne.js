@@ -1031,7 +1031,8 @@ function tacCbAI(inc, B, free, take) {
   const P = tacCP(B.chem),
     rk = { F: 0, C: 1, B: 2, A: 3 },
     need = B.chemK ? ['', 'C', 'B', 'A'][B.chem.lv] : 'A';
-  const out = (q) => !tacIn(q) && q.ty !== 'robot' && q.ty !== 'ladder' && !q.sdb && !q.vol && !q.cont && q.fat < 0.85;
+  const out = (q) =>
+    !tacIn(q) && q.ty !== 'robot' && q.ty !== 'ladder' && !q.sdb && !q.tcert && !q.vol && !q.cont && q.fat < 0.85;
   if (!B.zone && (B.chemK || B.cells.some((x) => x.hz > 0))) {
     const r = free.find((q) => out(q) && (q.ty === 'hazmat' || q.epa)) || free.find(out);
     if (r && tacOrder(inc, r, 'zone', -1, 0, 1)) take(r);
