@@ -2,7 +2,7 @@
 // Phase 1：總指揮總覽、Staging Area 待命集結區、分區 AI 指揮官預設與 Take Over 接管
 // Phase 2：指定集結區方位、救護引導後送路線、上風處設站（指揮／醫療／照護／聯訪）、遺體暫時放置處、戰區輜重與補給
 'use strict';
-// 單一戰術板歷史性案件模擬時，記錄正在步進的案件 ID，供 onScene() 濾除待命集結區（u.tsec === -1）車輛
+// 單一戰術板歷史性案件模擬時，記錄正在步進的案件 ID（集結區車輛一律由 onScene() 濾除，見 world.js）
 let tacHistBoardId = null;
 
 const TAC_HIST_ZONES = [
@@ -142,15 +142,6 @@ function tacHistIsPlayerCmd(inc, B) {
   if (typeof TAC === 'undefined' || !TAC.open || TAC.id !== inc.id) return false;
   if (inc.hist) return tacHistCmdOf(inc, B) === 'player';
   return !B.sec || !!(inc.tacS && inc.tacS[inc.tacA] === B);
-}
-
-// 單一戰術板歷史性案件：模擬中或檢視分區板時，濾除停留在 Staging Area（u.tsec === -1）的車輛
-function tacHistFilterStage(inc) {
-  if (!inc || !inc.hist || inc.tacS) return false;
-  if (tacHistBoardId === inc.id) return true;
-  if (!simStepping && typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id && inc.hist.view !== 'ov')
-    return true;
-  return false;
 }
 
 // 是否將新抵達現場的車輛先攔入待命集結區（僅玩家正在指揮該歷史案件且開啟攔截時啟用，確保背景 AI 與回歸測試不受阻）

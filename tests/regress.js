@@ -163,6 +163,10 @@ function lint() {
   ok('模擬亂數一律用 rng()（不直接用 Math.random）', !rnd.length, rnd);
   const dupTac = TAC_KINDS.filter((k, i) => TAC_KINDS.indexOf(k) !== i);
   ok('TAC_KINDS 無重複案類', !dupTac.length, dupTac);
+  // 地圖選取用的保留負數 id（局本部、消防學校、警訓中心、山域訓練場…）不可重複，否則點一個會開到另一個
+  const selIds = [...all.matchAll(/\b([A-Z][A-Z0-9_]*_ID)\s*=\s*(-\d+)/g)].map((m) => [m[1], +m[2]]);
+  const dupSel = selIds.filter(([, v], i) => selIds.findIndex((x) => x[1] === v) !== i);
+  ok('地圖選取保留 id 不重複', selIds.length >= 4 && !dupSel.length, { selIds, dupSel });
   const tackKeys = new Set();
   for (const [rel, code] of Object.entries(src)) {
     if (!rel.startsWith('js/tac/')) continue;

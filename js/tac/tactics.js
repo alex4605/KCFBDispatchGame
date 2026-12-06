@@ -497,7 +497,9 @@ function tacIncident0(inc, dt, first, flow) {
             '。',
         );
       if (B.st.media) repGain(B.st.media.auto ? 1 : 2);
-      if (B.st.morgue) {
+      // 遺體暫置處加分：多分區案件每案只計一次
+      if (B.st.morgue && !inc.morgueRep) {
+        inc.morgueRep = 1;
         const clash =
           inc.hist && inc.hist.zones && inc.hist.zones.media && inc.hist.zones.media === inc.hist.zones.morgue;
         if (!clash) repGain(1);

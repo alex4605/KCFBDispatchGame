@@ -372,8 +372,13 @@ function tacHistLaunchScenario(key) {
     kind === 'airlanding' && typeof AP !== 'undefined' && AP
       ? (x, y) => x >= AP.x0 && x <= AP.x1 && y >= AP.y0 && y <= AP.y1
       : null;
-  let inc = spawn({ k: kind, where });
-  if (!inc && where) inc = spawn({ k: kind });
+  // spawn 遇到大型車進不去的災點會把案類降為一般救護（ems）：此時撤銷並換點重試，避免以一般案件冒充歷史性案件
+  let inc = null;
+  for (let t = 0; t < 8 && !inc; t++) {
+    const c = spawn({ k: kind, where: t < 4 ? where : null });
+    if (c && c.k !== kind) S.inc.splice(S.inc.indexOf(c), 1);
+    else if (c) inc = c;
+  }
   if (!inc) return '目前地圖暫無合適的臨路災點可生成此歷史性案件';
   if (def.secs) {
     inc.pm.secs = def.secs;

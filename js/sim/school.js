@@ -3,9 +3,10 @@
 // 第四～十關設於消防學校／警訓中心（化災／SWR 水域急流／高危 RTF／CIT 精神急症／車禍破壞與斷電安全／局限空間深坑缺氧／歷史性案件雙分區建築倒塌）；
 // 第十一～十二關設於田埔山域訓練場（大量傷病患檢傷與後送／山林建物防護演練 WUI）
 'use strict';
+// 選取用的保留負數 id：-9 已由局本部 HQ_ID（js/ui/hq.js）使用，勿重複
 const SCHOOL_ID = -7,
   POL_TC_ID = -8,
-  MTN_TC_ID = -9;
+  MTN_TC_ID = -10;
 // SCHOOL：{x0,y0,w,h,cells,set, p:園區中心, burn:火災模擬屋格, x:模擬屋臨路格, side:臨路側}（園區 2×2 格）
 // POL_TC：{x0,y0,w,h,cells,set, p:園區中心, bldg:戰術模擬大樓格, x:臨路格, side:臨路側}（緊鄰 2 格）
 // MTN_TC：{x0,y0,w,h,cells,set, p:園區中心, site:建物防護演練格, x:臨路格, side:臨路側}（田埔分隊旁 2×2 格）
