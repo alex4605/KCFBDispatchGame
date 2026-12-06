@@ -166,26 +166,43 @@ function stationSite(s, i, c) {
   ctx.textBaseline = 'middle';
   ctx.fillText(lb, cx, cy - h - 9.5);
 }
-// 醫院：主建物（中庭）、屋頂紅十字、直升機坪、臨路的急診雨遮與救護車位
-function hospSite(H, c) {
+// 醫院：主建物（中庭）、屋頂紅十字、直升機坪、急診車道（救護車排排站交接）與右側停車場（清消／溢流救護車與一般車位）
+function hospSite(H, c, hospDrawnU) {
   const x = H.p[0] * c,
     y = H.p[1] * c,
     w = (H.w || 1) * c,
     h = (H.h || 1) * c;
-  ctx.fillStyle = '#3a3a3e';
+  // 院區鋪面與綠帶
+  ctx.fillStyle = '#2d3138';
   ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#203a29';
+  ctx.fillRect(x + w * 0.02, y + h * 0.02, w * 0.65, h * 0.04);
+  ctx.fillRect(x + w * 0.02, y + h * 0.02, w * 0.03, h * 0.56);
+
+  // 主醫療大樓（左上 64% × 54%）
+  const bx = x + w * 0.05,
+    by = y + h * 0.06,
+    bw = w * 0.62,
+    bh = h * 0.53;
   ctx.fillStyle = '#d8dde2';
-  ctx.fillRect(x + w * 0.06, y + h * 0.08, w * 0.88, h * 0.62);
-  ctx.fillStyle = '#9aa4ad';
-  ctx.fillRect(x + w * 0.3, y + h * 0.25, w * 0.4, h * 0.28); // 中庭
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeStyle = 'rgba(30,41,59,.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx, by, bw, bh);
+  // 中庭天井與綠化
+  ctx.fillStyle = '#8c9aa6';
+  ctx.fillRect(bx + bw * 0.3, by + bh * 0.24, bw * 0.36, bh * 0.44);
+  ctx.fillStyle = '#2f5a3e';
+  ctx.fillRect(bx + bw * 0.35, by + bh * 0.32, bw * 0.26, bh * 0.28);
+  // 屋頂紅十字
   ctx.fillStyle = '#c8332c';
-  const cs = Math.min(w, h) * 0.16;
-  ctx.fillRect(x + w * 0.18 - cs / 2, y + h * 0.2 - cs * 0.17, cs, cs * 0.34);
-  ctx.fillRect(x + w * 0.18 - cs * 0.17, y + h * 0.2 - cs / 2, cs * 0.34, cs);
+  const cs = Math.min(bw, bh) * 0.24;
+  ctx.fillRect(bx + bw * 0.16 - cs / 2, by + bh * 0.26 - cs * 0.17, cs, cs * 0.34);
+  ctx.fillRect(bx + bw * 0.16 - cs * 0.17, by + bh * 0.26 - cs / 2, cs * 0.34, cs);
   // 直升機坪
-  const hx = x + w * 0.8,
-    hy = y + h * 0.3,
-    hr = Math.min(w, h) * 0.14;
+  const hx = bx + bw * 0.82,
+    hy = by + bh * 0.42,
+    hr = Math.min(bw, bh) * 0.2;
   ctx.fillStyle = '#4a4e54';
   ctx.beginPath();
   ctx.arc(hx, hy, hr, 0, TAU);
@@ -200,37 +217,182 @@ function hospSite(H, c) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('H', hx, hy + 1);
-  // 急診雨遮與救護車位（正在交接、清消的救護車畫在這裡）
+
+  // ===== 急診車道（主建物前方，含迴轉車道、紅白雨遮、4 格救護車交接車位） =====
+  const ex = x + w * 0.03,
+    ey = y + h * 0.61,
+    ew = w * 0.64,
+    eh = h * 0.36;
+  ctx.fillStyle = '#1b1f25';
+  ctx.fillRect(ex, ey, ew, eh);
+  // 急診雨遮與斑馬線入口
   ctx.fillStyle = '#b8332c';
-  ctx.fillRect(x + w * 0.06, y + h * 0.72, w * 0.5, h * 0.06);
+  ctx.fillRect(ex + ew * 0.04, ey, ew * 0.92, eh * 0.21);
   ctx.fillStyle = '#fff';
-  ctx.font = '600 ' + Math.max(9, c * 0.13) + 'px ' + FONT;
-  ctx.fillText('急診', x + w * 0.31, y + h * 0.75);
-  const amb = S.units.filter(
-    (u) =>
-      (u.st === 'give' || u.st === 'clean') &&
-      Math.hypot(u.x - (H.p[0] + (H.w || 1) / 2), u.y - (H.p[1] + (H.h || 1) / 2)) < 4,
-  );
-  amb
-    .slice(0, 4)
-    .forEach((u, k) =>
-      siteTruck(x + w * (0.12 + k * 0.12), y + h * 0.88, -Math.PI / 2, c * 0.22, c * 0.1, '#efefe9', u),
-    );
-  ctx.strokeStyle = 'rgba(240,240,230,.35)';
-  ctx.lineWidth = 1;
-  for (let k = 0; k <= 4; k++) {
+  ctx.font = '700 ' + Math.max(8, Math.min(12, c * 0.14)) + 'px ' + FONT;
+  ctx.fillText('急診車道 ER', ex + ew * 0.5, ey + eh * 0.11);
+  // 車道行車方向線（底部進出車道）
+  const laneY = ey + eh * 0.82;
+  ctx.strokeStyle = 'rgba(250,204,21,.55)';
+  ctx.lineWidth = Math.max(1, c * 0.02);
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(ex + 3, laneY);
+  ctx.lineTo(ex + ew - 3, laneY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // 車道方向箭頭
+  ctx.fillStyle = 'rgba(250,204,21,.65)';
+  for (let a = 0; a < 3; a++) {
+    const ax = ex + ew * (0.2 + a * 0.3);
     ctx.beginPath();
-    ctx.moveTo(x + w * (0.06 + k * 0.12), y + h * 0.8);
-    ctx.lineTo(x + w * (0.06 + k * 0.12), y + h * 0.97);
+    ctx.moveTo(ax + 4, laneY);
+    ctx.lineTo(ax - 3, laneY - 2.6);
+    ctx.lineTo(ax - 3, laneY + 2.6);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // 4 格急診救護車排排站交接車位（車尾朝急診門、車頭朝車道）
+  const bayN = 4,
+    bayX0 = ex + ew * 0.06,
+    bayW = (ew * 0.88) / bayN,
+    bayY0 = ey + eh * 0.24,
+    bayH = eh * 0.48;
+  ctx.strokeStyle = 'rgba(250,204,21,.48)';
+  ctx.lineWidth = 1;
+  for (let k = 0; k <= bayN; k++) {
+    ctx.beginPath();
+    ctx.moveTo(bayX0 + k * bayW, bayY0);
+    ctx.lineTo(bayX0 + k * bayW, bayY0 + bayH);
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(10,10,9,.75)';
+
+  // ===== 右側醫院停車場（一般車位 + 救護車清消／溢流暫停車格） =====
+  const px = x + w * 0.7,
+    py = y + h * 0.06,
+    pw = w * 0.27,
+    ph = h * 0.91;
+  ctx.fillStyle = '#232830';
+  ctx.fillRect(px, py, pw, ph);
+  ctx.strokeStyle = 'rgba(148,163,184,.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(px, py, pw, ph);
+  // 停車場入口通道與 P 標誌
+  ctx.fillStyle = '#1b1f25';
+  ctx.fillRect(px, py + ph * 0.04, pw * 0.34, ph * 0.92);
+  ctx.fillStyle = 'rgba(147,197,253,.85)';
+  ctx.font = '700 ' + Math.max(8, Math.min(12, c * 0.14)) + 'px ' + FONT;
+  ctx.fillText('P', px + pw * 0.17, py + ph * 0.13);
+  if (c >= 44) {
+    ctx.fillStyle = 'rgba(148,163,184,.75)';
+    ctx.font = '500 ' + Math.max(7, c * 0.095) + 'px ' + FONT;
+    ctx.fillText('停車', px + pw * 0.17, py + ph * 0.24);
+  }
+  const stN = 6,
+    stX = px + pw * 0.36,
+    stW = pw * 0.6,
+    stH = (ph * 0.9) / stN,
+    stY0 = py + ph * 0.05;
+  ctx.strokeStyle = 'rgba(226,232,240,.35)';
+  ctx.lineWidth = 1;
+  for (let k = 0; k <= stN; k++) {
+    ctx.beginPath();
+    ctx.moveTo(stX, stY0 + k * stH);
+    ctx.lineTo(stX + stW, stY0 + k * stH);
+    ctx.stroke();
+  }
+  // 停車場上方 2 格放靜態民眾自小客車（依醫院位置固定雜湊）
+  const civCols = ['#4b5563', '#64748b', '#3b5169', '#57534e'];
+  for (let k = 0; k < 2; k++) {
+    const hv = hsh(K(H.p[0] + k * 3, H.p[1] + 7), 11);
+    if (hv < 0.25) continue;
+    const cy = stY0 + (k + 0.5) * stH,
+      cx2 = stX + stW * 0.52;
+    siteTruck(cx2, cy, Math.PI, stW * 0.68, Math.min(stH * 0.62, c * 0.14), civCols[(hv * 4) | 0], null);
+  }
+
+  // ===== 繪製停靠本醫院之救護車：交接（give）排排站於急診車道；清消（clean）與溢流停入停車場 =====
+  const hcx = H.p[0] + (H.w || 1) / 2,
+    hcy = H.p[1] + (H.h || 1) / 2;
+  const isClosestHosp = (u) => {
+    const d0 = Math.hypot(u.x - hcx, u.y - hcy);
+    if (d0 > Math.max(H.w || 1, H.h || 1) + 2.8) return false;
+    for (const o of HOSP) {
+      if (o === H) continue;
+      const d1 = Math.hypot(u.x - (o.p[0] + (o.w || 1) / 2), u.y - (o.p[1] + (o.h || 1) / 2));
+      if (d1 < d0) return false;
+    }
+    return true;
+  };
+  const atHosp = S.units
+    .filter((u) => (u.st === 'give' || u.st === 'clean') && isClosestHosp(u))
+    .sort((a, b) => a.id - b.id);
+  const giveList = atHosp.filter((u) => u.st === 'give');
+  const cleanList = atHosp.filter((u) => u.st === 'clean');
+  const erQueue = giveList.slice(0, bayN);
+  const parkQueue = cleanList.concat(giveList.slice(bayN)).slice(0, stN - 2);
+
+  const drawHospAmb = (u, ax, ay, ang, L, W, sideLabel) => {
+    if (hospDrawnU) hospDrawnU.add(u.id);
+    if (typeof tacVeh === 'function') {
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(ang);
+      tacVeh(ctx, u, S.t, L, W, u.st === 'give' ? 0.55 : 0);
+      ctx.restore();
+    } else {
+      siteTruck(ax, ay, ang, L, W, '#efefe9', u);
+    }
+    // 清消中微弱青色光環；高倍率顯示簡短狀態標牌
+    if (u.st === 'clean') {
+      ctx.strokeStyle = 'rgba(56,189,248,.65)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(ax, ay, Math.max(L, W) * 0.52, 0, TAU);
+      ctx.stroke();
+    }
+    if (c >= 48) {
+      const tag = u.st === 'give' ? '交接' : '清消';
+      ctx.font = '600 ' + Math.max(7.5, Math.min(10, c * 0.11)) + 'px ' + FONT;
+      const tw = ctx.measureText(tag).width + 5;
+      const lx = sideLabel ? px + pw * 0.17 : ax;
+      const ly = sideLabel ? ay : ay + Math.min(L, W) * 0.55 + 5.5;
+      ctx.fillStyle = u.st === 'give' ? 'rgba(180,83,9,.88)' : 'rgba(14,116,144,.88)';
+      rr(lx - tw / 2, ly - 5.5, tw, 11, 2.5);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(tag, lx, ly);
+    }
+  };
+
+  // 急診車道交接救護車（車尾朝急診雨遮、車頭朝向車道 +Math.PI/2）
+  const erL = Math.min(bayH * 0.88, c * 0.34),
+    erW = Math.min(bayW * 0.54, erL * 0.44);
+  erQueue.forEach((u, k) => {
+    const ax = bayX0 + (k + 0.5) * bayW,
+      ay = bayY0 + bayH * 0.5;
+    drawHospAmb(u, ax, ay, Math.PI / 2, erL, erW, false);
+  });
+
+  // 停車場清消／溢流救護車（停在下方 4 格，車頭朝左側通道 Math.PI）
+  const pkL = Math.min(stW * 0.82, c * 0.32),
+    pkW = Math.min(stH * 0.62, pkL * 0.44);
+  parkQueue.forEach((u, k) => {
+    const slot = 2 + k;
+    const ax = stX + stW * 0.52,
+      ay = stY0 + (slot + 0.5) * stH;
+    drawHospAmb(u, ax, ay, Math.PI, pkL, pkW, true);
+  });
+
+  // 醫院名稱標牌
+  ctx.fillStyle = 'rgba(10,10,9,.78)';
   ctx.font = '600 11px ' + FONT;
-  const tw = ctx.measureText(H.n).width + 10;
+  const lb = H.n + (atHosp.length ? '（救護 ' + atHosp.length + '）' : '');
+  const tw = ctx.measureText(lb).width + 10;
   rr(x + w / 2 - tw / 2, y - 16, tw, 15, 3);
   ctx.fill();
   ctx.fillStyle = '#cfe2f5';
-  ctx.fillText(H.n, x + w / 2, y - 8.5);
+  ctx.fillText(lb, x + w / 2, y - 8.5);
 }
 // 機場：航廈登機門與空橋、停機坪上的飛機、塔台、滑行道連接線、跑道編號
 function airportSite(c, x0, x1, y0, y1) {
@@ -307,11 +469,11 @@ function airportSite(c, x0, x1, y0, y1) {
   lab('修護棚廠', (AL.hangar[0] + AL.hangar[1] + 1) / 2, AL.hangar[2] - 0.4);
   lab('油庫', (AL.fuel[0] + AL.fuel[1] + 1) / 2, AL.fuel[2] - 0.4);
 }
-function siteOverlay(c, x0, x1, y0, y1) {
+function siteOverlay(c, x0, x1, y0, y1, hospDrawnU) {
   airportSite(c, x0, x1, y0, y1);
   for (const H of HOSP) {
     if (H.p[0] > x1 + 1 || H.p[0] + (H.w || 1) < x0 - 1 || H.p[1] > y1 + 1 || H.p[1] + (H.h || 1) < y0 - 1) continue;
-    hospSite(H, c);
+    hospSite(H, c, hospDrawnU);
   }
   for (let i = 0; i < S.nst; i++) {
     const s = SPOT[i];

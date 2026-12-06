@@ -161,10 +161,17 @@ function tacSc7Init(inc, B, T, put, seed) {
     B.of = 0;
     B.oc = pkg.c;
     B.sc.brief =
-      '爆裂物／可疑包裹查處：民眾通報' +
-      tacNm(B, 0, pkg.c) +
-      '發現無人看管的可疑包裹並傳出異常滴答聲。請先「劃設管制區」與「人潮疏導」淨空圍觀群眾，再派消防機器人（履）或化災組（51）執行「化物辨識」遠距偵檢確認爆裂物特徵，隨後由刑事局防爆小組進場拆解，幫浦車於外圍待命警戒。';
-    B.sc.done = '可疑包裹已完成偵檢並由警方防爆小組安全拆解排除';
+      inc && inc.drillKind === 'uxo'
+        ? '城鎮韌性演習・無人機撞擊（UXO 未爆彈）：模擬自殺式無人機墜落撞擊' +
+          tacNm(B, 0, pkg.c) +
+          '，殘骸中發現未引爆彈頭（UXO）！請立即「劃設管制區」與「人潮疏導」，派消防機器人（履）或化災組（51）遠距「化物辨識」確認未爆彈特徵，隨後由警方／軍方防爆小組進場拆解，幫浦車外圍防護。'
+        : '爆裂物／可疑包裹查處：民眾通報' +
+          tacNm(B, 0, pkg.c) +
+          '發現無人看管的可疑包裹並傳出異常滴答聲。請先「劃設管制區」與「人潮疏導」淨空圍觀群眾，再派消防機器人（履）或化災組（51）執行「化物辨識」遠距偵檢確認爆裂物特徵，隨後由刑事局防爆小組進場拆解，幫浦車於外圍待命警戒。';
+    B.sc.done =
+      inc && inc.drillKind === 'uxo'
+        ? '無人機撞擊未爆彈（UXO）已完成遠距偵檢並由防爆小組安全拆解排除'
+        : '可疑包裹已完成偵檢並由警方防爆小組安全拆解排除';
     return true;
   }
   if (sc === 'sar') {
@@ -997,6 +1004,7 @@ function tacSc7HTML(inc, B) {
       '"><div class="tac-bh" style="color:' +
       (E.disarmed ? '#86efac' : '#fcd34d') +
       '">💣 爆裂物／防爆查處</div>';
+    if (typeof portraitEodHTML === 'function') h += portraitEodHTML(inc, B, { compact: 1 });
     h +=
       '<div class="sub">管制警戒：' +
       (B.zone ? '<b style="color:#86efac">已封鎖</b>' : '<b style="color:#fbbf24">未劃設</b>') +

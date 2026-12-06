@@ -74,6 +74,7 @@ const TAC_PORT = [
 /** @param {TacticalState} B @param {Squad} q */
 function tacGear(B, q) {
   if (q.ty === 'ladder' || q.ty === 'robot' || q.ty === 'boat') return '';
+  if (q.mil) return '圓鍬工具組、簡易急救包、照明（無 SCBA／TIC；體能比照消防菜鳥）';
   if (q.tcert) return '簡易急救包、手電筒（無 TIC）';
   if (q.ty === 'ems') {
     const gs = typeof hqGearStats === 'function' ? hqGearStats().ems : null;
@@ -343,17 +344,21 @@ function tacTagHTML(inc, B, q, i) {
       ? '<i class="ppe" style="background:#6a4a9a">特搜</i>'
       : (q.sk && q.sk !== 'reg') || q.rookie
         ? '<i class="ppe" style="background:' +
-          (q.sk === 'tcert'
-            ? '#ea580c'
-            : q.sk === 'volp'
-              ? '#4e7c36'
-              : q.sk === 'vol_ems'
-                ? '#2d6fa3'
-                : q.sk === 'vol_resc'
-                  ? '#b97122'
-                  : q.sk === 'vol_log'
-                    ? '#3e7482'
-                    : '#7a6a3a') +
+          (q.sk === 'mil'
+            ? q.milTier === 'reserve'
+              ? '#ca8a04'
+              : '#4d7c0f'
+            : q.sk === 'tcert'
+              ? '#ea580c'
+              : q.sk === 'volp'
+                ? '#4e7c36'
+                : q.sk === 'vol_ems'
+                  ? '#2d6fa3'
+                  : q.sk === 'vol_resc'
+                    ? '#b97122'
+                    : q.sk === 'vol_log'
+                      ? '#3e7482'
+                      : '#7a6a3a') +
           '">' +
           sk.n +
           (q.civMask ? '·面罩' : '') +

@@ -98,8 +98,19 @@ function stepCC(dt) {
         inc.log.push({ w: '台', s: '（分流護理師）請先以乾淨布料直接加壓止血，切勿任意搬動傷患。', t: S.t - inc.t0 });
       }
     }
-    // 增聘派遣員：自動為已確認位置的進線案件派遣／補派、並回覆一般現場請求（5～6 席可平行處理 2 案）
-    if (cc.disp > 0 && cc.dispOn && dispDone < dispMax) {
+    // 增聘派遣員：自動為已確認位置的進線案件派遣／補派、通報台電斷電／警方／化災隊，並回覆一般現場請求（5～6 席可平行處理 2 案）
+    // 已交給轄區分隊善後、進入收整階段或指揮官剛手動撤回車輛之案件，不重複派車回場
+    const noAuto = (typeof incNoAutoDisp === 'function' && incNoAutoDisp(inc)) || inc.rcHold > S.t;
+    if (cc.disp > 0 && cc.dispOn && !noAuto) {
+      if (d.pow && inc.pow === 0) {
+        inc.pow = 1;
+        inc.powT = 30 + rng() * 30;
+        radio(inc, '受理', '（增聘派遣員）已自動通報電力公司，預估 ' + Math.ceil(inc.powT) + ' 秒完成斷電。');
+      }
+      if ((d.pol || (typeof polNeedsAuto === 'function' && polNeedsAuto(inc))) && inc.pol === 0) callPol(inc);
+      if (EPA_K(inc.k) && inc.k !== 'gasstn' && !inc.epa && inc.rev) epaCall(inc, 1);
+    }
+    if (cc.disp > 0 && cc.dispOn && dispDone < dispMax && !noAuto) {
       if (inc.req) answer(inc, true, false);
       if (!onScene(inc).length) {
         if (d.cls === '火警' && !d.wild && !d.road && !(inc.al | 0)) {

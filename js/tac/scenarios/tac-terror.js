@@ -40,15 +40,16 @@ const TAC_TERROR_CHEM = {
 // 分區定義（tac-sec.js 呼叫）：襲擊區沿用 TACK.terror（RTF），其餘兩區覆寫情境
 function tacTerrorSecDefs(inc) {
   const plain = { rmode: undefined, terror: 0, kinds: ['lobby', 'shop', 'food', 'store'] };
+  const isDrill = !!(inc && inc.drillOpfor);
   return [
-    { n: '襲擊區（槍手據點）', sh: '襲擊區', T: {} },
+    { n: isDrill ? '反特攻區（紅軍滲透據點）' : '襲擊區（槍手據點）', sh: isDrill ? '反特攻區' : '襲擊區', T: {} },
     {
-      n: '爆炸區（汽車炸彈）',
-      sh: '爆炸區',
+      n: isDrill ? '爆裂區（模擬彈著破壞）' : '爆炸區（汽車炸彈）',
+      sh: isDrill ? '爆裂區' : '爆炸區',
       T: Object.assign({}, plain, { sc: 'tblast', f: [1, 1], k: [3, 4], nofire: 0, blast: 1, vic: [0, 0] }),
     },
     {
-      n: '毒化區（化學毒劑）',
+      n: isDrill ? '毒化區（模擬化劑外洩）' : '毒化區（化學毒劑）',
       sh: '毒化區',
       T: Object.assign({}, plain, { sc: 'tchem', f: [1, 1], k: [3, 4], nofire: 1, st: 1 }),
     },

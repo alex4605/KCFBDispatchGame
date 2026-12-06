@@ -641,7 +641,7 @@ function polNeedsAuto(inc) {
 function callPol(inc) {
   if (inc.pol !== 0) return;
   inc.pol = 1;
-  inc.polT = 25 + rng() * 20;
+  inc.polT = (25 + rng() * 20) * (inc.drillPolFast ? 0.5 : 1);
   const role = polRoleOf(inc);
   const withHealth =
     inc.k === 'psych' || inc.k === 'crisis' || inc.k === 'suicall' || inc.k === 'selfharm' || inc.k === 'overdose';
@@ -732,7 +732,11 @@ function sendLv(inc, to) {
   }
   return sent;
 }
+function incNoAutoDisp(inc) {
+  return !!(inc && (inc.handed || inc.wrap > 0 || (inc.tac && (inc.tac.handed || inc.tac.done))));
+}
 function auto(inc) {
+  if (incNoAutoDisp(inc)) return;
   // 機場範圍內的勤務：優先派遣機場消防隊（火警與救助一併呼叫機場消防編組）
   const apInc = isAirportInc(inc);
   if (apInc && !inc.arff && (/火警/.test(KIND[inc.k].cls) || inc.k === 'aircraft' || inc.k === 'airlanding')) {

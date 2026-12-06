@@ -71,17 +71,19 @@ function wfInit(inc) {
     done: 0,
     t0: S.t,
   });
-  if (W.wind.v < 0.3) {
-    W.wind.v = 0.4;
-    W.wind.ms = 3;
-    W.wind.nm = W.wind.nm.replace(/\d+ m/, '3 m');
+  const minV = inc.wfLv ? 0.55 : 0.3;
+  if (W.wind.v < minV) {
+    W.wind.v = inc.wfLv ? 0.55 : 0.4;
+    W.wind.ms = inc.wfLv ? 5 : 3;
+    W.wind.nm = W.wind.nm.replace(/\d+ m/, W.wind.ms + ' m');
   }
   wfIgn(W, o[0], o[1], 0.6);
   // 到場前已燒了一段時間：依通報面積先擴展。若先前以抽象進度處理（玩家沒開作戰圖），依經過時間放大火場、
   // 依已完成進度把內圈轉為已燒毀，讓接手時的火場與先前進度一致
   const p = inc.dur ? Math.min(0.9, (inc.work || 0) / inc.dur) : 0,
     grow = inc.wfAbs ? 1 + Math.min(1.5, (S.t - inc.t0) / 500) : 1;
-  const n = Math.round((10 + Math.round((inc.pm.area || 80) / 20)) * grow);
+  const baseN = (inc.wfLv ? 14 : 10) + Math.round((inc.pm.area || 80) / 25);
+  const n = Math.min(inc.wfLv ? 24 : 18, Math.round(baseN * grow));
   for (let i = 0; i < n * 3 && W.F.size < n; i++) {
     const ks = [...W.F.keys()],
       k = ks[Math.floor(rng() * ks.length)],
@@ -100,6 +102,15 @@ function wfInit(inc) {
     }
     const e = wfEdges(W).E.length;
     W.peak = Math.max(1, Math.round(e / Math.max(0.1, 1 - p)));
+  }
+  // 特殊日整備措施：空勤駐點／林務國軍預編直接啟動快速出勤
+  if (inc.wfHeliFast) {
+    W.heli.st = 1;
+    W.heli.t = 45;
+  }
+  if (inc.wfCrewFast) {
+    W.crew.st = 1;
+    W.crew.t = 60;
   }
   radio(
     inc,
@@ -120,7 +131,8 @@ function wfInit(inc) {
           W.wind.nm +
           '，火頭往' +
           wfDirN(W.wind.d) +
-          '延燒。',
+          '延燒' +
+          (inc.wfHeliFast || inc.wfCrewFast ? '；預置空勤與地面支援正迅速投入。' : '。'),
   );
 }
 function wfDirN(d) {
@@ -200,14 +212,15 @@ function wfStep(inc, dt) {
   const s = W.acc;
   W.acc = 0;
   const night = wfNight(),
+    rain = !!W.rain,
     wd = W.wind,
-    wOK = waterOK(inc) || onScene(inc).some((u) => u.code === '61' && u.st === 'work');
+    wOK = waterOK(inc) || !!inc.wfWater || onScene(inc).some((u) => u.code === '61' && u.st === 'work');
   // 陣風：每 20～60 秒一陣，風速放大 1.1～1.5 倍、風向偏擺最多約 30 度，持續 10～25 秒；陣風之間風稍弱（×0.85），平均風速大致不變
   const G = W.gust || (W.gust = { g: 0.85, t: 20 + rng() * 30, on: 0, rot: 0 });
   G.t -= s;
-  if (!WF_OPT.gust) {
+  if (!WF_OPT.gust || rain) {
     G.on = 0;
-    G.g = 1;
+    G.g = rain ? 0.65 : 1;
     G.rot = 0;
     G.t = 99;
   } else if (G.t <= 0) {
@@ -244,7 +257,7 @@ function wfStep(inc, dt) {
     ],
     gv = wd.v * G.g;
   W.gd = gd;
-  // 燃燒與延燒
+  // 燃燒與延燒（鋒面降雨時濕度大增，火勢緩步降溫收斂）
   const ign = [];
   for (const [k, c] of W.F) {
     if (c.wet > 0) c.wet -= s;
@@ -253,7 +266,10 @@ function wfStep(inc, dt) {
       W.B.add(k);
       continue;
     } // 已被壓制撲滅
-    if (c.fu > 0) {
+    if (rain) {
+      c.h = Math.max(0, c.h - s * 0.022);
+      c.fu = Math.max(0, c.fu - s * 0.012);
+    } else if (c.fu > 0) {
       c.h = Math.min(1, c.h + s * 0.035 * (1 - c.h) * (night ? 0.6 : 1) * (c.wet > 0 ? 0.2 : 1));
       c.fu = Math.max(0, c.fu - s * 0.004 * c.h);
     } else c.h -= s * 0.03;
@@ -274,7 +290,8 @@ function wfStep(inc, dt) {
         dot = (v[0] * gd[0] + v[1] * gd[1]) / l,
         wf = Math.max(0.15, 1 + 1.7 * gv * dot);
       const sl = 1 + Math.max(-0.5, Math.min(1.2, (SH[nk] - SH[k]) * 3)); // 往上坡燒得快
-      if (rng() < s * 0.015 * c.h * f * wf * sl * (night ? 0.5 : 1) * (l > 1 ? 0.7 : 1)) ign.push([x, y]);
+      if (rng() < s * 0.015 * c.h * f * wf * sl * (night ? 0.5 : 1) * (rain ? 0.12 : 1) * (l > 1 ? 0.7 : 1))
+        ign.push([x, y]);
     }
     // 民宅威脅
     if (c.h > 0.4)
@@ -293,8 +310,21 @@ function wfStep(inc, dt) {
     if (wfUrban(c.x, c.y) && c.h > 0.5 && !W.hit.has(k)) {
       W.hit.add(k);
       W.lost++;
-      S.rep -= 1;
-      radio(inc, '受理', '火勢延燒至（' + c.x + ',' + c.y + '）民宅工寮（評鑑 -1），請加強周界防護。');
+      const pen = inc.wfWarn ? 0.5 : 1;
+      S.rep -= pen;
+      radio(
+        inc,
+        '受理',
+        '火勢延燒至（' +
+          c.x +
+          ',' +
+          c.y +
+          '）民宅工寮（' +
+          (inc.wfWarn ? '住戶已提早撤離，' : '') +
+          '評鑑 -' +
+          pen +
+          '），請加強周界防護。',
+      );
       if (S.rep <= 0) {
         S.rep = 0;
         S.over = true;
@@ -302,8 +332,8 @@ function wfStep(inc, dt) {
     }
   }
   // 飛火：猛烈的火線把火星順風送到 2～4 格外，可以跳過道路與防火線。整個火場每秒擲一次（陣風時約 20 秒一處、平時約 70 秒一處），
-  // 不隨火場面積放大，避免飛火連鎖失控
-  if (WF_OPT.spot && rng() < s * (G.on ? 0.05 : 0.014) * gv * (night ? 0.5 : 1)) {
+  // 不隨火場面積放大，避免飛火連鎖失控；鋒面降雨時不生飛火
+  if (WF_OPT.spot && !rain && rng() < s * (G.on ? 0.05 : 0.014) * gv * (night ? 0.5 : 1)) {
     const hot = [...W.F.values()].filter((c) => c.h > 0.7 && !(c.wet > 0));
     if (hot.length) {
       const c = hot[Math.floor(rng() * hot.length)],
@@ -368,16 +398,18 @@ function wfStep(inc, dt) {
           .sort((a, b) => thr(b) - thr(a) || b.h - a.h)
           .slice(0, 1);
       for (const c of rc) {
-        c.h = Math.max(0, c.h - s * 0.02 * (wOK ? 1 : 0.4) * (u.code === '57' ? 1.2 : 1));
+        c.h = Math.max(0, c.h - s * 0.02 * (wOK ? 1 : 0.4) * (inc.wfWater ? 1.3 : 1) * (u.code === '57' ? 1.2 : 1));
         c.wet = Math.max(c.wet, 4);
       }
     } else if (a.task === 'brk') (a.ahead && a.sec === 'head' ? wfBreakAhead : wfBreak)(W, L, s / 30);
   }
   // 外部人力（林務署、國軍）：開設防火線
-  if (W.crew.st === 2)
+  if (W.crew.st === 2) {
+    const crRate = (s / 22) * (inc.wfCrewFast ? 1.35 : 1);
     for (let i = 0; i < W.crew.n; i++)
-      (W.auto && !W.crew.man && W.crew.sec === 'head' ? wfBreakAhead : wfBreak)(W, bySec[W.crew.sec] || [], s / 22);
-  // 直升機（白天才能飛）：每 40 秒一趟，灑在分區最猛的火線
+      (W.auto && !W.crew.man && W.crew.sec === 'head' ? wfBreakAhead : wfBreak)(W, bySec[W.crew.sec] || [], crRate);
+  }
+  // 直升機（白天才能飛）：每 40 秒一趟（預先駐點 30 秒），灑在分區最猛的火線
   const H = W.heli;
   if (H.st === 1) {
     H.t -= s;
@@ -390,7 +422,7 @@ function wfStep(inc, dt) {
   if (H.st === 2 && !night) {
     H.cd -= s;
     if (H.cd <= 0) {
-      H.cd = 40 / H.n;
+      H.cd = (inc.wfHeliFast ? 30 : 40) / H.n;
       const L = bySec[H.sec] && bySec[H.sec].length ? bySec[H.sec] : E.slice().sort((a, b) => b.h - a.h);
       const c = L[0];
       if (c) {
@@ -825,26 +857,42 @@ function wfScene(inc, g) {
   }
   if (W.crew.st === 2) res[W.crew.sec].push('地面班×' + W.crew.n + '⛏');
   if (W.heli.st === 2) res[W.heli.sec].push('直升機×' + W.heli.n + (wfNight() ? '（夜停）' : ''));
+  const fcx = W.E && W.E.length ? W.E.reduce((a, e) => a + e.x, 0) / W.E.length : W.o[0];
+  const fcy = W.E && W.E.length ? W.E.reduce((a, e) => a + e.y, 0) / W.E.length : W.o[1];
   for (const k of WF_SECK) {
     const L = (W.E || []).filter((e) => e.sec === k);
     if (!L.length) continue;
     const ax = L.reduce((a, e) => a + e.x, 0) / L.length,
-      ay = L.reduce((a, e) => a + e.y, 0) / L.length,
-      px = X(ax) + c / 2,
-      py = Y(ay) + c / 2;
-    const lines = [WF_SEC[k] + ' ' + L.length + ' 格'].concat(res[k].slice(0, 4)),
-      w = Math.max(...lines.map((s) => s.length)) * 11 + 12;
+      ay = L.reduce((a, e) => a + e.y, 0) / L.length;
+    // 沿分區外法線微微外推，避免四個分區標籤在起火初期彼此重疊遮擋起火點
+    let dx = ax - fcx,
+      dy = ay - fcy;
+    const dl = Math.hypot(dx, dy);
+    if (dl > 0.05) {
+      dx /= dl;
+      dy /= dl;
+    } else {
+      const wd = W.wind.d;
+      dx = k === 'head' ? wd[0] : k === 'tail' ? -wd[0] : k === 'left' ? -wd[1] : wd[1];
+      dy = k === 'head' ? wd[1] : k === 'tail' ? -wd[1] : k === 'left' ? wd[0] : -wd[0];
+    }
+    const push = Math.max(16, c * 1.4);
+    const lines = [WF_SEC[k] + ' ' + L.length + ' 格'].concat(res[k].slice(0, 3)),
+      bw = Math.max(...lines.map((s) => s.length)) * 9.5 + 12,
+      bh = lines.length * 13 + 6;
+    const px = Math.max(bw / 2 + 4, Math.min(scW - bw / 2 - 4, X(ax) + c / 2 + dx * push)),
+      py = Math.max(46, Math.min(scH - bh - 6, Y(ay) + c / 2 + dy * push - bh / 2));
     g.fillStyle = 'rgba(12,12,11,.85)';
-    g.fillRect(px - w / 2, py - 8, w, lines.length * 14 + 6);
+    g.fillRect(px - bw / 2, py, bw, bh);
     g.strokeStyle = WF_SCOL[k];
     g.lineWidth = 1.5;
-    g.strokeRect(px - w / 2, py - 8, w, lines.length * 14 + 6);
-    g.font = '600 11px ' + FONT;
+    g.strokeRect(px - bw / 2, py, bw, bh);
+    g.font = '600 10.5px ' + FONT;
     g.textAlign = 'center';
     g.textBaseline = 'top';
     lines.forEach((s, i) => {
       g.fillStyle = i ? '#eceae3' : WF_SCOL[k];
-      g.fillText(s, px, py - 5 + i * 14);
+      g.fillText(s, px, py + 3 + i * 13);
     });
   }
   // 民宅威脅
@@ -898,48 +946,44 @@ function wfScene(inc, g) {
     g.fill();
     g.fillText('指揮站', X(inc.x) + c / 2, Y(inc.y) + c / 2 - 6);
   }
-  // 標題列：面積、控制率、風、晝夜
+  // 兩行緊湊標題列：避免窄欄右側截斷，清晰顯示面積、控制率、風向、陣風與晝夜／鋒面降雨
   const ctl = Math.round(Math.max(0, 1 - (W.E ? W.E.length : 0) / W.peak) * 100);
-  g.fillStyle = 'rgba(12,12,11,.85)';
-  g.fillRect(0, 0, scW, 34);
+  g.fillStyle = 'rgba(12,12,11,.88)';
+  g.fillRect(0, 0, scW, 40);
   g.fillStyle = '#eceae3';
-  g.font = '600 13px ' + FONT;
+  g.font = '600 11.5px ' + FONT;
   g.textAlign = 'left';
   g.textBaseline = 'middle';
+  g.fillText('山火作戰圖 · 燃燒 ' + W.F.size + 'ha · 燒毀 ' + W.B.size + 'ha · 控制 ' + ctl + '%', 8, 12);
+  g.fillStyle = W.rain ? '#7dd3fc' : '#cbd5e1';
+  g.font = '500 10.5px ' + FONT;
   g.fillText(
-    '山火作戰圖　燃燒中 ' +
-      W.F.size +
-      ' 公頃　已燒毀 ' +
-      W.B.size +
-      ' 公頃　控制 ' +
-      ctl +
-      '%　' +
-      W.wind.nm +
-      (W.gust && W.gust.on && W.gust.g > 1.15 ? '・陣風 ' + Math.round(W.wind.ms * W.gust.g) + ' m/s' : '') +
+    W.wind.nm +
+      (W.gust && W.gust.on && W.gust.g > 1.15 ? '・陣風' + Math.round(W.wind.ms * W.gust.g) + 'm/s' : '') +
       '（火頭往' +
       wfDirN(W.gd || W.wind.d) +
-      '）　' +
-      (wfNight() ? '夜間：直升機停飛、延燒趨緩' : '白天'),
-    10,
-    17,
+      '） · ' +
+      (W.rain ? '🌧 鋒面降雨趨緩' : wfNight() ? '🌙 夜間停飛' : '☀ 白天'),
+    8,
+    29,
   );
   // 風向標
-  const wx = scW - 30,
-    wy = 60,
+  const wx = scW - 24,
+    wy = 62,
     d = W.wind.d;
   g.fillStyle = 'rgba(12,12,11,.8)';
   g.beginPath();
-  g.arc(wx, wy, 18, 0, TAU);
+  g.arc(wx, wy, 16, 0, TAU);
   g.fill();
   g.strokeStyle = '#7db3e8';
   g.lineWidth = 2.5;
   g.beginPath();
-  g.moveTo(wx - d[0] * 12, wy - d[1] * 12);
-  g.lineTo(wx + d[0] * 12, wy + d[1] * 12);
+  g.moveTo(wx - d[0] * 10, wy - d[1] * 10);
+  g.lineTo(wx + d[0] * 10, wy + d[1] * 10);
   g.stroke();
   g.fillStyle = '#7db3e8';
   g.beginPath();
-  g.arc(wx + d[0] * 12, wy + d[1] * 12, 4, 0, TAU);
+  g.arc(wx + d[0] * 10, wy + d[1] * 10, 3.5, 0, TAU);
   g.fill();
 }
 // ===== 案件詳情面板：分區派遣、外部支援 =====
@@ -947,8 +991,15 @@ function wfPanel(inc) {
   const W = inc.wf;
   if (!W) return '';
   const ctl = Math.round(Math.max(0, 1 - (W.E ? W.E.length : 0) / W.peak) * 100);
+  const preps = [];
+  if (inc.wfHeliFast) preps.push('🚁 空勤預駐');
+  if (inc.wfCrewFast) preps.push('⛏ 林務國軍預編');
+  if (inc.wfWater) preps.push('💧 山區水囊中繼');
+  if (W.rain) preps.push('🌧 鋒面降雨趨緩');
   let h =
-    '<div class="hd mt">山火作戰圖</div><div class="kv"><div><b>燃燒中</b>' +
+    '<div class="hd mt">山火作戰圖' +
+    (preps.length ? ' <span class="sub" style="font-weight:400">' + preps.join(' · ') + '</span>' : '') +
+    '</div><div class="kv"><div><b>燃燒中</b>' +
     W.F.size +
     ' 公頃</div><div><b>已燒毀</b>' +
     W.B.size +

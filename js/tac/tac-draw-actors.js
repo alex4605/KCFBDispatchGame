@@ -460,8 +460,8 @@ function tacVicDraw(g, x, y, sc, ang, opt) {
   }
 }
 
-// ===== 2D 俯視開設站點繪製（指揮站、待命集結區、氣瓶充填區、後勤照護區、檢傷站、醫療站、前進指揮所、聯訪處）=====
-function tacStnDraw(g, k, cx, cy, T, B) {
+// ===== 2D 俯視開設站點繪製（指揮站、待命集結區、氣瓶充填區、後勤照護區、檢傷區／站、醫療區／站、前進指揮所、聯訪處）=====
+function tacStnDraw(g, k, cx, cy, T, B, inc) {
   g.save();
   g.translate(cx, cy);
   // 地面陰影墊
@@ -662,52 +662,131 @@ function tacStnDraw(g, k, cx, cy, T, B) {
     }
     g.stroke();
   } else if (k === 'triage') {
-    // 檢傷站：紅／黃／綠／黑灰 START 四色帆布墊＋前端檢傷報到桌紅十字
-    g.fillStyle = '#1f2937';
-    scRR(g, -24, -13, 48, 26, 3);
-    g.fill();
-    const cols = ['#dc2626', '#eab308', '#16a34a', '#4b5563'];
-    for (let j = 0; j < 4; j++) {
-      g.fillStyle = cols[j];
-      g.fillRect(-21 + j * 10.8, -5, 9.6, 16);
-      g.strokeStyle = 'rgba(255,255,255,.35)';
-      g.lineWidth = 0.8;
-      g.strokeRect(-21 + j * 10.8, -5, 9.6, 16);
-    }
-    // 檢傷報到桌與紅十字
-    g.fillStyle = '#f8fafc';
-    scRR(g, -18, -12, 36, 5.5, 1.5);
-    g.fill();
-    g.fillStyle = '#dc2626';
-    g.fillRect(-1.2, -11.5, 2.4, 4.5);
-    g.fillRect(-2.5, -10.2, 5, 2);
-  } else if (k === 'treat') {
-    // 醫療站：白色醫療帳篷＋屋頂翡翠綠／紅十字＋側邊雙擔架床＋生理監視器綠燈
-    g.fillStyle = '#059669';
-    scRR(g, -23, -13, 34, 26, 3);
-    g.fill();
-    g.fillStyle = '#f1f5f9';
-    scRR(g, -21, -11, 30, 22, 2);
-    g.fill();
-    // 醫療紅十字
-    g.fillStyle = '#dc2626';
-    g.fillRect(-8.5, -6.5, 5, 13);
-    g.fillRect(-12.5, -2.5, 13, 5);
-    // 雙擔架床（右側開放區）
-    g.fillStyle = '#334155';
-    scRR(g, 12, -11, 11, 22, 2);
-    g.fill();
-    g.fillStyle = '#cbd5e1';
-    g.fillRect(13.5, -9, 8, 8);
-    g.fillRect(13.5, 1, 8, 8);
-    g.fillStyle = '#10b981';
-    g.fillRect(14.5, -7, 6, 2);
-    g.fillRect(14.5, 3, 6, 2);
-    if ((T * 2.5) % 1 < 0.5) {
-      g.fillStyle = '#4ade80';
-      g.beginPath();
-      g.arc(20, -10, 1.5, 0, TAU);
+    const isHist = typeof tacIsHistoric === 'function' && tacIsHistoric(inc, B);
+    if (!isHist) {
+      // 一般案件「檢傷區」：簡易劃設區域（虛線圍界＋四角交通錐＋地面小型四色檢傷墊與記錄夾，不搭設正式檢傷站桌棚）
+      g.fillStyle = 'rgba(30,41,59,.72)';
+      scRR(g, -22, -12, 44, 24, 3);
       g.fill();
+      g.strokeStyle = 'rgba(250,204,21,.75)';
+      g.lineWidth = 1.2;
+      g.setLineDash([4, 3]);
+      g.strokeRect(-20, -10, 40, 20);
+      g.setLineDash([]);
+      // 四角交通錐
+      for (const [cx2, cy2] of [
+        [-19, -9],
+        [19, -9],
+        [-19, 9],
+        [19, 9],
+      ]) {
+        g.fillStyle = '#f97316';
+        g.beginPath();
+        g.arc(cx2, cy2, 2.2, 0, TAU);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.arc(cx2, cy2, 0.8, 0, TAU);
+        g.fill();
+      }
+      // 地面簡易四色檢傷地墊＋檢傷記錄板
+      const cols = ['#dc2626', '#eab308', '#16a34a', '#64748b'];
+      for (let j = 0; j < 4; j++) {
+        g.fillStyle = cols[j];
+        g.fillRect(-14 + j * 7.2, -2, 6, 9);
+      }
+      g.fillStyle = '#f8fafc';
+      scRR(g, -6, -8, 12, 4.5, 1);
+      g.fill();
+    } else {
+      // 歷史性案件「檢傷站」：紅／黃／綠／黑灰 START 四色帆布墊＋前端檢傷報到桌紅十字
+      g.fillStyle = '#1f2937';
+      scRR(g, -24, -13, 48, 26, 3);
+      g.fill();
+      const cols = ['#dc2626', '#eab308', '#16a34a', '#4b5563'];
+      for (let j = 0; j < 4; j++) {
+        g.fillStyle = cols[j];
+        g.fillRect(-21 + j * 10.8, -5, 9.6, 16);
+        g.strokeStyle = 'rgba(255,255,255,.35)';
+        g.lineWidth = 0.8;
+        g.strokeRect(-21 + j * 10.8, -5, 9.6, 16);
+      }
+      // 檢傷報到桌與紅十字
+      g.fillStyle = '#f8fafc';
+      scRR(g, -18, -12, 36, 5.5, 1.5);
+      g.fill();
+      g.fillStyle = '#dc2626';
+      g.fillRect(-1.2, -11.5, 2.4, 4.5);
+      g.fillRect(-2.5, -10.2, 5, 2);
+    }
+  } else if (k === 'treat') {
+    const isHist = typeof tacIsHistoric === 'function' && tacIsHistoric(inc, B);
+    if (!isHist) {
+      // 一般案件「醫療區」：簡易路側處置區（翡翠綠虛線圍界＋交通錐＋地面綠色救護帆布＋單具折疊擔架＋橘色救護包，不搭大型白色醫療帳篷）
+      g.fillStyle = 'rgba(20,40,34,.78)';
+      scRR(g, -22, -12, 44, 24, 3);
+      g.fill();
+      g.strokeStyle = 'rgba(52,211,153,.8)';
+      g.lineWidth = 1.2;
+      g.setLineDash([4, 3]);
+      g.strokeRect(-20, -10, 40, 20);
+      g.setLineDash([]);
+      for (const [cx2, cy2] of [
+        [-19, -9],
+        [19, -9],
+        [-19, 9],
+        [19, 9],
+      ]) {
+        g.fillStyle = '#f97316';
+        g.beginPath();
+        g.arc(cx2, cy2, 2.2, 0, TAU);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.arc(cx2, cy2, 0.8, 0, TAU);
+        g.fill();
+      }
+      // 地面救護墊＋小綠十字＋折疊擔架＋橘色創傷救護包
+      g.fillStyle = '#065f46';
+      scRR(g, -15, -7, 20, 14, 2);
+      g.fill();
+      g.fillStyle = '#f8fafc';
+      g.fillRect(-6.4, -4.5, 2.8, 9);
+      g.fillRect(-9.5, -1.4, 9, 2.8);
+      g.fillStyle = '#cbd5e1';
+      scRR(g, 7, -6, 9, 12, 1.5);
+      g.fill();
+      g.fillStyle = '#ea580c';
+      scRR(g, -14, 3, 5, 3.5, 1);
+      g.fill();
+    } else {
+      // 歷史性案件「醫療站」：白色醫療帳篷＋屋頂翡翠綠／紅十字＋側邊雙擔架床＋生理監視器綠燈
+      g.fillStyle = '#059669';
+      scRR(g, -23, -13, 34, 26, 3);
+      g.fill();
+      g.fillStyle = '#f1f5f9';
+      scRR(g, -21, -11, 30, 22, 2);
+      g.fill();
+      // 醫療紅十字
+      g.fillStyle = '#dc2626';
+      g.fillRect(-8.5, -6.5, 5, 13);
+      g.fillRect(-12.5, -2.5, 13, 5);
+      // 雙擔架床（右側開放區）
+      g.fillStyle = '#334155';
+      scRR(g, 12, -11, 11, 22, 2);
+      g.fill();
+      g.fillStyle = '#cbd5e1';
+      g.fillRect(13.5, -9, 8, 8);
+      g.fillRect(13.5, 1, 8, 8);
+      g.fillStyle = '#10b981';
+      g.fillRect(14.5, -7, 6, 2);
+      g.fillRect(14.5, 3, 6, 2);
+      if ((T * 2.5) % 1 < 0.5) {
+        g.fillStyle = '#4ade80';
+        g.beginPath();
+        g.arc(20, -10, 1.5, 0, TAU);
+        g.fill();
+      }
     }
   } else if (k === 'fwd') {
     // 前進指揮所：戰術地墊＋行動管制白板＋備用氣瓶束（數量對應 B.fwd.stock）

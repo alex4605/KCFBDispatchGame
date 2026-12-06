@@ -274,16 +274,17 @@ function tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt) {
       const sp = slots[i++ % slots.length],
         x = sp[0],
         y = sp[1];
-      tacStnDraw(g, d.k, x, y, T, B);
+      const lbl = typeof tacStnLabel === 'function' ? tacStnLabel(d.k, inc, B) : d.n;
+      tacStnDraw(g, d.k, x, y, T, B, inc);
       g.font = '600 9.5px ' + FONT;
-      const tw2 = g.measureText(d.n).width + 8;
+      const tw2 = g.measureText(lbl).width + 8;
       g.fillStyle = 'rgba(18,18,16,.84)';
       scRR(g, x - tw2 / 2, y + 15, tw2, 13, 3);
       g.fill();
       g.fillStyle = '#eceae3';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(d.n, x, y + 21.5);
+      g.fillText(lbl, x, y + 21.5);
     }
   }
   // 已安全搬離至屋外的桶裝瓦斯

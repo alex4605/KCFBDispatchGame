@@ -134,8 +134,8 @@ const KIND_W = {
   insp_fw: 2,
   insp_eq: 2,
   insp_ws: 2,
-  // ── 區域型案類（只在對應區域進線，另乘區域加權 KIND_ZB）
-  forest: 1,
+  // ── 區域型案類（只在對應區域進線，另乘區域加權 KIND_ZB；大型延燒山火改由特殊日「山林大火」觸發，日常保留雜草火警）
+  forest: 0,
   mrescue: 1,
   hypothermia: 0.5,
   slide: 0.3,

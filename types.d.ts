@@ -428,7 +428,7 @@ interface Squad {
   ty: SquadType;
   /** 組員人數 */
   n: number;
-  sk?: 'rookie' | 'vol' | 'volp' | 'vol_ems' | 'vol_resc' | 'vol_log' | 'civv' | 'sdb' | 'tcert' | 'reg' | 'usar';
+  sk?: 'rookie' | 'vol' | 'volp' | 'vol_ems' | 'vol_resc' | 'vol_log' | 'civv' | 'sdb' | 'tcert' | 'mil' | 'reg' | 'usar';
   rookie?: number;
   vol?: number;
   civMask?: number;
@@ -437,6 +437,8 @@ interface Squad {
   epa?: number;
   sdb?: number;
   tcert?: number;
+  mil?: number;
+  milTier?: string;
   cafs?: number;
   foam?: number;
   ma?: string | null;
@@ -668,6 +670,7 @@ interface TacticalState {
   pwOn?: boolean;
   wire?: any;
   bdN?: number;
+  mil?: any;
 }
 
 /** 戰術畫面 UI 狀態（TAC） */
@@ -828,8 +831,22 @@ interface Incident {
   fiFx?: string[]; hzDemo?: number;
   /** 民眾通報細節 */
   dk?: any;
-  /** 山林火災：已脫離戰術範圍 */
+  /** 山林火災：已脫離戰術範圍；特殊日山火主火場與整備旗標 */
   wfAbs?: number;
+  sdWf?: number;
+  wfLv?: number;
+  wfHeliFast?: boolean | number;
+  wfCrewFast?: boolean | number;
+  wfWater?: boolean | number;
+  wfWarn?: boolean | number;
+  /** 交給轄區分隊善後旗標與手動撤回後 AI 補派冷卻時刻 */
+  handed?: number;
+  rcHold?: number;
+  /** 城鎮韌性演習旗標（可中途終止演習、反特攻紅軍假想敵、憲警加速） */
+  drill?: number;
+  drillOpfor?: number;
+  drillKind?: string;
+  drillPolFast?: number;
   /** 發生在列管場所（危險物品管理科）；hzInfo：近期檢查合格、已掌握化學品資料 */
   hzSite?: number;
   hzInfo?: number;

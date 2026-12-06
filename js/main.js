@@ -349,6 +349,7 @@ const MAIN_CLICK = [
   'dai',
   'defl',
   'stand',
+  'abdrill',
   'tac',
   'buy',
   'hire',
@@ -1031,6 +1032,12 @@ document.body.addEventListener('click', (e) => {
     dirty();
     return;
   }
+  if (D.abdrill) {
+    if (typeof sdayAbortDrill === 'function') sdayAbortDrill(inc);
+    if (typeof sfxPtt === 'function') sfxPtt('disp');
+    dirty();
+    return;
+  }
   if (D.pkg) {
     const pi = +D.pkg;
     if (pi < 3) {
@@ -1041,6 +1048,7 @@ document.body.addEventListener('click', (e) => {
     return;
   }
   if (D.auto) {
+    inc.rcHold = 0;
     auto(inc);
     if (typeof sfxPtt === 'function') sfxPtt('disp');
     dirty();
@@ -1052,6 +1060,7 @@ document.body.addEventListener('click', (e) => {
       u.inc = null;
       crewDown(u);
       home(u);
+      if (inc.rev) inc.rcHold = S.t + 60;
       if (typeof sfxPtt === 'function') sfxPtt('disp');
     }
     dirty();

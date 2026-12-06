@@ -97,11 +97,12 @@ function callsHTML() {
         ';color:' +
         (i.rev ? '#111110' : '#eceae3') +
         '">' +
+        (i.drill ? '🪖 ' : '') +
         (i.rev
           ? (i.nm || d.n) +
             (i.pm.lvl > 1 ? ' ' + ['', '一級', '二級', '三級', '四級'][i.pm.lvl] + '火警' : '') +
             (i.pm.trap ? ' 困' + i.pm.trap : '')
-          : d.cls + '類 · 待確認') +
+          : (i.drill ? '演習 · ' : '') + d.cls + '類 · 待確認') +
         '</span>' +
         '<span class="mono ctime" style="color:' +
         (urg ? 'var(--red)' : 'var(--fg2)') +

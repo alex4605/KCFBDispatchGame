@@ -116,6 +116,21 @@ function detailHTML() {
           : '首車到場後可進入') +
       '</span></div>';
   }
+  if (inc.drill && typeof sdayAbortCost === 'function') {
+    const ac = sdayAbortCost(inc);
+    const costBits = [];
+    if (ac.rep) costBits.push('評鑑 ' + (ac.rep > 0 ? '+' : '') + ac.rep);
+    if (ac.pol) costBits.push('議會 ' + (ac.pol > 0 ? '+' : '') + ac.pol);
+    if (ac.med) costBits.push('媒體 ' + (ac.med > 0 ? '+' : '') + ac.med);
+    h +=
+      '<div class="row" style="padding:5px 7px;margin:4px 0 2px;border-radius:6px;background:rgba(180,83,9,.14);border:1px solid rgba(245,158,11,.42);gap:8px;flex-wrap:wrap">' +
+      '<div style="min-width:0;flex:1;font-size:11px;line-height:1.45"><b style="color:#fcd34d">🪖 城鎮韌性演習課目</b>' +
+      (ac.realBusy ? ' <span style="color:#4ade80">（轄區正有真實急迫災情，終止代價減免）</span>' : '') +
+      '<div class="sub">若本課目佔用過多車輛影響真實救災，可立即喊卡釋放所有車輛（代價：' +
+      costBits.join(' · ') +
+      '）</div></div>' +
+      '<button data-abdrill="1" style="border-color:rgba(248,113,113,.65);color:#fecaca">⏹ 終止演習</button></div>';
+  }
   h +=
     '<div class="dtabs">' +
     '<button class="dtab' +
@@ -145,6 +160,8 @@ function detailHTML() {
     if (inc.rev) h += detailRevealed(inc, d, fw);
     else {
       if (inc.tcert && typeof portraitTcertHTML === 'function') h += portraitTcertHTML(inc);
+      if (inc.pio > 0 && typeof portraitPioneerHTML === 'function') h += portraitPioneerHTML(inc);
+      if (inc.epa > 0 && typeof portraitEpaHTML === 'function') h += portraitEpaHTML(inc, inc.tac);
       h += logHTML(inc);
     }
     h += dExternal(inc);
@@ -221,10 +238,24 @@ function dutyDetailHTML(dy, mm) {
 /** @param {Incident} inc @param {any} d @param {number[]} fw */
 function detailRevealed(inc, d, fw) {
   let h = '';
-  // 立繪卡：明顯死亡（DOA）／T-CERT 防災士
+  // 立繪卡：明顯死亡（DOA）／OHCA／急產／急救先鋒／T-CERT／毒化隊／防爆 EOD／RTF 特勤／CIT 協同／破門會同
   const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
+  const scMeta = typeof TACK !== 'undefined' && TACK[inc.k] ? TACK[inc.k] : null;
   if (isDoa && typeof portraitDoaHTML === 'function') h += portraitDoaHTML(inc);
+  else if (inc.pm && inc.pm.ohca && typeof portraitOhcaHTML === 'function') h += portraitOhcaHTML(inc);
+  else if (inc.k === 'birth' && typeof portraitBirthHTML === 'function') h += portraitBirthHTML(inc);
+  if (inc.pio > 0 && !isDoa && typeof portraitPioneerHTML === 'function') h += portraitPioneerHTML(inc);
   if (inc.tcert && typeof portraitTcertHTML === 'function') h += portraitTcertHTML(inc);
+  if (inc.epa > 0 && typeof portraitEpaHTML === 'function') h += portraitEpaHTML(inc, inc.tac);
+  if (scMeta && scMeta.sc === 'eod' && typeof portraitEodHTML === 'function') h += portraitEodHTML(inc, inc.tac);
+  if (scMeta && scMeta.sc === 'rtf' && typeof portraitRtfHTML === 'function') h += portraitRtfHTML(inc, inc.tac);
+  if (
+    (inc.k === 'dv' || (typeof tacIsCitKind === 'function' && tacIsCitKind(inc.k))) &&
+    typeof portraitCitHTML === 'function'
+  )
+    h += portraitCitHTML(inc, inc.tac);
+  if (inc.k === 'forced' && typeof portraitForcedWitnessHTML === 'function')
+    h += portraitForcedWitnessHTML(inc, inc.tac);
   // 階段進度條
   h += dSteps(inc);
   // 本階段所需器材

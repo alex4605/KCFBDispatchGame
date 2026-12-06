@@ -4,9 +4,11 @@
 'use strict';
 
 TAC_SKL.tcert = { n: '防災士', t: 1.5, w: 0.45, fat: 1.55 };
+// 國軍救災支援班：未受過消防專業訓練（操作範圍比照 T-CERT 安全區輕搜救／搬運／疏導），但體能與作業速度比照消防菜鳥
+TAC_SKL.mil = { n: '國軍救災', t: 1.25, w: 0.7, fat: 1.3 };
 
-// T-CERT 僅能進入完全無煙、無熱、無毒氣、無瓦礫的安全區執行輕搜救
-// 水災（積水地下道）：防災士不得涉入積水區
+// T-CERT 與國軍救災班僅能進入完全無煙、無熱、無毒氣、無瓦礫的安全區執行輕搜救
+// 水災（積水地下道）：不得涉入積水區
 function tacTcertSafe(B, x) {
   const n = x && B && B.L && B.L.N[x.c];
   if (n && n.water) return false;
@@ -27,25 +29,25 @@ const TAC_TCERTOK = { move: 1, exit: 1, search: 1, clear: 1, dctrl: 1 };
 
 function tacTcertCan(B, q, k, f, c) {
   if (!q || !q.tcert) return '';
-  if (!TAC_TCERTOK[k]) return 'T-CERT 防災士僅受過輕搜救訓練，限安全區輕搜救、疏導與撤離（不執行滅火、破門或重型救助）';
+  const who = q.mil ? '國軍救災班' : 'T-CERT 防災士';
+  if (!TAC_TCERTOK[k]) return who + '未受過專業消防訓練，限安全區輕搜救、搬運疏導與撤離（不執行滅火、破門或重型救助）';
   if (k === 'search' && f !== undefined && f >= 0) {
     const x = tacCel(B, f, c);
     if (x && x.vic > 0 && x.pin > 0 && typeof tacPinFree === 'function' && tacPinFree(x) <= 0)
-      return '傷患受夾／重壓，超出防災士輕搜救能力，請改派消防救助組';
+      return '傷患受夾／重壓，超出' + who + '輕搜救能力，請改派消防救助組';
   }
   return '';
 }
 
 function tacTcertRefuse(B, q, k, f, c) {
   if (!q || !q.tcert || k === 'exit' || f === undefined || f < 0) return '';
+  const who = q.mil ? '國軍救災班' : 'T-CERT 防災士';
   const rt = tacRoute(B, q, f, c).concat([[f, c]]);
   const bad = rt.find((p) => !tacTcertSafe(B, tacCel(B, p[0], p[1])));
   const bn = bad && B.L && B.L.N[bad[1]];
   if (bn && bn.water)
-    return '拒絕：T-CERT 防災士不得涉入積水區（' + tacNm(B, bad[0], bad[1]) + '），請改由救生艇或水域救援組處理';
-  return bad
-    ? '拒絕：T-CERT 防災士未配備呼吸器與重型防護，無法進入有煙熱／危害／瓦礫的' + tacNm(B, bad[0], bad[1])
-    : '';
+    return '拒絕：' + who + '不得涉入積水區（' + tacNm(B, bad[0], bad[1]) + '），請改由救生艇或水域救援組處理';
+  return bad ? '拒絕：' + who + '未配備呼吸器與重型防護，無法進入有煙熱／危害／瓦礫的' + tacNm(B, bad[0], bad[1]) : '';
 }
 
 function tacTcertPickTarget(B, q) {
@@ -84,8 +86,163 @@ function tacTcertPickTarget(B, q) {
   return null;
 }
 
+// 判斷本案是否屬於「城鎮韌性防空演習」或「重大災害」（lv >= 1），可供國軍救災支援班投入
+function tacMilEligible(inc) {
+  if (!inc) return false;
+  if (inc.drill) return true;
+  if (!inc.sd || !S.sday) return false;
+  const c =
+    S.sday.cur && S.sday.cur.id === inc.sd ? S.sday.cur : S.sday.wrap && S.sday.wrap.id === inc.sd ? S.sday.wrap : null;
+  return !!(c && c.lv >= 1);
+}
+
+// 國軍救災支援班初始化（無假想敵之韌性演習或重大災害期間，中機率 45% 出現在現場並交由玩家指揮）
+function tacMilInit(inc, B) {
+  if (!tacMilEligible(inc) || B.rtf || inc.drillOpfor || B.psych || (B.water && B.water.mode !== 'flood')) return;
+  if (rng() >= 0.45) return;
+  const tier = rng() < 0.55 ? 'infantry' : 'reserve';
+  const n = tacRint(4, 6);
+  const veh = rng() < 0.55 ? (rng() < 0.55 ? 'open' : 'hardtop') : null;
+  B.mil = {
+    tier,
+    nm: tier === 'infantry' ? '陸軍步兵救災班' : '後備動員救災班',
+    n,
+    veh,
+    on: 0,
+    gone: 0,
+    arrT: S.t,
+    aiT: 0,
+  };
+}
+
+function tacMilSync(inc, B) {
+  const M2 = B.mil;
+  if (!M2 || M2.on || M2.gone) return;
+  M2.on = 1;
+  M2.arrT = S.t;
+  const q = {
+    u: 'mil',
+    mil: 1,
+    milTier: M2.tier,
+    tcert: 1,
+    sk: 'mil',
+    ppe: 'C',
+    cs: M2.tier === 'infantry' ? '陸軍救災班' : '後備救災班',
+    code: '軍',
+    ty: 'crew',
+    n: M2.n,
+    f: -1,
+    c: 0,
+    nf: -1,
+    nc: 0,
+    mt: 0,
+    tf: -1,
+    tc: 0,
+    task: 'idle',
+    air: 1,
+    hp: 1,
+    down: 0,
+    carry: 0,
+    line: 0,
+    lt: 0,
+    prev: null,
+    resc: null,
+    low: 0,
+    ext: 0,
+    wk: 0,
+    tside: B.arr,
+    side: B.arr,
+    tmv: 0,
+    pf: 0,
+    len: 0,
+    src: null,
+    burst: 0,
+    ent: null,
+    ws: null,
+    fat: 0.05,
+    cyl: 0,
+  };
+  B.sq.push(q);
+  radio(
+    inc,
+    M2.nm,
+    M2.nm +
+      '（' +
+      M2.n +
+      ' 人）' +
+      (M2.veh ? '搭乘' + (M2.veh === 'open' ? '開頂式' : '硬頂式') + '悍馬車抵達現場' : '徒步抵達現場') +
+      '，納入指揮官調度！未配呼吸器與重機具，可協助安全區輕搜救、搬運與疏導。',
+  );
+  tacEvt(inc, B, 'milestone', '🪖 ' + M2.nm + '到場支援救災（' + M2.n + ' 人，可指揮）');
+}
+
+function tacMilStep(inc, B, dt) {
+  const M2 = B.mil;
+  if (!M2 || !M2.on || M2.gone) return;
+  const q = B.sq.find((x) => x.mil);
+  if (!q) {
+    M2.gone = 1;
+    return;
+  }
+  if (tacIn(q) && !q.down && q.task !== 'exit' && !tacTcertSafe(B, tacCel(B, q.f, q.c))) {
+    q.prev = null;
+    q.task = 'exit';
+    q.tf = -1;
+    q.tc = 0;
+    if (!M2.retW) {
+      M2.retW = 1;
+      radio(inc, q.cs, '煙熱逼近！國軍救災班未配呼吸器，立即撤退至安全區待命！');
+    }
+    return;
+  }
+  M2.aiT = (M2.aiT || 0) - (dt || 0.25);
+  if (M2.aiT > 0) return;
+  M2.aiT = 1.8;
+  if (q.down || q.carry || q.tmv || q.task !== 'idle') return;
+  if (q.fat >= 0.88) {
+    if (tacIn(q)) {
+      q.task = 'exit';
+      q.tf = -1;
+      q.tc = 0;
+      return;
+    }
+    M2.gone = 1;
+    q.gone = 1;
+    radio(inc, q.cs, '國軍救災班體力已達上限，撤離至外圍休整待命。');
+    return;
+  }
+  if (!q.pc) {
+    const tg = tacTcertPickTarget(B, q);
+    if (tg) tacOrder(inc, q, tg.k, tg.x.f, tg.x.c, 1);
+  }
+}
+
+function tacMilHTML(B) {
+  const M2 = B.mil;
+  if (!M2) return '';
+  const q = B.sq.find((x) => x.mil);
+  const st = M2.gone
+    ? '已撤至外圍休整'
+    : !M2.on
+      ? '抵達中'
+      : (q && q.task !== 'idle' ? '救災協勤中' : '安全區待命') +
+        '（' +
+        (q ? q.n : M2.n) +
+        ' 人・' +
+        (M2.veh ? (M2.veh === 'open' ? '開頂悍馬' : '硬頂悍馬') : '徒步') +
+        '）';
+  return (
+    '<div class="row"><span>🪖 國軍救災支援</span><span><b style="color:#a3e635">' +
+    esc(M2.nm) +
+    '</b>　' +
+    st +
+    '</span></div>'
+  );
+}
+
 // 戰術板初始化：在消防隊到場前，模擬防災士已展開初期輕搜救，使玩家打開戰術畫面時即見其正在救災
 function tacTcertInit(inc, B) {
+  tacMilInit(inc, B);
   // 水域案件中僅「積水地下道」適合防災士協勤（勸阻車輛涉水、疏導圍觀）；溺水／溪流等仍交由專業水域救援
   if (!inc || !inc.tcert || B.rtf || (B.water && B.water.mode !== 'flood') || B.psych) return;
   const vil = inc.tcertN || '社區';
@@ -115,8 +272,9 @@ function tacTcertInit(inc, B) {
   }
 }
 
-// 同步至戰術小組：玩家一進場即看到防災士正在作業（而非閒置）
+// 同步至戰術小組：玩家一進場即看到防災士／國軍救災班正在作業
 function tacTcertSync(inc, B) {
+  tacMilSync(inc, B);
   const T2 = B.tcert;
   if (!T2 || T2.on || T2.gone) return;
   T2.on = 1;
@@ -193,11 +351,12 @@ function tacTcertSync(inc, B) {
   tacEvt(inc, B, 'milestone', T2.vil + ' T-CERT 防災士現場輕搜救協勤（' + T2.n + ' 人）');
 }
 
-// 每幀：防災士自主執行安全區輕搜救，遇煙熱立即撤出、體力透支或交接後退居外圍
+// 每幀：防災士與國軍救災班自主執行安全區輕搜救，遇煙熱立即撤出、體力透支或交接後退居外圍
 function tacTcertStep(inc, B, dt) {
+  tacMilStep(inc, B, dt);
   const T2 = B.tcert;
   if (!T2 || !T2.on || T2.gone) return;
-  const q = B.sq.find((x) => x.tcert);
+  const q = B.sq.find((x) => x.tcert && !x.mil);
   if (!q) {
     T2.gone = 1;
     return;
@@ -250,9 +409,10 @@ function tacTcertStep(inc, B, dt) {
 }
 
 function tacTcertHTML(B) {
+  let h = tacMilHTML(B);
   const T2 = B.tcert;
-  if (!T2) return '';
-  const q = B.sq.find((x) => x.tcert);
+  if (!T2) return h;
+  const q = B.sq.find((x) => x.tcert && !x.mil);
   const st = T2.gone
     ? '已交接退居外圍'
     : !T2.on
@@ -260,7 +420,7 @@ function tacTcertHTML(B) {
       : q && q.task !== 'idle'
         ? '輕搜救中（' + (q.n || T2.n) + ' 人）'
         : '安全區待命（' + (q ? q.n : T2.n) + ' 人）';
-  let h =
+  h +=
     '<div class="row"><span>T-CERT 防災士</span><span>' +
     '<b style="color:#fb923c">' +
     esc(T2.vil) +

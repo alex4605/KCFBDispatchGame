@@ -558,6 +558,8 @@ function tacRtfDrawPol(g, B, R, p, px, py, ur, T) {
       light,
       bv: R.mode === 'brawl' && p.tier === 'swat',
       laser: (p.tier === 'npasog' || p.tier === 'marine') && aiming && i < 3,
+      lead: i === 0,
+      saw: p.tier === 'infantry' && i === 1,
       cbrn: !!R.terror,
       rec: p.recT > 0 && (p.recI || 0) === i ? p.recT / 0.12 : 0,
       cpr: aid && i === 0 ? T : 0,
@@ -680,20 +682,25 @@ function tacRtfDrawThreat(g, th, tx, ty, ur, T, spraying, fire) {
     g.save();
     g.translate(tx, ty);
     g.rotate(th.ang || 0);
-    g.fillStyle = 'rgba(100,116,139,.75)';
+    g.fillStyle = th.opfor ? '#94a3b8' : 'rgba(100,116,139,.75)';
     g.beginPath();
     g.ellipse(0, 0, ur * 1.3, ur * 0.6, 0, 0, TAU);
     g.fill();
-    g.fillStyle = '#334155';
+    if (th.opfor) {
+      g.fillStyle = '#334155';
+      g.fillRect(-ur * 0.7, -ur * 0.35, ur * 0.55, ur * 0.35);
+      g.fillRect(ur * 0.1, 0, ur * 0.5, ur * 0.32);
+    }
+    g.fillStyle = th.opfor ? '#dc2626' : '#334155';
     g.beginPath();
     g.arc(ur * 1.3, 0, ur * 0.48, 0, TAU);
     g.fill();
     g.restore();
-    g.fillStyle = '#94a3b8';
+    g.fillStyle = th.opfor ? '#fca5a5' : '#94a3b8';
     g.font = '600 8px ' + FONT;
     g.textAlign = 'center';
     g.textBaseline = 'top';
-    g.fillText('嫌犯已制伏', tx, ty + ur * 1.3);
+    g.fillText(th.opfor ? '紅軍已判出局' : '嫌犯已制伏', tx, ty + ur * 1.3);
     g.restore();
     return;
   }
@@ -710,8 +717,33 @@ function tacRtfDrawThreat(g, th, tx, ty, ur, T, spraying, fire) {
   g.rotate(th.ang || 0);
   tacPShadow(g, ur);
   tacPFeet(g, ur, step, '#1c1917');
-  tacPTorso(g, ur, th.armor ? '#2f3328' : '#3f3f46', '#f87171'); // 便服（深色帽T，紅框標示威脅）／恐攻分子深色戰術服
-  if (th.armor) {
+  // 假想敵紅軍（反特攻演習）：城市迷彩服（灰白／岩灰／炭黑迷彩塊）＋鮮紅識別頭盔
+  tacPTorso(g, ur, th.opfor ? '#94a3b8' : th.armor ? '#2f3328' : '#3f3f46', th.opfor ? '#ef4444' : '#f87171');
+  if (th.opfor) {
+    // 城市迷彩服數位迷彩塊（深炭灰＋淺水泥灰＋象牙白）
+    g.fillStyle = '#334155';
+    scRR(g, -ur * 0.55, -ur * 0.88, ur * 0.65, ur * 0.55, ur * 0.1);
+    g.fill();
+    scRR(g, -ur * 0.1, ur * 0.22, ur * 0.62, ur * 0.6, ur * 0.1);
+    g.fill();
+    g.fillStyle = '#e2e8f0';
+    scRR(g, ur * 0.08, -ur * 0.62, ur * 0.45, ur * 0.44, ur * 0.08);
+    g.fill();
+    scRR(g, -ur * 0.52, ur * 0.1, ur * 0.42, ur * 0.48, ur * 0.08);
+    g.fill();
+    // 灰色戰術背心＋彈匣袋
+    g.fillStyle = '#475569';
+    scRR(g, -ur * 0.48, -ur * 0.72, ur * 0.98, ur * 1.44, ur * 0.2);
+    g.fill();
+    g.strokeStyle = 'rgba(15,23,42,.55)';
+    g.lineWidth = Math.max(0.5, ur * 0.09);
+    g.stroke();
+    g.fillStyle = '#1e293b';
+    for (let j = -1; j <= 1; j++) {
+      scRR(g, ur * 0.18, j * ur * 0.4 - ur * 0.13, ur * 0.26, ur * 0.26, ur * 0.05);
+      g.fill();
+    }
+  } else if (th.armor) {
     // 恐怖分子：板甲背心＋胸掛彈匣
     g.fillStyle = '#4a4536';
     scRR(g, -ur * 0.62, -ur * 0.94, ur * 1.2, ur * 1.88, ur * 0.24);
@@ -730,7 +762,7 @@ function tacRtfDrawThreat(g, th, tx, ty, ur, T, spraying, fire) {
     g.ellipse(-ur * 0.42, 0, ur * 0.3, ur * 0.48, 0, 0, TAU);
     g.fill();
   } // 帽兜
-  g.strokeStyle = '#27272a';
+  g.strokeStyle = th.opfor ? '#64748b' : '#27272a';
   g.lineWidth = ur * 0.4;
   g.lineCap = 'round';
   if (spraying) {
@@ -800,10 +832,25 @@ function tacRtfDrawThreat(g, th, tx, ty, ur, T, spraying, fire) {
     }
   }
   g.lineCap = 'butt';
-  g.fillStyle = '#18181b';
-  g.beginPath();
-  g.arc(ur * 0.1, 0, ur * 0.52, 0, TAU);
-  g.fill(); // 戴帽兜／口罩的頭部
+  if (th.opfor) {
+    // 鮮紅色假想敵鋼盔＋頂部高光與盔緣
+    g.fillStyle = '#dc2626';
+    g.beginPath();
+    g.arc(ur * 0.1, 0, ur * 0.56, 0, TAU);
+    g.fill();
+    g.strokeStyle = '#7f1d1d';
+    g.lineWidth = Math.max(0.6, ur * 0.11);
+    g.stroke();
+    g.fillStyle = 'rgba(254,202,202,.55)';
+    g.beginPath();
+    g.ellipse(-ur * 0.06, -ur * 0.16, ur * 0.24, ur * 0.13, -0.4, 0, TAU);
+    g.fill();
+  } else {
+    g.fillStyle = '#18181b';
+    g.beginPath();
+    g.arc(ur * 0.1, 0, ur * 0.52, 0, TAU);
+    g.fill(); // 戴帽兜／口罩的頭部
+  }
   g.fillStyle = '#e8c6ad';
   g.beginPath();
   g.ellipse(ur * 0.5, 0, ur * 0.1, ur * 0.24, 0, 0, TAU);
@@ -817,7 +864,7 @@ function tacRtfDrawThreat(g, th, tx, ty, ur, T, spraying, fire) {
   g.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
   g.fillStyle = '#ef4444';
   g.fillRect(bx, by, bw * Math.max(0, Math.min(1, th.hp / (th.hpM || 1))), bh);
-  g.fillStyle = '#fecaca';
+  g.fillStyle = th.opfor ? '#fca5a5' : '#fecaca';
   g.font = '700 9px ' + FONT;
   g.textAlign = 'center';
   g.textBaseline = 'bottom';
@@ -826,13 +873,17 @@ function tacRtfDrawThreat(g, th, tx, ty, ur, T, spraying, fire) {
       ? '⚡震懾中!'
       : spraying
         ? '噴灑滅火器!'
-        : th.state === 'pinned'
-          ? th.knife
-            ? '持刀(壓制)'
-            : '武裝威脅(壓制)'
-          : th.knife
-            ? '持刀攻擊者!'
-            : '武裝威脅!',
+        : th.opfor
+          ? th.state === 'pinned'
+            ? '🪖 紅軍(壓制)'
+            : '🪖 紅軍假想敵!'
+          : th.state === 'pinned'
+            ? th.knife
+              ? '持刀(壓制)'
+              : '武裝威脅(壓制)'
+            : th.knife
+              ? '持刀攻擊者!'
+              : '武裝威脅!',
     tx,
     by - 2,
   );

@@ -259,6 +259,7 @@ const TAC_REQ = [
   ['tank', '水庫車', ['61']],
 ];
 function tacReinf(inc, B, k) {
+  if (typeof incNoAutoDisp === 'function' && incNoAutoDisp(inc)) return;
   if (inc.train) {
     msg = '訓練關卡僅使用消防學校訓中編組，不派遣外勤分隊';
     return;
@@ -859,6 +860,8 @@ function tacHandoff(inc, B) {
     }
   } // 餘燼與殘餘熱由轄區分隊處理
   B.handed = keep ? keep.cs : '轄區分隊';
+  inc.handed = 1;
+  inc.req = null;
   B.doneT = 3;
   radio(inc, '指揮官', '火勢撲滅、人員都已處置，現場交由' + B.handed + '殘火處理善後，其餘車輛返隊。');
   tacEvt(inc, B, 'milestone', '交由 ' + B.handed + ' 善後');
