@@ -251,21 +251,38 @@ function tacDrawRoof(g, inc, B, G, L, t, T) {
   }
 }
 
-function tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt) {
-  // 現場站點（2D 俯視裝備與帳篷）：排在各自那側道路的末端路口
+// 現場站點（2D 俯視裝備與帳篷）：在樓層格與牆面之後繪製，避免被場區地面蓋住
+function tacDrawStations(g, inc, B, G, T) {
+  // 排在各自那側道路的末端路口
   {
-    // 每個路口依大小排成格子（每格 64×50），大的路口先用
-    const slots = [];
-    tacCorners(G, B.arr)
-      .map((cr, o) => ({ cr, o, cap: Math.max(1, Math.floor(cr[2] / 64)) * Math.max(1, Math.floor(cr[3] / 50)) }))
-      .sort((a, b) => b.cap - a.cap || a.o - b.o)
-      .forEach(({ cr }) => {
-        const cl = Math.max(1, Math.floor(cr[2] / 64)),
-          rw = Math.max(1, Math.floor(cr[3] / 50));
-        for (let j = 0; j < rw; j++)
-          for (let i = 0; i < cl; i++)
-            slots.push([cr[0] + (cr[2] * (i + 0.5)) / cl, cr[1] + (cr[3] * (j + 0.5)) / rw - 6]);
-      });
+    // 每個路口依大小排成格子（每格 64×50；歷史性案件正式設站放大為 96×74），大的路口先用
+    const hist = typeof tacIsHistoric === 'function' && tacIsHistoric(inc, B),
+      SW0 = hist ? 96 : 64,
+      SH0 = hist ? 74 : 50;
+    const need = TAC_STN.filter(
+      (d) => B.st[d.k] && d.k !== 'decon' && d.k !== 'mdecon' && !(d.k === 'fwd' && B.fwd && !B.out),
+    ).length;
+    const cors = tacCorners(G, B.arr);
+    // 站點多、路口小時逐步縮小格子（最小 6 成），讓每個站點都有自己的位置、不互相重疊
+    let sc = 1,
+      slots = [];
+    for (; sc >= 0.6; sc -= 0.05) {
+      const SW = SW0 * sc,
+        SH = SH0 * sc;
+      slots = [];
+      cors
+        .map((cr, o) => ({ cr, o, cap: Math.max(1, Math.floor(cr[2] / SW)) * Math.max(1, Math.floor(cr[3] / SH)) }))
+        .sort((p, q) => q.cap - p.cap || p.o - q.o)
+        .forEach(({ cr }) => {
+          const cl = Math.max(1, Math.floor(cr[2] / SW)),
+            rw = Math.max(1, Math.floor(cr[3] / SH));
+          for (let j = 0; j < rw; j++)
+            for (let i = 0; i < cl; i++)
+              slots.push([cr[0] + (cr[2] * (i + 0.5)) / cl, cr[1] + (cr[3] * (j + 0.5)) / rw - 6]);
+        });
+      if (slots.length >= need) break;
+    }
+    sc = Math.max(0.6, Math.min(1, sc));
     let i = 0;
     for (const d of TAC_STN) {
       const o = B.st[d.k];
@@ -275,18 +292,26 @@ function tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt) {
         x = sp[0],
         y = sp[1];
       const lbl = typeof tacStnLabel === 'function' ? tacStnLabel(d.k, inc, B) : d.n;
-      tacStnDraw(g, d.k, x, y, T, B, inc);
+      g.save();
+      g.translate(x, y);
+      g.scale(sc, sc);
+      tacStnDraw(g, d.k, 0, 0, T, B, inc);
+      g.restore();
       g.font = '600 9.5px ' + FONT;
       const tw2 = g.measureText(lbl).width + 8;
       g.fillStyle = 'rgba(18,18,16,.84)';
-      scRR(g, x - tw2 / 2, y + 15, tw2, 13, 3);
+      const ly = y + (hist && d.k !== 'fwd' ? 29 : 15) * sc;
+      scRR(g, x - tw2 / 2, ly, tw2, 13, 3);
       g.fill();
       g.fillStyle = '#eceae3';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(lbl, x, y + 21.5);
+      g.fillText(lbl, x, ly + 6.5);
     }
   }
+}
+
+function tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt) {
   // 已安全搬離至屋外的桶裝瓦斯
   if (B.gas !== undefined && B.gasOut === 2) {
     const sd = B.gasOutSide || B.arr,
@@ -1189,6 +1214,7 @@ function tacDrawFloor(g, inc, B, G, L, vf, t, T) {
   tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt);
   tacDrawFloorWalls(g, B, G, L, vf, t, burnt);
   tacDrawFloorMarks(g, B, G, L, vf, t, T);
+  tacDrawStations(g, inc, B, G, T);
 }
 // 鑑識人員俯視：白色連身防護衣＋藍色口罩，蹲姿面向遺體，相機閃光燈間歇閃爍
 function tacForensic(g, x, y, r, t) {
