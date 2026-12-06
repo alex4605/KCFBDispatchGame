@@ -913,3 +913,118 @@ function portraitRtfHTML(inc, B, opt) {
     'rgba(14,20,34,.8)',
   );
 }
+
+// 國軍救災支援立繪：陸軍步兵救災班（數位迷彩、凱夫拉頭盔、救災臂章、圓鍬）／後備動員救災班（舊式林地迷彩、小帽、後備臂章）／
+// 韌性演習警戒哨（步兵持槍、反光背心，替代部分警力執行外圍警戒）
+function portraitMilHTML(inc, B, opt) {
+  opt = opt || {};
+  const M = B && B.mil ? B.mil : null;
+  const mode = opt.mode || (M ? M.tier : 'infantry');
+  const sz = opt.compact ? 64 : 84;
+  const res = mode === 'reserve',
+    guard = mode === 'guard';
+  // 迷彩：數位（小方塊）／林地（大色塊）
+  const camo = res
+    ? '<pattern id="pmCamoR" width="16" height="16" patternUnits="userSpaceOnUse">' +
+      '<rect width="16" height="16" fill="#5b6b3a"/>' +
+      '<path d="M0 3 Q5 0 9 4 Q6 8 1 7 Z" fill="#3b2f20"/>' +
+      '<path d="M8 9 Q13 7 16 11 Q12 15 7 13 Z" fill="#2b3a1f"/>' +
+      '<path d="M2 11 Q4 9 6 12 Q4 14 2 13 Z" fill="#1c1a14"/>' +
+      '<path d="M11 1 Q15 2 14 5 Q11 5 10 3 Z" fill="#8a7a4c"/>' +
+      '</pattern>'
+    : '<pattern id="pmCamoI" width="8" height="8" patternUnits="userSpaceOnUse">' +
+      '<rect width="8" height="8" fill="#56663f"/>' +
+      '<rect x="0" y="0" width="2" height="2" fill="#2f3a22"/><rect x="2" y="0" width="2" height="2" fill="#2f3a22"/>' +
+      '<rect x="4" y="2" width="2" height="2" fill="#7a6a45"/><rect x="6" y="4" width="2" height="2" fill="#1f261a"/>' +
+      '<rect x="2" y="4" width="2" height="2" fill="#7a6a45"/><rect x="0" y="6" width="2" height="2" fill="#3c4a2b"/>' +
+      '<rect x="4" y="6" width="2" height="2" fill="#2f3a22"/>' +
+      '</pattern>';
+  const fill = res ? 'url(#pmCamoR)' : 'url(#pmCamoI)';
+  const head = res
+    ? // 後備：迷彩小帽（帽簷朝前）
+      '<path d="M35 33 Q36 21 48 21 Q60 21 61 33 Z" fill="' +
+      fill +
+      '" stroke="#2b3a1f" stroke-width="0.8"/>' +
+      '<path d="M34 33 Q48 30 62 33 L63 35.5 Q48 33 33 35.5 Z" fill="#3b4a2a"/>' +
+      '<circle cx="48" cy="26" r="2" fill="#d4af37"/>'
+    : // 步兵：凱夫拉頭盔（迷彩盔布＋偽裝網條）
+      '<path d="M32 36 Q32 15 48 15 Q64 15 64 36 Q48 32 32 36 Z" fill="' +
+      fill +
+      '" stroke="#1f261a" stroke-width="1"/>' +
+      '<path d="M33 30 Q48 26 63 30" stroke="#1f261a" stroke-width="1.6" fill="none"/>' +
+      '<path d="M38 36 L42 49 M58 36 L54 49" stroke="#1f261a" stroke-width="1" fill="none"/>';
+  const arm = res
+    ? '<rect x="22" y="66" width="9" height="6" rx="1" fill="#b91c1c"/><text x="26.5" y="70.6" text-anchor="middle" fill="#fff" font-size="3.6" font-weight="700">後備</text>'
+    : '<rect x="22" y="66" width="9" height="6" rx="1" fill="#facc15"/><text x="26.5" y="70.6" text-anchor="middle" fill="#1e293b" font-size="3.6" font-weight="700">救災</text>';
+  const gear = guard
+    ? // 步槍斜背（T91）＋反光背心
+      '<path d="M30 56 L40 56 L48 66 L56 56 L66 56 L68 90 L28 90 Z" fill="rgba(250,204,21,.85)" stroke="#a16207" stroke-width="0.8"/>' +
+      '<rect x="28" y="74" width="40" height="3" fill="#e5e7eb"/>' +
+      '<path d="M24 92 L72 58" stroke="#111827" stroke-width="4.2" stroke-linecap="round"/>' +
+      '<path d="M60 66 L66 62" stroke="#111827" stroke-width="2" />' +
+      '<rect x="44" y="78" width="6" height="9" rx="1" fill="#111827" transform="rotate(-35 47 82)"/>'
+    : // 圓鍬（救災工具）＋水壺
+      '<path d="M74 54 L78 92" stroke="#7c5a35" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M71 50 L81 50 L80 58 Q76 61 72 58 Z" fill="#6b7280" stroke="#374151" stroke-width="0.8"/>' +
+      '<rect x="62" y="74" width="7" height="10" rx="2" fill="#3f4a2a" stroke="#1f261a" stroke-width="0.6"/>';
+  const lbl = guard ? '韌性演習 · 外圍警戒' : res ? '後備動員 · 救災班' : '陸軍步兵 · 救災班';
+  const col = guard ? '#fde047' : res ? '#d9c38b' : '#a3e635';
+  const svg =
+    '<svg viewBox="0 0 96 96" width="' +
+    sz +
+    '" height="' +
+    sz +
+    '" style="flex:0 0 auto;border-radius:6px;background:#141a12;border:1px solid rgba(163,230,53,.5)" aria-label="國軍立繪">' +
+    '<defs>' +
+    camo +
+    '<linearGradient id="pmBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c2417"/><stop offset="100%" stop-color="#0d120b"/></linearGradient>' +
+    '</defs>' +
+    '<rect width="96" height="96" fill="url(#pmBg)"/>' +
+    '<circle cx="48" cy="40" r="34" fill="rgba(163,230,53,0.08)"/>' +
+    // 迷彩服軀幹
+    '<path d="M18 96 L23 64 Q27 56 37 54 L59 54 Q69 56 73 64 L78 96 Z" fill="' +
+    fill +
+    '" stroke="#1f261a" stroke-width="0.8"/>' +
+    '<path d="M43 54 L48 62 L53 54" fill="#2b3a1f"/>' +
+    '<rect x="38" y="60" width="8" height="2.4" fill="#e5e7eb"/>' +
+    '<text x="42" y="61.9" text-anchor="middle" fill="#111827" font-size="2.2" font-weight="700">陸軍</text>' +
+    arm +
+    gear +
+    // 頸、臉
+    '<rect x="43" y="47" width="10" height="9" rx="3" fill="#d6a987"/>' +
+    '<ellipse cx="48" cy="39" rx="12" ry="13" fill="#e2b896"/>' +
+    '<circle cx="43.5" cy="39.5" r="1.35" fill="#111827"/>' +
+    '<circle cx="52.5" cy="39.5" r="1.35" fill="#111827"/>' +
+    '<path d="M41 35.5 L46 35 M50 35 L55 35.5" stroke="#3b2a1e" stroke-width="1.1"/>' +
+    '<path d="M44.5 45.5 L51.5 45.5" stroke="#7c4a36" stroke-width="1.2" stroke-linecap="round"/>' +
+    head +
+    '<rect x="4" y="84" width="88" height="10" rx="2" fill="rgba(15,23,42,0.85)"/>' +
+    '<text x="48" y="91.2" text-anchor="middle" fill="' +
+    col +
+    '" font-size="6.4" font-weight="700">' +
+    lbl +
+    '</text>' +
+    '</svg>';
+  const st =
+    opt.st ||
+    (guard
+      ? '韌性演習期間替代部分警力，於外圍執行警戒與交通管制'
+      : M
+        ? M.gone
+          ? '已撤至外圍休整'
+          : M.on
+            ? '到場支援救災（' + M.n + ' 人）' + (M.veh ? '・搭乘悍馬車' : '・徒步')
+            : '抵達中'
+        : '到場支援救災');
+  return _portraitWrap(
+    svg,
+    guard ? '國軍警戒哨' : M ? esc(M.nm) : res ? '後備動員救災班' : '陸軍步兵救災班',
+    col,
+    '<span style="color:#ecfccb">' + esc(st) + '</span>',
+    guard
+      ? '持槍執行外圍警戒，不進入火場；火場作業仍由消防主導。'
+      : '未配呼吸器與重機具，可協助安全區輕搜救、搬運傷患與疏導民眾；體力充沛但不具火場訓練。',
+    'rgba(163,230,53,.4)',
+    'rgba(20,28,16,.8)',
+  );
+}

@@ -246,6 +246,12 @@ function detailRevealed(inc, d, fw) {
   else if (inc.k === 'birth' && typeof portraitBirthHTML === 'function') h += portraitBirthHTML(inc);
   if (inc.pio > 0 && !isDoa && typeof portraitPioneerHTML === 'function') h += portraitPioneerHTML(inc);
   if (inc.tcert && typeof portraitTcertHTML === 'function') h += portraitTcertHTML(inc);
+  // 國軍：救災支援班到場時加上立繪；韌性演習期間外圍警戒由國軍替代部分警力時，加上警戒哨立繪
+  if (typeof portraitMilHTML === 'function') {
+    const TB = inc.tac;
+    if (TB && TB.mil && TB.mil.on && !TB.mil.gone) h += portraitMilHTML(inc, TB);
+    else if (inc.drill && inc.pol >= 2 && !(TB && TB.rtf)) h += portraitMilHTML(inc, TB, { mode: 'guard' });
+  }
   if (inc.epa > 0 && typeof portraitEpaHTML === 'function') h += portraitEpaHTML(inc, inc.tac);
   if (scMeta && scMeta.sc === 'eod' && typeof portraitEodHTML === 'function') h += portraitEodHTML(inc, inc.tac);
   if (scMeta && scMeta.sc === 'rtf' && typeof portraitRtfHTML === 'function') h += portraitRtfHTML(inc, inc.tac);

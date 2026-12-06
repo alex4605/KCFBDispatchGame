@@ -236,7 +236,8 @@ function tacMilHTML(B) {
     esc(M2.nm) +
     '</b>　' +
     st +
-    '</span></div>'
+    '</span></div>' +
+    (typeof portraitMilHTML === 'function' ? portraitMilHTML(null, B, { compact: 1, st }) : '')
   );
 }
 

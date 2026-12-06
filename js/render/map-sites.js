@@ -425,22 +425,27 @@ function hospSite(H, c, hospDrawnU) {
   };
 
   // 急診車道交接救護車（車尾朝急診雨遮、車頭朝向車道 +Math.PI/2）
-  const erL = Math.min(bayH * 0.88, c * 0.34),
-    erW = Math.min(bayW * 0.54, erL * 0.44);
+  // 依救護車原始長寬比例（tacVehDim，與地圖上其他車輛同比例）放大到填滿車格
+  const ambRatio = (u) => {
+    const d = typeof tacVehDim === 'function' ? tacVehDim(u.code, 1, 0, u) : [5.6, 2.1];
+    return d[1] / d[0];
+  };
   erQueue.forEach((u, k) => {
     const ax = bayX0 + (k + 0.5) * bayW,
-      ay = bayY0 + bayH * 0.5;
-    drawHospAmb(u, ax, ay, Math.PI / 2, erL, erW, false);
+      ay = bayY0 + bayH * 0.5,
+      rt = ambRatio(u),
+      erL = Math.min(bayH * 0.92, (bayW * 0.82) / rt);
+    drawHospAmb(u, ax, ay, Math.PI / 2, erL, erL * rt, false);
   });
 
   // 停車場清消／溢流救護車（停在下方 4 格，車頭朝左側通道 Math.PI）
-  const pkL = Math.min(stW * 0.82, c * 0.32),
-    pkW = Math.min(stH * 0.62, pkL * 0.44);
   parkQueue.forEach((u, k) => {
     const slot = 2 + k;
     const ax = stX + stW * 0.52,
-      ay = stY0 + (slot + 0.5) * stH;
-    drawHospAmb(u, ax, ay, Math.PI, pkL, pkW, true);
+      ay = stY0 + (slot + 0.5) * stH,
+      rt = ambRatio(u),
+      pkL = Math.min(stW * 0.88, (stH * 0.8) / rt);
+    drawHospAmb(u, ax, ay, Math.PI, pkL, pkL * rt, true);
   });
 
   // 醫院名稱標牌
