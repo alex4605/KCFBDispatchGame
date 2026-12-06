@@ -249,7 +249,15 @@ function detailRevealed(inc, d, fw) {
   // 國軍：救災支援班到場時加上立繪；韌性演習期間外圍警戒由國軍替代部分警力時，加上警戒哨立繪
   if (typeof portraitMilHTML === 'function') {
     const TB = inc.tac;
-    if (TB && TB.mil && TB.mil.on && !TB.mil.gone) h += portraitMilHTML(inc, TB);
+    if (TB && TB.mil && TB.mil.on && !TB.mil.gone)
+      h += portraitMilHTML(inc, TB, {
+        mask:
+          typeof tacMilMask === 'function' &&
+          tacMilMask(
+            TB,
+            TB.sq.find((x) => x.mil),
+          ),
+      });
     else if (inc.drill && inc.pol >= 2 && !(TB && TB.rtf)) h += portraitMilHTML(inc, TB, { mode: 'guard' });
   }
   if (inc.epa > 0 && typeof portraitEpaHTML === 'function') h += portraitEpaHTML(inc, inc.tac);

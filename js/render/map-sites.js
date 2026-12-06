@@ -258,7 +258,7 @@ function hospSite(H, c, hospDrawnU) {
   ctx.font = '700 ' + Math.max(7, Math.min(11, c * 0.12)) + 'px ' + FONT;
   ctx.fillText('急診 ER', ex + ew * 0.5, ey + cnH * 0.45);
   // 車道行車方向線（底部進出車道）
-  const laneY = ey + eh * 0.82;
+  const laneY = ey + eh * 0.9;
   ctx.strokeStyle = 'rgba(250,204,21,.55)';
   ctx.lineWidth = Math.max(1, c * 0.02);
   ctx.setLineDash([4, 4]);
@@ -283,7 +283,7 @@ function hospSite(H, c, hospDrawnU) {
     bayX0 = ex + ew * 0.06,
     bayW = (ew * 0.88) / bayN,
     bayY0 = ey + eh * 0.24,
-    bayH = eh * 0.48;
+    bayH = eh * 0.6; // 交接車格往車道方向加長（車尾貼雨遮、車頭延伸至車道邊線前）
   ctx.strokeStyle = 'rgba(250,204,21,.48)';
   ctx.lineWidth = 1;
   for (let k = 0; k <= bayN; k++) {
@@ -432,9 +432,9 @@ function hospSite(H, c, hospDrawnU) {
   };
   erQueue.forEach((u, k) => {
     const ax = bayX0 + (k + 0.5) * bayW,
-      ay = bayY0 + bayH * 0.5,
       rt = ambRatio(u),
-      erL = Math.min(bayH * 0.92, (bayW * 0.82) / rt);
+      erL = Math.min(bayH * 0.92, (bayW * 0.82) / rt),
+      ay = bayY0 + bayH * 0.04 + erL * 0.5; // 車尾貼近雨遮，車格前段留給車道側
     drawHospAmb(u, ax, ay, Math.PI / 2, erL, erL * rt, false);
   });
 

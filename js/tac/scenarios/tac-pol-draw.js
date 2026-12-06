@@ -16,6 +16,24 @@ const TAC_RES_CAMO = ['#636b43', '#495232', '#8a7a52', '#3a3f28', '#566039'];
 
 // 俯視單一警員／軍方人員（已平移、旋轉到該員位置與朝向；+x 為面向）
 // o：step 步伐、kneel 蹲姿、gun shield|rifle|baton|pistol、hands 雙手前伸、light 槍燈、laser 雷射、rec 後座力、bv 互毆時霹靂改穿巡邏裝、saw 班用機槍
+// 國軍制式防護面具（俯視：面罩＋雙側濾毒罐）
+function tacGasMask(g, r) {
+  g.fillStyle = '#16181a';
+  g.beginPath();
+  g.ellipse(r * 0.58, 0, r * 0.2, r * 0.4, 0, 0, TAU);
+  g.fill();
+  for (const y of [-1, 1]) {
+    g.fillStyle = '#2b2f2a';
+    g.beginPath();
+    g.arc(r * 0.6, y * r * 0.46, r * 0.17, 0, TAU);
+    g.fill();
+    g.fillStyle = '#55604a';
+    g.beginPath();
+    g.arc(r * 0.6, y * r * 0.46, r * 0.08, 0, TAU);
+    g.fill();
+  }
+}
+
 function tacRtfOfficer(g, tier, ur, o) {
   if (o.bv) tier = 'patrol';
   if (!TAC_POL_LOOK[tier]) tier = 'patrol';
@@ -318,27 +336,13 @@ function tacRtfOfficer(g, tier, ur, o) {
         g.fillRect(r * 0.78, y * r - r * 0.08, r * 0.07, r * 0.16);
       }
     } else if (isMar) {
-      if (o.cbrn) {
-        g.fillStyle = '#16181a';
-        g.beginPath();
-        g.ellipse(r * 0.58, 0, r * 0.2, r * 0.4, 0, 0, TAU);
-        g.fill(); // 防毒面具（面罩＋雙側濾罐）
-        for (const y of [-1, 1]) {
-          g.fillStyle = '#2b2f2a';
-          g.beginPath();
-          g.arc(r * 0.6, y * r * 0.46, r * 0.17, 0, TAU);
-          g.fill();
-          g.fillStyle = '#55604a';
-          g.beginPath();
-          g.arc(r * 0.6, y * r * 0.46, r * 0.08, 0, TAU);
-          g.fill();
-        }
-      }
+      if (o.cbrn) tacGasMask(g, r);
       g.fillStyle = '#1f2a14';
       g.fillRect(r * 0.36, -r * 0.14, r * 0.3, r * 0.28);
       g.fillStyle = '#22c55e';
       g.fillRect(r * 0.62, -r * 0.08, r * 0.08, r * 0.16);
     } else if (isInf) {
+      if (o.cbrn) tacGasMask(g, r);
       // 陸軍步兵班：戰術風鏡綁於盔前＋後方微光貓眼條
       g.fillStyle = '#111827';
       scRR(g, r * 0.34, -r * 0.34, r * 0.24, r * 0.68, r * 0.08);
@@ -350,6 +354,7 @@ function tacRtfOfficer(g, tier, ur, o) {
       g.fillRect(-r * 0.48, -r * 0.18, r * 0.1, r * 0.12);
       g.fillRect(-r * 0.48, r * 0.06, r * 0.1, r * 0.12);
     } else if (isRes) {
+      if (o.cbrn) tacGasMask(g, r);
       // 後備步兵班：傳統盔帶＋顯眼金黃識別條於盔後
       g.strokeStyle = '#272d1b';
       g.lineWidth = Math.max(0.7, r * 0.1);
