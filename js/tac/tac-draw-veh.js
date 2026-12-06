@@ -32,6 +32,67 @@ function tacVehDim(code, scale, minW, u) {
   const vw = (pv && pv.wid) || (typeof TAC_VWID !== 'undefined' && TAC_VWID[code]) || 2.5;
   return [vl * scale, Math.max(vw * scale * 1.12, minW || 0)];
 }
+// 車輛底盤世代（Lv.0 訓練中心舊車～Lv.3）
+function tacVehLv(u) {
+  const cfg = u && u.cfg && u.cfg.body ? u.cfg.body : null;
+  return u && u.trainee
+    ? 0
+    : Math.max(1, Math.min(3, (u && u.vstats && u.vstats.chassisLv) || (cfg && cfg.chassis) || 1));
+}
+// 救護車（短車鼻廂型車）幾何：車鼻、前擋、駕駛室長度與右側滑門位置（車頭 +x、右側 +y）
+function tacAmbGeo(L, lv) {
+  const noseL = L * (lv === 0 ? 0.1 : lv === 1 ? 0.14 : 0.125),
+    wsL = L * (lv === 0 ? 0.075 : 0.09),
+    cabL = noseL + wsL + L * 0.12,
+    cabX = L / 2 - cabL,
+    sdL = L * 0.2; // 右側滑門寬（駕駛室正後方）
+  return { noseL, wsL, cabL, cabX, sdX0: cabX - sdL - L * 0.01, sdL, nw: lv === 0 ? 0.72 : lv === 1 ? 0.6 : 0.64 };
+}
+// 救護車關閉中的尾門（車尾面：掀蓋式單片或對開式兩片）與右側滑門門縫
+function tacAmbClosedDoors(g, L, W, lv, AG, kind) {
+  const hl = L / 2,
+    hw = W / 2,
+    th = Math.max(1.4, W * 0.075);
+  if (kind === 'lift') {
+    // 掀蓋尾門：整片門板＋頂端鉸鏈線＋橫向大後窗＋兩側紅色反光條（無中央門縫）
+    g.fillStyle = lv === 0 ? '#c9c5b9' : '#e8ecf1';
+    g.fillRect(-hl, -hw * 0.9, th, hw * 1.8);
+    g.fillStyle = '#1e293b';
+    g.fillRect(-hl + th * 0.18, -hw * 0.62, th * 0.5, hw * 1.24);
+    g.fillStyle = '#dc2626';
+    g.fillRect(-hl, -hw * 0.9, th, hw * 0.2);
+    g.fillRect(-hl, hw * 0.7, th, hw * 0.2);
+    g.fillStyle = 'rgba(15,23,42,.55)';
+    g.fillRect(-hl + th - 0.5, -hw * 0.9, 0.5, hw * 1.8);
+  }
+  // 尾門（對開式）：左右兩片門板＋中央門縫＋車窗＋紅色反光條
+  for (const sy of kind === 'lift' ? [] : [-1, 1]) {
+    const y0 = sy < 0 ? -hw * 0.9 : hw * 0.02;
+    g.fillStyle = lv === 0 ? '#c9c5b9' : '#e8ecf1';
+    g.fillRect(-hl, y0, th, hw * 0.88);
+    g.fillStyle = '#1e293b';
+    g.fillRect(-hl + th * 0.18, y0 + hw * 0.14, th * 0.5, hw * 0.44);
+    g.fillStyle = '#dc2626';
+    g.fillRect(-hl, sy < 0 ? y0 : y0 + hw * 0.7, th, hw * 0.16);
+  }
+  if (kind !== 'lift') {
+    g.fillStyle = 'rgba(15,23,42,.6)';
+    g.fillRect(-hl, -0.4, th, 0.8);
+  }
+  // 右側滑門：門縫、滑軌與把手
+  g.strokeStyle = 'rgba(15,23,42,.55)';
+  g.lineWidth = 0.7;
+  g.beginPath();
+  g.moveTo(AG.sdX0, hw - 0.3);
+  g.lineTo(AG.sdX0, hw - W * 0.1);
+  g.moveTo(AG.sdX0 + AG.sdL, hw - 0.3);
+  g.lineTo(AG.sdX0 + AG.sdL, hw - W * 0.1);
+  g.stroke();
+  g.fillStyle = '#94a3b8';
+  g.fillRect(AG.sdX0 - AG.sdL * 0.9, hw - Math.max(0.6, W * 0.025), AG.sdL * 0.9, Math.max(0.6, W * 0.025));
+  g.fillStyle = '#334155';
+  g.fillRect(AG.sdX0 + AG.sdL * 0.12, hw - W * 0.05, Math.max(1, AG.sdL * 0.1), W * 0.04);
+}
 function tacVeh(g, u, T, L, W, mv) {
   if (u.code === '警') {
     tacPvCar(g, u, T, L, W, mv);
@@ -40,15 +101,10 @@ function tacVeh(g, u, T, L, W, mv) {
   const c = u.code,
     st = TAC_VSTYLE[c] || 'pump',
     hl = L / 2,
-    hw = W / 2,
-    old = !!u.trainee;
+    hw = W / 2;
   const cfg = u.cfg && u.cfg.body ? u.cfg.body : null;
   const noLv = st === 'robot' || st === 'boat';
-  const lv = noLv
-    ? 1
-    : old
-      ? 0
-      : Math.max(1, Math.min(3, (u.vstats && u.vstats.chassisLv) || (cfg && cfg.chassis) || 1));
+  const lv = noLv ? 1 : tacVehLv(u);
   const strobe = !!((u.vstats && u.vstats.strobe) || (cfg && cfg.light === 'strobe'));
   const rep = !!(
     (u.vstats && u.vstats.repeater) ||
@@ -78,14 +134,13 @@ function tacVeh(g, u, T, L, W, mv) {
       : red;
   // 救護車為短車鼻廂型車（Granvia／T5／T6 類）：車鼻引擎蓋＋斜前擋＋駕駛室車頂，後段為醫療艙
   const amb = st === 'amb',
-    noseL = amb ? L * (lv === 0 ? 0.1 : lv === 1 ? 0.14 : 0.125) : 0,
-    wsL = amb ? L * (lv === 0 ? 0.075 : 0.09) : 0,
+    AG = tacAmbGeo(L, lv),
+    noseL = amb ? AG.noseL : 0,
+    wsL = amb ? AG.wsL : 0,
     vanXh = hl - noseL,
     vanXw = vanXh - wsL,
-    vanNw = lv === 0 ? 0.72 : lv === 1 ? 0.6 : 0.64;
-  const cabL = amb
-      ? noseL + wsL + L * 0.12
-      : Math.min(L * (lv >= 3 ? 0.265 : lv === 0 ? 0.225 : 0.24), W * (lv >= 3 ? 1.24 : 1.15)),
+    vanNw = AG.nw;
+  const cabL = amb ? AG.cabL : Math.min(L * (lv >= 3 ? 0.265 : lv === 0 ? 0.225 : 0.24), W * (lv >= 3 ? 1.24 : 1.15)),
     cabX = hl - cabL; // 駕駛艙長度（Lv.3 高頂流線略長）
   const cabR = lv === 0 ? W * 0.05 : lv === 1 ? W * 0.11 : lv === 2 ? W * 0.14 : W * 0.19;
   const R = (x, y, w, h, col) => {
@@ -918,7 +973,8 @@ function tacVeh(g, u, T, L, W, mv) {
     }
     g.fillStyle = '#fff';
     g.fillRect(sx - s * 0.07, -s * 0.6, s * 0.14, s * 1.2);
-    R(-hl, -hw * 0.6, 1.4, W * 0.6, 'rgba(0,0,0,.35)');
+    if (amb) tacAmbClosedDoors(g, L, W, lv, AG, typeof tacAmbDoorType === 'function' ? tacAmbDoorType(u) : 'barn');
+    else R(-hl, -hw * 0.6, 1.4, W * 0.6, 'rgba(0,0,0,.35)');
     if (cfg && (cfg.stretcher === 'elec_lift' || cfg.bus_lift === 'hyd_lift')) {
       const lw2 = st === 'bus' ? W * 0.15 : W * 0.12,
         lh2 = st === 'bus' ? W * 0.68 : W * 0.54;

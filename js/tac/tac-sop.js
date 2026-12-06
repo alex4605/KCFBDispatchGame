@@ -248,6 +248,14 @@ function tacAlerts(inc, B) {
       lv: 'warn',
       tx: '現場待警方支援交通管制／人潮疏導（' + (inc.pol === 1 ? '警方趕赴中' : '建議請求 110 支援') + '）',
     });
+  if (B.dwn && B.dwn.r > 0.05 && inc.pol < 2 && B.dwn.mode !== 'evac')
+    out.push({
+      lv: 'warn',
+      tx:
+        '化學品往下風處飄散：下風處民眾疏散需警方協助管制（' +
+        (inc.pol === 1 ? '警方趕赴中 ' + tacRS(inc.polT) : '請轉報 110') +
+        '），警方到場前只能就地避難',
+    });
   if (B.hyd && !tacHydOK(inc, B) && B.sq.some((q) => q.ty === 'pump') && B.cells.some((x) => x.h > 0.05))
     out.push({ lv: 'warn', tx: tacHydN(B) + '位於' + TAC_SDN[B.hyd.side] + '側，目前無幫浦車佔水（僅靠車上水箱）' });
   if (

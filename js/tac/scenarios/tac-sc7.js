@@ -480,7 +480,21 @@ function tacSc7Step(inc, B, dt) {
     const E = B.eod;
     if (E.found && !E.disarmed) {
       const crowdLeft = B.cells.some((x) => (x.crowd || 0) > 0.3);
-      if (B.zone && !crowdLeft) {
+      E.pol = inc.pol;
+      // 爆裂物拆解由刑事局防爆小組（隨警方出動）執行：警方未到場前只能偵檢、劃設管制區與疏導
+      if (inc.pol < 2) {
+        if (inc.pol === 0 && typeof callPol === 'function') callPol(inc);
+        if (!(E.polW > S.t)) {
+          E.polW = S.t + 25;
+          radio(
+            inc,
+            '指揮官',
+            '已確認爆裂物特徵，拆解須由刑事局防爆小組執行（隨警方出動' +
+              (inc.pol === 1 ? '，' + tacRS(inc.polT) + '到場' : '') +
+              '），消防維持管制區外警戒，任何人不得接近。',
+          );
+        }
+      } else if (B.zone && !crowdLeft) {
         E.disarm = Math.min(1, E.disarm + dt / 24);
         if (E.disarm >= 1) {
           E.disarmed = 1;
@@ -890,6 +904,8 @@ function tacSc7Hints(inc, B, add) {
     if (!B.zone) add(0, '可疑爆裂物尚未劃設安全警戒區：請派組執行「劃設管制區」。');
     if (B.cells.some((x) => (x.crowd || 0) > 0.3)) add(1, '現場仍有圍觀群眾，請執行「人潮疏導」淨空區域。');
     if (!B.eod.found) add(1, '請派消防機器人（履）或化災組（51）對可疑包裹執行「化物辨識」偵檢。');
+    else if (!B.eod.disarmed && !(B.eod.pol >= 2))
+      add(0, '爆裂物拆解須由刑事局防爆小組執行：請轉報 110，警方與防爆小組到場前任何人不得接近包裹。');
     else if (!B.eod.disarmed) add(2, '防爆小組拆解作業中（' + Math.round(B.eod.disarm * 100) + '%），請維持封鎖警戒。');
     return;
   }
@@ -1171,6 +1187,58 @@ function tacSc7Draw(g, G, B, n, x, r, k, dark, rnd) {
   return false;
 }
 
+// 刑事局防爆小組：防爆衣技術員蹲在包裹旁作業，另一名隊員操作水砲破壞器
+function tacEodTeam(g, p, pr, t) {
+  const r = 5.2,
+    inP = Math.min(1, pr / 0.15),
+    tx = p[0] - 34 + 22 * inP,
+    ty = p[1] + 4;
+  g.save();
+  // 水砲破壞器（三腳架＋砲管指向包裹）
+  g.strokeStyle = '#334155';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  for (const a of [0.6, 2.6, 4.6]) {
+    g.moveTo(p[0] + 20, p[1] - 14);
+    g.lineTo(p[0] + 20 + Math.cos(a) * 6, p[1] - 14 + Math.sin(a) * 6);
+  }
+  g.stroke();
+  g.strokeStyle = '#0f172a';
+  g.lineWidth = 2.4;
+  g.beginPath();
+  g.moveTo(p[0] + 20, p[1] - 14);
+  g.lineTo(p[0] + 8, p[1] - 5);
+  g.stroke();
+  // 防爆衣技術員（橄欖綠厚重防爆衣＋護頸頭盔與面罩）
+  g.translate(tx, ty);
+  g.rotate(-0.25);
+  g.fillStyle = 'rgba(0,0,0,.35)';
+  g.beginPath();
+  g.ellipse(1, 1.5, r * 1.3, r * 1.15, 0, 0, TAU);
+  g.fill();
+  g.fillStyle = '#4d5a34';
+  g.beginPath();
+  g.ellipse(0, 0, r * 1.15, r * 1.3, 0, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#2b3320';
+  g.lineWidth = 0.8;
+  g.stroke();
+  g.fillStyle = '#2b3320';
+  g.fillRect(-r * 0.9, -r * 0.2, r * 1.8, r * 0.4);
+  g.fillStyle = '#3f4a2a';
+  g.beginPath();
+  g.arc(r * 0.2, 0, r * 0.62, 0, TAU);
+  g.fill();
+  g.fillStyle = '#93c5fd';
+  g.fillRect(r * 0.55, -r * 0.32, r * 0.22, r * 0.64);
+  if (inP >= 1) {
+    // 手持工具微動（拆解中）
+    const w = Math.sin(t * 6) * 0.15;
+    g.fillStyle = '#cbd5e1';
+    g.fillRect(r * 1.0, -r * 0.5 + w * r, r * 0.6, r * 0.18);
+  }
+  g.restore();
+}
 function tacSc7Overlay(g, G, B, vf, t) {
   if (vf !== 0) return;
   if (B.eod && !B.eod.disarmed) {
@@ -1182,6 +1250,7 @@ function tacSc7Overlay(g, G, B, vf, t) {
     g.beginPath();
     g.arc(p[0], p[1], 10 + pu * 18, 0, TAU);
     g.stroke();
+    if (B.eod.found && B.eod.pol >= 2) tacEodTeam(g, p, B.eod.disarm || 0, t);
     if (B.eod.found) {
       g.fillStyle = 'rgba(15,23,42,.85)';
       g.fillRect(p[0] - 26, p[1] + 12, 52, 8);

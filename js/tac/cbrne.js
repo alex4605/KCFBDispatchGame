@@ -423,6 +423,17 @@ function tacDwStep(inc, B, dt) {
   r *= B.chem.lv >= 3 ? 1 : B.chem.lv >= 2 ? 0.6 : 0.3;
   if (!(B.leak && B.leak.on)) r *= 0.4;
   D.r = r;
+  // 化學品飄向下風處：自動轉報 110 協助疏散與交通管制（不論玩家或 AI 指揮）
+  if (r > 0.06 && inc.pol === 0 && !D.polAsk && typeof callPol === 'function') {
+    D.polAsk = 1;
+    callPol(inc);
+    radio(inc, '指揮官', '化學品往下風處飄散，已轉報 110 協助下風處民眾疏散與交通管制。');
+  }
+  // 警方到場後，原本就地避難的下風處民眾改為疏散
+  if (D.mode === 'shelter' && inc.pol === 2 && r > 0.05) {
+    D.mode = '';
+    tacDwSet(inc, B, 'evac');
+  }
   if (D.mode === 'evac0' && S.t >= D.t) {
     D.mode = 'evac';
     radio(inc, '110', '下風處民眾疏散完成。');
