@@ -136,6 +136,131 @@ function tacScbaProp(g, x, y, r, a) {
   g.fillRect(r * 0.75, -r * 0.12, r * 0.25, r * 0.24);
   g.restore();
 }
+// 救護車尾門樣式（不分底盤等級，依車輛固定比例：約 60% 掀蓋式 lift、40% 左右對開式 barn；95 大傷巴士為對開式）
+function tacAmbDoorType(u) {
+  if (u && u.code === '95') return 'barn';
+  const id = (u && u.id | 0) || 0;
+  return ((id * 2654435761) >>> 0) % 100 < 60 ? 'lift' : 'barn';
+}
+
+// 救護車到場自動開門繪製（車輛座標系內：車頭 +x、車尾 -x、右側副駕側 +y）
+// stage: 'under'（側滑門＋車尾醫療艙口＋對開門扇）| 'over'（掀蓋式上掀尾門本體與撐桿，畫於擔架上方呈立體遮蓋）| 'all'
+function tacAmbDoors(g, u, L, W, openP, stage) {
+  const p = Math.max(0, Math.min(1, openP || 0));
+  if (p <= 0.01) return;
+  const ez = 1 - Math.pow(1 - p, 3);
+  const hl = L / 2,
+    hw = W / 2;
+  const kind = tacAmbDoorType(u);
+  const doUnder = stage !== 'over';
+  const doOver = stage !== 'under';
+
+  if (doUnder) {
+    // 1) 右側（副駕駛側 +y）側滑門：敞開門洞＋銀色下踏步＋暖白車室微光＋向車尾平行滑開的外凸門板
+    const sLen = L * 0.27;
+    const sX0 = -hl + L * 0.37; // 駕駛艙後方中段
+    const openW = sLen * ez;
+    // 側門外溢車室燈光
+    g.fillStyle = 'rgba(255,250,224,' + (0.28 * ez).toFixed(2) + ')';
+    g.fillRect(sX0 + sLen - openW, hw, openW, W * 0.22 * ez);
+    // 暗色敞開門洞與踏階
+    g.fillStyle = '#121821';
+    g.fillRect(sX0 + sLen - openW, hw - W * 0.14, openW, W * 0.14);
+    g.fillStyle = '#94a3b8';
+    g.fillRect(sX0 + sLen - openW + L * 0.01, hw - W * 0.02, Math.max(0, openW - L * 0.02), W * 0.05);
+    // 外凸滑軌與向車尾方向（-x）滑開的白色側滑門板
+    const pop = W * 0.08 * Math.min(1, ez * 2.4);
+    const slideX = sX0 - sLen * 0.82 * ez;
+    g.strokeStyle = 'rgba(71,85,105,.7)';
+    g.lineWidth = Math.max(0.7, W * 0.04);
+    g.beginPath();
+    g.moveTo(sX0 - sLen * 0.85, hw + pop * 0.45);
+    g.lineTo(sX0 + sLen * 0.2, hw + pop * 0.45);
+    g.stroke();
+    g.fillStyle = '#e8ecf2';
+    g.fillRect(slideX, hw + pop * 0.4, sLen, Math.max(1.2, W * 0.1));
+    g.fillStyle = '#334155';
+    g.fillRect(slideX + sLen * 0.15, hw + pop * 0.45, sLen * 0.65, Math.max(0.7, W * 0.05));
+
+    // 2) 車尾醫療艙入口、暖白照明光暈與擔架滑軌
+    const glowD = L * (kind === 'lift' ? 0.34 : 0.24) * ez;
+    const grd = g.createLinearGradient(-hl, 0, -hl - glowD, 0);
+    grd.addColorStop(0, 'rgba(255,250,224,' + (0.52 * ez).toFixed(2) + ')');
+    grd.addColorStop(1, 'rgba(255,250,224,0)');
+    g.fillStyle = grd;
+    g.fillRect(-hl - glowD, -hw * 0.78, glowD, W * 0.78);
+    g.fillStyle = '#141a24';
+    g.fillRect(-hl - L * 0.02, -hw * 0.78, L * 0.06, W * 0.78);
+    // 雙擔架金屬滑軌
+    g.fillStyle = 'rgba(203,213,225,' + (0.75 * ez).toFixed(2) + ')';
+    g.fillRect(-hl - L * 0.04, -hw * 0.32, L * 0.08, Math.max(0.8, W * 0.05));
+    g.fillRect(-hl - L * 0.04, hw * 0.27, L * 0.08, Math.max(0.8, W * 0.05));
+
+    // 3a) 左右對開式尾門（兩片門扇自車尾兩角向外展開約 122° 成外張八字形）
+    if (kind === 'barn') {
+      const dw = W * 0.45;
+      const th = Math.max(1.3, W * 0.1);
+      const ang = Math.PI * 0.68 * ez;
+      for (const sg of [-1, 1]) {
+        g.save();
+        g.translate(-hl, sg * hw * 0.88);
+        g.rotate(-sg * ang);
+        // 門扇陰影
+        g.fillStyle = 'rgba(0,0,0,.28)';
+        g.fillRect(-th * 0.5 + 0.8, sg < 0 ? 0.8 : -dw + 0.8, th, dw);
+        // 白色門板本體
+        g.fillStyle = '#f1f5f9';
+        g.fillRect(-th * 0.5, sg < 0 ? 0 : -dw, th, dw);
+        // 內側深灰門飾板與紅反光條
+        g.fillStyle = '#475569';
+        g.fillRect(0, sg < 0 ? dw * 0.12 : -dw * 0.88, th * 0.45, dw * 0.76);
+        g.fillStyle = '#dc2626';
+        g.fillRect(-th * 0.5, sg < 0 ? dw * 0.72 : -dw * 0.9, th * 0.45, dw * 0.18);
+        g.restore();
+      }
+    }
+  }
+
+  // 3b) 掀蓋式（上掀尾門）：水平向車尾後方伸出的白色頂蓋＋懸空投影＋兩側油壓撐桿
+  if (doOver && kind === 'lift') {
+    const dep = L * 0.27 * ez;
+    const wid = W * 0.88;
+    const hw2 = wid / 2;
+    g.save();
+    // 裝載中微半透明以便看清下方進出擔架，一般待命時維持實體感
+    const loading = !!(u && u.load > 0);
+    g.globalAlpha = loading ? 0.74 : 0.96;
+    // 懸空投影（偏移顯示尾門高於地面）
+    g.fillStyle = 'rgba(0,0,0,.32)';
+    scRR(g, -hl - dep - 1.5, -hw2 + 2.2, dep, wid, Math.max(1, W * 0.08));
+    g.fill();
+    // 左右兩側油壓撐桿（氣壓棒）
+    g.strokeStyle = '#334155';
+    g.lineWidth = Math.max(0.9, W * 0.055);
+    for (const sg of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(-hl, sg * hw * 0.72);
+      g.lineTo(-hl - dep * 0.72, sg * hw2 * 0.88);
+      g.stroke();
+    }
+    // 白色上掀門蓋本體
+    g.fillStyle = '#f1f5f9';
+    scRR(g, -hl - dep, -hw2, dep, wid, Math.max(1, W * 0.08));
+    g.fill();
+    g.strokeStyle = 'rgba(100,116,139,.65)';
+    g.lineWidth = Math.max(0.6, W * 0.035);
+    g.stroke();
+    // 後擋風玻璃深色窗帶與尾門下緣紅反光飾條
+    if (dep > 2.5) {
+      g.fillStyle = '#1e293b';
+      g.fillRect(-hl - dep * 0.66, -hw2 * 0.76, dep * 0.42, wid * 0.76);
+      g.fillStyle = '#dc2626';
+      g.fillRect(-hl - dep + 0.4, -hw2 * 0.82, Math.max(1, dep * 0.12), wid * 0.82);
+    }
+    g.restore();
+  }
+}
+
 // 救護車組員：站在車尾後門。BLS 2 人；ALS 3 人（第一員為高級救護技術員，金色肩章＋ALS 臂章）；
 // 鳳凰救護義消協勤時最後一員為義消（比正職淡的藍色制服、攜鏟式擔架）。裝載傷患時兩人抬擔架上車
 function tacAmbOps(g, u, v, T, fr) {
@@ -144,10 +269,6 @@ function tacAmbOps(g, u, v, T, fr) {
     hw = v.wid / 2,
     als = u.mode === 'ALS',
     load = u.load > 0;
-  // 後門左右打開
-  g.fillStyle = '#e5e7eb';
-  g.fillRect(-hl - fr * 0.9, -hw - fr * 0.1, fr * 0.9, fr * 0.22);
-  g.fillRect(-hl - fr * 0.9, hw - fr * 0.12, fr * 0.9, fr * 0.22);
   // 擔架配備：std 傳統擔架（兩人抬）／elec 電動擔架（推床、液壓腿升降）／elec_lift 電動擔架＋舉升器（車尾滑軌自動送入）
   const cb = u.cfg && u.cfg.body,
     st = (cb && cb.stretcher) || 'std',
@@ -289,10 +410,18 @@ function tacAmbOps(g, u, v, T, fr) {
     });
   }
 }
-// 車輛座標系內（已平移旋轉、車頭 +x）的作業繪製：器材箱、幫浦面板、機關員
+// 車輛座標系內（已平移旋轉、車頭 +x）的作業繪製：救護車自動開門、器材箱、幫浦面板、機關員
 function tacVehOps(g, inc, B, u, v, T, fr) {
   if (isAmb(u)) {
-    if (!B.sq.some((q) => q.u === u.id)) tacAmbOps(g, u, v, T, fr); // 已編成徒步救護組（精神急症）時由小組繪製
+    const openP = Math.min(1, Math.max(0, (S.t - (u.at ?? -99) - 1.5) / 0.9));
+    const hasFoot = B.sq.some((q) => q.u === u.id);
+    if (hasFoot) {
+      tacAmbDoors(g, u, v.len, v.wid, openP, 'all');
+    } else {
+      tacAmbDoors(g, u, v.len, v.wid, openP, 'under');
+      tacAmbOps(g, u, v, T, fr);
+      tacAmbDoors(g, u, v.len, v.wid, openP, 'over');
+    }
     return;
   }
   const st = TAC_VSTYLE[u.code];

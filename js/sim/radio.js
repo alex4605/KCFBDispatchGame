@@ -3,8 +3,16 @@
 function radio(inc, cs, s) {
   inc.log.push(cs === '受理' ? { w: '台', s, t: S.t - inc.t0 } : { w: '場', s: '（' + cs + '）' + s, t: S.t - inc.t0 });
   if (inc.log.length > 70) inc.log.splice(0, inc.log.length - 50);
-  // 戰術畫面開啟中的事件：播放模糊的背景通聯聲
-  if (typeof chatSay === 'function' && typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id) chatSay(cs, s);
+  // 背景無線電通聯聲：戰術畫面播本案通聯；戰略模式播指揮中心通聯（選取案件為主，其餘案件較輕）
+  if (typeof chatSay === 'function' && !inc.train) {
+    const inTac = typeof TAC !== 'undefined' && TAC.open;
+    if (inTac) {
+      if (TAC.id === inc.id) chatSay(cs, s);
+    } else {
+      const isSel = typeof sel !== 'undefined' && sel === inc.id;
+      chatSay(cs, s, { strat: 1, bg: !isSel });
+    }
+  }
   if (typeof sfxRadio === 'function' && (cs === '指揮官' || cs === '安全官' || cs === '受理')) {
     const cur =
       (typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id) || (typeof sel !== 'undefined' && sel === inc.id);

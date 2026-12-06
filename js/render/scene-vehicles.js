@@ -77,20 +77,22 @@ function scVehicles(inc, g, d, crew, nf, c, X, Y, cx, cy) {
         g.fillRect(L * 0.14, W2 / 2 + c * 0.07, c * 0.07, c * 0.03);
         g.globalAlpha = 1;
       }
-      if (isAmb(u) && since > 1) {
-        const op = Math.min(1, (since - 1) / 1.2);
-        g.strokeStyle = '#e8e8e4';
-        g.lineWidth = Math.max(1, c * 0.045);
-        g.lineCap = 'round';
-        g.beginPath();
-        g.moveTo(-L / 2, -W2 * 0.4);
-        g.lineTo(-L / 2 - L * 0.2 * op, -W2 * 0.4 - W2 * 0.5 * op);
-        g.moveTo(-L / 2, W2 * 0.4);
-        g.lineTo(-L / 2 - L * 0.2 * op, W2 * 0.4 + W2 * 0.5 * op);
-        g.stroke();
-        g.lineCap = 'butt';
-        g.fillStyle = 'rgba(255,255,230,' + (0.55 * op).toFixed(2) + ')';
-        g.fillRect(-L / 2 - c * 0.06, -W2 * 0.3, c * 0.06, W2 * 0.6);
+      if (isAmb(u) && since > 0.25) {
+        const op = Math.min(1, (since - 0.25) / 0.9);
+        if (typeof tacAmbDoors === 'function') {
+          tacAmbDoors(g, u, L, W2, op, 'all');
+        } else {
+          g.strokeStyle = '#e8e8e4';
+          g.lineWidth = Math.max(1, c * 0.045);
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(-L / 2, -W2 * 0.4);
+          g.lineTo(-L / 2 - L * 0.2 * op, -W2 * 0.4 - W2 * 0.5 * op);
+          g.moveTo(-L / 2, W2 * 0.4);
+          g.lineTo(-L / 2 - L * 0.2 * op, W2 * 0.4 + W2 * 0.5 * op);
+          g.stroke();
+          g.lineCap = 'butt';
+        }
       }
       if (d.w && CODE[u.code].cap && u.code !== '61' && inc.work < inc.dur) {
         g.fillStyle = 'rgba(125,200,255,' + (0.4 + 0.3 * Math.sin(S.t * 8 + u.id)).toFixed(2) + ')';

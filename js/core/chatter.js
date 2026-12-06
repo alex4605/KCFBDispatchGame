@@ -1,9 +1,9 @@
-// 戰術模式背景無線電通聯：以 Web Audio 程序化合成「偽語音」（共振峰母音＋聲調曲線＋子音雜訊），
+// 戰術與戰略模式背景無線電通聯：以 Web Audio 程序化合成「偽語音」（共振峰母音＋聲調曲線＋子音雜訊），
 // 再經無線電頻寬濾波、輕度失真、底噪與靜噪尾音處理；聽得出在講話、刻意聽不清內容，避免干擾玩家判讀。
-// 由 radio() 觸發，只播放目前開啟中的戰術事件；不消耗模擬 rng、不影響確定性。
+// 由 radio() 觸發，戰術畫面播放本案、戰略模式播放指揮中心通聯；不消耗模擬 rng、不影響確定性。
 'use strict';
 const CHAT = {
-  /** @type {Array<{cs:string, s:string}>} */ q: [],
+  /** @type {Array<{cs:string, s:string, opt?:{bg?:boolean, strat?:number}|null}>} */ q: [],
   busy: false,
   nextAt: 0,
   /** @type {number|null} */ timer: null,
@@ -72,8 +72,10 @@ function chatSyllables(s, seed) {
 }
 
 /** 合成並播放一段通聯；回傳整段長度（秒），未播放回傳 0 */
-function chatSpeak(cs, s) {
+function chatSpeak(cs, s, opt) {
   if (typeof sfxCtx !== 'function') return 0;
+  if (typeof paused !== 'undefined' && paused) return 0;
+  if (typeof mgmtHeld === 'function' && mgmtHeld()) return 0;
   const ac = sfxCtx();
   if (!ac || ac.state !== 'running') return 0;
   const vc = chatVoice(cs),
@@ -83,11 +85,12 @@ function chatSpeak(cs, s) {
   let sd = seed ^ 0x9e3779b9;
   const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 0xffffffff;
   const sirenOn = typeof SIREN !== 'undefined' && SIREN.v && SIREN.v.size > 0;
+  const volMul = opt && opt.bg ? 0.56 : opt && opt.strat ? 0.8 : 1;
   const t0 = ac.currentTime + 0.03;
 
   // 輸出：無線電頻寬（350～3000 Hz）＋輕度削波＋訊號忽強忽弱
   const out = ac.createGain();
-  out.gain.value = 0.12 * SFX.vol * (sirenOn ? 0.7 : 1);
+  out.gain.value = 0.12 * SFX.vol * (sirenOn ? 0.7 : 1) * volMul;
   out.connect(ac.destination);
   const flut = ac.createGain();
   flut.gain.value = 0.82;
@@ -226,7 +229,7 @@ function chatPump() {
   if (!m) return;
   let dur;
   try {
-    dur = chatSpeak(m.cs, m.s);
+    dur = chatSpeak(m.cs, m.s, m.opt);
   } catch {
     dur = 0;
   }
@@ -235,20 +238,23 @@ function chatPump() {
     return;
   }
   CHAT.busy = true;
+  const gapMin = m.opt && m.opt.bg ? 1800 : m.opt && m.opt.strat ? 1100 : 600;
+  const gapSpan = m.opt && m.opt.bg ? 2200 : m.opt && m.opt.strat ? 1600 : 1400;
   setTimeout(
     () => {
       CHAT.busy = false;
-      CHAT.nextAt = performance.now() + 600 + (chatHash(String(performance.now())) % 1400);
+      CHAT.nextAt = performance.now() + gapMin + (chatHash(String(performance.now())) % gapSpan);
       chatPump();
     },
     dur * 1000 + 20,
   );
 }
 
-/** 排入一段背景通聯（同時只播一路，佇列最多 2 句，滿了丟最舊的） */
-function chatSay(cs, s) {
+/** 排入一段背景通聯（同時只播一路，佇列最多 2 句，滿了丟最舊的；戰略模式背景案件不覆蓋已選取案件） */
+function chatSay(cs, s, opt) {
   if (typeof SFX === 'undefined' || !SFX.on || !SFX.unlocked || !SFX.chat) return;
-  CHAT.q.push({ cs: String(cs || ''), s: String(s || '') });
+  if (opt && opt.bg && CHAT.q.some((m) => !m.opt || !m.opt.bg)) return;
+  CHAT.q.push({ cs: String(cs || ''), s: String(s || ''), opt: opt || null });
   while (CHAT.q.length > 2) CHAT.q.shift();
   if (!CHAT.busy && !CHAT.timer) chatPump();
 }
