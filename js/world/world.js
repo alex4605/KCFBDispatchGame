@@ -945,12 +945,10 @@ const onScene = (inc) => {
   const a = (S.ix && S.ix.m.get(inc.id)) || [];
   if (inc.tacS) {
     const s = tacSecOf(inc);
-    if (s < 0) return a;
-    return a.filter((u) => (u.tsec === undefined ? u.st !== 'work' : u.tsec === s && !(u.tsecT > S.t)));
+    if (s >= 0) return a.filter((u) => (u.tsec === undefined ? u.st !== 'work' : u.tsec === s && !(u.tsecT > S.t)));
   }
-  if (inc.hist && typeof tacHistFilterStage === 'function' && tacHistFilterStage(inc)) {
-    return a.filter((u) => u.tsec !== -1);
-  }
+  // 歷史性案件：停在待命集結區（u.tsec === -1）的車尚未投入任何分區，戰略與戰術判斷一律不算在現場（集結區操作改用 tacSecRaw）
+  if (inc.hist) return a.filter((u) => u.tsec !== -1);
   return a;
 };
 /** 本案是否有符合條件的單位（現場作業中或已指派前往） @param {Incident} inc @param {(u:Unit)=>boolean} pred */
