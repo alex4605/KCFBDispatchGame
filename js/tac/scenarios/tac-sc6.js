@@ -19,6 +19,8 @@ function tacSc6Step(inc, B, dt) {
 // ===== 能力檢查、拒絕規則與下令 =====
 function tacSc6Can(B, q, k, f, c) {
   if (q.rtfLock) return '該組正由警方護衛執行 RTF 任務，暫時不受消防單獨控制';
+  if (q.tcert && (k === 'throw' || k === 'trv' || k === 'bsrch'))
+    return 'T-CERT 防災士未受水域救援訓練，拋繩與橫渡請交由消防水域救援人員';
   if (q.ty === 'boat') {
     if (k === 'exit' || k === 'idle') return '';
     if (k === 'bsrch') {
@@ -71,8 +73,15 @@ function tacSc6Refuse(B, q, k, f, c, rt) {
       return (
         '拒絕：' + tacNm(B, 0, c) + '為深水／急流不可徒步涉水，請派遣救生艇（水面搜救）、岸際拋繩救援，或先架設橫渡繩索'
       );
-    const s0 = q.f >= 0 ? q.c : B.ents[0] ? B.ents[0].c : 0;
-    if (s0 !== c && !tacSc6Path(B, 0, s0, 0, c, (ff, cc) => tacWCanLand(B, cc)).length)
+    // 場外人員：由其所在側（無則抵達側）的任一入口出發，只要有一條陸路可達即可
+    const sd = q.side || q.tside || B.arr;
+    const es =
+      q.f >= 0 ? [{ c: q.c }] : B.ents.filter((e) => e.side === sd).concat(B.ents.filter((e) => e.side !== sd));
+    if (
+      !es.some(
+        (e) => e.c === c || (tacWCanLand(B, e.c) && tacSc6Path(B, 0, e.c, 0, c, (ff, cc) => tacWCanLand(B, cc)).length),
+      )
+    )
       return '拒絕：前往' + tacNm(B, 0, c) + '須經過深水／急流不可徒步涉水，請派遣救生艇或先架設橫渡繩索';
   }
   if (B.rtf && !B.rtf.cleared && k !== 'exit' && k !== 'rtf' && k !== 'rit' && k !== 'stage') {
@@ -150,6 +159,10 @@ function tacSc6Order(inc, B, q, k, f, c, quiet) {
     return true;
   }
   if (k === 'throw') {
+    if (q.tcert) {
+      if (!quiet) tacNo(inc, q, 'T-CERT 防災士未受水域救援訓練，請交由消防水域救援人員');
+      return false;
+    }
     const shoreC = tacWAdjShore(B, c);
     if (shoreC === null) {
       if (!quiet) tacNo(inc, q, '該水域距離岸邊過遠，無法岸際拋繩');
@@ -423,7 +436,7 @@ function tacSc6AI(inc, B, free, take, M) {
         }
       }
       if ((n.bar || n.tetra) && x.rope && !B.sq.some((q) => q.task === 'search' && q.tc === x.c)) {
-        const r = free.find((q) => q.ty !== 'boat' && q.ty !== 'robot' && q.ty !== 'ladder');
+        const r = free.find((q) => q.ty !== 'boat' && q.ty !== 'robot' && q.ty !== 'ladder' && !q.tcert);
         if (r && tacOrder(inc, r, 'search', 0, x.c, 1)) {
           take(r);
           continue;
@@ -431,7 +444,7 @@ function tacSc6AI(inc, B, free, take, M) {
       }
       // 3) 近岸漂流者：岸際拋繩救援
       if (!x.sub && tacWAdjShore(B, x.c) !== null && !B.sq.some((q) => q.task === 'throw' && q.wTgt === x.c)) {
-        const r = free.find((q) => q.ty !== 'boat' && q.ty !== 'robot' && q.ty !== 'ladder');
+        const r = free.find((q) => q.ty !== 'boat' && q.ty !== 'robot' && q.ty !== 'ladder' && !q.tcert);
         if (r && tacOrder(inc, r, 'throw', 0, x.c, 1)) take(r);
       }
     }

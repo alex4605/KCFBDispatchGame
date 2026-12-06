@@ -458,6 +458,17 @@ function tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt) {
             g.setLineDash([4, 4]);
             g.strokeRect(r[0] + 4, r[1] + 4, r[2] - 8, r[3] - 8);
             g.restore();
+            // 警方進入現場：員警守在門側、鑑識人員（白色防護衣）蹲在遺體旁拍照採證
+            const ur = tacPR(t),
+              VL = tacVicSc(t);
+            if (typeof tacRtfOfficer === 'function') {
+              g.save();
+              g.translate(r[0] + Math.max(ur * 1.6, r[2] * 0.16), r[1] + r[3] * 0.3);
+              g.rotate(0.5);
+              tacRtfOfficer(g, 'patrol', ur * 0.92, { step: 0, gun: null });
+              g.restore();
+            }
+            tacForensic(g, dcx + VL * 0.4, dcy - VL * 0.95, ur, T + n.c);
           }
           const dlb = inc.pol >= 2 ? '明顯死亡・警方保全' : '明顯死亡・待警保全';
           g.font = '600 9.5px ' + FONT;
@@ -1177,4 +1188,39 @@ function tacDrawFloor(g, inc, B, G, L, vf, t, T) {
   tacDrawFloorCells(g, inc, B, G, L, vf, t, T, burnt);
   tacDrawFloorWalls(g, B, G, L, vf, t, burnt);
   tacDrawFloorMarks(g, B, G, L, vf, t, T);
+}
+// 鑑識人員俯視：白色連身防護衣＋藍色口罩，蹲姿面向遺體，相機閃光燈間歇閃爍
+function tacForensic(g, x, y, r, t) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(Math.PI / 2);
+  g.fillStyle = 'rgba(0,0,0,.3)';
+  g.beginPath();
+  g.ellipse(0.8, 1.2, r * 0.95, r * 0.8, 0, 0, TAU);
+  g.fill();
+  g.fillStyle = '#f8fafc';
+  g.beginPath();
+  g.ellipse(0, 0, r * 0.85, r * 0.95, 0, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#94a3b8';
+  g.lineWidth = 0.7;
+  g.stroke();
+  g.fillStyle = '#e2e8f0';
+  g.beginPath();
+  g.arc(r * 0.15, 0, r * 0.5, 0, TAU);
+  g.fill();
+  g.fillStyle = '#7dd3fc';
+  g.fillRect(r * 0.45, -r * 0.22, r * 0.18, r * 0.44);
+  g.fillStyle = '#111827';
+  g.fillRect(r * 0.75, -r * 0.2, r * 0.32, r * 0.4);
+  if (t % 3.4 < 0.12) {
+    const gl = g.createRadialGradient(r * 1.1, 0, 0, r * 1.1, 0, r * 3);
+    gl.addColorStop(0, 'rgba(255,255,255,.75)');
+    gl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gl;
+    g.beginPath();
+    g.arc(r * 1.1, 0, r * 3, 0, TAU);
+    g.fill();
+  }
+  g.restore();
 }

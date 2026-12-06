@@ -489,6 +489,47 @@ function tacSquadMove(inc, B, q, inside, dt, eff) {
         return true;
       }
     } else {
+      // 破門救援／異味破門：住宅戶門依規定會同警方到場才破門；受困者生命徵象惡化（緊急避難）或久候逾時才先行破門
+      if (lockD && B.sc && (B.sc.k === 'forced' || B.sc.k === 'odor') && !B.witOK && q.ty !== 'robot') {
+        if (inc.pol >= 2) {
+          B.witOK = 1;
+          radio(inc, q.cs, '警方已到場會同，' + tacNm(B, q.f, ns[1]) + '戶門開始破壞進入。');
+          tacEvt(inc, B, 'milestone', '警方會同破門');
+        } else {
+          const urgent = B.cells.some((x) => x.vic > 0 && x.vh < 0.45);
+          B.witW = (B.witW || 0) + dt;
+          if (urgent || B.witW > 90) {
+            B.witOK = 1;
+            B.noWit = 1;
+            radio(
+              inc,
+              q.cs,
+              (urgent ? '屋內受困者生命危急，依緊急避難' : '久候警方未到，') +
+                '先行破壞' +
+                tacNm(B, q.f, ns[1]) +
+                '戶門進入，事後補請警方會同紀錄。',
+            );
+            tacEvt(inc, B, 'warn', '未會同警方先行破門');
+          } else {
+            if (inc.pol === 0 && typeof callPol === 'function') callPol(inc);
+            if (!B._witMsg || S.t - B._witMsg > 25) {
+              B._witMsg = S.t;
+              radio(
+                inc,
+                q.cs,
+                tacNm(B, q.f, ns[1]) +
+                  '戶門反鎖，依規定會同警方破門，門外待命持續呼叫（警方' +
+                  (inc.pol === 1 ? ' ' + tacRS(inc.polT) + '到場）。' : '轉報中）。'),
+              );
+            }
+            q.frc = 0;
+            q.mt = 0;
+            q.nf = q.f;
+            q.nc = q.c;
+            return true;
+          }
+        }
+      }
       const isPanel = lockD && lkPol === 'panel';
       const effMode = hotHandle ? 'dctrl' : isPanel ? 'panel' : tacEntryMode(B, q);
       const toolSpd =

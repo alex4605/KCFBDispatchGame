@@ -825,7 +825,15 @@ function tacDrawPoliceSupport(g, inc, B, G, vf, T) {
   };
   g.save();
   // 外圍黃黑警戒封鎖線（警戒／人潮／大傷／DOA 現場）
-  if (role === 'cordon' || role === 'doa' || B.sc?.k === 'crowd' || B.sc?.k === 'odor') {
+  const dwPol = !!(B.dwn && (B.dwn.polAsk || B.dwn.mode === 'evac' || B.dwn.mode === 'evac0'));
+  if (
+    role === 'cordon' ||
+    role === 'doa' ||
+    dwPol ||
+    B.sc?.k === 'crowd' ||
+    B.sc?.k === 'odor' ||
+    B.sc?.k === 'forced'
+  ) {
     const m = 11,
       x0 = G.bx - m,
       y0 = G.by - m,
@@ -838,7 +846,16 @@ function tacDrawPoliceSupport(g, inc, B, G, vf, T) {
     g.setLineDash([5, 6]);
     g.strokeRect(x0, y0, x1 - x0, y1 - y0);
     g.setLineDash([]);
-    const tl = role === 'doa' ? '🚓 警方封鎖・現場保全' : B.sc?.k === 'crowd' ? '🚓 警方警戒疏導' : '🚓 警方外圍警戒';
+    const tl =
+      role === 'doa'
+        ? '🚓 警方封鎖・現場保全'
+        : B.sc?.k === 'crowd'
+          ? '🚓 警方警戒疏導'
+          : dwPol
+            ? '🚓 警方下風處疏散管制'
+            : B.sc?.k === 'forced'
+              ? '🚓 警方會同破門'
+              : '🚓 警方外圍警戒';
     g.font = '700 8.5px ' + FONT;
     const tw = g.measureText(tl).width + 10;
     const lx = (x0 + x1) / 2,
