@@ -119,10 +119,10 @@ function portraitTcertHTML(inc, opt) {
     '<polygon points="73,73 66,58 80,58" fill="rgba(254,240,138,0.22)"/>' +
     '<rect x="69.5" y="71.5" width="7" height="2.4" rx="0.8" fill="#fef08a"/>' +
     '<rect x="43" y="47" width="10" height="9" rx="3" fill="#e6bfa3"/>' +
-    '<ellipse cx="48" cy="39" rx="12.5" ry="13.5" fill="#ecc7ad"/>' +
+    '<ellipse cx="35.9" cy="40" rx="2.5" ry="3.5" fill="#ecc7ad" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="60.1" cy="40" rx="2.5" ry="3.5" fill="#ecc7ad" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="48" cy="39" rx="12.5" ry="13.5" fill="#ecc7ad"/><path d="M38.625 43.725 Q48 52.77 57.375 43.725" stroke="rgba(120,60,40,.08)" stroke-width="2.8" fill="none" stroke-linecap="round"/>' +
     '<path d="M35.5 36 Q36 27 48 27 Q60 27 60.5 36 L58 34 Q48 31 38 34 Z" fill="#1f2937"/>' +
-    '<circle cx="43.5" cy="39" r="1.35" fill="#111827"/>' +
-    '<circle cx="52.5" cy="39" r="1.35" fill="#111827"/>' +
+    '<circle cx="43.5" cy="39" r="1.35" fill="#111827"/><circle cx="43.95" cy="38.55" r="0.45" fill="#fff"/>' +
+    '<circle cx="52.5" cy="39" r="1.35" fill="#111827"/><circle cx="52.95" cy="38.55" r="0.45" fill="#fff"/>' +
     '<path d="M44.5 45 Q48 47.4 51.5 45" stroke="#7c4a36" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
     '<path d="M33 34 Q34 15 48 15 Q62 15 63 34 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>' +
     '<path d="M31 34 Q48 31 65 34 L64 36.5 Q48 34 32 36.5 Z" fill="#e2e8f0"/>' +
@@ -352,10 +352,10 @@ function portraitPioneerHTML(inc, opt) {
     '<text x="25" y="68.8" text-anchor="middle" fill="#14532d" font-size="4.4" font-weight="700">CPR</text>' +
     // 頭像（無頭盔便服市民）
     '<rect x="38" y="45" width="10" height="8" rx="3" fill="#e6bfa3"/>' +
-    '<ellipse cx="43" cy="36" rx="12" ry="13" fill="#f0cbb0"/>' +
+    '<ellipse cx="31.4" cy="37" rx="2.4" ry="3.4" fill="#f0cbb0" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="54.6" cy="37" rx="2.4" ry="3.4" fill="#f0cbb0" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="43" cy="36" rx="12" ry="13" fill="#f0cbb0"/><path d="M34 40.55 Q43 49.26 52 40.55" stroke="rgba(120,60,40,.08)" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
     '<path d="M31 35 Q31 20 43 20 Q55 20 55 35 Q51 27 43 27 Q35 27 31 35 Z" fill="#1e293b"/>' +
-    '<circle cx="38.5" cy="36.5" r="1.35" fill="#111827"/>' +
-    '<circle cx="47.5" cy="36.5" r="1.35" fill="#111827"/>' +
+    '<circle cx="38.5" cy="36.5" r="1.35" fill="#111827"/><circle cx="38.95" cy="36.05" r="0.45" fill="#fff"/>' +
+    '<circle cx="47.5" cy="36.5" r="1.35" fill="#111827"/><circle cx="47.95" cy="36.05" r="0.45" fill="#fff"/>' +
     '<path d="M40 42.5 Q43 44.8 46 42.5" stroke="#7c4a36" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
     // 醒目 AED 電擊包（右側前景）
     '<rect x="59" y="54" width="28" height="24" rx="4" fill="#facc15" stroke="#a16207" stroke-width="1.1"/>' +
@@ -494,11 +494,11 @@ function portraitCitHTML(inc, B, opt) {
     '" stroke-width="2.6" stroke-linecap="round"/>' +
     // 頭像（溫和專業神情）
     '<rect x="43" y="45" width="10" height="8" rx="3" fill="#e8c2a6"/>' +
-    '<ellipse cx="48" cy="36" rx="12" ry="13" fill="#f2ceb3"/>' +
+    '<ellipse cx="36.4" cy="37" rx="2.4" ry="3.4" fill="#f2ceb3" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="59.6" cy="37" rx="2.4" ry="3.4" fill="#f2ceb3" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="48" cy="36" rx="12" ry="13" fill="#f2ceb3"/><path d="M39 40.55 Q48 49.26 57 40.55" stroke="rgba(120,60,40,.08)" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
     '<path d="M35 39 Q34 19 48 19 Q62 19 61 39 Q59 27 48 26 Q37 27 35 39 Z" fill="#27272a"/>' +
     '<path d="M34 36 Q33 46 37 49 M62 36 Q63 46 59 49" stroke="#27272a" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-    '<circle cx="43.5" cy="36.5" r="1.3" fill="#111827"/>' +
-    '<circle cx="52.5" cy="36.5" r="1.3" fill="#111827"/>' +
+    '<circle cx="43.5" cy="36.5" r="1.3" fill="#111827"/><circle cx="43.95" cy="36.05" r="0.45" fill="#fff"/>' +
+    '<circle cx="52.5" cy="36.5" r="1.3" fill="#111827"/><circle cx="52.95" cy="36.05" r="0.45" fill="#fff"/>' +
     '<path d="M44.5 42.5 Q48 45 51.5 42.5" stroke="#8a5240" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
     // 底部標籤
     '<rect x="4" y="84" width="88" height="10" rx="2" fill="rgba(15,23,42,0.88)"/>' +
@@ -558,9 +558,15 @@ function portraitForcedWitnessHTML(inc, B, opt) {
     '" stroke-width="1.6" fill="none"/>' +
     // 左側會同員警剪影＋警徽
     '<path d="M8 86 L12 58 Q16 51 26 50 L36 50 Q44 52 46 60 L49 86 Z" fill="#1e3a5f" stroke="#3b82f6" stroke-width="0.8"/>' +
-    '<ellipse cx="30" cy="36" rx="9.5" ry="10.5" fill="#ecc7ad"/>' +
+    '<ellipse cx="20.8" cy="37" rx="1.9" ry="2.7" fill="#ecc7ad" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="39.2" cy="37" rx="1.9" ry="2.7" fill="#ecc7ad" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="30" cy="36" rx="9.5" ry="10.5" fill="#ecc7ad"/><path d="M22.875 39.675 Q30 46.71 37.125 39.675" stroke="rgba(120,60,40,.08)" stroke-width="2.1" fill="none" stroke-linecap="round"/>' +
     '<path d="M19 31 Q30 22 41 31 L39 34 Q30 31 21 34 Z" fill="#1e3a8a"/>' +
     '<circle cx="30" cy="27.5" r="2.2" fill="#facc15"/>' +
+    '<path d="M24.5 35.2 L28 34.6 M32 34.6 L35.5 35.2" stroke="#3b2a1e" stroke-width="0.9" stroke-linecap="round"/>' +
+    '<circle cx="26.5" cy="37.5" r="1.1" fill="#111827"/><circle cx="26.85" cy="37.15" r="0.38" fill="#fff"/>' +
+    '<circle cx="33.5" cy="37.5" r="1.1" fill="#111827"/><circle cx="33.85" cy="37.15" r="0.38" fill="#fff"/>' +
+    '<path d="M27.5 42.4 L32.5 42.4" stroke="#7c4a36" stroke-width="1" stroke-linecap="round"/>' +
+    '<path d="M24 50 L30 56 L36 50" fill="#cbd5e1" stroke="#1e3a5f" stroke-width="0.6"/>' +
+    '<rect x="37" y="56" width="7" height="2.2" rx="0.5" fill="#e5e7eb"/>' +
     '<polygon points="22,60 27,58 32,60 31,66 27,69 23,66" fill="#facc15"/>' +
     // 底部標籤
     '<rect x="4" y="84" width="88" height="10" rx="2" fill="rgba(15,23,42,0.9)"/>' +
@@ -889,7 +895,7 @@ function portraitRtfHTML(inc, B, opt) {
     '<ellipse cx="47" cy="36" rx="11.5" ry="12.5" fill="#d9b499"/>' +
     (tier !== 'patrol'
       ? '<path d="M35 37 Q47 35 59 37 L58 46 Q47 49 36 46 Z" fill="#18181b"/>'
-      : '<circle cx="43" cy="36" r="1.3" fill="#111827"/><circle cx="51" cy="36" r="1.3" fill="#111827"/>') +
+      : '<circle cx="43" cy="36" r="1.3" fill="#111827"/><circle cx="43.45" cy="35.55" r="0.45" fill="#fff"/><circle cx="51" cy="36" r="1.3" fill="#111827"/><circle cx="51.45" cy="35.55" r="0.45" fill="#fff"/>') +
     '<path d="M33 32 Q34 14 47 14 Q60 14 61 32 Q47 28 33 32 Z" fill="' +
     meta.helm +
     '" stroke="#475569" stroke-width="0.9"/>' +
@@ -911,5 +917,148 @@ function portraitRtfHTML(inc, B, opt) {
     '熱區交由警方攻堅壓制；消防與救護僅能由警力編組 RTF 戒護進入暖區搶救傷患。',
     meta.brd,
     'rgba(14,20,34,.8)',
+  );
+}
+
+// 國軍救災支援立繪：陸軍步兵救災班（數位迷彩、凱夫拉頭盔、救災臂章、圓鍬）／後備動員救災班（舊式林地迷彩、小帽、後備臂章）／
+// 韌性演習警戒哨（步兵持槍、反光背心，替代部分警力執行外圍警戒）
+function portraitMilHTML(inc, B, opt) {
+  opt = opt || {};
+  const M = B && B.mil ? B.mil : null;
+  const mode = opt.mode || (M ? M.tier : 'infantry');
+  const sz = opt.compact ? 64 : 84;
+  const res = mode === 'reserve',
+    guard = mode === 'guard';
+  // 迷彩：數位（小方塊）／林地（大色塊）
+  const camo = res
+    ? '<pattern id="pmCamoR" width="16" height="16" patternUnits="userSpaceOnUse">' +
+      '<rect width="16" height="16" fill="#5b6b3a"/>' +
+      '<path d="M0 3 Q5 0 9 4 Q6 8 1 7 Z" fill="#3b2f20"/>' +
+      '<path d="M8 9 Q13 7 16 11 Q12 15 7 13 Z" fill="#2b3a1f"/>' +
+      '<path d="M2 11 Q4 9 6 12 Q4 14 2 13 Z" fill="#1c1a14"/>' +
+      '<path d="M11 1 Q15 2 14 5 Q11 5 10 3 Z" fill="#8a7a4c"/>' +
+      '</pattern>'
+    : '<pattern id="pmCamoI" width="8" height="8" patternUnits="userSpaceOnUse">' +
+      '<rect width="8" height="8" fill="#56663f"/>' +
+      '<rect x="0" y="0" width="2" height="2" fill="#2f3a22"/><rect x="2" y="0" width="2" height="2" fill="#2f3a22"/>' +
+      '<rect x="4" y="2" width="2" height="2" fill="#7a6a45"/><rect x="6" y="4" width="2" height="2" fill="#1f261a"/>' +
+      '<rect x="2" y="4" width="2" height="2" fill="#7a6a45"/><rect x="0" y="6" width="2" height="2" fill="#3c4a2b"/>' +
+      '<rect x="4" y="6" width="2" height="2" fill="#2f3a22"/>' +
+      '</pattern>';
+  const fill = res ? 'url(#pmCamoR)' : 'url(#pmCamoI)';
+  const head = res
+    ? // 後備：迷彩小帽（帽簷朝前）
+      '<path d="M35 33 Q36 21 48 21 Q60 21 61 33 Z" fill="' +
+      fill +
+      '" stroke="#2b3a1f" stroke-width="0.8"/>' +
+      '<path d="M34 33 Q48 30 62 33 L63 35.5 Q48 33 33 35.5 Z" fill="#3b4a2a"/>' +
+      '<circle cx="48" cy="26" r="2" fill="#d4af37"/>'
+    : // 步兵：凱夫拉頭盔（迷彩盔布＋偽裝網條）
+      '<path d="M32 36 Q32 15 48 15 Q64 15 64 36 Q48 32 32 36 Z" fill="' +
+      fill +
+      '" stroke="#1f261a" stroke-width="1"/>' +
+      '<path d="M33 30 Q48 26 63 30" stroke="#1f261a" stroke-width="1.6" fill="none"/>' +
+      '<path d="M38 36 L42 49 M58 36 L54 49" stroke="#1f261a" stroke-width="1" fill="none"/>';
+  const arm = res
+    ? '<rect x="22" y="66" width="9" height="6" rx="1" fill="#b91c1c"/><text x="26.5" y="70.6" text-anchor="middle" fill="#fff" font-size="3.6" font-weight="700">後備</text>'
+    : '<rect x="22" y="66" width="9" height="6" rx="1" fill="#facc15"/><text x="26.5" y="70.6" text-anchor="middle" fill="#1e293b" font-size="3.6" font-weight="700">救災</text>';
+  const gear = guard
+    ? // 步槍斜背（T91）＋反光背心
+      '<path d="M30 56 L40 56 L48 66 L56 56 L66 56 L68 90 L28 90 Z" fill="rgba(250,204,21,.85)" stroke="#a16207" stroke-width="0.8"/>' +
+      '<rect x="28" y="74" width="40" height="3" fill="#e5e7eb"/>' +
+      '<path d="M24 92 L72 58" stroke="#111827" stroke-width="4.2" stroke-linecap="round"/>' +
+      '<path d="M60 66 L66 62" stroke="#111827" stroke-width="2" />' +
+      '<rect x="44" y="78" width="6" height="9" rx="1" fill="#111827" transform="rotate(-35 47 82)"/>'
+    : // 圓鍬（救災工具）＋水壺
+      '<path d="M74 54 L78 92" stroke="#7c5a35" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M71 50 L81 50 L80 58 Q76 61 72 58 Z" fill="#6b7280" stroke="#374151" stroke-width="0.8"/>' +
+      '<rect x="62" y="74" width="7" height="10" rx="2" fill="#3f4a2a" stroke="#1f261a" stroke-width="0.6"/>';
+  // 制式 CBRN：左腰防護面具袋（隨身）；進入化學污染區時戴上面具＋防護衣兜帽
+  const mask = !guard && !!opt.mask;
+  const mbag = guard
+    ? ''
+    : '<rect x="25" y="72.5" width="10" height="11" rx="2.5" fill="#3b4a24" stroke="#1f261a" stroke-width="0.7"/>' +
+      '<circle cx="30" cy="78.5" r="2.7" fill="#1b1f17"/><circle cx="30" cy="78.5" r="1.3" fill="#4b5a2e"/>' +
+      '<rect x="26" y="73.5" width="8" height="1.5" fill="#b91c1c"/>';
+  const face = mask
+    ? // 防護衣兜帽＋全面式防護面具（雙眼窗、左右濾毒罐、中央發聲器）
+      '<path d="M33 52 Q31 26 48 24 Q65 26 63 52 Z" fill="#55603c" stroke="#1f261a" stroke-width="0.8"/>' +
+      '<ellipse cx="48" cy="40" rx="12.5" ry="13.5" fill="#1d2118" stroke="#0b0d09" stroke-width="0.8"/>' +
+      '<ellipse cx="43" cy="37" rx="4" ry="3.4" fill="#7dd3fc" fill-opacity="0.55" stroke="#0b0d09" stroke-width="0.9"/>' +
+      '<ellipse cx="53" cy="37" rx="4" ry="3.4" fill="#7dd3fc" fill-opacity="0.55" stroke="#0b0d09" stroke-width="0.9"/>' +
+      '<path d="M41.5 36 L43 35" stroke="#e0f2fe" stroke-width="0.7"/><path d="M51.5 36 L53 35" stroke="#e0f2fe" stroke-width="0.7"/>' +
+      '<circle cx="48" cy="46" r="3.2" fill="#2b2f2a" stroke="#0b0d09" stroke-width="0.6"/>' +
+      '<circle cx="48" cy="46" r="1.4" fill="#55604a"/>' +
+      '<ellipse cx="37.5" cy="46.5" rx="3.6" ry="4.4" fill="#2b2f2a" stroke="#0b0d09" stroke-width="0.6" transform="rotate(25 37.5 46.5)"/>' +
+      '<ellipse cx="58.5" cy="46.5" rx="3.6" ry="4.4" fill="#2b2f2a" stroke="#0b0d09" stroke-width="0.6" transform="rotate(-25 58.5 46.5)"/>'
+    : '<ellipse cx="36.4" cy="40" rx="2.4" ry="3.4" fill="#e2b896" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="59.6" cy="40" rx="2.4" ry="3.4" fill="#e2b896" stroke="rgba(0,0,0,.18)" stroke-width="0.6"/><ellipse cx="48" cy="39" rx="12" ry="13" fill="#e2b896"/><path d="M39 43.55 Q48 52.26 57 43.55" stroke="rgba(120,60,40,.08)" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="43.5" cy="39.5" r="1.35" fill="#111827"/><circle cx="43.95" cy="39.05" r="0.45" fill="#fff"/>' +
+      '<circle cx="52.5" cy="39.5" r="1.35" fill="#111827"/><circle cx="52.95" cy="39.05" r="0.45" fill="#fff"/>' +
+      '<path d="M41 35.5 L46 35 M50 35 L55 35.5" stroke="#3b2a1e" stroke-width="1.1"/>' +
+      '<path d="M44.5 45.5 L51.5 45.5" stroke="#7c4a36" stroke-width="1.2" stroke-linecap="round"/>';
+  const lbl = guard
+    ? '韌性演習 · 外圍警戒'
+    : mask
+      ? 'C 級防護 · 污染區作業'
+      : res
+        ? '後備動員 · 救災班'
+        : '陸軍步兵 · 救災班';
+  const col = guard ? '#fde047' : res ? '#d9c38b' : '#a3e635';
+  const svg =
+    '<svg viewBox="0 0 96 96" width="' +
+    sz +
+    '" height="' +
+    sz +
+    '" style="flex:0 0 auto;border-radius:6px;background:#141a12;border:1px solid rgba(163,230,53,.5)" aria-label="國軍立繪">' +
+    '<defs>' +
+    camo +
+    '<linearGradient id="pmBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c2417"/><stop offset="100%" stop-color="#0d120b"/></linearGradient>' +
+    '</defs>' +
+    '<rect width="96" height="96" fill="url(#pmBg)"/>' +
+    '<circle cx="48" cy="40" r="34" fill="rgba(163,230,53,0.08)"/>' +
+    // 迷彩服軀幹
+    '<path d="M18 96 L23 64 Q27 56 37 54 L59 54 Q69 56 73 64 L78 96 Z" fill="' +
+    fill +
+    '" stroke="#1f261a" stroke-width="0.8"/>' +
+    '<path d="M43 54 L48 62 L53 54" fill="#2b3a1f"/>' +
+    '<rect x="38" y="60" width="8" height="2.4" fill="#e5e7eb"/>' +
+    '<text x="42" y="61.9" text-anchor="middle" fill="#111827" font-size="2.2" font-weight="700">陸軍</text>' +
+    arm +
+    gear +
+    mbag +
+    // 頸、臉
+    '<rect x="43" y="47" width="10" height="9" rx="3" fill="' +
+    (mask ? '#3b4a2a' : '#d6a987') +
+    '"/>' +
+    face +
+    head +
+    '<rect x="4" y="84" width="88" height="10" rx="2" fill="rgba(15,23,42,0.85)"/>' +
+    '<text x="48" y="91.2" text-anchor="middle" fill="' +
+    col +
+    '" font-size="6.4" font-weight="700">' +
+    lbl +
+    '</text>' +
+    '</svg>';
+  const st =
+    opt.st ||
+    (guard
+      ? '韌性演習期間替代部分警力，於外圍執行警戒與交通管制'
+      : M
+        ? M.gone
+          ? '已撤至外圍休整'
+          : M.on
+            ? '到場支援救災（' + M.n + ' 人）' + (M.veh ? '・搭乘悍馬車' : '・徒步')
+            : '抵達中'
+        : '到場支援救災');
+  return _portraitWrap(
+    svg,
+    guard ? '國軍警戒哨' : M ? esc(M.nm) : res ? '後備動員救災班' : '陸軍步兵救災班',
+    col,
+    '<span style="color:#ecfccb">' + esc(st) + '</span>',
+    guard
+      ? '持槍執行外圍警戒，不進入火場；火場作業仍由消防主導。'
+      : '配國軍制式 C 級 CBRN 裝備（防護面具＋濾毒罐、防護衣），可進入含氧正常的低濃度化學污染區搬運、疏導；無空氣呼吸器與重機具，不進濃煙高熱、缺氧或高濃度危害區。',
+    'rgba(163,230,53,.4)',
+    'rgba(20,28,16,.8)',
   );
 }

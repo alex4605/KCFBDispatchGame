@@ -9,20 +9,29 @@ TAC_SKL.mil = { n: '國軍救災', t: 1.25, w: 0.7, fat: 1.3 };
 
 // T-CERT 與國軍救災班僅能進入完全無煙、無熱、無毒氣、無瓦礫的安全區執行輕搜救
 // 水災（積水地下道）：不得涉入積水區
-function tacTcertSafe(B, x) {
+// 國軍救災班另配國軍制式 CBRN 裝備（防護面具＋濾毒罐、防護衣、手套、靴套）＝ C 級：
+// 可進入含氧正常（≥19.5%）的 1 級化學污染區（低濃度毒氣／液體污染），但沒有空氣呼吸器，
+// 不能進入濃煙、高熱、缺氧或 2 級以上（接近 IDLH）的危害區
+function tacTcertSafe(B, x, q) {
   const n = x && B && B.L && B.L.N[x.c];
   if (n && n.water) return false;
+  const cb = !!(q && q.mil);
   return (
     !!x &&
     !x.rub &&
     x.h < 0.02 &&
     x.s < 0.08 &&
     (x.gh || 0) < 0.1 &&
-    !(x.hz > 0) &&
+    (cb ? !((x.hz || 0) > TAC_PPE.C.p) : !(x.hz > 0)) &&
     x.o2 >= 19.5 &&
-    !((x.cz || 0) > 0.02)
+    !((x.cz || 0) > (cb ? 0.25 : 0.02))
   );
 }
+// 國軍救災班位於化學污染區（需戴防護面具）
+const tacMilMask = (B, q) => {
+  const x = q && q.mil && tacIn(q) ? tacCel(B, q.f, q.c) : null;
+  return !!(x && ((x.cz || 0) > 0.02 || x.hz > 0));
+};
 
 // 輕搜救允許的指令：安全區初期輕搜救、人潮疏導、關門控煙、移動與撤出
 const TAC_TCERTOK = { move: 1, exit: 1, search: 1, clear: 1, dctrl: 1 };
@@ -43,18 +52,24 @@ function tacTcertRefuse(B, q, k, f, c) {
   if (!q || !q.tcert || k === 'exit' || f === undefined || f < 0) return '';
   const who = q.mil ? '國軍救災班' : 'T-CERT 防災士';
   const rt = tacRoute(B, q, f, c).concat([[f, c]]);
-  const bad = rt.find((p) => !tacTcertSafe(B, tacCel(B, p[0], p[1])));
+  const bad = rt.find((p) => !tacTcertSafe(B, tacCel(B, p[0], p[1]), q));
   const bn = bad && B.L && B.L.N[bad[1]];
   if (bn && bn.water)
     return '拒絕：' + who + '不得涉入積水區（' + tacNm(B, bad[0], bad[1]) + '），請改由救生艇或水域救援組處理';
-  return bad ? '拒絕：' + who + '未配備呼吸器與重型防護，無法進入有煙熱／危害／瓦礫的' + tacNm(B, bad[0], bad[1]) : '';
+  if (!bad) return '';
+  if (q.mil)
+    return (
+      '拒絕：國軍救災班僅配制式 C 級防護（防護面具＋防護衣，無空氣呼吸器），無法進入濃煙高熱／缺氧／高濃度化學危害或瓦礫的' +
+      tacNm(B, bad[0], bad[1])
+    );
+  return '拒絕：' + who + '未配備呼吸器與重型防護，無法進入有煙熱／危害／瓦礫的' + tacNm(B, bad[0], bad[1]);
 }
 
 function tacTcertPickTarget(B, q) {
   // 優先尋找人潮需疏導或安全區尚未搜畢的空間（限地面層／安全層）
   const cands = [];
   for (const x of B.cells) {
-    if (!tacTcertSafe(B, x)) continue;
+    if (!tacTcertSafe(B, x, q)) continue;
     if (!B.out && x.f !== B.bf && Math.abs(x.f - B.bf) > 1) continue;
     if ((x.crowd || 0) > 0.35 && !B.sq.some((y) => y !== q && y.task === 'clear' && y.tf === x.f && y.tc === x.c)) {
       cands.push({ k: 'clear', x, pr: 20 + x.crowd * 10 });
@@ -184,16 +199,20 @@ function tacMilStep(inc, B, dt) {
     M2.gone = 1;
     return;
   }
-  if (tacIn(q) && !q.down && q.task !== 'exit' && !tacTcertSafe(B, tacCel(B, q.f, q.c))) {
+  if (tacIn(q) && !q.down && q.task !== 'exit' && !tacTcertSafe(B, tacCel(B, q.f, q.c), q)) {
     q.prev = null;
     q.task = 'exit';
     q.tf = -1;
     q.tc = 0;
     if (!M2.retW) {
       M2.retW = 1;
-      radio(inc, q.cs, '煙熱逼近！國軍救災班未配呼吸器，立即撤退至安全區待命！');
+      radio(inc, q.cs, '危害超出 C 級防護！國軍救災班無空氣呼吸器，立即撤退至安全區待命！');
     }
     return;
+  }
+  if (tacMilMask(B, q) && !M2.maskW) {
+    M2.maskW = 1;
+    radio(inc, q.cs, '進入化學污染區，全班戴上制式防護面具、著防護衣（C 級），完成後至除污站除污！');
   }
   M2.aiT = (M2.aiT || 0) - (dt || 0.25);
   if (M2.aiT > 0) return;
@@ -236,7 +255,13 @@ function tacMilHTML(B) {
     esc(M2.nm) +
     '</b>　' +
     st +
-    '</span></div>'
+    '</span></div>' +
+    '<div class="row"><span>🛡️ 防護</span><span>國軍制式 C 級 CBRN（防護面具＋濾毒罐、防護衣）' +
+    (q && tacMilMask(B, q) ? '・<b style="color:#facc15">面具已戴上</b>' : '') +
+    '</span></div>' +
+    (typeof portraitMilHTML === 'function'
+      ? portraitMilHTML(null, B, { compact: 1, st, mask: !!(q && tacMilMask(B, q)) })
+      : '')
   );
 }
 

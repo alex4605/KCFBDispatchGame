@@ -28,6 +28,7 @@ function tacStnLabel(k, inc, B) {
   const hist = tacIsHistoric(inc, B);
   if (k === 'triage') return hist ? '檢傷站' : '檢傷區';
   if (k === 'treat') return hist ? '醫療站' : '醫療區';
+  if (k === 'media') return hist ? '聯訪處' : '聯訪區';
   const def = typeof tacStnDef === 'function' ? tacStnDef(k) : null;
   return def ? def.n : k;
 }
@@ -75,7 +76,7 @@ function tacIcsNode(inc, B, nd, cls) {
   const slots = tacRoleSlots(inc, B),
     used = tacStaffUsed(B);
   const hist = tacIsHistoric(inc, B);
-  const name = nd.s === 'triage' || nd.s === 'treat' ? tacStnLabel(nd.s, inc, B) : nd.n;
+  const name = nd.s === 'triage' || nd.s === 'treat' || nd.s === 'media' ? tacStnLabel(nd.s, inc, B) : nd.n;
   let on,
     st,
     dis = '',

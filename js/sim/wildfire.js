@@ -848,6 +848,121 @@ function wfScene(inc, g) {
     g.lineWidth = 2.5;
     g.strokeRect(X(e.x) + 1.5, Y(e.y) + 1.5, c - 3, c - 3);
   }
+  // 民宅威脅
+  for (const k of W.thr) {
+    const x = (k / N) | 0,
+      y = k % N;
+    g.strokeStyle = W.hit.has(k) ? '#ff4a3a' : '#e9a13b';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(X(x) + c / 2, Y(y) + 3);
+    g.lineTo(X(x) + c - 3, Y(y) + c - 3);
+    g.lineTo(X(x) + 3, Y(y) + c - 3);
+    g.closePath();
+    g.stroke();
+  }
+  // 現場資源：水線車停在火線外側未燃格並朝火線射水；防火線班組沿火線外側開挖；國軍／林務地面班
+  {
+    const fcx0 = W.E && W.E.length ? W.E.reduce((a, e) => a + e.x, 0) / W.E.length : W.o[0],
+      fcy0 = W.E && W.E.length ? W.E.reduce((a, e) => a + e.y, 0) / W.E.length : W.o[1];
+    /** @type {Record<number, number>} */
+    const busy = {};
+    const cellOf = (sec, j) => {
+      const L = (W.E || []).filter((e) => e.sec === sec);
+      if (!L.length) return null;
+      const e = L[(j * 3) % L.length];
+      let best = null,
+        bd = -1e9;
+      for (const v of WF_D8) {
+        const nx = e.x + v[0],
+          ny = e.y + v[1],
+          kk = K(nx, ny);
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N || W.F.has(kk) || W.B.has(kk)) continue;
+        const sc = Math.hypot(nx - fcx0, ny - fcy0) + (RD[kk] ? 0.8 : 0) - (busy[kk] || 0) * 2;
+        if (sc > bd) {
+          bd = sc;
+          best = [nx, ny];
+        }
+      }
+      if (!best) return null;
+      const bk = K(best[0], best[1]);
+      busy[bk] = (busy[bk] || 0) + 1;
+      return { p: best, e, n: busy[bk] - 1 };
+    };
+    /** @type {Record<string, number>} */
+    const cnt = {};
+    for (const u of onScene(inc)) {
+      const a = W.as[u.id];
+      if (!a || u.st !== 'work') continue;
+      const j = (cnt[a.sec] = (cnt[a.sec] || 0) + 1) - 1;
+      const at = cellOf(a.sec, j);
+      if (!at) continue;
+      const jo = (at.n % 3) - 1,
+        vx = X(at.p[0]) + c / 2 + jo * c * 0.22,
+        vy = Y(at.p[1]) + c / 2 + jo * c * 0.22,
+        tx = X(at.e.x) + c / 2,
+        ty = Y(at.e.y) + c / 2,
+        ang = Math.atan2(ty - vy, tx - vx);
+      if (a.task === 'water') {
+        const ph = (T * 2 + u.id * 0.3) % 1;
+        g.strokeStyle = 'rgba(125,179,232,.85)';
+        g.lineWidth = Math.max(1.2, c * 0.06);
+        g.beginPath();
+        g.moveTo(vx, vy);
+        g.quadraticCurveTo((vx + tx) / 2, (vy + ty) / 2 - c * 0.35, tx, ty);
+        g.stroke();
+        g.fillStyle = 'rgba(191,219,254,' + (0.6 - ph * 0.5).toFixed(2) + ')';
+        g.beginPath();
+        g.arc(tx, ty, c * (0.15 + ph * 0.25), 0, TAU);
+        g.fill();
+        // 消防車俯視：紅色車身、白色駕駛室頂、警示燈，車頭朝火線
+        const L = Math.max(9, c * 0.62),
+          Wd = Math.max(4.5, c * 0.28);
+        g.save();
+        g.translate(vx, vy);
+        g.rotate(ang);
+        g.fillStyle = 'rgba(0,0,0,.35)';
+        g.fillRect(-L / 2 + 1, -Wd / 2 + 1, L, Wd);
+        g.fillStyle = '#c8332c';
+        g.fillRect(-L / 2, -Wd / 2, L, Wd);
+        g.fillStyle = '#f1f5f9';
+        g.fillRect(L / 2 - L * 0.26, -Wd / 2 + 0.6, L * 0.22, Wd - 1.2);
+        g.fillStyle = (T * 3 + u.id) % 1 < 0.5 ? '#ef4444' : '#3b82f6';
+        g.fillRect(L / 2 - L * 0.3, -Wd / 2, L * 0.05, Wd);
+        g.restore();
+      } else {
+        // 防火線班組：3 名隊員沿火線外側一字排開，揮動鋤頭
+        for (let i = 0; i < 3; i++) {
+          const off = (i - 1) * c * 0.28,
+            px = vx - Math.sin(ang) * off,
+            py = vy + Math.cos(ang) * off,
+            sw = Math.sin(T * 6 + i * 1.7 + u.id) * 0.5;
+          g.strokeStyle = '#a16207';
+          g.lineWidth = 1;
+          g.beginPath();
+          g.moveTo(px, py);
+          g.lineTo(px + Math.cos(ang + sw) * c * 0.22, py + Math.sin(ang + sw) * c * 0.22);
+          g.stroke();
+          g.fillStyle = '#f3c43b';
+          g.beginPath();
+          g.arc(px, py, Math.max(1.8, c * 0.08), 0, TAU);
+          g.fill();
+        }
+      }
+    }
+    if (W.crew.st === 2) {
+      const at = cellOf(W.crew.sec, 7);
+      if (at)
+        for (let i = 0; i < Math.min(6, W.crew.n * 2); i++) {
+          const px = X(at.p[0]) + c * (0.2 + (i % 3) * 0.3),
+            py = Y(at.p[1]) + c * (0.3 + Math.floor(i / 3) * 0.4);
+          g.fillStyle = '#4d7c0f';
+          g.beginPath();
+          g.arc(px, py, Math.max(1.8, c * 0.08), 0, TAU);
+          g.fill();
+        }
+    }
+  }
   // 分區標籤與派遣資源
   const res = {};
   for (const k of WF_SECK) res[k] = [];
@@ -859,6 +974,9 @@ function wfScene(inc, g) {
   if (W.heli.st === 2) res[W.heli.sec].push('直升機×' + W.heli.n + (wfNight() ? '（夜停）' : ''));
   const fcx = W.E && W.E.length ? W.E.reduce((a, e) => a + e.x, 0) / W.E.length : W.o[0];
   const fcy = W.E && W.E.length ? W.E.reduce((a, e) => a + e.y, 0) / W.E.length : W.o[1];
+  /** @type {number[][]} */
+  const lbR = [[X(W.o[0]) + c / 2 - 22, Y(W.o[1]) - 16, 44, 18]]; // 預留「起火點」標籤位置
+  g.font = '600 10.5px ' + FONT;
   for (const k of WF_SECK) {
     const L = (W.E || []).filter((e) => e.sec === k);
     if (!L.length) continue;
@@ -877,12 +995,28 @@ function wfScene(inc, g) {
       dy = k === 'head' ? wd[1] : k === 'tail' ? -wd[1] : k === 'left' ? wd[0] : -wd[0];
     }
     const push = Math.max(16, c * 1.4);
-    const lines = [WF_SEC[k] + ' ' + L.length + ' 格'].concat(res[k].slice(0, 3)),
-      bw = Math.max(...lines.map((s) => s.length)) * 9.5 + 12,
+    // 單行精簡標籤：分區 格數 · 💧水線車數 ⛏防火線組數（含地面班）🚁直升機；各車呼號見右側面板
+    const nw = res[k].filter((t) => t.endsWith('💧')).length,
+      nb = res[k].filter((t) => t.endsWith('⛏')).length,
+      nh = res[k].some((t) => t.startsWith('直升機'));
+    const lines = [
+        WF_SEC[k] + ' ' + L.length + '格' + (nw ? ' 💧' + nw : '') + (nb ? ' ⛏' + nb : '') + (nh ? ' 🚁' : ''),
+      ],
+      bw = Math.max(...lines.map((s) => g.measureText(s).width)) + 14,
       bh = lines.length * 13 + 6;
-    const px = Math.max(bw / 2 + 4, Math.min(scW - bw / 2 - 4, X(ax) + c / 2 + dx * push)),
-      py = Math.max(46, Math.min(scH - bh - 6, Y(ay) + c / 2 + dy * push - bh / 2));
-    g.fillStyle = 'rgba(12,12,11,.85)';
+    const px = Math.max(bw / 2 + 4, Math.min(scW - bw / 2 - 4, X(ax) + c / 2 + dx * push));
+    let py = Math.max(46, Math.min(scH - bh - 6, Y(ay) + c / 2 + dy * push - bh / 2));
+    // 與先畫的分區標籤重疊時，往遠離火場中心的方向錯開
+    for (let it = 0; it < 6; it++) {
+      const hit = lbR.find(
+        (r) => px - bw / 2 < r[0] + r[2] && px + bw / 2 > r[0] && py < r[1] + r[3] && py + bh > r[1],
+      );
+      if (!hit) break;
+      py = dy >= 0 ? hit[1] + hit[3] + 3 : hit[1] - bh - 3;
+      py = Math.max(46, Math.min(scH - bh - 6, py));
+    }
+    lbR.push([px - bw / 2, py, bw, bh]);
+    g.fillStyle = 'rgba(12,12,11,.8)';
     g.fillRect(px - bw / 2, py, bw, bh);
     g.strokeStyle = WF_SCOL[k];
     g.lineWidth = 1.5;
@@ -894,19 +1028,6 @@ function wfScene(inc, g) {
       g.fillStyle = i ? '#eceae3' : WF_SCOL[k];
       g.fillText(s, px, py + 3 + i * 13);
     });
-  }
-  // 民宅威脅
-  for (const k of W.thr) {
-    const x = (k / N) | 0,
-      y = k % N;
-    g.strokeStyle = W.hit.has(k) ? '#ff4a3a' : '#e9a13b';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(X(x) + c / 2, Y(y) + 3);
-    g.lineTo(X(x) + c - 3, Y(y) + c - 3);
-    g.lineTo(X(x) + 3, Y(y) + c - 3);
-    g.closePath();
-    g.stroke();
   }
   // 直升機灑水動畫
   W.heli.fx = W.heli.fx.filter((f) => T - f.t < 4);
@@ -922,29 +1043,61 @@ function wfScene(inc, g) {
       const a = T * 0.6 + i * Math.PI,
         hx = X(W.o[0]) + Math.cos(a) * c * 3,
         hy = Y(W.o[1]) + Math.sin(a) * c * 2;
-      g.fillStyle = '#d8d4c8';
+      g.save();
+      g.translate(hx, hy);
+      g.rotate(a + Math.PI / 2);
+      g.fillStyle = 'rgba(0,0,0,.3)';
       g.beginPath();
-      g.ellipse(hx, hy, 7, 4, a, 0, TAU);
+      g.ellipse(4, 6, 8, 3.5, 0, 0, TAU);
       g.fill();
-      g.strokeStyle = 'rgba(220,220,220,.6)';
+      // 吊桶
+      g.strokeStyle = 'rgba(203,213,225,.7)';
+      g.lineWidth = 0.6;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0, 9);
+      g.stroke();
+      g.fillStyle = '#ea580c';
+      g.beginPath();
+      g.arc(0, 10, 2.2, 0, TAU);
+      g.fill();
+      // 機身＋尾桁＋座艙
+      g.fillStyle = '#e5e7eb';
+      g.beginPath();
+      g.ellipse(0, 0, 6.5, 3.6, 0, 0, TAU);
+      g.fill();
+      g.fillRect(-13, -0.8, 8, 1.6);
+      g.fillStyle = '#1e3a8a';
+      g.fillRect(3, -2.2, 2.6, 4.4);
+      // 主旋翼
+      g.strokeStyle = 'rgba(226,232,240,.5)';
       g.lineWidth = 1;
       g.beginPath();
-      g.moveTo(hx - 10, hy);
-      g.lineTo(hx + 10, hy);
+      g.arc(0, 0, 10, 0, TAU);
       g.stroke();
+      const rb = T * 30;
+      g.strokeStyle = 'rgba(241,245,249,.85)';
+      g.beginPath();
+      g.moveTo(Math.cos(rb) * 10, Math.sin(rb) * 10);
+      g.lineTo(-Math.cos(rb) * 10, -Math.sin(rb) * 10);
+      g.stroke();
+      g.restore();
     }
   // 起火點、案件位置
-  g.fillStyle = '#ff8a6a';
   g.font = '600 11px ' + FONT;
   g.textAlign = 'center';
   g.textBaseline = 'bottom';
+  g.fillStyle = 'rgba(12,12,11,.78)';
+  g.fillRect(X(W.o[0]) + c / 2 - 20, Y(W.o[1]) - 14, 40, 14);
+  g.fillStyle = '#ff8a6a';
   g.fillText('起火點', X(W.o[0]) + c / 2, Y(W.o[1]));
   if (near) {
     g.fillStyle = '#e9a13b';
     g.beginPath();
     g.arc(X(inc.x) + c / 2, Y(inc.y) + c / 2, 5, 0, TAU);
     g.fill();
-    g.fillText('指揮站', X(inc.x) + c / 2, Y(inc.y) + c / 2 - 6);
+    g.textBaseline = 'top';
+    g.fillText('指揮站', X(inc.x) + c / 2, Y(inc.y) + c / 2 + 7);
   }
   // 兩行緊湊標題列：避免窄欄右側截斷，清晰顯示面積、控制率、風向、陣風與晝夜／鋒面降雨
   const ctl = Math.round(Math.max(0, 1 - (W.E ? W.E.length : 0) / W.peak) * 100);

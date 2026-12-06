@@ -544,6 +544,7 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
             hands: !!(q.carry || q.task === 'search' || q.task === 'clear'),
             lead: i === 0,
             radio: act === 'radio' ? T : 0,
+            cbrn: typeof tacMilMask === 'function' && tacMilMask(B, q),
           });
           g.restore();
           continue;

@@ -337,7 +337,7 @@ function tacTagHTML(inc, B, q, i) {
     q.vcfg && q.vcfg.repeater
       ? '<i class="ppe" style="background:#375a7f" title="車載數位無線電＋中繼台：提升全場指令穩定度">📡中繼</i>'
       : '',
-    q.ppe && q.ppe !== 'F' && !q.sdb && !q.tcert ? '<i class="ppe">' + TAC_PPE[q.ppe].n + '</i>' : '',
+    q.ppe && q.ppe !== 'F' && !q.sdb && (!q.tcert || q.mil) ? '<i class="ppe">' + TAC_PPE[q.ppe].n + '</i>' : '',
     q.cont ? '<i class="ppe cont">污染</i>' : '',
     q.ma ? '<i class="ppe" style="background:#3d5a80">' + maGrp(q.ma).replace(/市消防局|縣消防局/, '') + '</i>' : '',
     q.usar
