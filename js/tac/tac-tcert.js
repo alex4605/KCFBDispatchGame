@@ -6,7 +6,10 @@
 TAC_SKL.tcert = { n: '防災士', t: 1.5, w: 0.45, fat: 1.55 };
 
 // T-CERT 僅能進入完全無煙、無熱、無毒氣、無瓦礫的安全區執行輕搜救
-function tacTcertSafe(x) {
+// 水災（積水地下道）：防災士不得涉入積水區
+function tacTcertSafe(B, x) {
+  const n = x && B && B.L && B.L.N[x.c];
+  if (n && n.water) return false;
   return (
     !!x &&
     !x.rub &&
@@ -36,7 +39,10 @@ function tacTcertCan(B, q, k, f, c) {
 function tacTcertRefuse(B, q, k, f, c) {
   if (!q || !q.tcert || k === 'exit' || f === undefined || f < 0) return '';
   const rt = tacRoute(B, q, f, c).concat([[f, c]]);
-  const bad = rt.find((p) => !tacTcertSafe(tacCel(B, p[0], p[1])));
+  const bad = rt.find((p) => !tacTcertSafe(B, tacCel(B, p[0], p[1])));
+  const bn = bad && B.L && B.L.N[bad[1]];
+  if (bn && bn.water)
+    return '拒絕：T-CERT 防災士不得涉入積水區（' + tacNm(B, bad[0], bad[1]) + '），請改由救生艇或水域救援組處理';
   return bad
     ? '拒絕：T-CERT 防災士未配備呼吸器與重型防護，無法進入有煙熱／危害／瓦礫的' + tacNm(B, bad[0], bad[1])
     : '';
@@ -46,7 +52,7 @@ function tacTcertPickTarget(B, q) {
   // 優先尋找人潮需疏導或安全區尚未搜畢的空間（限地面層／安全層）
   const cands = [];
   for (const x of B.cells) {
-    if (!tacTcertSafe(x)) continue;
+    if (!tacTcertSafe(B, x)) continue;
     if (!B.out && x.f !== B.bf && Math.abs(x.f - B.bf) > 1) continue;
     if ((x.crowd || 0) > 0.35 && !B.sq.some((y) => y !== q && y.task === 'clear' && y.tf === x.f && y.tc === x.c)) {
       cands.push({ k: 'clear', x, pr: 20 + x.crowd * 10 });
@@ -71,7 +77,7 @@ function tacTcertPickTarget(B, q) {
       const ent = B.ents && B.ents[0];
       if (!ent) continue;
       const rt = tacPath(B, tacEF(B, ent), ent.c, it.x.f, it.x.c);
-      if (rt.some((p) => !tacTcertSafe(tacCel(B, p[0], p[1])))) continue;
+      if (rt.some((p) => !tacTcertSafe(B, tacCel(B, p[0], p[1])))) continue;
     }
     return it;
   }
@@ -80,7 +86,8 @@ function tacTcertPickTarget(B, q) {
 
 // 戰術板初始化：在消防隊到場前，模擬防災士已展開初期輕搜救，使玩家打開戰術畫面時即見其正在救災
 function tacTcertInit(inc, B) {
-  if (!inc || !inc.tcert || B.rtf || B.water || B.psych) return;
+  // 水域案件中僅「積水地下道」適合防災士協勤（勸阻車輛涉水、疏導圍觀）；溺水／溪流等仍交由專業水域救援
+  if (!inc || !inc.tcert || B.rtf || (B.water && B.water.mode !== 'flood') || B.psych) return;
   const vil = inc.tcertN || '社區';
   const n = tacRint(2, 4);
   const T2 = (B.tcert = {
@@ -114,8 +121,23 @@ function tacTcertSync(inc, B) {
   if (!T2 || T2.on || T2.gone) return;
   T2.on = 1;
   T2.t0 = S.t;
+  if (B.water) {
+    if (T2.act.indexOf('在地下道入口勸阻車輛涉水') < 0) T2.act.push('在地下道入口勸阻車輛涉水');
+    // 地下道兩端高處道路聚集圍觀民眾與準備涉水的機車騎士
+    // 只選從入口不必涉水即可抵達的道路格
+    const ent = B.ents && (B.ents.find((e) => e.side === B.arr) || B.ents[0]);
+    const lanes = B.cells.filter((x) => {
+      if (!(B.L.N[x.c] && B.L.N[x.c].lane && !B.L.N[x.c].water) || !ent) return false;
+      const rt = tacPath(B, tacEF(B, ent), ent.c, x.f, x.c);
+      return !rt.some((p) => B.L.N[p[1]] && B.L.N[p[1]].water);
+    });
+    for (let i = 0; i < Math.min(2, lanes.length); i++) {
+      const x = lanes[Math.floor((i * (lanes.length - 1)) / Math.max(1, Math.min(2, lanes.length) - 1))];
+      x.crowd = Math.max(x.crowd || 0, 0.5 + rng() * 0.15);
+    }
+  }
   T2.handT = S.t + 75;
-  const st = T2.start && tacTcertSafe(tacCel(B, T2.start.f, T2.start.c)) ? T2.start : null;
+  const st = T2.start && tacTcertSafe(B, tacCel(B, T2.start.f, T2.start.c)) ? T2.start : null;
   const q = {
     u: 'tcert',
     tcert: 1,
@@ -181,7 +203,7 @@ function tacTcertStep(inc, B, dt) {
     return;
   }
   // 若所在位置突然出現煙熱／危險，立即安全撤出
-  if (tacIn(q) && !q.down && q.task !== 'exit' && !tacTcertSafe(tacCel(B, q.f, q.c))) {
+  if (tacIn(q) && !q.down && q.task !== 'exit' && !tacTcertSafe(B, tacCel(B, q.f, q.c))) {
     q.prev = null;
     q.task = 'exit';
     q.tf = -1;

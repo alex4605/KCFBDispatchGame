@@ -137,6 +137,74 @@ function tacScbaProp(g, x, y, r, a) {
   g.restore();
 }
 // 救護車組員：站在車尾後門。BLS 2 人；ALS 3 人（第一員為高級救護技術員，金色肩章＋ALS 臂章）；
+// 救護車門的開啟動畫狀態（僅供繪製，不寫入單位物件以免進入存檔）
+/** @type {WeakMap<object, {r:number, k:number}>} */
+const TAC_AMB_DS = new WeakMap();
+// 打開中的救護車門：對開尾門（鉸鏈在車尾兩角，向後外翻約 100°）、右側滑門（沿車身外側往後滑）
+function tacAmbDoorsOpen(g, L, W, lv, AG, r, s) {
+  const hl = L / 2,
+    hw = W / 2,
+    body = lv === 0 ? '#c9c5b9' : '#eef2f6';
+  if (r > 0.02) {
+    // 車廂開口：內裝地板與擔架滑軌
+    const th0 = Math.max(1.4, W * 0.075);
+    g.fillStyle = '#1e293b';
+    g.fillRect(-hl - 0.2, -hw * 0.9, th0 + 0.4, hw * 1.8);
+    g.fillStyle = '#64748b';
+    g.fillRect(-hl + th0 * 0.2, -hw * 0.36, th0 * 0.6, hw * 0.12);
+    g.fillRect(-hl + th0 * 0.2, hw * 0.24, th0 * 0.6, hw * 0.12);
+    const dl = hw * 0.9,
+      th = Math.max(1.8, W * 0.16),
+      a = r * (Math.PI / 2 + 0.18);
+    for (const sy of [-1, 1]) {
+      g.save();
+      g.translate(-hl, sy * hw);
+      g.rotate(sy < 0 ? Math.PI / 2 + a : -Math.PI / 2 - a);
+      g.fillStyle = 'rgba(0,0,0,.3)';
+      g.fillRect(0.8, -th / 2 + 0.8, dl, th);
+      g.fillStyle = body;
+      g.fillRect(0, -th / 2, dl, th);
+      g.strokeStyle = 'rgba(15,23,42,.6)';
+      g.lineWidth = 0.6;
+      g.strokeRect(0, -th / 2, dl, th);
+      g.fillStyle = '#1e293b';
+      g.fillRect(dl * 0.14, -th * 0.3, dl * 0.42, th * 0.6);
+      g.fillStyle = 'rgba(191,219,254,.35)';
+      g.fillRect(dl * 0.18, -th * 0.24, dl * 0.08, th * 0.48);
+      g.fillStyle = '#dc2626';
+      g.fillRect(dl * 0.64, -th / 2, dl * 0.2, th);
+      g.fillStyle = '#f8fafc';
+      g.fillRect(dl * 0.7, -th / 2, dl * 0.04, th);
+      g.restore();
+    }
+  }
+  if (s > 0.01) {
+    const d = AG.sdL * 0.92 * s,
+      th = Math.max(1.4, W * 0.08);
+    // 側門開口：車廂內醫療櫃（AED 黃、氧氣綠、急救包紅）
+    g.fillStyle = '#0f172a';
+    g.fillRect(AG.sdX0 + AG.sdL - d, hw - W * 0.14, d, W * 0.14);
+    const cols = ['#facc15', '#16a34a', '#dc2626'];
+    for (let k = 0; k < 3; k++) {
+      const cx = AG.sdX0 + AG.sdL * (0.18 + k * 0.3);
+      if (cx < AG.sdX0 + AG.sdL - d) continue;
+      g.fillStyle = cols[k];
+      g.fillRect(cx, hw - W * 0.11, AG.sdL * 0.16, W * 0.06);
+    }
+    // 門片沿外側滑軌往後滑
+    g.fillStyle = 'rgba(0,0,0,.28)';
+    g.fillRect(AG.sdX0 - d + 0.6, hw + 0.6, AG.sdL, th);
+    g.fillStyle = body;
+    g.fillRect(AG.sdX0 - d, hw, AG.sdL, th);
+    g.strokeStyle = 'rgba(15,23,42,.55)';
+    g.lineWidth = 0.6;
+    g.strokeRect(AG.sdX0 - d, hw, AG.sdL, th);
+    g.fillStyle = '#1e293b';
+    g.fillRect(AG.sdX0 - d + AG.sdL * 0.45, hw + th * 0.2, AG.sdL * 0.4, th * 0.6);
+    g.fillStyle = '#dc2626';
+    g.fillRect(AG.sdX0 - d + AG.sdL * 0.08, hw + th * 0.2, AG.sdL * 0.28, th * 0.6);
+  }
+}
 // 鳳凰救護義消協勤時最後一員為義消（比正職淡的藍色制服、攜鏟式擔架）。裝載傷患時兩人抬擔架上車
 function tacAmbOps(g, u, v, T, fr) {
   const n = Math.max(2, Math.min(4, u.crew || 2)),
@@ -144,10 +212,23 @@ function tacAmbOps(g, u, v, T, fr) {
     hw = v.wid / 2,
     als = u.mode === 'ALS',
     load = u.load > 0;
-  // 後門左右打開
-  g.fillStyle = '#e5e7eb';
-  g.fillRect(-hl - fr * 0.9, -hw - fr * 0.1, fr * 0.9, fr * 0.22);
-  g.fillRect(-hl - fr * 0.9, hw - fr * 0.12, fr * 0.9, fr * 0.22);
+  // 尾門（對開）只在裝載時打開；右側滑門在需要拿 AED／氧氣時滑開
+  const lv = tacVehLv(u),
+    AG = tacAmbGeo(v.len, lv);
+  const DS = TAC_AMB_DS.get(u) || { r: 0, k: tacLightClock() };
+  const now = tacLightClock(),
+    ddt = Math.max(0, Math.min(0.2, now - DS.k));
+  DS.k = now;
+  DS.r = load ? Math.min(1, DS.r + ddt * 1.6) : Math.max(0, DS.r - ddt * 1.6);
+  TAC_AMB_DS.set(u, DS);
+  // 側門取件循環（遊戲時間，16 秒一輪）：滑開 → 組員走到側門 → 取出器材 → 走回 → 關門
+  const SP = 16,
+    sp = (T + u.id * 3.1) % SP,
+    sCyc = Math.floor((T + u.id * 3.1) / SP),
+    sOn = !load && sp < 6.5,
+    sOpen = !sOn ? 0 : sp < 0.6 ? sp / 0.6 : sp < 5.6 ? 1 : Math.max(0, 1 - (sp - 5.6) / 0.9),
+    sKit = sCyc % 2 ? 2 : 1;
+  tacAmbDoorsOpen(g, v.len, v.wid, lv, AG, DS.r, sOpen);
   // 擔架配備：std 傳統擔架（兩人抬）／elec 電動擔架（推床、液壓腿升降）／elec_lift 電動擔架＋舉升器（車尾滑軌自動送入）
   const cb = u.cfg && u.cfg.body,
     st = (cb && cb.stretcher) || 'std',
@@ -273,16 +354,49 @@ function tacAmbOps(g, u, v, T, fr) {
     tacVicDraw(g, sx, 0, L, wob, { pose: 'carry', bed: 'none', seed: u.id * 7 + 3, T });
     g.restore();
   }
+  const fj = 1; // 負責到側門取器材的組員
   for (let i = 0; i < n; i++) {
     const emsR = u.volEms && i === n - 1 ? 'vol' : als && i === 0 ? 'als' : '';
-    const [x, y] = pos(i),
-      side = y < 0 ? -1 : y > 0 ? 1 : 0,
-      w = work(i),
-      ang = !w ? side * -0.35 : y === 0 ? 0 : side * (Math.PI / 2) * -1;
+    let [x, y] = pos(i);
+    const side = y < 0 ? -1 : y > 0 ? 1 : 0,
+      w = work(i);
+    let ang = !w ? side * -0.35 : y === 0 ? 0 : side * (Math.PI / 2) * -1,
+      kit = w ? undefined : emsR === 'vol' ? 4 : emsR === 'als' ? 1 : i === 1 ? 0 : 2,
+      step = 0;
+    if (sOn && i === fj && sp >= 0.6 && sp < 5.6) {
+      // 走到右側滑門 → 探身取件 → 帶著 AED／氧氣瓶走回
+      // 沿車身外側繞行：起點 → 車尾右後角 → 側門（不穿越車身）
+      const pts = [
+          [x, y],
+          [-hl - fr * 0.9, hw + fr * 0.75],
+          [AG.sdX0 + AG.sdL * 0.5, hw + fr * 0.75],
+        ],
+        go = sp < 2.6 ? (sp - 0.6) / 2 : sp < 3.6 ? 1 : 1 - (sp - 3.6) / 2,
+        e = go * go * (3 - 2 * go);
+      const sl = [Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), 0];
+      sl[1] = Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]);
+      let dd = e * (sl[0] + sl[1]),
+        sg = 0;
+      if (dd > sl[0]) {
+        dd -= sl[0];
+        sg = 1;
+      }
+      const A = pts[sg],
+        Bp = pts[sg + 1],
+        k = sl[sg] > 0 ? dd / sl[sg] : 1;
+      x = A[0] + (Bp[0] - A[0]) * k;
+      y = A[1] + (Bp[1] - A[1]) * k;
+      const walking = sp < 2.6 || sp >= 3.6,
+        fwd = sp < 2.6 ? 1 : -1;
+      ang = walking ? Math.atan2((Bp[1] - A[1]) * fwd, (Bp[0] - A[0]) * fwd) : -Math.PI / 2;
+      step = walking ? Math.sin(T * 9) : 0;
+      kit = sp >= 3.1 ? sKit : undefined;
+    }
     tacMan(g, x, y, fr, '#f3c43b', ang, {
       role: 'ems',
       emsR,
-      kit: w ? undefined : emsR === 'vol' ? 4 : emsR === 'als' ? 1 : i === 1 ? 0 : 2,
+      step,
+      kit,
       pose: w ? 'carry' : '',
       act: (!load && i === 0 && (T + u.id) % 6 < 2) || (load && st === 'elec_lift' && i === 1) ? 'radio' : '',
       t: T + i * 0.4 + u.id * 0.2,
