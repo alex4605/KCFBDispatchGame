@@ -51,7 +51,14 @@ function hqInspDiagHTML() {
     away: '外縣市支援',
   };
   let h =
-    '<div class="sub" style="margin-bottom:6px">督察室彙整遊戲執行中的系統異常與疑似卡關案件。遇到問題時請按「匯出督察報告」，回報時附上下載的 JSON 檔。</div>';
+    typeof portraitHqBannerHTML === 'function'
+      ? portraitHqBannerHTML(
+          'inspector',
+          '督察室系統異常與卡關診斷',
+          '彙整遊戲執行中的系統異常與疑似卡關案件。遇到問題時請按「匯出督察報告」，回報時附上下載的 JSON 檔。',
+          { sz: 50 },
+        )
+      : '<div class="sub" style="margin-bottom:6px">督察室彙整遊戲執行中的系統異常與疑似卡關案件。遇到問題時請按「匯出督察報告」，回報時附上下載的 JSON 檔。</div>';
   h +=
     '<div class="row" style="justify-content:flex-start;gap:6px;padding:0 0 6px"><button data-inspexp="1" class="on">📄 匯出督察報告</button><button data-inspclr="1">清除紀錄</button></div>';
   h +=

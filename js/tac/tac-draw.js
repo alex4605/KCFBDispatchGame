@@ -808,14 +808,30 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
   }
 }
 
-// 非 RTF／非精神急症戰術場景的警方支援圖層：巡邏車、交通錐與指揮棒交管、外圍警戒封鎖線、明顯死亡現場保全
+// 非 RTF／非精神急症戰術場景的警方／國軍支援圖層：巡邏車／悍馬車、交通錐與指揮棒交管、外圍警戒封鎖線、明顯死亡現場保全
 function tacDrawPoliceSupport(g, inc, B, G, vf, T) {
-  if (!inc || inc.pol < 2 || B.rtf || B.psych) return;
+  if (!inc || B.rtf || B.psych) return;
   const roadSides = TAC_SIDES.filter((s) => B.sd && B.sd[s] && B.sd[s].road);
   if (!roadSides.length) return;
   const bd = G.band,
     ur = tacPR(G.t),
     flash = Math.floor(tacLightClock() * 6) % 2;
+  // 國軍救災支援班（非假想敵場）若搭悍馬車抵達，停放於進場側道路旁
+  if (B.mil && B.mil.on && !B.mil.gone && B.mil.veh && typeof tacRtfCar === 'function') {
+    const s = B.arr && B.sd[B.arr] && B.sd[B.arr].road ? B.arr : roadSides[0],
+      b = bd[s],
+      hz = s === 'n' || s === 's';
+    const len = Math.max(22, (G.vs || 8) * 4.2),
+      wid = Math.max(10, (G.vs || 8) * 1.95);
+    const vx = hz ? b[0] + Math.min(b[2] * 0.16, 48) : b[0] + b[2] * 0.5,
+      vy = hz ? b[1] + b[3] * 0.5 : b[1] + Math.min(b[3] * 0.16, 48);
+    g.save();
+    g.translate(vx, vy);
+    g.rotate(hz ? 0 : Math.PI / 2);
+    tacRtfCar(g, B.mil.tier || 'infantry', len, wid, flash, 1, 77, T, B.mil.veh, 1);
+    g.restore();
+  }
+  if (inc.pol < 2) return;
   const role = typeof polRoleOf === 'function' ? polRoleOf(inc) : '';
   const seg = {
     n: [bd.w[0] + bd.w[2], bd.e[0]],
@@ -899,10 +915,21 @@ function tacDrawPoliceSupport(g, inc, B, G, vf, T) {
         g.arc(cx, cy, 1.4, 0, TAU);
         g.stroke();
       }
-      // 警車停於道路外側端點（到場後 1.5 秒內沿道路滑入停妥）
+      // 警車（城鎮韌性防空演習或重大災害期間，一定比例替換為國軍步兵班／後備步兵班悍馬車協助交管）停於道路外側端點
+      const majorDis =
+        inc.sd &&
+        S.sday &&
+        ((S.sday.cur && S.sday.cur.id === inc.sd && S.sday.cur.lv >= 1) ||
+          (S.sday.wrap && S.sday.wrap.id === inc.sd && S.sday.wrap.lv >= 1));
+      const drillMil =
+        (inc.drill && ((inc.id | 0) + si) % 2 === 0) || (majorDis && !inc.drill && ((inc.id | 0) + si) % 3 === 0);
+      const pTier = drillMil ? (((inc.id | 0) + si) % 4 === 0 ? 'infantry' : 'reserve') : 'patrol';
+      const hvVar = drillMil
+        ? (inc.drill ? ['open', 'hardtop', 'turret'] : ['open', 'hardtop'])[((inc.id | 0) + si) % (inc.drill ? 3 : 2)]
+        : undefined;
       if (ei === 0 && typeof tacRtfCar === 'function') {
-        const len = Math.max(22, (G.vs || 8) * 3.8),
-          wid = Math.max(10, (G.vs || 8) * 1.65);
+        const len = Math.max(22, (G.vs || 8) * (drillMil ? 4.2 : 3.8)),
+          wid = Math.max(10, (G.vs || 8) * (drillMil ? 1.95 : 1.65));
         const ar = Math.min(1, Math.max(0, (S.t - (inc.polAt ?? -99) - si * 0.25) / 1.5));
         const ease = 1 - Math.pow(1 - ar, 3);
         const tx = hz ? end + dir * (len * 0.68) : b[0] + b[2] * 0.5,
@@ -920,10 +947,10 @@ function tacDrawPoliceSupport(g, inc, B, G, vf, T) {
         g.save();
         g.translate(vx, vy);
         g.rotate(rot);
-        tacRtfCar(g, 'patrol', len, wid, flash, 0, si + 1, T);
+        tacRtfCar(g, pTier, len, wid, flash, 0, si + 1, T, hvVar, dir);
         g.restore();
       }
-      // 值勤員警（交管揮指揮棒／警戒）
+      // 值勤員警／國軍警戒哨（重大災害交管揮指揮棒；韌性演習警戒持槍）
       if (typeof tacRtfOfficer === 'function') {
         const ox = hz ? end + dir * 10 : b[0] + b[2] * 0.5,
           oy = hz ? b[1] + b[3] * 0.5 : end + dir * 10;
@@ -931,8 +958,8 @@ function tacDrawPoliceSupport(g, inc, B, G, vf, T) {
         g.save();
         g.translate(ox, oy);
         g.rotate(fa);
-        tacRtfOfficer(g, 'patrol', ur * 0.92, { step: 0, gun: null });
-        if (role === 'traffic' || role === 'cordon') {
+        tacRtfOfficer(g, pTier, ur * 0.92, { step: 0, gun: drillMil && inc.drill ? 'rifle' : null });
+        if ((role === 'traffic' || role === 'cordon') && !(drillMil && inc.drill)) {
           const wv = Math.sin(T * 4.5 + si + ei) * 0.7;
           g.strokeStyle = 'rgba(251,146,60,.95)';
           g.lineWidth = 2;

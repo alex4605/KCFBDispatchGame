@@ -3,7 +3,7 @@
 // ===== RTF 每幀更新（拆成：特效衰減 → 目視 → 階段 → 增援 → 嫌犯 AI → 警力 → 結算 → 2D 同步） =====
 // 嫌犯多半不會有制式煙霧彈：會就地取用建物滅火器噴灑乾粉遮蔽視線、觸發火警警鈴，並躲藏在桌下、櫃內等死角
 const TAC_RTF_HIDE = ['辦公桌下', '儲藏櫃內', '貨架後方', '廁所隔間', '門後死角', '雜物堆後'];
-const TAC_POL_SRCH = { patrol: 4.2, swat: 3, npasog: 2.2, marine: 2 }; // 進房搜索躲藏者所需秒數
+const TAC_POL_SRCH = { patrol: 4.2, swat: 3, npasog: 2.2, infantry: 2.6, reserve: 3.4, marine: 2 }; // 進房搜索躲藏者所需秒數
 const tacRtfEdge = (f, a, b) => f + ':' + (a < b ? a + '-' + b : b + '-' + a);
 const tacRtfNear = (B, o, f, c) => o.f === f && (o.c === c || B.L.N[o.c].nb.includes(c));
 const tacRtfPos = (B, o) => (o.vgx !== undefined ? [o.vgx, o.vgy] : tacRtfCellPt(B, o.c));
@@ -279,24 +279,37 @@ function tacRtfPhase(inc, B, R, activeT, hasSpec, dt) {
 }
 
 // 依情境與波次決定下一個增援警力層級（巡邏警網先行，霹靂小組／維安特勤／陸戰隊特勤逐階接續）
+// 城鎮韌性演習（R.drill || R.opfor）期間，一定比例的員警／霹靂／NPASOG 會替換為陸軍步兵班與後備步兵班（乘悍馬車）
 function tacRtfPickTier(R, w, k) {
-  if (R.mode === 'brawl') return w <= 5 ? 'patrol' : 'swat';
-  if (R.mode === 'psych') return 'patrol';
-  if (R.terror && k >= R.maxPol) return 'marine';
-  if (w <= 3) return 'patrol';
-  if (w === 4) return 'swat';
-  if (w === 5) return R.mode === 'active' ? 'swat' : 'patrol';
-  if (w === 6) return 'swat';
-  if (w === 7) return 'npasog';
-  return w % 2 ? 'swat' : 'npasog';
+  let base;
+  if (R.mode === 'brawl') base = w <= 5 ? 'patrol' : 'swat';
+  else if (R.mode === 'psych') base = 'patrol';
+  else if (R.terror && k >= R.maxPol) base = 'marine';
+  else if (w <= 3) base = 'patrol';
+  else if (w === 4) base = 'swat';
+  else if (w === 5) base = R.mode === 'active' ? 'swat' : 'patrol';
+  else if (w === 6) base = 'swat';
+  else if (w === 7) base = 'npasog';
+  else base = w % 2 ? 'swat' : 'npasog';
+  if ((R.drill || R.opfor) && base !== 'marine' && R.mode !== 'psych') {
+    const r = rng();
+    if (base === 'patrol' && r < 0.55) return rng() < 0.65 ? 'reserve' : 'infantry';
+    if (base === 'swat' && r < 0.6) return rng() < 0.65 ? 'infantry' : 'reserve';
+    if (base === 'npasog' && r < 0.5) return rng() < 0.8 ? 'infantry' : 'reserve';
+  }
+  return base;
 }
 
-// 依單位層級擲出非固定抵達時間（秒）：轄區巡邏車快打馳援最快且常多台接連到場；霹靂／維安／陸戰隊整裝跨區機動，維持明顯較晚抵達
+// 依單位層級擲出非固定抵達時間（秒）：轄區巡邏車快打馳援最快且常多台接連到場；霹靂／維安／步兵／陸戰隊整裝跨區機動，維持明顯較晚抵達
 function tacRtfRollEta(R, tier, slotIdx) {
   const tm = R.terror ? 0.58 : 1;
   let eta;
   if (tier === 'patrol') {
     eta = (8 + rng() * 14 + slotIdx * (2.5 + rng() * 5.5)) * (R.terror ? 0.65 : 1);
+  } else if (tier === 'reserve') {
+    eta = (14 + rng() * 14 + slotIdx * (2.5 + rng() * 5)) * tm;
+  } else if (tier === 'infantry') {
+    eta = (20 + rng() * 14 + slotIdx * (3 + rng() * 5)) * tm;
   } else if (tier === 'swat') {
     const base = R.mode === 'brawl' ? 30 + rng() * 16 : 25 + rng() * 15;
     eta = (base + slotIdx * (3 + rng() * 5)) * tm;
@@ -606,7 +619,10 @@ function tacRtfPolice(inc, B, R, activeT, ex, hasSpec, dt) {
   const dmg = new Map();
   // 每幀只算一次：暖區是否有傷患、留守冷區的員警、尚無人處理的冷區傷患
   const hasWarmVic = B.cells.some((x) => x.vic > 0 && tacRtfZone(B, x.f, x.c) === 'warm');
-  const reserve = hasWarmVic && R.pol.length >= 2 ? R.pol.find((x) => !x.rtfQ && x.tier === 'patrol') : null;
+  const reserve =
+    hasWarmVic && R.pol.length >= 2
+      ? R.pol.find((x) => !x.rtfQ && (x.tier === 'patrol' || x.tier === 'reserve'))
+      : null;
   for (const p of R.pol) {
     const cfg = TAC_POL_TIER[p.tier] || TAC_POL_TIER.patrol;
     if (p.blindT > 0) p.blindT = Math.max(0, p.blindT - dt);
@@ -784,9 +800,11 @@ function tacRtfHunt(inc, B, R, p, cfg, activeT, hasSpec, dmg, dt) {
           ? 1.6 + rng() * 1.3
           : p.tier === 'npasog' || p.tier === 'marine'
             ? 0.35 + rng() * 0.35
-            : p.tier === 'swat'
-              ? 0.48 + rng() * 0.42
-              : 0.85 + rng() * 0.7) * (p.blindT > 0 ? 1.6 : 1);
+            : p.tier === 'swat' || p.tier === 'infantry'
+              ? 0.45 + rng() * 0.4
+              : p.tier === 'reserve'
+                ? 0.68 + rng() * 0.55
+                : 0.85 + rng() * 0.7) * (p.blindT > 0 ? 1.6 : 1);
       const pp = tacRtfPos(B, p),
         tp = tacRtfPos(B, bestT),
         bursts = p.tier === 'patrol' ? 1 : 2;
@@ -1160,7 +1178,14 @@ function tacRtfClearPhase(inc, B, R, ex, dt) {
         p.tgtK = tgt.k;
         p.state = 'sweep';
         if (p.f === tgt.x.f && p.c === tgt.x.c) {
-          p.swMax = p.tier === 'npasog' || p.tier === 'marine' ? 2.1 : p.tier === 'swat' ? 2.9 : 3.6;
+          p.swMax =
+            p.tier === 'npasog' || p.tier === 'marine'
+              ? 2.1
+              : p.tier === 'swat' || p.tier === 'infantry'
+                ? 2.7
+                : p.tier === 'reserve'
+                  ? 3.2
+                  : 3.6;
           p.swT += dt;
           if (p.swT >= p.swMax) {
             p.swT = 0;

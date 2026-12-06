@@ -46,7 +46,7 @@ function lodCollectFacts(B) {
 
 /** 記錄一件因公受傷（'injury'）或因公殉職（'lodd'）案件交由督察室立案 */
 function lodRegister(inc, B, q, kind, reasonOverride) {
-  if (!S || (inc && inc.train)) return null;
+  if (!S || (inc && (inc.train || inc.drill))) return null;
   if (q && (q.ty === 'robot' || q.ma)) return null;
   const L = lodEnsure();
   const incId = inc ? inc.id : 0;

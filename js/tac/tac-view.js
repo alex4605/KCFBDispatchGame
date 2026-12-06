@@ -632,6 +632,7 @@ const TAC_CLICK = [
   'tpause',
   'texit',
   'thand',
+  'tabdrill',
   'tamb',
   'tstn',
   'trole',
@@ -870,6 +871,11 @@ document.getElementById('tac').addEventListener('click', (e) => {
   if (D.thand) {
     const ic = S.inc.find((i) => i.id === TAC.id);
     if (ic && ic.tac) tacHandoff(ic, ic.tac);
+    return;
+  }
+  if (D.tabdrill) {
+    const ic = S.inc.find((i) => i.id === TAC.id);
+    if (ic && typeof sdayAbortDrill === 'function') sdayAbortDrill(ic);
     return;
   }
   if (D.tpause) {

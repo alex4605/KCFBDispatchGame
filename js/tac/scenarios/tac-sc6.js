@@ -625,12 +625,13 @@ function tacSc6HTML(inc, B) {
   if (B.rtf) {
     const R = B.rtf,
       act = R.threats.filter((t) => t.state !== 'down');
-    const cnt = { patrol: [0, 0], swat: [0, 0], npasog: [0, 0], marine: [0, 0] };
+    const cnt = { patrol: [0, 0], swat: [0, 0], npasog: [0, 0], infantry: [0, 0], reserve: [0, 0], marine: [0, 0] };
     let nEng = 0,
       nSt = 0,
       nSw = 0,
       nAid = 0;
     for (const p of R.pol) {
+      if (!cnt[p.tier]) cnt[p.tier] = [0, 0];
       cnt[p.tier][0]++;
       cnt[p.tier][1] += p.n;
       if (p.state === 'engage') nEng++;
@@ -647,6 +648,7 @@ function tacSc6HTML(inc, B) {
       '"><div class="tac-bh" style="color:' +
       (R.cleared ? '#86efac' : '#fda4af') +
       '">🛡️ 高危 RTF 聯合戒護</div>';
+    if (typeof portraitRtfHTML === 'function') h += portraitRtfHTML(inc, B, { compact: 1 });
     h +=
       '<div class="sub">威脅狀態：' +
       (R.cleared
@@ -672,12 +674,17 @@ function tacSc6HTML(inc, B) {
         ';margin-top:2px">🔍 逐室清場：<b>' +
         (R.sweepDone ? '全棟已淨空（' + swT + '/' + swT + '）' : swN + ' / ' + swT + ' 室（特勤清場中）') +
         '</b></div>';
+    const hasMil = cnt.infantry[0] || cnt.reserve[0] || cnt.marine[0];
     h +=
-      '<div class="sub" style="margin-top:3px">自主警力（' +
+      '<div class="sub" style="margin-top:3px">' +
+      (hasMil ? '自主警軍聯防' : '自主警力') +
+      '（' +
       R.pol.length +
       '/' +
       R.maxPol +
-      ' 組，警方自動調度）：</div>';
+      ' 組，' +
+      (hasMil ? '警政與國軍自主調度' : '警方自動調度') +
+      '）：</div>';
     h +=
       '<div class="sub" style="color:#93c5fd">・員警：' +
       cnt.patrol[0] +
@@ -694,6 +701,12 @@ function tacSc6HTML(inc, B) {
       '人）' +
       (cnt.marine[0] ? '　陸戰隊特勤：' + cnt.marine[0] + ' 組（' + cnt.marine[1] + '人）' : '') +
       '</div>';
+    if (cnt.infantry[0] || cnt.reserve[0]) {
+      const mBits = [];
+      if (cnt.infantry[0]) mBits.push('步兵班：' + cnt.infantry[0] + ' 班（' + cnt.infantry[1] + '人・悍馬車）');
+      if (cnt.reserve[0]) mBits.push('後備步兵班：' + cnt.reserve[0] + ' 班（' + cnt.reserve[1] + '人・悍馬車）');
+      h += '<div class="sub" style="color:#bef264">・🪖 ' + mBits.join('　') + '</div>';
+    }
     const actBits = [];
     if (nEng) actBits.push('交火 ' + nEng);
     if (nSt) actBits.push('對峙 ' + nSt);

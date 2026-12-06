@@ -488,13 +488,24 @@ function lint() {
       for (; t < 24000 && !B.hOK && S.inc.includes(inc); t++) step(0.05);
       if (!B.hOK) return { skip: 1 };
       tacOpen(inc);
+      S.cc = { disp: 5, dispOn: 1, nurse: 0, nurseOn: 0, t: 0 };
       tacHandoff(inc, B);
       const left = onScene(inc).filter((u) => !(u.load > 0)).length;
+      auto(inc);
+      stratAI(2);
+      let maxAfter = onScene(inc).filter((u) => !(u.load > 0)).length;
       let t2 = 0;
-      for (; t2 < 12000 && S.inc.includes(inc); t2++) step(0.05);
-      return { left, closed: !S.inc.includes(inc), open: TAC.open };
+      for (; t2 < 12000 && S.inc.includes(inc); t2++) {
+        step(0.05);
+        if (S.inc.includes(inc)) maxAfter = Math.max(maxAfter, onScene(inc).filter((u) => !(u.load > 0)).length);
+      }
+      return { left, maxAfter, handed: !!inc.handed, closed: !S.inc.includes(inc), open: TAC.open };
     });
-    ok('交給轄區分隊善後', r.skip || (r.left <= 1 && r.closed && !r.open && !errs.length), r);
+    ok(
+      '交給轄區分隊善後（不遭 AI 派遣員重複補派回場）',
+      r.skip || (r.left <= 1 && r.maxAfter <= 1 && r.handed && r.closed && !r.open && !errs.length),
+      r,
+    );
     await p.close();
   }
   if (which === 'all' || which === 'dispatch') {
@@ -1391,10 +1402,20 @@ function lint() {
       S.day = 21;
       S.money = 99999;
       S.rep = 300;
-      for (const k of ['typhoon', 'rain', 'quake', 'outage']) {
+      for (const k of ['typhoon', 'rain', 'quake', 'outage', 'wildfire', 'resilience']) {
         const er = sdaySchedule(k, 1, true);
         sdayPrep('vol');
         sdayPrep('eoc');
+        if (k === 'wildfire') {
+          sdayPrep('wf_heli');
+          sdayPrep('wf_crew');
+          sdayPrep('wf_water');
+        }
+        if (k === 'resilience') {
+          sdayPrep('res_opfor');
+          sdayPrep('res_civ');
+          sdayPrep('res_med');
+        }
         let vol = 0,
           volOn = 0,
           saveTmp = -1,
@@ -1434,6 +1455,104 @@ function lint() {
           sev: S.inc.filter((i) => i.sd).length,
         };
       }
+      // 測試城鎮韌性演習：終止演習代價計算（有無真實急迫災情）、釋放車輛與紅軍假想敵標記
+      S.inc.length = 0;
+      const curR = {
+        id: 998,
+        k: 'resilience',
+        lv: 0,
+        t0: S.t,
+        t1: S.t + 1e9,
+        sp: 1e9,
+        prep: { res_opfor: 1 },
+        st: { n: 0, ok: 0, fail: 0, abort: 0, sF: 0, sR: 0 },
+        area: null,
+      };
+      S.sday.cur = curR;
+      const dOpfor = sdaySpawn(curR, 'tactical');
+      const dUxo = sdaySpawn(curR, 'hazmat');
+      const costIdle = dOpfor ? sdayAbortCost(dOpfor) : null;
+      const realFire = spawn({ k: 'mfire' });
+      const costBusy = dOpfor ? sdayAbortCost(dOpfor) : null;
+      const uTest = S.units.find((u) => u.st === 'idle' && u.code === '91') || S.units.find((u) => u.st === 'idle');
+      if (dOpfor && uTest) send(dOpfor, uTest);
+      const repBefore = S.rep;
+      const polBefore = hazEnsure().rel.pol;
+      const medBefore = hazEnsure().rel.med;
+      // 驗證紅軍假想敵於戰術系統中設定 opfor=1，且演習期間一定比例替換為步兵班／後備步兵班＋三種悍馬車差分
+      let opforFlag = 0,
+        milInf = 0,
+        milRes = 0,
+        milPol = 0,
+        hvVars = new Set(),
+        drawMilOk = false;
+      if (dOpfor) {
+        dOpfor.rev = 1;
+        tacInit(dOpfor);
+        const b = dOpfor.tac;
+        opforFlag = b && b.rtf && b.rtf.opfor && b.rtf.threats.some((t) => t.opfor) ? 1 : 0;
+        if (b && b.rtf) {
+          for (let w = 1; w <= 60; w++) {
+            const tr = tacRtfPickTier(b.rtf, (w % 9) + 1, w % 8);
+            if (tr === 'infantry') milInf++;
+            else if (tr === 'reserve') milRes++;
+            else milPol++;
+          }
+          for (let j = 0; j < 24; j++) {
+            hvVars.add(tacRtfPickHmmwv('infantry'));
+            hvVars.add(tacRtfPickHmmwv('reserve'));
+          }
+          // 測試繪製步兵班、後備步兵班與開頂／硬頂／機槍盾三種悍馬車無錯誤
+          const cv = document.createElement('canvas');
+          cv.width = 240;
+          cv.height = 160;
+          const gg = cv.getContext('2d');
+          for (const tr of ['infantry', 'reserve']) {
+            tacRtfOfficer(gg, tr, 6, { gun: 'rifle', step: 0.4, lead: 1, saw: tr === 'infantry' });
+            tacRtfOfficer(gg, tr, 6, { gun: 'rifle', kneel: 1, flash: 1, rec: 0.5 });
+            for (const vv of ['open', 'hardtop', 'turret']) tacRtfCar(gg, tr, 44, 21, 1, 1, 3, 2.5, vv, 1);
+          }
+          drawMilOk = true;
+        }
+      }
+      const aborted = dOpfor ? sdayAbortDrill(dOpfor) : false;
+      const resCheck = {
+        uxoKind: dUxo ? dUxo.drillKind : null,
+        opforInc: dOpfor ? !!dOpfor.drillOpfor : false,
+        opforFlag,
+        milInf,
+        milRes,
+        milPol,
+        hvVars: [...hvVars].sort(),
+        drawMilOk,
+        costIdle,
+        costBusy,
+        aborted,
+        released: uTest ? uTest.inc === null : false,
+        removed: dOpfor ? !S.inc.includes(dOpfor) : false,
+        abortCnt: curR.st.abort,
+        repDelta: Math.round((S.rep - repBefore) * 10) / 10,
+        polDelta: hazEnsure().rel.pol - polBefore,
+        medDelta: hazEnsure().rel.med - medBefore,
+      };
+      if (dUxo && S.inc.includes(dUxo)) S.inc.splice(S.inc.indexOf(dUxo), 1);
+      if (realFire && S.inc.includes(realFire)) S.inc.splice(S.inc.indexOf(realFire), 1);
+      // 驗證電腦派遣員（stepCC）對電線掉落（powerline）會自動通報電力公司斷電，不再卡死
+      const prevCC = Object.assign({}, S.cc);
+      S.cc = { disp: 2, nurse: 0, dispOn: 1, nurseOn: 0, t: 0 };
+      const plInc = spawn({ k: 'powerline' });
+      let plPow1 = false,
+        plDone = false;
+      if (plInc) {
+        plInc.addrAt = 0;
+        for (let i = 0; i < 6000 && S.inc.includes(plInc); i++) {
+          step(0.05);
+          if (plInc.pow >= 1) plPow1 = true;
+        }
+        plDone = !S.inc.includes(plInc);
+      }
+      S.cc = prevCC;
+      const plCheck = { spawned: !!plInc, plPow1, plDone };
       let fake = 0,
         real = 0;
       S.sday.cur = {
@@ -1462,13 +1581,60 @@ function lint() {
         } else if (inc.dur <= 6) fake++;
         S.inc.splice(S.inc.indexOf(inc), 1);
       }
+      // 驗證歷史性案件分類、一般案件 ICS 更名「檢傷區／醫療區」、主動演訓按鈕與國軍救災支援班（可指揮、菜鳥體能、比照 T-CERT 安全限制）
+      const hqHtml = sdayHQHTML();
+      const lblGenTri = tacStnLabel('triage', { k: 'mfire' }, null);
+      const lblGenTrt = tacStnLabel('treat', { k: 'mfire' }, null);
+      const lblHistTri = tacStnLabel('triage', { k: 'mci' }, null);
+      const lblHistTrt = tacStnLabel('treat', { k: 'mci' }, null);
+      let milSpawned = 0,
+        milFoot = 0,
+        milVeh = 0,
+        milBlockAtk = false,
+        milRookieEq = false;
+      for (let i = 0; i < 40; i++) {
+        const mi = spawn({ k: 'mfire' });
+        if (!mi) continue;
+        mi.drill = 1;
+        mi.rev = 1;
+        tacInit(mi);
+        const mb = mi.tac;
+        if (mb && mb.mil) {
+          milSpawned++;
+          if (mb.mil.veh) milVeh++;
+          else milFoot++;
+          const mq = mb.sq.find((x) => x.mil);
+          if (mq) {
+            milBlockAtk = !!tacTcertCan(mb, mq, 'attack', 0, 0);
+            milRookieEq =
+              TAC_SKL[mq.sk].t === TAC_SKL.rookie.t &&
+              TAC_SKL[mq.sk].w === TAC_SKL.rookie.w &&
+              TAC_SKL[mq.sk].fat === TAC_SKL.rookie.fat;
+          }
+        }
+        S.inc.splice(S.inc.indexOf(mi), 1);
+      }
+      const newFeatCheck = {
+        hqOptIn: hqHtml.includes('參與全國城鎮韌性防空演習'),
+        lblGenTri,
+        lblGenTrt,
+        lblHistTri,
+        lblHistTrt,
+        histMci: tacIsHistoric({ k: 'mci' }, null),
+        histMfire: tacIsHistoric({ k: 'mfire' }, null),
+        milSpawned,
+        milFoot,
+        milVeh,
+        milBlockAtk,
+        milRookieEq,
+      };
       S.sday.cur = null;
       SDS = null;
-      return { out, fake, real };
+      return { out, fake, real, resCheck, plCheck, newFeatCheck };
     });
     const ev = Object.values(r.out);
     ok(
-      '特殊日：颱風／豪雨／地震／停電皆完成並結算',
+      '特殊日：颱風／豪雨／地震／停電／山林大火／城鎮韌性演習皆完成並結算',
       ev.every(
         (e) =>
           !e.er &&
@@ -1481,12 +1647,58 @@ function lint() {
       { out: r.out, errs: errs.slice(0, 3) },
     );
     ok(
+      '特殊日：城鎮韌性演習（UXO／紅軍假想敵／步兵與後備悍馬替換／終止演習與真實災情代價減免）',
+      r.resCheck.uxoKind === 'uxo' &&
+        r.resCheck.opforInc &&
+        r.resCheck.opforFlag === 1 &&
+        r.resCheck.milInf > 0 &&
+        r.resCheck.milRes > 0 &&
+        r.resCheck.milPol > 0 &&
+        r.resCheck.hvVars.length === 3 &&
+        r.resCheck.drawMilOk &&
+        r.resCheck.costIdle &&
+        !r.resCheck.costIdle.realBusy &&
+        r.resCheck.costIdle.pol < -2 &&
+        r.resCheck.costBusy &&
+        r.resCheck.costBusy.realBusy &&
+        r.resCheck.costBusy.med > 0 &&
+        r.resCheck.aborted &&
+        r.resCheck.released &&
+        r.resCheck.removed &&
+        r.resCheck.abortCnt === 1 &&
+        r.resCheck.repDelta === -0.5 &&
+        !errs.length,
+      r.resCheck,
+    );
+    ok(
+      '電腦派遣員：電線掉落案件自動通報台電斷電並順利結案不卡住',
+      r.plCheck.spawned && r.plCheck.plPow1 && r.plCheck.plDone && !errs.length,
+      r.plCheck,
+    );
+    ok(
+      '歷史性案件分層、一般戰術「檢傷區／醫療區」、主動參與防空演習與國軍救災支援班（可指揮／菜鳥體能）',
+      r.newFeatCheck.hqOptIn &&
+        r.newFeatCheck.lblGenTri === '檢傷區' &&
+        r.newFeatCheck.lblGenTrt === '醫療區' &&
+        r.newFeatCheck.lblHistTri === '檢傷站' &&
+        r.newFeatCheck.lblHistTrt === '醫療站' &&
+        r.newFeatCheck.histMci &&
+        !r.newFeatCheck.histMfire &&
+        r.newFeatCheck.milSpawned > 5 &&
+        r.newFeatCheck.milFoot > 0 &&
+        r.newFeatCheck.milVeh > 0 &&
+        r.newFeatCheck.milBlockAtk &&
+        r.newFeatCheck.milRookieEq &&
+        !errs.length,
+      r.newFeatCheck,
+    );
+    ok(
       '特殊日：義消到場支援、T-CERT 先行處置',
       ev.some((e) => e.vol > 0) && ev.reduce((a, e) => a + (e.L.tc || 0), 0) > 0,
       ev.map((e) => [e.vol, e.volOn, e.L.tc]),
     );
     ok(
-      '特殊日：道路減速（淹水、橋梁檢查、號誌停擺）',
+      '特殊日：道路減速（淹水、橋梁檢查、號誌停擺、演訓交管）',
       ev.every((e) => e.slow < 1),
       ev.map((e) => e.slow),
     );
@@ -2299,6 +2511,68 @@ function lint() {
             sfxOk,
           };
         })(),
+        portraitsABC: (() => {
+          const hasSvg = (s) => typeof s === 'string' && s.includes('<svg') && s.includes('</svg>');
+          const eodW = portraitEodHTML({ pol: 2 }, { eod: { found: 1, pol: 2, disarm: 0.5, disarmed: 0 } });
+          const eodD = portraitEodHTML({ pol: 2 }, { eod: { found: 1, pol: 2, disarm: 1, disarmed: 1 } });
+          const epa = portraitEpaHTML({ epa: 3 }, { chemK: 1, chem: { n: '液氨' }, dwn: { r: 0.1, mode: 'shelter' } });
+          const pio = portraitPioneerHTML({ pio: 2, pioAed: 1 });
+          const citN = portraitCitHTML(
+            { pol: 2 },
+            { psych: { health: { role: 'nurse', nm: '衛生局公衛護理師', coAssess: 1 } } },
+          );
+          const citD = portraitCitHTML({ pol: 1, polT: 20 }, { psych: { dvMode: 1, polArrived: 0 } });
+          const wit = portraitForcedWitnessHTML({ k: 'forced', pol: 1, polT: 15 }, { sc: { k: 'forced' }, witOK: 0 });
+          const ohcaVf = portraitOhcaHTML({ k: 'cardiac', work: 0, dur: 100, pm: { ohca: 1 } });
+          const ohcaRosc = portraitOhcaHTML({ k: 'cardiac', work: 85, dur: 100, dai: 'cpr', pio: 2, pm: { ohca: 1 } });
+          const birth = portraitBirthHTML({ k: 'birth', work: 70, dur: 100, dai: 'birth' });
+          const rtfM = portraitRtfHTML(
+            { k: 'terror', pol: 2 },
+            { rtf: { threats: [{ state: 'down' }], pol: [{ tier: 'marine' }], maxPol: 8, cleared: 1, sweepDone: 0 } },
+          );
+          const hqRoles = ['civ_chief', 'inspector', 'prev_insp', 'councilor', 'reporter', 'vol_cadre', 'owner'];
+          const hqAllOk = hqRoles.every((k) => hasSvg(portraitHqBannerHTML(k, '測試標題', '說明')));
+          const mapOk =
+            portraitHazDlgRole('lobby') === 'councilor' &&
+            portraitHazDlgRole('pub') === 'reporter' &&
+            portraitHazDlgRole('grace') === 'owner' &&
+            portraitFiEvtRole('tv_show') === 'reporter' &&
+            portraitCivCrisisRole('leak_photo') === 'reporter' &&
+            portraitCivCrisisRole('pol_lobby') === 'councilor';
+          const hospSet = new Set();
+          const H0 = HOSP[0];
+          const ambs = S.units.filter((u) => isAmb(u)).slice(0, 5);
+          const saved = ambs.map((u) => [u.st, u.x, u.y]);
+          ambs.forEach((u, i) => {
+            u.st = i < 3 ? 'give' : 'clean';
+            u.x = H0.p[0] + (H0.w || 1) / 2;
+            u.y = H0.p[1] + (H0.h || 1) + 0.5;
+          });
+          hospSite(H0, 56, hospSet);
+          ambs.forEach((u, i) => {
+            u.st = saved[i][0];
+            u.x = saved[i][1];
+            u.y = saved[i][2];
+          });
+          return {
+            eodOk: hasSvg(eodW) && eodW.includes('50%') && hasSvg(eodD) && eodD.includes('安全拆解排除'),
+            epaOk: hasSvg(epa) && epa.includes('液氨') && epa.includes('下風處'),
+            pioOk: hasSvg(pio) && pio.includes('AED'),
+            citOk:
+              hasSvg(citN) &&
+              citN.includes('聯合評估') &&
+              hasSvg(citD) &&
+              citD.includes('趕赴隔離中') &&
+              citD.includes('113'),
+            witOk: hasSvg(wit) && wit.includes('門外待命'),
+            ohcaOk: hasSvg(ohcaVf) && ohcaVf.includes('VF') && hasSvg(ohcaRosc) && ohcaRosc.includes('ROSC'),
+            birthOk: hasSvg(birth) && birth.includes('線上生產指導中'),
+            rtfOk: hasSvg(rtfM) && rtfM.includes('ROCMCSSC'),
+            hqAllOk,
+            mapOk,
+            hospErOk: hospSet.size === 5,
+          };
+        })(),
       };
     });
     ok('窄巷與雲梯大車防呆（POOLB 無大車案、height 20/20 可架梯）', !r.badPoolB.length && r.heightOk === 20, {
@@ -2535,6 +2809,21 @@ function lint() {
         r.rtfPolAndSfx.sfxOk &&
         !errs.length,
       r.rtfPolAndSfx,
+    );
+    ok(
+      '擴充立繪卡 A+B+C 與醫院急診車道／停車場俯視圖去重',
+      r.portraitsABC.eodOk &&
+        r.portraitsABC.epaOk &&
+        r.portraitsABC.pioOk &&
+        r.portraitsABC.citOk &&
+        r.portraitsABC.witOk &&
+        r.portraitsABC.ohcaOk &&
+        r.portraitsABC.birthOk &&
+        r.portraitsABC.rtfOk &&
+        r.portraitsABC.hqAllOk &&
+        r.portraitsABC.mapOk &&
+        r.portraitsABC.hospErOk,
+      r.portraitsABC,
     );
     await p.close();
   }

@@ -534,6 +534,20 @@ function tacDrawSquads(g, inc, B, G, TP, vf, t, T) {
             ? ''
             : tacSqAct(pr0, i, moving) ||
               (!moving && i === 0 && (q.task === 'idle' || q.task === 'station') ? 'radio' : '');
+        if (q.mil && typeof tacRtfOfficer === 'function') {
+          g.save();
+          g.translate(p[0] + ox, p[1] + oy);
+          g.rotate(q.down ? a + Math.PI / 2 : a + gait * 0.18);
+          tacRtfOfficer(g, q.milTier || 'infantry', fr, {
+            step: gait,
+            gun: null,
+            hands: !!(q.carry || q.task === 'search' || q.task === 'clear'),
+            lead: i === 0,
+            radio: act === 'radio' ? T : 0,
+          });
+          g.restore();
+          continue;
+        }
         tacMan(g, p[0] + ox, p[1] + oy, fr, '#f3c43b', q.down ? a + Math.PI / 2 : a + gait * 0.18, {
           scba: !isEms && !isTc && !q.sdb && (q.f >= 0 || q.task === 'rit' || act === 'mask'),
           step: gait,

@@ -158,10 +158,11 @@ function tacRtfDrawPerimeter(g, G, B, R, T) {
     g.save();
     g.translate(cx, cy);
     g.rotate(rot);
-    tacRtfCar(g, p.tier, len, wid, flash, parked ? bSide : 0, p.id, T);
+    tacRtfCar(g, p.tier, len, wid, flash, parked ? bSide : 0, p.id, T, p.hmmwv, bSide);
     g.restore();
     if (!parked) continue;
-    // 4) 車旁戒護：員警蹲在開啟的車門後持槍警戒；特勤車留一名隊員持長槍警戒
+    // 4) 車旁戒護：員警蹲在開啟的車門後持槍警戒；特勤／步兵／後備留一名隊員於車旁持步槍警戒
+    const isMil = p.tier === 'marine' || p.tier === 'infantry' || p.tier === 'reserve';
     const ga = Math.atan2(bcy - cy, bcx - cx) + Math.sin(T * 1.2 + i) * 0.12;
     const dx = van ? -len * 0.05 : len * 0.02,
       dy = bSide * (wid * 0.5 + (van ? ur * 1.8 : wid * 0.32)); // 員警蹲在開啟車門與車身之間
@@ -171,7 +172,7 @@ function tacRtfDrawPerimeter(g, G, B, R, T) {
     g.translate(gx, gy);
     g.rotate(ga);
     tacRtfOfficer(g, van ? p.tier : 'patrol', ur, {
-      kneel: van ? 0 : 1,
+      kneel: !van || isMil ? 1 : 0,
       gun: van ? (R.mode === 'brawl' ? 'baton' : 'rifle') : 'pistol',
       light: false,
       bv: van && R.mode === 'brawl',
@@ -180,7 +181,7 @@ function tacRtfDrawPerimeter(g, G, B, R, T) {
     g.restore();
   }
   for (const p of PL.off) p.pkx = undefined;
-  // 畫面外的警用車輛：在第一條道路末端（車位之外）標示數量與車種
+  // 畫面外的警用／軍用車輛：在第一條道路末端（車位之外）標示數量與車種
   if (PL.off.length) {
     const s = roadSides[0],
       b = bd[s],
@@ -190,7 +191,17 @@ function tacRtfDrawPerimeter(g, G, B, R, T) {
     for (const p of PL.off) cnt[p.tier] = (cnt[p.tier] || 0) + 1;
     const l1 = '🚓 畫面外 ' + PL.off.length + ' 輛',
       l2 = Object.keys(cnt)
-        .map((k) => ({ patrol: '巡邏', swat: '霹靂', npasog: '裝甲', marine: '悍馬' })[k] + cnt[k])
+        .map(
+          (k) =>
+            (({
+              patrol: '巡邏',
+              swat: '霹靂',
+              npasog: '裝甲',
+              infantry: '步兵悍馬',
+              reserve: '後備悍馬',
+              marine: '悍馬',
+            })[k] || k) + cnt[k],
+        )
         .join(' ');
     g.font = '700 8.5px ' + FONT;
     const w1 = g.measureText(l1).width;
@@ -237,10 +248,17 @@ function tacRtfDrawPerimeter(g, G, B, R, T) {
   g.restore();
 }
 
-// 外圍警用車輛停車規劃：每條道路依車道寬切出固定車位（等間距、不重疊），車位依「離建物中心遠近」排序；
-// 車輛依裝甲等級（悍馬車＞維安裝甲車＞霹靂廂型車＞巡邏車）再依到場先後分配，排不下的移到畫面外
-const TAC_POL_ARMOR = { marine: 4, npasog: 3, swat: 2, patrol: 1 };
-const TAC_POL_VD = { patrol: [5, 2], swat: [6, 2.3], npasog: [6.2, 2.6], marine: [4.9, 2.3] }; // 實車長寬（公尺）
+// 外圍警用／軍用車輛停車規劃：每條道路依車道寬切出固定車位（等間距、不重疊），車位依「離建物中心遠近」排序；
+// 車輛依裝甲等級（陸戰悍馬＞步兵悍馬／維安裝甲車＞後備悍馬／霹靂廂型車＞巡邏車）再依到場先後分配，排不下的移到畫面外
+const TAC_POL_ARMOR = { marine: 4, infantry: 3, npasog: 3, reserve: 2, swat: 2, patrol: 1 };
+const TAC_POL_VD = {
+  patrol: [5, 2],
+  swat: [6, 2.3],
+  npasog: [6.2, 2.6],
+  infantry: [4.9, 2.3],
+  reserve: [4.9, 2.3],
+  marine: [4.9, 2.3],
+}; // 實車長寬（公尺）
 function tacRtfPerimPlan(G, B, R, roadSides, seg) {
   const bd = G.band,
     VS = G.vs || 8,

@@ -3,7 +3,16 @@
 'use strict';
 // RTF 交火／受攻擊受傷機率分級：警員極低（防彈背心／盾牌與戰術掩蔽）、消防員中（無武器交火防護有限）、民眾高（無防護）
 const TAC_RTF_HIT = {
-  pol: { patrol: 0.015, swat: 0.008, npasog: 0.005, marine: 0.004, ambushPatrol: 0.035, ambushSpec: 0.015 },
+  pol: {
+    patrol: 0.015,
+    swat: 0.008,
+    npasog: 0.005,
+    infantry: 0.006,
+    reserve: 0.01,
+    marine: 0.004,
+    ambushPatrol: 0.035,
+    ambushSpec: 0.015,
+  },
   fire: { rtf: 0.28, unescorted: 0.42 },
   civ: { exposed: 0.78, fight: 0.8, hiding: 0.65 },
 };

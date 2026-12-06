@@ -124,11 +124,14 @@ function tacRtfBrawlInit(B, T, scored, threats, t0) {
     }
 }
 
-// 自主警力三層編組（絕不放進 B.sq，完全由現場警方自主調度）
+// 自主警力／軍方編組（絕不放進 B.sq，完全由現場警政／軍方自主調度，不受玩家控制）
 const TAC_POL_TIER = {
   patrol: { nm: '員警', min: 2, max: 4, atk: 0.034, pin: 0.55, spd: 1.6, col: '#3b82f6' },
   swat: { nm: '霹靂小組', min: 4, max: 6, atk: 0.072, pin: 0.9, spd: 1.35, col: '#1d4ed8' },
   npasog: { nm: 'NPASOG', min: 4, max: 6, atk: 0.115, pin: 1.25, spd: 1.2, col: '#6366f1' },
+  // 城鎮韌性演習軍方支援：陸軍常備步兵班與後備步兵班（搭乘開頂／硬頂／機槍盾悍馬車）
+  infantry: { nm: '步兵班', min: 5, max: 7, atk: 0.088, pin: 1.05, spd: 1.25, col: '#65a30d' },
+  reserve: { nm: '後備步兵班', min: 5, max: 7, atk: 0.056, pin: 0.78, spd: 1.32, col: '#ca8a04' },
   // 第 12 組：海軍陸戰隊特勤隊（ROCMCSSC），只在複合式恐怖攻擊出動；4~6 人編組＋軍用悍馬車，攜帶化防裝備
   marine: { nm: '陸戰隊特勤隊', min: 4, max: 6, atk: 0.13, pin: 1.35, spd: 1.15, col: '#4d7c0f' },
 };
@@ -236,6 +239,14 @@ function tacRtfCellPt(B, c) {
   return [n.gx + n.gw / 2, n.cy !== undefined ? n.cy : n.gy + n.gh / 2];
 }
 
+const TAC_HMMWV_NM = { open: '開頂式', hardtop: '硬頂式', turret: '機槍盾砲塔' };
+function tacRtfPickHmmwv(tier) {
+  if (tier === 'marine') return 'turret';
+  const r = rng();
+  if (tier === 'infantry') return r < 0.38 ? 'turret' : r < 0.75 ? 'hardtop' : 'open';
+  return r < 0.45 ? 'open' : r < 0.8 ? 'hardtop' : 'turret';
+}
+
 function tacRtfSpawnPol(inc, B, tier, silent) {
   const R = B.rtf;
   if (!R || R.pol.length >= R.maxPol) return null;
@@ -246,9 +257,12 @@ function tacRtfSpawnPol(inc, B, tier, silent) {
     e = B.ents[0] || { c: 0 };
   const ef = tacEF(B, e),
     pt = tacRtfCellPt(B, e.c);
+  const isMil = tier === 'marine' || tier === 'infantry' || tier === 'reserve';
+  const hmmwv = isMil ? tacRtfPickHmmwv(tier) : null;
   const p = {
     id,
     tier,
+    hmmwv,
     nm: cfg.nm,
     cs: cfg.nm + '-' + id,
     n,
@@ -283,21 +297,41 @@ function tacRtfSpawnPol(inc, B, tier, silent) {
   };
   R.pol.push(p);
   if (!silent) {
-    radio(
-      inc,
-      '警方指揮',
-      p.cs + '（' + n + '人）到場投入警戒與壓制作業（現場警力 ' + R.pol.length + '/' + R.maxPol + ' 組）。',
-    );
-    if (tier === 'marine')
+    if (tier === 'infantry' || tier === 'reserve') {
+      const tag = tier === 'infantry' ? '陸軍聯兵旅支援' : '後備旅動員支援';
+      radio(
+        inc,
+        '聯合作戰指揮',
+        tag +
+          '：' +
+          p.cs +
+          '（' +
+          n +
+          '人）搭乘' +
+          (TAC_HMMWV_NM[hmmwv] || '') +
+          '悍馬車抵達投入警戒與壓制作業（現場警軍 ' +
+          R.pol.length +
+          '/' +
+          R.maxPol +
+          ' 組）。',
+      );
+    } else {
       radio(
         inc,
         '警方指揮',
-        '國防部同意支援：海軍陸戰隊特勤隊（ROCMCSSC）' +
-          n +
-          ' 人搭乘悍馬車抵達，攜帶化防裝備，編入第 ' +
-          R.pol.length +
-          ' 組投入攻堅。',
+        p.cs + '（' + n + '人）到場投入警戒與壓制作業（現場警力 ' + R.pol.length + '/' + R.maxPol + ' 組）。',
       );
+      if (tier === 'marine')
+        radio(
+          inc,
+          '警方指揮',
+          '國防部同意支援：海軍陸戰隊特勤隊（ROCMCSSC）' +
+            n +
+            ' 人搭乘機槍盾悍馬車抵達，攜帶化防裝備，編入第 ' +
+            R.pol.length +
+            ' 組投入攻堅。',
+        );
+    }
     if (tier !== 'patrol') tacEvt(inc, B, 'milestone', p.cs + '（' + n + '人）到場支援');
   }
   return p;
@@ -721,14 +755,23 @@ function tacRtfInit(inc, B, T, put) {
     });
   }
   for (const th of threats) th.hpM = Math.max(1, th.hp); // 血條以初始血量為滿格（恐攻分子血量 >1）
+  if (inc && inc.drillOpfor) {
+    for (const th of threats) {
+      th.opfor = 1;
+      th.armor = 1;
+      th.nm = '紅軍假想敵（反特攻演習）';
+    }
+  }
   B.rtf = {
     mode,
     threats,
     pol: [],
     maxPol: mode === 'brawl' ? 7 : T.terror ? 12 : 8,
     terror: !!T.terror,
+    opfor: !!(inc && inc.drillOpfor),
+    drill: !!(inc && inc.drill),
     polSeq: 0,
-    nextPolT: 16,
+    nextPolT: inc && inc.drillPolFast ? 8 : 16,
     polQ: [],
     polQSeq: 0,
     polWant: 0,
@@ -794,13 +837,22 @@ function tacRtfInit(inc, B, T, put) {
   }
   // 依情境配置可行走民眾（Run 為主、Hide 為主、Fight 極少）
   tacRtfCivInit(inc, B, B.rtf, mode, okRooms, t0);
-  // 初期警力：2 組員警（2~4人/組）先行到場建立警戒與接觸組
-  tacRtfSpawnPol(inc, B, 'patrol', true);
-  tacRtfSpawnPol(inc, B, 'patrol', true);
-  if (T.terror) {
-    B.rtf.nextPolT = 10;
-    tacRtfSpawnPol(inc, B, 'swat', true);
-  } // 恐攻：轄區霹靂小組已同步抵達
+  // 初期警力／軍方聯防：城鎮韌性演習期間一定比例的警政單位替換為步兵班／後備步兵班（乘悍馬車）
+  if (B.rtf.drill || B.rtf.opfor) {
+    tacRtfSpawnPol(inc, B, rng() < 0.45 ? 'reserve' : 'patrol', true);
+    tacRtfSpawnPol(inc, B, rng() < 0.55 ? 'infantry' : 'reserve', true);
+    if (T.terror) {
+      B.rtf.nextPolT = 10;
+      tacRtfSpawnPol(inc, B, rng() < 0.6 ? 'infantry' : 'swat', true);
+    }
+  } else {
+    tacRtfSpawnPol(inc, B, 'patrol', true);
+    tacRtfSpawnPol(inc, B, 'patrol', true);
+    if (T.terror) {
+      B.rtf.nextPolT = 10;
+      tacRtfSpawnPol(inc, B, 'swat', true);
+    } // 恐攻：轄區霹靂小組已同步抵達
+  }
   B.of = t0.f;
   B.oc = t0.c;
   B.vtot = vt;

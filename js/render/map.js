@@ -164,7 +164,8 @@ function draw() {
   drawTHSR(c, x0, x1, y0, y1);
   if (c >= 34) lmkLabels(c, x0, x1, y0, y1);
   if (c < 34) for (const lm of LMK) box(lm.x0, lm.y0, lm.w || 1, lm.h || 1, lm.col, lm.ic, lm.n);
-  if (c >= 34) siteOverlay(c, x0, x1, y0, y1);
+  const hospDrawnU = new Set();
+  if (c >= 34) siteOverlay(c, x0, x1, y0, y1, hospDrawnU);
   if (c < 34) HOSP.forEach((h) => box(h.p[0], h.p[1], h.w || 1, h.h || 1, '#1a6bb8', '醫', h.n));
   if (c < 34)
     for (let i = 0; i < S.nst; i++) {
@@ -347,7 +348,8 @@ function draw() {
     }
   }
   for (const u of S.units) {
-    if (u.st === 'idle' || u.st === 'oos' || u.st === 'away' || (fa >= 1 && liveU.has(u.id))) continue;
+    if (u.st === 'idle' || u.st === 'oos' || u.st === 'away' || hospDrawnU.has(u.id) || (fa >= 1 && liveU.has(u.id)))
+      continue;
     const cx = (u.x + 0.5 + (u.ox || 0)) * c,
       cy = (u.y + 0.5 + (u.oy || 0)) * c;
     const wk = K(Math.round(u.x), Math.round(u.y)),

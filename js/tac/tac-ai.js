@@ -3,6 +3,7 @@
 // 戰術 AI：分成可個別啟用的模組。AI 指揮時全部啟用；玩家指揮時只啟用已指派職務對應的模組
 // M：{safety, water, search, ems, attack, ladder, stn}
 function tacAI(inc, B, dt, M) {
+  if (B.handed || B.done || (inc && (inc.handed || inc.wrap > 0))) return;
   B.aiT -= dt;
   if (B.aiT > 0) return;
   B.aiT = 1.5;

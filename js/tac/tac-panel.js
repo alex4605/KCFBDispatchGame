@@ -10,13 +10,22 @@ function tacTopHTML(inc) {
   for (const u of S.units) if (u.st === 'idle') idle++;
   const hw = !B.hOK && !B.done && B.peak > 0 && B.p >= 0.5 ? tacHandWhy(inc, B) : [];
   const handHtml =
-    B.hOK && !B.done
+    (B.hOK && !B.done
       ? '<button data-thand="1" class="hand" title="火勢已撲滅、受困者與傷患都已處置：留轄區分隊一輛幫浦車殘火處理，其餘車輛返隊，回到指揮中心">交給轄區分隊善後</button>'
       : hw.length && hw.length <= 2
         ? '<span class="handw" title="達成全部條件後即可交給轄區分隊善後">善後尚差：' + esc(hw.join('、')) + '</span>'
-        : '';
+        : '') +
+    (inc.drill && !B.done
+      ? '<button data-tabdrill="1" style="border-color:rgba(248,113,113,.65);color:#fecaca;margin-left:4px" title="提前終止本項演習並釋放全部參演車輛返隊（將承受評鑑／議會／媒體代價）">⏹ 終止演習</button>'
+      : '');
   return (
-    '<b class="tt">⚔ 戰術指揮</b>' +
+    '<b class="tt">' +
+    (inc.drill
+      ? '🪖 演習指揮'
+      : typeof tacIsHistoric === 'function' && tacIsHistoric(inc, B)
+        ? '🏛 歷史性案件'
+        : '⚔ 戰術指揮') +
+    '</b>' +
     '<span class="tadr" title="' +
     esc((inc.nm || KIND[inc.k].n) + ' · ' + inc.addr) +
     '">' +
@@ -283,6 +292,7 @@ function tacSideHTML(inc) {
             ? '前往中 ' + tacRS(inc.epaT)
             : '<b style="color:var(--grn)">已到場</b>',
     );
+    if (inc.epa > 0 && typeof portraitEpaHTML === 'function') h += portraitEpaHTML(inc, B, { compact: 1 });
     if (B.wind && !tacCbOn(B)) h += rw('風向', B.wind.nm);
     h += tacCbHTML(inc, B);
     h += '</div>';
@@ -406,8 +416,10 @@ function tacSideHTML(inc) {
   sh += tacSysHTML(B);
   sh += tacSdbHTML(B);
   if (typeof tacTcertHTML === 'function') sh += tacTcertHTML(B);
-  if (B.chk && tacCel(B, B.chk.f, B.chk.c).doa && typeof portraitDoaHTML === 'function')
-    sh += portraitDoaHTML(inc, { compact: 1 });
+  const chkDoa = !!(B.chk && tacCel(B, B.chk.f, B.chk.c).doa);
+  if (chkDoa && typeof portraitDoaHTML === 'function') sh += portraitDoaHTML(inc, { compact: 1 });
+  else if (B.sc && (B.sc.k === 'forced' || B.sc.k === 'odor') && typeof portraitForcedWitnessHTML === 'function')
+    sh += portraitForcedWitnessHTML(inc, B, { compact: 1 });
   sh += tacScStructHTML(inc, B);
   if (B.lift)
     sh +=
