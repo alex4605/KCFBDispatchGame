@@ -403,7 +403,7 @@ function tacRtfCar(g, tier, len, wid, flash, door, id, T) {
     g.fillRect(-hl, hw * 0.56, 1.3, wid * 0.2);
     tacPolLightBar(g, hl * 0.12, hw, wid, len * 0.05, on);
     if (typeof tacSideLights === 'function')
-      tacSideLights(g, [hl * 0.72, -hl * 0.78], hw, wid, (T || 0) * 4 + (id || 0) * 0.37, '#3b82f6');
+      tacSideLights(g, [hl * 0.72, -hl * 0.78], hw, wid, tacLightClock() * 4 + (id || 0) * 0.37, '#3b82f6');
   } else if (tier === 'swat') tacPolVan(g, hl, hw, len, wid, on, T, id);
   else if (tier === 'marine') tacHumvee(g, hl, hw, len, wid, T, id);
   else tacPolArmored(g, hl, hw, len, wid, on, T, id);
@@ -507,7 +507,7 @@ function tacPolVan(g, hl, hw, len, wid, on, T, id) {
   g.fillRect(hl * 0.62, hw - wid * 0.02, len * 0.04, wid * 0.1);
   tacPolLightBar(g, hl * 0.54, hw, wid, len * 0.04, on);
   if (typeof tacSideLights === 'function')
-    tacSideLights(g, [hl * 0.8, -hl * 0.86], hw, wid, (T || 0) * 4 + (id || 0) * 0.37, '#3b82f6');
+    tacSideLights(g, [hl * 0.8, -hl * 0.86], hw, wid, tacLightClock() * 4 + (id || 0) * 0.37, '#3b82f6');
 }
 
 // 維安特勤裝甲車：倒角裝甲車身、螺栓裝甲板、前推撞板、小型防彈窗、車頂旋轉射口與艙蓋、前角紅藍爆閃

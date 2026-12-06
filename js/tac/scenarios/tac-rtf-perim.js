@@ -5,7 +5,7 @@
 function tacRtfDrawPerimeter(g, G, B, R, T) {
   const bd = G.band,
     ur = tacPR(G.t);
-  const flash = Math.floor(T * 6) % 2;
+  const flash = Math.floor(tacLightClock() * 6) % 2;
   const bcx = G.bx + G.bw / 2,
     bcy = G.by + G.bh / 2;
   g.save();

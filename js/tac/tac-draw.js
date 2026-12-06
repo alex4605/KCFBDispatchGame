@@ -756,7 +756,7 @@ function tacDrawPoliceSupport(g, inc, B, G, vf, T) {
   if (!roadSides.length) return;
   const bd = G.band,
     ur = tacPR(G.t),
-    flash = Math.floor(T * 6) % 2;
+    flash = Math.floor(tacLightClock() * 6) % 2;
   const role = typeof polRoleOf === 'function' ? polRoleOf(inc) : '';
   const seg = {
     n: [bd.w[0] + bd.w[2], bd.e[0]],

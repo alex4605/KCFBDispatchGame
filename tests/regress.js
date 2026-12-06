@@ -2190,6 +2190,9 @@ function lint() {
             sfxWater();
             sfxRescue();
             sfxClear();
+            chatSay('指揮官', '各單位注意，測試通聯。');
+            chatSpeak('受理', '救護車請前往現場。');
+            chatFlush();
             SFX.unlocked = prevUn;
           } catch {
             sfxOk = false;

@@ -465,7 +465,7 @@ function tacPsychStreetLayout(G, B, P) {
 function tacPsychDrawStreet(g, G, B, P, T) {
   const placed = tacPsychStreetLayout(G, B, P);
   if (!placed.length) return;
-  const flash = Math.floor(T * 6) % 2;
+  const flash = Math.floor(tacLightClock() * 6) % 2;
   const bd = G.band;
   g.save();
   for (const sl of placed) {
