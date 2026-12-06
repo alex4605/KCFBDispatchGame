@@ -851,6 +851,8 @@ interface Incident {
   /** 多分區戰術板與目前檢視分區索引（tac-sec.js） */
   tacS?: TacticalState[];
   tacA?: number;
+  /** 遺體暫置處結案加分已核發（多分區每案一次） */
+  morgueRep?: number;
   /** 地標名稱 */
   lm?: string;
   /** 安全維護案件涵蓋範圍 */
