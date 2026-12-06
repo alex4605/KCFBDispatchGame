@@ -111,7 +111,13 @@ function tacStnPick(inc, B, k, auto) {
     // 若還有偵檢／止漏需求，優先由屋外乾淨的幫浦／排煙／救助組操作除污站，保留化災／毒化災專責人員執行熱區作業
     if (needHz) {
       const sup = B.sq.find(
-        (q) => (q.ty === 'pump' || q.ty === 'vent' || q.ty === 'resc') && !q.vol && !q.sdb && !q.line && cleanFree(q),
+        (q) =>
+          (q.ty === 'pump' || q.ty === 'vent' || q.ty === 'resc') &&
+          !q.vol &&
+          !q.sdb &&
+          !q.tcert &&
+          !q.line &&
+          cleanFree(q),
       );
       if (sup) return { u: sup.u };
     }
@@ -125,7 +131,13 @@ function tacStnPick(inc, B, k, auto) {
       }
     }
     const sup = B.sq.find(
-      (q) => (q.ty === 'pump' || q.ty === 'vent' || q.ty === 'resc') && !q.vol && !q.sdb && !q.line && cleanFree(q),
+      (q) =>
+        (q.ty === 'pump' || q.ty === 'vent' || q.ty === 'resc') &&
+        !q.vol &&
+        !q.sdb &&
+        !q.tcert &&
+        !q.line &&
+        cleanFree(q),
     );
     if (sup) return { u: sup.u };
     // 僅當無支援組且非自動 SOP（玩家手動開設）或已無熱區任務時，才讓唯一的化災／環保組顧站
@@ -380,7 +392,7 @@ function tacStnStep(inc, B, dt) {
       if (!B.st.icp) tacStnClose(inc, B, k, '指揮站撤除，幕僚撤離');
       continue;
     }
-    if (s.u !== null && !B.sq.some((q) => (q.epa || q.vol || q.sdb) && q.u === s.u)) {
+    if (s.u !== null && !B.sq.some((q) => (q.epa || q.vol || q.sdb || q.tcert) && q.u === s.u)) {
       const u = S.units.find((x) => x.id === s.u);
       if (!u || u.inc !== inc.id || u.st !== 'work') tacStnClose(inc, B, k, '人員離場，站點關閉');
     } else if (k === 'media' && inc.pol !== 2) tacStnClose(inc, B, k, '警方離場，關閉');

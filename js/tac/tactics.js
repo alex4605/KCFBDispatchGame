@@ -285,7 +285,8 @@ function tacFlowShare(inc, B) {
 // 洩漏還在（坑道持續產生的氣體不算）；可燃或有毒氣體還沒通風排除
 const tacLeakOn = (B) => !!(B.leak && B.leak.on && !B.leak.np);
 const tacVapLeft = (B) =>
-  !!(B.chem && B.chem.vap && B.cells.some((x) => (x.cz || 0) > 0.1)) || !!(B.chk && tacCel(B, B.chk.f, B.chk.c).sl < 1);
+  !!(B.chem && B.chem.vap && B.cells.some((x) => (x.cz || 0) > 0.1)) ||
+  !!(B.chk && (tacCel(B, B.chk.f, B.chk.c).sl < 1 || !B.chk.pol));
 // 由 stepIncident 呼叫：取代原本的抽象進度
 function tacIncident(inc, dt, first, flow) {
   tacAIRun = 1;
@@ -324,6 +325,7 @@ function tacIncident0(inc, dt, first, flow) {
   if (typeof tacMobCivStep === 'function') tacMobCivStep(inc, B, dt);
   tacRelayStep(inc, B);
   tacSdbStep(inc, B);
+  if (typeof tacTcertStep === 'function') tacTcertStep(inc, B, dt);
   tacLayStep(inc, B, dt);
   tacStaff(inc, B, dt);
   tacYardStep(inc, B, dt);

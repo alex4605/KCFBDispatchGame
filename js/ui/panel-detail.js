@@ -143,7 +143,10 @@ function detailHTML() {
   if (dTab === 'ov') {
     if (inc.wf) h += wfPanel(inc);
     if (inc.rev) h += detailRevealed(inc, d, fw);
-    else h += logHTML(inc);
+    else {
+      if (inc.tcert && typeof portraitTcertHTML === 'function') h += portraitTcertHTML(inc);
+      h += logHTML(inc);
+    }
     h += dExternal(inc);
     h +=
       '<div class="hd mt">案件備註</div><div class="row" style="gap:6px">' +
@@ -218,6 +221,10 @@ function dutyDetailHTML(dy, mm) {
 /** @param {Incident} inc @param {any} d @param {number[]} fw */
 function detailRevealed(inc, d, fw) {
   let h = '';
+  // 立繪卡：明顯死亡（DOA）／T-CERT 防災士
+  const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
+  if (isDoa && typeof portraitDoaHTML === 'function') h += portraitDoaHTML(inc);
+  if (inc.tcert && typeof portraitTcertHTML === 'function') h += portraitTcertHTML(inc);
   // 階段進度條
   h += dSteps(inc);
   // 本階段所需器材

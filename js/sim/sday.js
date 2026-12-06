@@ -656,12 +656,13 @@ function sdayReveal(inc, u) {
     }
     if (inc.tcert && !inc.tcertR) {
       inc.tcertR = 1;
+      if (!inc.tac && inc.work < inc.dur * 0.08) inc.work = Math.min(inc.dur * 0.08, inc.dur * 0.06);
       radio(
         inc,
         inc.tcertN + ' T-CERT',
-        '我們是社區防災團隊，' +
+        '我們是社區防災士，正在現場進行初期輕搜救——' +
           sdayTcert(inc.k, inc.k === 'smokerep' ? !!inc.pm.real : undefined) +
-          '，現場交給你們指揮。',
+          '；我們裝備與能力有限，請消防隊接手主攻！',
       );
     }
   }

@@ -100,7 +100,7 @@ function tacLadCan(B, q, k, f, c) {
     if (B.out) return '室外場景不適用雙節梯';
     if (q.ty === 'robot') return '拒絕：機器人無法操作或攀爬梯子';
     if (q.ty === 'ladder') return '雲梯車請使用「架設雲梯通道」';
-    if (q.ty === 'boat' || q.ty === 'med' || q.sk === 'vol' || q.sdb)
+    if (q.ty === 'boat' || q.ty === 'med' || q.sk === 'vol' || q.sdb || q.tcert)
       return '此組無法架設雙節梯（需正職幫浦／救助組或義消+）';
     if (tacIn(q)) return '人員在室內，需在屋外架設雙節梯';
     if (f === undefined || f < 0) return '請點選 1F～3F 有對外窗的房間';
@@ -356,6 +356,7 @@ function tacCanBuddyMask(q) {
     q.ty !== 'boat' &&
     q.sk !== 'vol' &&
     !q.sdb &&
+    !q.tcert &&
     (q.ppe || 'F') !== 'C'
   );
 }
@@ -441,7 +442,8 @@ function tacNeedCleanRetreat(B, q) {
     ((cl && (cl.hz || 0) > ppeLim) || stdPath.some((p) => p[0] >= 0 && (tacCel(B, p[0], p[1]).hz || 0) > ppeLim))
   );
   // 情境 B：無 SCBA（一般義消、資通／鳳凰義消、自衛消防編組、未配戴面罩或 C 級濾毒）且標準路徑需經過濃煙／高熱區
-  const noScba = q.sk === 'vol' || q.sk === 'vol_log' || q.sk === 'vol_ems' || q.sdb || !q.mk || q.ppe === 'C';
+  const noScba =
+    q.sk === 'vol' || q.sk === 'vol_log' || q.sk === 'vol_ems' || q.sdb || q.tcert || !q.mk || q.ppe === 'C';
   const smokeOnPath =
     noScba &&
     stdPath.some((p) => {

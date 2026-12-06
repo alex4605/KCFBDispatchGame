@@ -142,6 +142,7 @@ function tacVeisSide(B, q, c) {
 function tacVeisCan(B, q, f, c) {
   if (q.ty === 'robot') return '機器人無法執行';
   if (q.sdb) return '自衛消防編組不執行入室搜救';
+  if (q.tcert) return 'T-CERT 防災士僅執行安全區輕搜救，不執行破窗入室搜救';
   if (q.sk === 'vol') return '拒絕：義消（一般）不執行入室搜救（可改派義消+或正職）';
   if (f === undefined || f < 0) return '請點選有對外窗的房間';
   if (B.out) return '室外場景不適用';

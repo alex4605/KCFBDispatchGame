@@ -254,6 +254,7 @@ const PKG = [
   {
     g: '專項編組',
     n: 'USAR 編組',
+    pol: 1,
     tag: 'usar',
     lim: 'usar',
     cls: ['救助'],
@@ -268,6 +269,7 @@ const PKG = [
   {
     g: '專項編組',
     n: 'RTF 編組',
+    pol: 1,
     tag: 'tac',
     cls: ['救助'],
     l: [
@@ -280,6 +282,7 @@ const PKG = [
   {
     g: '專項編組',
     n: '大量傷患',
+    pol: 1,
     tag: 'mci',
     cls: ['救助', '救護'],
     l: [
@@ -292,6 +295,7 @@ const PKG = [
   {
     g: '專項編組',
     n: '大傷救護增援',
+    pol: 1,
     tag: 'mci',
     cls: ['救助', '救護'],
     l: [
@@ -303,6 +307,7 @@ const PKG = [
   {
     g: '專項編組',
     n: '化災編組',
+    pol: 1,
     tag: 'hz',
     cls: ['其他', '火警', '救助'],
     l: [
@@ -315,6 +320,7 @@ const PKG = [
   {
     g: '專項編組',
     n: '化災泡沫編組',
+    pol: 1,
     tag: 'hzf',
     cls: ['火警', '其他'],
     l: [
@@ -352,6 +358,7 @@ const PKG = [
   {
     g: '專項編組',
     n: '航空器事故',
+    pol: 1,
     tag: 'air',
     lim: 'arff',
     cls: ['救助', '火警'],
@@ -366,6 +373,7 @@ const PKG = [
   {
     g: '專項編組',
     n: '隧道編組',
+    pol: 1,
     tag: 'tunnel',
     cls: ['火警'],
     l: [

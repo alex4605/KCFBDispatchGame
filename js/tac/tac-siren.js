@@ -169,6 +169,10 @@ function sirenWanted(inc) {
     const v = Math.pow(1 - d / SIREN_R, 2);
     out.push(['u' + u.id, isAmb(u) ? 'hilo' : 'wail', v, u.id | 0]);
   }
+  // 非 RTF（含一般警戒／交管／DOA 與精神急症）支援警力：倒數最後 20 秒由遠而近的警車 Yelp 警笛聲
+  if (inc.pol === 1 && inc.polT > 0 && inc.polT < SIREN_POL_T) {
+    out.push(['pol-' + inc.id, 'yelp', Math.pow(1 - inc.polT / SIREN_POL_T, 2), (inc.id | 0) + 7]);
+  }
   // RTF 警力增援：倒數最後 20 秒由遠而近
   for (const B of inc.tacS || [inc.tac]) {
     const R = B && B.rtf;

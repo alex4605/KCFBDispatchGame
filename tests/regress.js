@@ -1795,6 +1795,329 @@ function lint() {
           const hasCore = ['aircraft', 'airlanding', 'fact', 'lift', 'ems'].every((k) => ap.includes(k));
           return { len: ap.length, bad, hasCore };
         })(),
+        passkey: (() => {
+          const P = SFX_PASSKEY_SPEC;
+          let callOk = true;
+          try {
+            SFX.unlocked = true;
+            sfxPasskey();
+          } catch {
+            callOk = false;
+          }
+          return {
+            bloopDur: P.bloop.dur,
+            bloopF: [P.bloop.f0, P.bloop.f1],
+            gap1: P.gap1,
+            c1Dur: P.chirp1.dur,
+            c1F: [P.chirp1.f0, P.chirp1.f1],
+            gap2: P.gap2,
+            c2Dur: P.chirp2.dur,
+            c2F: [P.chirp2.f0, P.chirp2.f1],
+            total: P.totalDur,
+            callOk,
+          };
+        })(),
+        lodFlow: (() => {
+          const prevLod = S.lod ? JSON.parse(JSON.stringify(S.lod)) : null;
+          const prevMoney = S.money,
+            prevRep = S.rep,
+            prevDay = S.day;
+          const H = hazEnsure();
+          const prevRel = Object.assign({}, H.rel),
+            prevOldLen = H.old.length;
+          S.lod = null;
+          S.money = 1000;
+          S.rep = 80;
+          H.rel = { pol: 50, med: 50 };
+          // 1) 因公受傷：外部聯合調查 → 報告出爐 → 從優慰問＋全文公開
+          const c1 = lodRegister(
+            { id: 8801, k: 'mfire', nm: '住宅火警', addr: '測試路88號' },
+            { viol: { noRit: 1 }, st: { icp: 1 } },
+            { u: 501, cs: '成德11', ty: 'pump', n: 3, downWhy: '遭遇閃燃' },
+            'injury',
+          );
+          const pend1 = lodPending();
+          const started1 = lodStartInv(c1.id, 'ext');
+          S.day++;
+          lodDaily();
+          const rep1Ready = c1.st === 'report' && c1.report && c1.report.opts.length === 3;
+          const html1 = hqLodHTML();
+          const dec1 = lodDecide(c1.id, 'full');
+          const afterInj = { money: S.money, pol: H.rel.pol, med: H.rel.med, rep: S.rep };
+          // 2) 因公殉職：內部調查 → 報告出爐 → 封存歸責（省經費但扣評鑑／媒體並寫入舊案 lodhide）
+          const c2 = lodRegister(
+            { id: 8802, k: 'fact', nm: '工廠火警', addr: '工業路99號' },
+            { viol: { noRit: 1, noAcc: 1 }, st: {} },
+            { u: 502, cs: '成德16', ty: 'pump', n: 3, downWhy: '樓板坍塌' },
+            'lodd',
+          );
+          lodStartInv(c2.id, 'int');
+          S.day++;
+          lodDaily();
+          const rep2Ready = c2.st === 'report' && c2.report && c2.report.opts.length === 4;
+          const dec2 = lodDecide(c2.id, 'cover');
+          const hasLodHide = H.old.some((o) => o.t === 'lodhide');
+          const tot = Object.assign({}, lodEnsure().tot);
+          const acctComp = S.acct && S.acct.tot ? S.acct.tot.comp || 0 : 0;
+          // 還原測試狀態
+          S.lod = prevLod;
+          S.money = prevMoney;
+          S.rep = prevRep;
+          S.day = prevDay;
+          H.rel = prevRel;
+          H.old.length = prevOldLen;
+          return {
+            pend1,
+            started1,
+            rep1Ready,
+            dec1,
+            afterInj,
+            rep2Ready,
+            dec2,
+            hasLodHide,
+            tot,
+            acctComp,
+            htmlOk: html1.includes('data-loddec='),
+          };
+        })(),
+        policeAndDoa: (() => {
+          const roleCheck = {
+            doa: polRoleOf({ k: 'doa', pm: {} }),
+            doacrime: polRoleOf({ k: 'doacrime', pm: {} }),
+            odor: polRoleOf({ k: 'odor', pm: {} }),
+            emsDead: polRoleOf({ k: 'ems', pm: { dead: 1 } }),
+            rtc: polRoleOf({ k: 'rtc', pm: {} }),
+            hiway: polRoleOf({ k: 'hiway', pm: {} }),
+            pileup: polRoleOf({ k: 'pileup', pm: {} }),
+            crowd: polRoleOf({ k: 'crowd', pm: {} }),
+            mci: polRoleOf({ k: 'mci', pm: {} }),
+            dv: polRoleOf({ k: 'dv', pm: {} }),
+            overdose: polRoleOf({ k: 'overdose', pm: {} }),
+            campus: polRoleOf({ k: 'campus', pm: {} }),
+          };
+          const autoKinds = [
+            'doa',
+            'doacrime',
+            'odor',
+            'forced',
+            'dv',
+            'psych',
+            'crisis',
+            'overdose',
+            'campus',
+            'crowd',
+            'mci',
+            'hazmat',
+            'rtc',
+            'hiway',
+            'pileup',
+            'buscrash',
+            'train',
+            'derail',
+            'sinkhole',
+            'nightmkt',
+            'subchem',
+          ];
+          const autoMissing = autoKinds.filter((k) => !polNeedsAuto({ k, pm: {} }));
+          // 確認首車到場（reveal）自動通報 110 並經 stepAgencies 到場（pol 0 -> 1 -> 2）
+          const ic = spawn({ k: 'doa' });
+          const u0 = S.units.find((u) => isAmb(u)) || S.units[0];
+          const polBefore = ic.pol;
+          reveal(ic, u0);
+          const polAfterReveal = ic.pol;
+          stepAgencies(ic, KIND[ic.k], (ic.polT || 50) + 5, u0);
+          const polAfterWait = ic.pol;
+          const doaSvg = portraitDoaHTML(ic);
+          const idx = S.inc.indexOf(ic);
+          if (idx >= 0) S.inc.splice(idx, 1);
+          // 確認畫布繪製 DOA 與警方支援圖層無錯誤
+          let drawOk = true;
+          try {
+            const cv = document.createElement('canvas');
+            cv.width = 160;
+            cv.height = 160;
+            const g2 = cv.getContext('2d');
+            tacVicDraw(g2, 80, 80, 12, 0.1, { pose: 'doa', pol: 1, seed: 1, T: 1 });
+            tacMan(g2, 40, 40, 6, '#f3c43b', 0, { role: 'tcert', step: 0.4, t: 1 });
+          } catch {
+            drawOk = false;
+          }
+          return {
+            roleCheck,
+            autoMissing,
+            polBefore,
+            polAfterReveal,
+            polAfterWait,
+            doaSvgOk: doaSvg.includes('<svg') && doaSvg.includes('明顯死亡'),
+            drawOk,
+          };
+        })(),
+        tcertCheck: (() => {
+          const skTc = TAC_SKL.tcert,
+            skRk = TAC_SKL.rookie,
+            skVl = TAC_SKL.vol;
+          const weakerThanBoth =
+            !!skTc &&
+            skTc.t > skRk.t &&
+            skTc.t > skVl.t &&
+            skTc.w < skRk.w &&
+            skTc.w < skVl.w &&
+            skTc.fat > skRk.fat &&
+            skTc.fat > skVl.fat;
+          const hotTc = tacHotLim({ tcert: 1, sk: 'tcert', ty: 'crew' });
+          const hotRk = tacHotLim({ rookie: 1, sk: 'rookie', ty: 'pump' });
+          const hotVl = tacHotLim({ vol: 1, sk: 'vol', ty: 'crew' });
+          // 建立帶 T-CERT 的災情並進戰術板：驗證玩家剛到時即已在進行輕搜救
+          const ic = spawn({ k: 'mfire' });
+          ic.tcert = 1;
+          ic.tcertN = '光華里';
+          tacInit(ic);
+          const B = ic.tac;
+          tacSync(ic);
+          const q = B.sq.find((x) => x.tcert);
+          const activeOnArrival = !!(q && (q.task === 'search' || q.task === 'clear' || B.tcert.act.length > 0));
+          const refuseAtk = q ? tacCan(B, q, 'attack', B.bf, 1) : '';
+          const refuseForce = q ? tacCan(B, q, 'force', B.bf, 1) : '';
+          const smokeCell = B.cells.find((x) => x.s >= 0.2 || x.h >= 0.1);
+          const refuseSmoke = q && smokeCell ? tacRefuse(B, q, 'search', smokeCell.f, smokeCell.c) : 'ok';
+          const tcSvg = portraitTcertHTML(ic);
+          const noTic = !!(q && !tacTIC(q) && tacGear(B, q).includes('無 TIC'));
+          const idx = S.inc.indexOf(ic);
+          if (idx >= 0) S.inc.splice(idx, 1);
+          // DOA 詳情面板不顯示「後送 XX醫院」，改顯示不後送與警方保全
+          const doaIc = spawn({ k: 'doa' });
+          doaIc.pm.cc = doaIc.pm.cc !== undefined ? doaIc.pm.cc : 0;
+          const doaHtml = dMedRescue(doaIc, KIND[doaIc.k]);
+          const doaNoHosp = !doaHtml.includes('後送 ') && doaHtml.includes('不後送');
+          const dIdx = S.inc.indexOf(doaIc);
+          if (dIdx >= 0) S.inc.splice(dIdx, 1);
+          return {
+            weakerThanBoth,
+            hotTc,
+            hotRk,
+            hotVl,
+            hasSq: !!q,
+            activeOnArrival,
+            refuseAtk: !!refuseAtk,
+            refuseForce: !!refuseForce,
+            refuseSmoke: !!refuseSmoke,
+            noTic,
+            doaNoHosp,
+            tcSvgOk: tcSvg.includes('<svg') && tcSvg.includes('T-CERT'),
+          };
+        })(),
+        polSirenSlide: (() => {
+          // 1) 非 RTF 警方倒數 < 20s 應有接近中的 yelp 警笛聲，到場後消失
+          const w1 = sirenWanted({ id: 9901, pol: 1, polT: 8, tac: {} });
+          const w2 = sirenWanted({ id: 9901, pol: 2, polT: 0, tac: {} });
+          const hasYelp = w1.some((x) => x[0] === 'pol-9901' && x[1] === 'yelp' && x[2] > 0.2);
+          const offAfter = !w2.some((x) => x[0] === 'pol-9901');
+          // 2) CIT 情境警方與衛生局車輛到場時皆標記 arrT 並可正常繪製滑入
+          let ic = null,
+            B = null;
+          for (let tries = 0; tries < 10; tries++) {
+            ic = spawn({ k: 'psych' });
+            ic.pol = 0;
+            tacInit(ic);
+            B = ic.tac;
+            if (B.psych && (B.psych.vehsPlan || []).some((v) => v.kind === 'health')) break;
+            const ii = S.inc.indexOf(ic);
+            if (ii >= 0) S.inc.splice(ii, 1);
+          }
+          B.psych.polArrived = 0;
+          ic.pol = 2;
+          tacPsychArrivePolHealth(ic, B);
+          const vehs = (B.psych && B.psych.vehs) || [];
+          const allHaveArrT =
+            vehs.length > 0 && vehs.every((v) => typeof v.arrT === 'number' && Number.isFinite(v.arrT));
+          const hasHealth = vehs.some((v) => v.kind === 'health');
+          const hasPolVeh = vehs.some((v) => v.kind === 'patrol' || v.kind === 'moto');
+          let drawOk = true;
+          try {
+            const cv = document.createElement('canvas');
+            cv.width = 480;
+            cv.height = 360;
+            const g2 = cv.getContext('2d');
+            const G = tacGeo(B);
+            tacPsychDrawStreet(g2, G, B, B.psych, S.t);
+          } catch {
+            drawOk = false;
+          }
+          const idx = S.inc.indexOf(ic);
+          if (idx >= 0) S.inc.splice(idx, 1);
+          return { hasYelp, offAfter, vehN: vehs.length, allHaveArrT, hasHealth, hasPolVeh, drawOk };
+        })(),
+        civChief: (() => {
+          const prevCiv = S.civ ? JSON.parse(JSON.stringify(S.civ)) : null;
+          const prevLod = S.lod ? JSON.parse(JSON.stringify(S.lod)) : null;
+          const prevMoney = S.money;
+          const prevDay = S.day;
+          S.civ = null;
+          S.money = 1200;
+          S.day = 5;
+          const c = civEnsure();
+          // 機能型義消採累積進度制：1 次專訓只累進進度不直接跳級，多次專訓才升級
+          civRunTrain('urban', 'spec_resc');
+          const rescLv1 = c.sectors.urban.specs.resc;
+          const rescPr1 = c.sectors.urban.specProg.resc;
+          for (let k = 0; k < 4 && c.sectors.urban.specs.resc < 1; k++) {
+            S.day += 7;
+            S.money += 300;
+            civRunTrain('urban', 'spec_resc');
+          }
+          const rescLvAfter = c.sectors.urban.specs.resc;
+          // 督察室同案同車組由受傷惡化為殉職時，不重複計入受傷累計
+          S.lod = null;
+          const mockInc = { id: 8888, k: 'mfire', nm: '民宅火警', addr: '測試路' };
+          const mockQ = { u: 77, cs: '測試11', n: 3 };
+          lodRegister(mockInc, null, mockQ, 'injury', '測試熱傷');
+          lodRegister(mockInc, null, mockQ, 'lodd', '測試殉職');
+          const lodUpDedup = S.lod.tot.inj === 0 && S.lod.tot.lodd === 1 && S.lod.cases.length === 1;
+          // 重置民力科狀態測試科長建議
+          S.civ = null;
+          S.money = 1200;
+          S.day = 5;
+          const c2 = civEnsure();
+          // 鄉間老化時，科長推薦補世代斷層
+          c2.sectors.rural.youth = 30;
+          const advGen = civChiefAdvise();
+          // 切換為補世代斷層自動代理，執行每日自動排程後青壯年應上升且留存不跌破安全底線
+          civChiefSetMode('gen');
+          civChiefSetReserve(400);
+          const y0 = c2.sectors.rural.youth;
+          civChiefDaily();
+          const y1 = c2.sectors.rural.youth;
+          const html = civChiefHTML();
+          // 安全底線保護：經費低於底線時科長不自動扣款
+          S.money = 350;
+          const mBefore = S.money;
+          civChiefDaily();
+          const reserveHeld = S.money === mBefore;
+          // 訓練優先方向建議訓練類項目
+          S.money = 1200;
+          S.day = 15;
+          const advTr = civChiefAdvise('train');
+          // 危機自動代批
+          c2.chief.autoCrisis = 1;
+          c2.crisis = { type: 'rural_gap', sec: 'rural', day: S.day };
+          civChiefDaily();
+          const crisisAutoCleared = c2.crisis === null;
+          // 還原狀態
+          S.civ = prevCiv;
+          S.lod = prevLod;
+          S.money = prevMoney;
+          S.day = prevDay;
+          return {
+            recGen: advGen.recMode,
+            yUp: y1 > y0,
+            reserveHeld,
+            trKind: advTr.next ? advTr.next.kind : '',
+            crisisAutoCleared,
+            specCumul: rescLv1 === 0 && rescPr1 > 0 && rescPr1 < 100 && rescLvAfter === 1,
+            lodUpDedup,
+            htmlOk: html.includes('data-civmode=') && html.includes('data-civchief='),
+          };
+        })(),
       };
     });
     ok('窄巷與雲梯大車防呆（POOLB 無大車案、height 20/20 可架梯）', !r.badPoolB.length && r.heightOk === 20, {
@@ -1898,6 +2221,110 @@ function lint() {
         r.airportPool.hasCore &&
         !errs.length,
       { emsGear: r.emsGear, airportPool: r.airportPool, errs: errs.slice(0, 3) },
+    );
+    ok(
+      '救命器聲響規格（咕 350→650 Hz＋啾啾 1400～2200 Hz，總長 0.35～0.5s）',
+      r.passkey.callOk &&
+        r.passkey.bloopDur >= 0.06 &&
+        r.passkey.bloopDur <= 0.1 &&
+        r.passkey.bloopF[0] === 350 &&
+        r.passkey.bloopF[1] === 650 &&
+        r.passkey.gap1 >= 0.05 &&
+        r.passkey.gap1 <= 0.08 &&
+        r.passkey.c1Dur >= 0.05 &&
+        r.passkey.c1Dur <= 0.08 &&
+        r.passkey.c1F[0] >= 1400 &&
+        r.passkey.c1F[1] <= 2200 &&
+        r.passkey.gap2 >= 0.04 &&
+        r.passkey.gap2 <= 0.06 &&
+        r.passkey.c2Dur >= 0.05 &&
+        r.passkey.c2Dur <= 0.08 &&
+        r.passkey.c2F[0] >= 1400 &&
+        r.passkey.c2F[1] <= 2200 &&
+        r.passkey.total >= 0.35 &&
+        r.passkey.total <= 0.5,
+      r.passkey,
+    );
+    ok(
+      '督察室因公受傷／殉職調查報告、賠償記帳與媒體／議會／舊案取捨',
+      r.lodFlow.pend1 === 1 &&
+        r.lodFlow.started1 &&
+        r.lodFlow.rep1Ready &&
+        r.lodFlow.dec1 &&
+        r.lodFlow.htmlOk &&
+        r.lodFlow.afterInj.money < 1000 &&
+        r.lodFlow.afterInj.med > 50 &&
+        r.lodFlow.afterInj.rep > 80 &&
+        r.lodFlow.rep2Ready &&
+        r.lodFlow.dec2 &&
+        r.lodFlow.hasLodHide &&
+        r.lodFlow.tot.inj === 1 &&
+        r.lodFlow.tot.lodd === 1 &&
+        r.lodFlow.tot.paid > 0 &&
+        r.lodFlow.acctComp < 0 &&
+        !errs.length,
+      r.lodFlow,
+    );
+    ok(
+      '警方到場分層（警戒／交通疏導／保全明顯死亡現場）與 DOA 立繪繪製',
+      r.policeAndDoa.roleCheck.doa === 'doa' &&
+        r.policeAndDoa.roleCheck.doacrime === 'doa' &&
+        r.policeAndDoa.roleCheck.odor === 'doa' &&
+        r.policeAndDoa.roleCheck.emsDead === 'doa' &&
+        r.policeAndDoa.roleCheck.rtc === 'traffic' &&
+        r.policeAndDoa.roleCheck.hiway === 'traffic' &&
+        r.policeAndDoa.roleCheck.crowd === 'cordon' &&
+        r.policeAndDoa.roleCheck.dv === 'psych' &&
+        r.policeAndDoa.roleCheck.overdose === 'psych' &&
+        r.policeAndDoa.roleCheck.campus === 'psych' &&
+        !r.policeAndDoa.autoMissing.length &&
+        r.policeAndDoa.polBefore === 0 &&
+        r.policeAndDoa.polAfterReveal === 1 &&
+        r.policeAndDoa.polAfterWait === 2 &&
+        r.policeAndDoa.doaSvgOk &&
+        r.policeAndDoa.drawOk &&
+        !errs.length,
+      r.policeAndDoa,
+    );
+    ok(
+      'T-CERT 防災士立繪、無 TIC 裝備、到場即輕搜救、弱於菜鳥／義消限制與 DOA 不後送顯示',
+      r.tcertCheck.weakerThanBoth &&
+        r.tcertCheck.hotTc < r.tcertCheck.hotRk &&
+        r.tcertCheck.hotTc < r.tcertCheck.hotVl &&
+        r.tcertCheck.hasSq &&
+        r.tcertCheck.activeOnArrival &&
+        r.tcertCheck.refuseAtk &&
+        r.tcertCheck.refuseForce &&
+        r.tcertCheck.refuseSmoke &&
+        r.tcertCheck.noTic &&
+        r.tcertCheck.doaNoHosp &&
+        r.tcertCheck.tcSvgOk &&
+        !errs.length,
+      r.tcertCheck,
+    );
+    ok(
+      '非 RTF 警方接近警笛聲（Yelp）與 CIT／RTF 警方與衛生局車輛滑入動畫',
+      r.polSirenSlide.hasYelp &&
+        r.polSirenSlide.offAfter &&
+        r.polSirenSlide.allHaveArrT &&
+        r.polSirenSlide.hasHealth &&
+        r.polSirenSlide.hasPolVeh &&
+        r.polSirenSlide.drawOk &&
+        !errs.length,
+      r.polSirenSlide,
+    );
+    ok(
+      '民力運用科科長建議、機能型義消累積升級、督察升級扣回、安全底線與危機自動代批',
+      r.civChief.recGen === 'gen' &&
+        r.civChief.yUp &&
+        r.civChief.reserveHeld &&
+        r.civChief.trKind === 'train' &&
+        r.civChief.crisisAutoCleared &&
+        r.civChief.specCumul &&
+        r.civChief.lodUpDedup &&
+        r.civChief.htmlOk &&
+        !errs.length,
+      r.civChief,
     );
     await p.close();
   }

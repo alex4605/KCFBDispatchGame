@@ -178,25 +178,58 @@ function sfxRadio(prio) {
   }
 }
 
+/** 救命器「咕－啾啾」聲學規格（整體長度約 0.365 秒，落在 0.35～0.5 秒內） */
+const SFX_PASSKEY_SPEC = {
+  bloop: { start: 0.0, dur: 0.08, f0: 350, f1: 650, atk: 0.006 },
+  gap1: 0.065,
+  chirp1: { start: 0.145, dur: 0.065, f0: 1620, f1: 1920, atk: 0.005 },
+  gap2: 0.05,
+  chirp2: { start: 0.26, dur: 0.07, f0: 1760, f1: 2100, atk: 0.005 },
+  totalDur: 0.365,
+};
+
 /** 交 PASSKEY／SCBA 救命器開機自檢初始化聲（「咕－啾啾」） */
 function sfxPasskey() {
   const ac = sfxReady('radio', 550, 'passkey');
   if (!ac) return;
-  sfxSeq(
-    ac,
-    [
-      // 「咕」：低中頻短促上揚初始化自檢音（主體＋溫潤低八度）
-      [0.0, 0.095, 690, 1080, 'triangle', 0.94],
-      [0.0, 0.09, 345, 540, 'sine', 0.36],
-      // 第一聲「啾」：救命器壓電蜂鳴器高頻上揚
-      [0.135, 0.062, 2580, 3320, 'sine', 0.8],
-      [0.135, 0.056, 2580, 3320, 'square', 0.14],
-      // 第二聲「啾」：略高確認音
-      [0.235, 0.072, 2720, 3480, 'sine', 0.86],
-      [0.235, 0.064, 2720, 3480, 'square', 0.16],
-    ],
-    0.125,
-  );
+  const S0 = SFX_PASSKEY_SPEC;
+  const t0 = ac.currentTime + 0.008;
+  const master = ac.createGain();
+  master.gain.value = 0.135 * SFX.vol;
+  master.connect(ac.destination);
+
+  // 低通濾波器柔化方波毛邊，保留清脆壓電蜂鳴質感而不刺耳
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 2800;
+  lp.Q.value = 0.8;
+  lp.connect(master);
+
+  const playTone = (seg, wave, gainPeak, dest) => {
+    const st = t0 + seg.start;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(seg.f0, st);
+    osc.frequency.exponentialRampToValueAtTime(seg.f1, st + seg.dur);
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.linearRampToValueAtTime(gainPeak, st + seg.atk);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + seg.dur);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(st);
+    osc.stop(st + seg.dur + 0.02);
+  };
+
+  // 「咕」：60～100 ms、350→650 Hz 快速滑升 bubble bloop（快速 Attack 與 Decay）
+  playTone(S0.bloop, 'sine', 0.92, master);
+  playTone(S0.bloop, 'triangle', 0.24, lp);
+
+  // 「啾啾」：間隔 50～80 ms 後兩聲緊湊高頻短音（間隔 40～60 ms，1400～2200 Hz 微上揚）
+  playTone(S0.chirp1, 'sine', 0.82, master);
+  playTone(S0.chirp1, 'square', 0.18, lp);
+  playTone(S0.chirp2, 'sine', 0.88, master);
+  playTone(S0.chirp2, 'square', 0.2, lp);
 }
 
 /** 下達指令／派遣時的無線電拍馬音（MDC-1200 FSK 資料脈衝＋話權短音） */

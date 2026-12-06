@@ -74,6 +74,7 @@ const TAC_PORT = [
 /** @param {TacticalState} B @param {Squad} q */
 function tacGear(B, q) {
   if (q.ty === 'ladder' || q.ty === 'robot' || q.ty === 'boat') return '';
+  if (q.tcert) return '簡易急救包、手電筒（無 TIC）';
   if (q.ty === 'ems') {
     const gs = typeof hqGearStats === 'function' ? hqGearStats().ems : null;
     const eg = [q.als ? 'ALS 進階急救包' : 'BLS 基礎救護包', '血糖血氧機'].concat(
@@ -335,22 +336,24 @@ function tacTagHTML(inc, B, q, i) {
     q.vcfg && q.vcfg.repeater
       ? '<i class="ppe" style="background:#375a7f" title="車載數位無線電＋中繼台：提升全場指令穩定度">📡中繼</i>'
       : '',
-    q.ppe && q.ppe !== 'F' && !q.sdb ? '<i class="ppe">' + TAC_PPE[q.ppe].n + '</i>' : '',
+    q.ppe && q.ppe !== 'F' && !q.sdb && !q.tcert ? '<i class="ppe">' + TAC_PPE[q.ppe].n + '</i>' : '',
     q.cont ? '<i class="ppe cont">污染</i>' : '',
     q.ma ? '<i class="ppe" style="background:#3d5a80">' + maGrp(q.ma).replace(/市消防局|縣消防局/, '') + '</i>' : '',
     q.usar
       ? '<i class="ppe" style="background:#6a4a9a">特搜</i>'
       : (q.sk && q.sk !== 'reg') || q.rookie
         ? '<i class="ppe" style="background:' +
-          (q.sk === 'volp'
-            ? '#4e7c36'
-            : q.sk === 'vol_ems'
-              ? '#2d6fa3'
-              : q.sk === 'vol_resc'
-                ? '#b97122'
-                : q.sk === 'vol_log'
-                  ? '#3e7482'
-                  : '#7a6a3a') +
+          (q.sk === 'tcert'
+            ? '#ea580c'
+            : q.sk === 'volp'
+              ? '#4e7c36'
+              : q.sk === 'vol_ems'
+                ? '#2d6fa3'
+                : q.sk === 'vol_resc'
+                  ? '#b97122'
+                  : q.sk === 'vol_log'
+                    ? '#3e7482'
+                    : '#7a6a3a') +
           '">' +
           sk.n +
           (q.civMask ? '·面罩' : '') +
@@ -437,13 +440,15 @@ function tacOrdWhy(B, q, k) {
       ? '機器人無法執行'
       : q.sdb
         ? '自衛消防編組不執行入室搜救'
-        : tacIsBasicVol(q)
-          ? '拒絕：' + tacSk(q).n + '不執行入室搜救（可改派義消+或正職）'
-          : tacIn(q)
-            ? '人員要在屋外（由窗口進入）'
-            : B.out
-              ? '室外場景不適用'
-              : '';
+        : q.tcert
+          ? 'T-CERT 防災士僅執行安全區輕搜救'
+          : tacIsBasicVol(q)
+            ? '拒絕：' + tacSk(q).n + '不執行入室搜救（可改派義消+或正職）'
+            : tacIn(q)
+              ? '人員要在屋外（由窗口進入）'
+              : B.out
+                ? '室外場景不適用'
+                : '';
   if (tacIsBasicVol(q) && TAC_VOLNO[k])
     return '拒絕：' + tacSk(q).n + '僅負責外圍水線、後勤與乾淨空間初搜，不執行高危任務（可改派義消+或正職）';
   const t = TAC_NEEDT[k],

@@ -258,16 +258,26 @@ function dMedRescue(inc, d) {
         '</div><div><b>主懷疑</b>' +
         M.imp +
         '</div></div>';
-      h +=
-        '<div class="row" style="padding:3px 0"><span class="sub">後送 ' +
-        (hb ? hb.n : '—') +
-        '　預估車程 ' +
-        (hb ? Math.round(hf.d / CODE['91'].s) : '—') +
-        ' 秒</span><span class="tag" style="background:' +
-        (als && !hasALS ? 'var(--red)' : 'var(--grn)') +
-        '">' +
-        (als ? (hasALS ? 'ALS 已到場' : '待 ALS') : 'BLS 處置') +
-        '</span></div>';
+      const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
+      if (isDoa) {
+        h +=
+          '<div class="row" style="padding:3px 0"><span class="sub">不予急救・不後送（現場保全交警方相驗）</span><span class="tag" style="background:' +
+          (inc.pol === 2 ? 'var(--blu)' : 'var(--amb)') +
+          '">' +
+          (inc.pol === 2 ? '警方已保全' : '待警保全') +
+          '</span></div>';
+      } else {
+        h +=
+          '<div class="row" style="padding:3px 0"><span class="sub">後送 ' +
+          (hb ? hb.n : '—') +
+          '　預估車程 ' +
+          (hb ? Math.round(hf.d / CODE['91'].s) : '—') +
+          ' 秒</span><span class="tag" style="background:' +
+          (als && !hasALS ? 'var(--red)' : 'var(--grn)') +
+          '">' +
+          (als ? (hasALS ? 'ALS 已到場' : '待 ALS') : 'BLS 處置') +
+          '</span></div>';
+      }
       if (inc.pm.ohca)
         h +=
           '<div class="sub">DA-CPR：' +

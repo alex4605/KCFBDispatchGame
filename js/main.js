@@ -340,7 +340,12 @@ const MAIN_CLICK = [
   'civact',
   'civcr',
   'civproj',
+  'civmode',
+  'civres',
+  'civchief',
   'inspsub',
+  'lodstart',
+  'loddec',
   'dai',
   'defl',
   'stand',
@@ -409,6 +414,20 @@ document.body.addEventListener('click', (e) => {
   }
   if (D.inspsub) {
     if (typeof inspSub !== 'undefined') inspSub = D.inspsub;
+    dirty();
+    ui();
+    return;
+  }
+  if (D.lodstart) {
+    const [id, mode] = String(D.lodstart).split(':');
+    if (typeof lodStartInv === 'function') lodStartInv(+id, mode);
+    dirty();
+    ui();
+    return;
+  }
+  if (D.loddec) {
+    const [id, key] = String(D.loddec).split(':');
+    if (typeof lodDecide === 'function') lodDecide(+id, key);
     dirty();
     ui();
     return;
@@ -519,6 +538,35 @@ document.body.addEventListener('click', (e) => {
     if (typeof civRunProj === 'function') {
       const err = civRunProj(D.civproj);
       if (err) msg = err;
+    }
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civmode) {
+    if (typeof civChiefSetMode === 'function') {
+      const err = civChiefSetMode(D.civmode);
+      if (err) msg = err;
+    }
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civres) {
+    if (typeof civChiefSetReserve === 'function') {
+      const err = civChiefSetReserve(+D.civres);
+      if (err) msg = err;
+    }
+    dirty();
+    ui();
+    return;
+  }
+  if (D.civchief) {
+    if (D.civchief === 'exec' && typeof civChiefExec === 'function') {
+      const err = civChiefExec(false);
+      if (err) msg = err;
+    } else if (D.civchief === 'crisis' && typeof civChiefToggleCrisis === 'function') {
+      civChiefToggleCrisis();
     }
     dirty();
     ui();

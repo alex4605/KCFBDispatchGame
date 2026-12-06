@@ -117,7 +117,7 @@ function tacSecAssign(inc, init, nInit) {
       bv = -1;
     for (const B of Bs) {
       if (B.done) continue;
-      const sqN = B.sq.filter((q) => !q.vol && !q.epa && !q.sdb).length;
+      const sqN = B.sq.filter((q) => !q.vol && !q.epa && !q.sdb && !q.tcert).length;
       const fireW = tacSecFire(B) * 3 + (B.leak && B.leak.on ? 3 : 0);
       const need = amb
         ? B.pts.length * 2 + tacSecLeft(B) + 0.5
@@ -322,7 +322,7 @@ function tacSecMove(inc, B, j) {
   for (const id of ids) {
     const q = B.sq.find((x) => x.u === id);
     if (!q) continue;
-    if (q.vol || q.epa || q.sdb || q.tri) {
+    if (q.vol || q.epa || q.sdb || q.tcert || q.tri) {
       why = q.cs + ' 不能轉移分區';
       continue;
     }

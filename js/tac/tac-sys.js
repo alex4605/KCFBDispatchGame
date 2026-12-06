@@ -318,7 +318,8 @@ function tacTrafStep(inc, B, dt) {
   T.t = 1;
   const blk = B.sq.some((q) => (q.ty === 'pump' || q.ty === 'ladder') && q.tside === T.up && !q.tmv);
   T.blk = blk;
-  if (blk) return;
+  T.ok = inc.pol === 2 ? 1 : 0;
+  if (blk || T.ok) return;
   const ex = B.sq.filter((q) => tacIn(q) && !q.down && B.L.N[q.c].lane && !B.L.N[q.c].shd);
   if (ex.length && !T.w) {
     T.w = 1;
@@ -557,19 +558,23 @@ function tacSysDraw(g, G, B, vf) {
       x0 = G.bx + 8,
       x1 = G.bx + G.bw - 8,
       dir = up === 'w' ? 1 : -1;
-    g.fillStyle = B.traf.blk
-      ? 'rgba(93,202,165,.9)'
-      : 'rgba(226,86,79,' + (0.6 + 0.4 * Math.sin(T * 5)).toFixed(2) + ')';
+    g.fillStyle =
+      B.traf.blk || B.traf.ok
+        ? 'rgba(93,202,165,.9)'
+        : 'rgba(226,86,79,' + (0.6 + 0.4 * Math.sin(T * 5)).toFixed(2) + ')';
     g.font = '600 11px ' + FONT;
     g.textAlign = up === 'w' ? 'left' : 'right';
     g.textBaseline = 'middle';
+    const tSt =
+      B.traf.blk && B.traf.ok
+        ? '大型車阻擋＋🚓警方交管疏導中'
+        : B.traf.ok
+          ? '🚓 警方交管疏導中'
+          : B.traf.blk
+            ? '已有大型車阻擋'
+            : '未阻擋：後方來車危險';
     g.fillText(
-      (dir > 0 ? '車流 →　' : '') +
-        '上游（' +
-        TAC_SDN[up] +
-        '側）' +
-        (B.traf.blk ? '已有大型車阻擋' : '未阻擋：後方來車危險') +
-        (dir < 0 ? '　← 車流' : ''),
+      (dir > 0 ? '車流 →　' : '') + '上游（' + TAC_SDN[up] + '側）' + tSt + (dir < 0 ? '　← 車流' : ''),
       up === 'w' ? x0 : x1,
       y,
     );

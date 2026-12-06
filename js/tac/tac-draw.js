@@ -749,6 +749,131 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
   }
 }
 
+// 非 RTF／非精神急症戰術場景的警方支援圖層：巡邏車、交通錐與指揮棒交管、外圍警戒封鎖線、明顯死亡現場保全
+function tacDrawPoliceSupport(g, inc, B, G, vf, T) {
+  if (!inc || inc.pol < 2 || B.rtf || B.psych) return;
+  const roadSides = TAC_SIDES.filter((s) => B.sd && B.sd[s] && B.sd[s].road);
+  if (!roadSides.length) return;
+  const bd = G.band,
+    ur = tacPR(G.t),
+    flash = Math.floor(T * 6) % 2;
+  const role = typeof polRoleOf === 'function' ? polRoleOf(inc) : '';
+  const seg = {
+    n: [bd.w[0] + bd.w[2], bd.e[0]],
+    s: [bd.w[0] + bd.w[2], bd.e[0]],
+    w: [bd.n[1] + bd.n[3], bd.s[1]],
+    e: [bd.n[1] + bd.n[3], bd.s[1]],
+  };
+  g.save();
+  // 外圍黃黑警戒封鎖線（警戒／人潮／大傷／DOA 現場）
+  if (role === 'cordon' || role === 'doa' || B.sc?.k === 'crowd' || B.sc?.k === 'odor') {
+    const m = 11,
+      x0 = G.bx - m,
+      y0 = G.by - m,
+      x1 = G.bx + G.bw + m,
+      y1 = G.by + G.bh + m;
+    g.strokeStyle = '#facc15';
+    g.lineWidth = 2.4;
+    g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    g.strokeStyle = '#111827';
+    g.setLineDash([5, 6]);
+    g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    g.setLineDash([]);
+    const tl = role === 'doa' ? '🚓 警方封鎖・現場保全' : B.sc?.k === 'crowd' ? '🚓 警方警戒疏導' : '🚓 警方外圍警戒';
+    g.font = '700 8.5px ' + FONT;
+    const tw = g.measureText(tl).width + 10;
+    const lx = (x0 + x1) / 2,
+      ly = y1;
+    g.fillStyle = '#facc15';
+    g.fillRect(lx - tw / 2, ly - 6, tw, 12);
+    g.fillStyle = '#111827';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(tl, lx, ly);
+  }
+  // 道路端點：巡邏車＋交通錐＋值勤員警（交管揮動指揮棒／警戒戒護）
+  const maxSides = role === 'traffic' ? roadSides.length : Math.min(2, roadSides.length);
+  for (let si = 0; si < maxSides; si++) {
+    const s = roadSides[si],
+      b = bd[s],
+      [A, Z] = seg[s],
+      hz = s === 'n' || s === 's';
+    const ends =
+      role === 'traffic'
+        ? [
+            [A + 16, 1],
+            [Z - 16, -1],
+          ]
+        : [[A + 18, 1]];
+    for (let ei = 0; ei < ends.length; ei++) {
+      const [end, dir] = ends[ei];
+      // 交通錐（道路／車禍／交管／警戒）
+      for (let j = 0; j < 3; j++) {
+        const w = hz ? b[3] : b[2],
+          o = w * (0.22 + j * 0.28);
+        const cx = hz ? end : b[0] + o,
+          cy = hz ? b[1] + o : end;
+        g.fillStyle = '#f97316';
+        g.beginPath();
+        g.arc(cx, cy, 2.8, 0, TAU);
+        g.fill();
+        g.strokeStyle = '#fff';
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.arc(cx, cy, 1.4, 0, TAU);
+        g.stroke();
+      }
+      // 警車停於道路外側端點（到場後 1.5 秒內沿道路滑入停妥）
+      if (ei === 0 && typeof tacRtfCar === 'function') {
+        const len = Math.max(22, (G.vs || 8) * 3.8),
+          wid = Math.max(10, (G.vs || 8) * 1.65);
+        const ar = Math.min(1, Math.max(0, (S.t - (inc.polAt ?? -99) - si * 0.25) / 1.5));
+        const ease = 1 - Math.pow(1 - ar, 3);
+        const tx = hz ? end + dir * (len * 0.68) : b[0] + b[2] * 0.5,
+          ty = hz ? b[1] + b[3] * 0.5 : end + dir * (len * 0.68);
+        const from = hz
+          ? dir > 0
+            ? bd.w[0] - len * 0.7
+            : bd.e[0] + bd.e[2] + len * 0.7
+          : dir > 0
+            ? bd.n[1] - len * 0.7
+            : bd.s[1] + bd.s[3] + len * 0.7;
+        const vx = hz ? from + (tx - from) * ease : tx,
+          vy = hz ? ty : from + (ty - from) * ease;
+        const rot = hz ? (dir > 0 ? 0 : Math.PI) : dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        g.save();
+        g.translate(vx, vy);
+        g.rotate(rot);
+        tacRtfCar(g, 'patrol', len, wid, flash, 0, si + 1, T);
+        g.restore();
+      }
+      // 值勤員警（交管揮指揮棒／警戒）
+      if (typeof tacRtfOfficer === 'function') {
+        const ox = hz ? end + dir * 10 : b[0] + b[2] * 0.5,
+          oy = hz ? b[1] + b[3] * 0.5 : end + dir * 10;
+        const fa = hz ? (dir > 0 ? Math.PI : 0) : dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+        g.save();
+        g.translate(ox, oy);
+        g.rotate(fa);
+        tacRtfOfficer(g, 'patrol', ur * 0.92, { step: 0, gun: null });
+        if (role === 'traffic' || role === 'cordon') {
+          const wv = Math.sin(T * 4.5 + si + ei) * 0.7;
+          g.strokeStyle = 'rgba(251,146,60,.95)';
+          g.lineWidth = 2;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(ur * 0.75, ur * 0.65);
+          g.lineTo(ur * 0.75 + Math.cos(wv) * ur * 2.0, ur * 0.65 + Math.sin(wv) * ur * 2.0);
+          g.stroke();
+          g.lineCap = 'butt';
+        }
+        g.restore();
+      }
+    }
+  }
+  g.restore();
+}
+
 function drawTac() {
   const inc = S.inc.find((i) => i.id === TAC.id);
   if (!inc || !inc.tac) {
@@ -784,6 +909,7 @@ function drawTac() {
   const TP = tacDrawVehicles(g, inc, B, G, T);
   if (vf >= B.F) tacDrawRoof(g, inc, B, G, L, t, T);
   else tacDrawFloor(g, inc, B, G, L, vf, t, T);
+  tacDrawPoliceSupport(g, inc, B, G, vf, T);
   tacDrawEntrances(g, B, G, TP, vf, t, T);
   tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T);
   tacDrawSquads(g, inc, B, G, TP, vf, t, T);

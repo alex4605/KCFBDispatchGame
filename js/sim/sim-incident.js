@@ -40,7 +40,7 @@ function stepIncident(i, dt) {
     if (inc.tac) tacIncident(inc, dt, first, flow);
   } else if (inc.tac) tacIncident(inc, dt, first, flow);
   else {
-    const waitPol = Kd.pol && inc.pol < 2 && inc.ph >= 1,
+    const waitPol = (Kd.pol || !!(inc.pm && inc.pm.dead)) && inc.pol < 2 && inc.ph >= 1,
       waitPow = Kd.pow && inc.pow < 2 && inc.ph >= 1;
     const tacHold = Kd.tac && inc.clr > 0 && inc.ph >= (Kd.clrPh !== undefined ? Kd.clrPh : 3);
     const gm = inc.ph >= 0 ? phaseMiss(inc) : null;
@@ -254,7 +254,21 @@ function stepAgencies(inc, Kd, dt, first) {
     inc.polT -= dt;
     if (inc.polT <= 0) {
       inc.pol = 2;
-      radio(inc, '110', '警方已到場，現場由警方協助管制。');
+      inc.polAt = S.t;
+      const pr = typeof polRoleOf === 'function' ? polRoleOf(inc) : '';
+      radio(
+        inc,
+        '110',
+        pr === 'doa'
+          ? '警方已到場，拉設警戒線保全明顯死亡現場並通知鑑識／相驗程序。'
+          : pr === 'traffic'
+            ? '交通分隊與轄區員警已到場，於上下游設置三角錐並協助疏導車流。'
+            : pr === 'cordon'
+              ? '警方已到場，於外圍拉設封鎖線警戒並協助疏導圍觀民眾。'
+              : pr === 'psych'
+                ? '警方已到場協助戒護隔離與現場安全管制。'
+                : '警方已到場，現場由警方協助警戒管制。',
+      );
     }
   }
   epaStep(inc, dt);

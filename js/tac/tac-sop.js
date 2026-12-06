@@ -189,7 +189,8 @@ const tacIdleQ = (inc, B) =>
       !tacIn(q) &&
       q.ty !== 'robot' &&
       (q.pc || !tacSopOn(inc, B) || B.sop === 2) &&
-      !q.sdb,
+      !q.sdb &&
+      !q.tcert,
   );
 // 戰場瓶頸警示條（僅警示，不自動代派）
 function tacAlerts(inc, B) {
@@ -337,6 +338,7 @@ function tacFinishGo(inc, B, k) {
       q.ty !== 'robot' &&
       q.ty !== 'ladder' &&
       !q.sdb &&
+      !q.tcert &&
       tacReady(q) &&
       q.air > 0.5,
   );

@@ -48,7 +48,7 @@ const HQ_TABS = [
   ['mgmt', '災害管理科', '災害管理'],
   ['prev', '火災預防科（危險物品管理・火災調查・預防宣導）', '火災預防'],
   ['civil', '民力運用科（雙板塊義消治理・專責分科訓練・危機裁量）', '民力運用'],
-  ['insp', '督察室（勤務戰情考評・AAR 回看・系統異常診斷）', '督察室'],
+  ['insp', '督察室（勤務戰情考評・職安事故調查與撫卹・系統異常診斷）', '督察室'],
 ];
 
 // 各分隊可採購之「救護車輛」與「救災車輛」清單（取代原 SHOP_REG / SHOP_USAR / SHOP_AP）
@@ -926,19 +926,22 @@ function hqPending() {
   const prev = prevBase + fiOpen;
   const civil = typeof civPending === 'function' ? civPending() : 0;
   const mgmt = S.sday && (S.sday.cur || S.sday.wrap || (S.sday.sched && !S.sday.sched.hide)) ? 1 : 0;
-  const insp = typeof INSP !== 'undefined' ? INSP.err.length + INSP.stuck.length : 0;
+  const lod = typeof lodPending === 'function' ? lodPending() : 0;
+  const insp = (typeof INSP !== 'undefined' ? INSP.err.length + INSP.stuck.length : 0) + lod;
   const parts = [];
   if (sec) parts.push('捐贈待審 ' + sec);
   if (prev) parts.push('火災預防 ' + prev);
   if (civil) parts.push('民力危機 ' + civil);
+  if (lod) parts.push('職安傷亡調查 ' + lod);
   if (mgmt) parts.push(S.sday && S.sday.cur ? '特殊日應變中' : '特殊日預警');
   return {
     sec,
     prev,
     civil,
     mgmt,
+    lod,
     insp,
-    total: sec + prev + civil + mgmt,
+    total: sec + prev + civil + mgmt + lod,
     tip: parts.length ? '待處理：' + parts.join(' · ') : '',
   };
 }
@@ -960,13 +963,15 @@ function hqHTML() {
   if (P.sec) quick.push('<button class="hqqa" data-hqtab="sec">🎁 捐贈待審 ' + P.sec + '</button>');
   if (P.prev) quick.push('<button class="hqqa" data-hqtab="prev">⚗ 火災預防 ' + P.prev + '</button>');
   if (P.civil) quick.push('<button class="hqqa err" data-hqtab="civil">⚠ 民力危機 ' + P.civil + '</button>');
+  if (P.lod) quick.push('<button class="hqqa err" data-hqtab="insp:lod">⚖️ 傷亡調查 ' + P.lod + '</button>');
   if (P.mgmt)
     quick.push(
       '<button class="hqqa sday" data-hqtab="mgmt">🌀 ' +
         (S.sday && S.sday.cur ? '特殊日應變中' : '特殊日預警') +
         '</button>',
     );
-  if (P.insp) quick.push('<button class="hqqa err" data-hqtab="insp:diag">🔎 督察異常 ' + P.insp + '</button>');
+  const inspErr = P.insp - P.lod;
+  if (inspErr > 0) quick.push('<button class="hqqa err" data-hqtab="insp:diag">🔎 督察異常 ' + inspErr + '</button>');
   return (
     '<div class="dtop"><div class="row" style="padding:0"><span style="font-size:15px;font-weight:600">🏛️ 港都市政府消防局 · 局本部</span>' +
     '<span class="mono" style="color:var(--amb)">經費 ' +
@@ -1001,7 +1006,7 @@ function hqHTML() {
       return (
         '<button class="hqtab' +
         (hqTab === k ? ' on' : '') +
-        (cnt && k !== 'insp' ? ' has-don' : '') +
+        (cnt && (k !== 'insp' || P.lod) ? ' has-don' : '') +
         '" data-hqtab="' +
         k +
         '" title="' +

@@ -461,16 +461,27 @@ function tacPsychStreetLayout(G, B, P) {
   return out;
 }
 
-// 精神急症門外市道已停放車輛：巡邏車、巡邏機車（重用 tacRtfCar / tacRtfMoto）與衛生局一般民用車
+// 精神急症門外市道已停放車輛：巡邏車、巡邏機車（重用 tacRtfCar / tacRtfMoto）與衛生局一般民用車（到場時沿道路滑入停妥）
 function tacPsychDrawStreet(g, G, B, P, T) {
   const placed = tacPsychStreetLayout(G, B, P);
   if (!placed.length) return;
   const flash = Math.floor(T * 6) % 2;
+  const bd = G.band;
   g.save();
   for (const sl of placed) {
     const v = sl.v;
+    const hz = sl.s === 'n' || sl.s === 's';
+    const ar = Math.min(1, Math.max(0, (S.t - (v.arrT ?? -99)) / 1.6));
+    const ease = 1 - Math.pow(1 - ar, 3);
+    // 依車頭方向決定從哪一端畫面外滑入：rot≈0 向東(由西進)、rot≈π 向西(由東進)、rot≈-π/2 向北(由南進)、rot≈π/2 向南(由北進)
+    const dirX = Math.cos(sl.rot),
+      dirY = Math.sin(sl.rot);
+    const fromX = dirX >= 0 ? bd.w[0] - sl.len * 0.7 : bd.e[0] + bd.e[2] + sl.len * 0.7;
+    const fromY = dirY >= 0 ? bd.n[1] - sl.len * 0.7 : bd.s[1] + bd.s[3] + sl.len * 0.7;
+    const dx = hz ? fromX + (sl.cx - fromX) * ease : sl.cx;
+    const dy = hz ? sl.cy : fromY + (sl.cy - fromY) * ease;
     g.save();
-    g.translate(sl.cx, sl.cy);
+    g.translate(dx, dy);
     g.rotate(sl.rot);
     let lbl = '';
     if (v.kind === 'patrol') {
@@ -484,19 +495,21 @@ function tacPsychDrawStreet(g, G, B, P, T) {
       lbl = '衛生局公務車';
     }
     g.restore();
-    if (lbl) {
+    if (lbl && ar > 0.15) {
+      g.save();
+      g.globalAlpha = Math.min(1, ar);
       g.font = '600 8px ' + FONT;
       const tw = g.measureText(lbl).width + 7;
-      const hz = sl.s === 'n' || sl.s === 's';
       // 標籤朝向路中空白處，避免超出畫布下緣或壓到鄰近車輛
-      const ly = hz ? (sl.s === 's' ? sl.cy - sl.hh - 8 : sl.cy + sl.hh + 8) : sl.cy + sl.hh + 8;
+      const ly = hz ? (sl.s === 's' ? dy - sl.hh - 8 : dy + sl.hh + 8) : dy + sl.hh + 8;
       g.fillStyle = v.kind === 'health' ? 'rgba(17,94,89,.86)' : 'rgba(15,23,42,.84)';
-      scRR(g, sl.cx - tw / 2, ly - 5.5, tw, 11, 3);
+      scRR(g, dx - tw / 2, ly - 5.5, tw, 11, 3);
       g.fill();
       g.fillStyle = v.kind === 'health' ? '#99f6e4' : '#93c5fd';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(lbl, sl.cx, ly);
+      g.fillText(lbl, dx, ly);
+      g.restore();
     }
   }
   g.restore();

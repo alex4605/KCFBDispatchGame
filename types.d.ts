@@ -230,6 +230,7 @@ interface Incident {
   reqT: number;
   pol: number;
   polT: number;
+  polAt?: number;
   pow: number;
   powT: number;
   pio: number;
@@ -257,6 +258,9 @@ interface Incident {
   ma?: Record<string, any>;
   epa?: number;
   epaT?: number;
+  tcert?: number;
+  tcertN?: string;
+  tcertR?: number;
 }
 
 /** 全域遊戲狀態（S） */
@@ -411,6 +415,7 @@ interface Cell {
   ledge?: number;
   crowd?: number;
   hypo?: number;
+  doa?: number;
   walled?: boolean;
 }
 
@@ -423,7 +428,7 @@ interface Squad {
   ty: SquadType;
   /** 組員人數 */
   n: number;
-  sk?: 'rookie' | 'vol' | 'volp' | 'vol_ems' | 'vol_resc' | 'vol_log' | 'civv' | 'reg' | 'usar';
+  sk?: 'rookie' | 'vol' | 'volp' | 'vol_ems' | 'vol_resc' | 'vol_log' | 'civv' | 'sdb' | 'tcert' | 'reg' | 'usar';
   rookie?: number;
   vol?: number;
   civMask?: number;
@@ -431,6 +436,7 @@ interface Squad {
   usar?: number;
   epa?: number;
   sdb?: number;
+  tcert?: number;
   cafs?: number;
   foam?: number;
   ma?: string | null;
@@ -618,6 +624,8 @@ interface TacticalState {
   gasOut?: number;
   ext?: { f: number; c: number; h: number; side: TacSide };
   rf?: { h: number; fu?: number };
+  chk?: { f: number; c: number; pol?: number };
+  tcert?: any;
   rfW?: number;
   thin?: boolean;
   poor?: boolean;
@@ -953,3 +961,25 @@ interface HazSite {
   /** 收受禮品（至該日）；檢舉未處理（至該日）；檢舉未現場查核究責扣分；不公布違規名單 */
   gift?: number; tipIgn?: number; tipPen?: number; hide?: number;
 }
+
+interface GameState {
+  /** 督察室因公受傷／因公殉職賠償與職安事故調查狀態（js/sim/lod.js） */
+  lod?: {
+    cases: any[];
+    hist: any[];
+    tot: { inj: number; lodd: number; paid: number };
+    nextId: number;
+  };
+}
+interface Squad {
+  /** 倒地或重傷致因（供督察室職安調查報告引用） */
+  downWhy?: string;
+}
+declare function lodEnsure(): NonNullable<GameState['lod']>;
+declare function lodPending(): number;
+declare function lodRegister(inc: any, B: any, q: any, kind: 'injury' | 'lodd', reasonOverride?: string): any;
+declare function lodStartInv(id: number, mode: 'int' | 'ext'): boolean;
+declare function lodBuildReport(c: any): void;
+declare function lodDecide(id: number, optKey: string, autoReason?: string): boolean;
+declare function lodDaily(): void;
+declare function hqLodHTML(): string;

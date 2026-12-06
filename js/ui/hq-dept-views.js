@@ -1714,16 +1714,21 @@ function drawDeptInsp(g, W, H, t) {
   const I = typeof INSP !== 'undefined' ? INSP : { err: [], stuck: [], fr: { n: 0, sum: 0, slow: 0 } };
   const errN = I.err.length,
     stuckN = I.stuck.length,
+    lodN = typeof lodPending === 'function' ? lodPending() : 0,
     avgMs = I.fr.n ? I.fr.sum / I.fr.n : 16.7,
     fps = Math.min(120, Math.round(1000 / Math.max(8, avgMs)));
-  const bad = errN > 0 || stuckN > 0;
+  const bad = errN > 0 || stuckN > 0 || lodN > 0;
   hqDeptShell(g, W, H, {
     accent: bad ? '#ef4444' : '#5dcaa5',
-    wallTitle: '督察室 · 勤務稽核與系統體檢中心',
-    wallSub: '畫面 ~' + fps + ' FPS · 異常 ' + errN + ' · 卡關 ' + stuckN + ' · 緩幀 ' + I.fr.slow,
+    wallTitle: '督察室 · 勤務稽核與職安調查中心',
+    wallSub: '畫面 ~' + fps + ' FPS · 職安待辦 ' + lodN + ' · 異常 ' + errN + ' · 卡關 ' + stuckN,
     wallColor: bad ? '#f87171' : '#5dcaa5',
-    leftTxt: '在席：督察長 1 · 稽核督察員 1',
-    rightTxt: bad ? '發現 ' + (errN + stuckN) + ' 項 · 約談調查中' : '全系統健康無異常 · 例行監看',
+    leftTxt: '在席：督察長 1 · 職安督察員 ' + (lodN ? 2 : 1),
+    rightTxt: lodN
+      ? '傷亡調查待辦 ' + lodN + ' 件 · 專案會議中'
+      : errN + stuckN > 0
+        ? '發現 ' + (errN + stuckN) + ' 項 · 約談調查中'
+        : '全系統健康無異常 · 例行監看',
     rightColor: bad ? '#f87171' : '#5dcaa5',
   });
   // 左側遙測機櫃

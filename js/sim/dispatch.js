@@ -293,6 +293,16 @@ function reveal(inc, u) {
   }
   const d = KIND[inc.k];
   inc.rev = 1;
+  if (inc.tcert && !inc.tcertR) {
+    inc.tcertR = 1;
+    if (!inc.tac && inc.work < inc.dur * 0.08) inc.work = Math.min(inc.dur * 0.08, inc.dur * 0.06);
+    radio(
+      inc,
+      (inc.tcertN || '社區') + ' T-CERT',
+      '我們是社區防災士，正在現場安全區進行初期輕搜救與民眾疏導；裝備與訓練有限，請消防隊接手主攻與重型搜救！',
+    );
+  }
+  if (inc.pol === 0 && !inc.train && polNeedsAuto(inc)) callPol(inc);
   if (d.fake) {
     radio(
       inc,
@@ -556,21 +566,100 @@ function nearest(inc, codes, als, opt) {
   }
   return best;
 }
-// 轉報 110：手動按鈕與編組自動轉報共用
+// 案件對應的警方任務分層：tac 高危武力／doa 明顯死亡保全／psych 行為戒護／traffic 交通疏導／cordon 外圍警戒疏導
+const POL_PSY_K = {
+  psych: 1,
+  crisis: 1,
+  suicall: 1,
+  selfharm: 1,
+  dv: 1,
+  overdose: 1,
+  drunk: 1,
+  campus: 1,
+  polinj: 1,
+  polsta: 1,
+  polesc: 1,
+  polfake: 1,
+};
+const POL_TRAF_K = {
+  rtc: 1,
+  hiway: 1,
+  pileup: 1,
+  buscrash: 1,
+  train: 1,
+  derail: 1,
+  transit: 1,
+  sinkhole: 1,
+  tanker: 1,
+  truckfire: 1,
+  carfire: 1,
+  tunnel: 1,
+  polrtc: 1,
+  moto: 1,
+};
+const POL_CORDON_K = {
+  crowd: 1,
+  mci: 1,
+  hazmat: 1,
+  forced: 1,
+  subchem: 1,
+  nightmkt: 1,
+  gasblast: 1,
+  dustexp: 1,
+  chem: 1,
+  chemfire: 1,
+  majorind: 1,
+  deptfire: 1,
+  hospfire: 1,
+  skyscraper: 1,
+  market: 1,
+  nursing: 1,
+  dorm: 1,
+  airlanding: 1,
+  aircraft: 1,
+};
+function polRoleOf(inc) {
+  if (!inc) return '';
+  const d = KIND[inc.k] || {};
+  if (d.tac) return 'tac';
+  if (inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || (inc.pm && inc.pm.dead)) return 'doa';
+  if (POL_PSY_K[inc.k]) return 'psych';
+  if (d.road || POL_TRAF_K[inc.k]) return 'traffic';
+  if (POL_CORDON_K[inc.k] || d.pol || d.police || (d.fire && inc.pm && inc.pm.lvl >= 2)) return 'cordon';
+  return '';
+}
+function polNeedsAuto(inc) {
+  if (!inc) return false;
+  const d = KIND[inc.k] || {};
+  if (d.police) return false;
+  if (d.pol || (inc.pm && inc.pm.dead)) return true;
+  if (POL_TRAF_K[inc.k] || POL_CORDON_K[inc.k]) return true;
+  if (d.fire && inc.pm && inc.pm.lvl >= 2) return true;
+  return false;
+}
+// 轉報 110：手動按鈕與編組／首車自動轉報共用
 function callPol(inc) {
   if (inc.pol !== 0) return;
   inc.pol = 1;
   inc.polT = 25 + rng() * 20;
+  const role = polRoleOf(inc);
   const withHealth =
     inc.k === 'psych' || inc.k === 'crisis' || inc.k === 'suicall' || inc.k === 'selfharm' || inc.k === 'overdose';
+  const eta = Math.ceil(inc.polT);
   radio(
     inc,
     '受理',
     withHealth
-      ? '已轉報 110，警方與衛生局公衛／自殺防治人員預估 ' + Math.ceil(inc.polT) + ' 秒同步到場。'
+      ? '已轉報 110，警方與衛生局公衛／自殺防治人員預估 ' + eta + ' 秒同步到場。'
       : inc.k === 'dv'
-        ? '已轉報 110（家暴緊急通報），警方預估 ' + Math.ceil(inc.polT) + ' 秒到場協助隔離施暴方。'
-        : '已轉報 110，警方預估 ' + Math.ceil(inc.polT) + ' 秒到場。',
+        ? '已轉報 110（家暴緊急通報），警方預估 ' + eta + ' 秒到場協助隔離施暴方。'
+        : role === 'doa'
+          ? '已轉報 110（明顯死亡現場保全），警方預估 ' + eta + ' 秒到場拉設封鎖線並接手相驗程序。'
+          : role === 'traffic'
+            ? '已轉報 110，轄區派出所與交通分隊預估 ' + eta + ' 秒到場協助交通疏導與車道警戒。'
+            : role === 'cordon'
+              ? '已轉報 110，警方預估 ' + eta + ' 秒到場協助外圍警戒與人潮疏導。'
+              : '已轉報 110，警方預估 ' + eta + ' 秒到場。',
   );
 }
 // 急救先鋒（志願 CPR／AED 人員）：依人口密度決定響應機率與到場時間

@@ -219,6 +219,8 @@ function sceneLayers(inc, g, c, X, Y, x0, x1, y0, y1, nf, onMap) {
   scPowerArrive(inc, g, c, X, Y, cx, cy);
   // ===== 警方人員：依案件性質分層 =====
   scPolice(inc, g, d, c, X, Y, cx, cy);
+  // ===== T-CERT 社區防災士 =====
+  if (typeof scTcert === 'function') scTcert(inc, g, d, c, X, Y, cx, cy);
   // ===== 電力公司工程車與人員（斷電確認後到場） =====
   scPowerTruck(inc, g, c, X, Y, cx, cy);
   scEpaTruck(inc, g, c, X, Y, cx, cy);
