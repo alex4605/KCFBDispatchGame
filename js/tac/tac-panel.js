@@ -95,9 +95,11 @@ function tacTopHTML(inc) {
     '<button data-thelp="1" title="開啟快捷鍵與操作速查表（按 ?）">?</button>' +
     '<button data-texit="1" class="tt-exit-mob mob-only">返回指揮中心（交由 AI 指揮）</button>' +
     '</div>' +
-    '<span class="tspd tfl-ctl"><i class="tfl-lbl">樓層 </i>' +
-    tacFlr(B, TAC.vf) +
-    ' <button data-tfl="1" title="上一層（]）">▲</button><button data-tfl="-1" title="下一層（[）">▼</button></span>' +
+    (inc.hist && inc.hist.view === 'ov'
+      ? ''
+      : '<span class="tspd tfl-ctl"><i class="tfl-lbl">樓層 </i>' +
+        tacFlr(B, TAC.vf) +
+        ' <button data-tfl="1" title="上一層（]）">▲</button><button data-tfl="-1" title="下一層（[）">▼</button></span>') +
     '<button data-tpause="1">' +
     (paused ? '繼續' : '暫停') +
     '</button>' +
@@ -119,6 +121,7 @@ function tacWarnHTML(inc) {
 }
 /** @param {Incident} inc */
 function tacSideHTML(inc) {
+  if (inc.hist && inc.hist.view === 'ov' && typeof tacHistSideHTML === 'function') return tacHistSideHTML(inc);
   const B = inc.tac,
     L = tacCapAll(inc, B),
     used = B.sq.filter((q) => q.line).length;
@@ -195,6 +198,7 @@ function tacSideHTML(inc) {
     c12 = chip('現場', B.out ? '室外場區' : tacFlr(B, B.of)) + chip('夾困', pn + ' 處', 'var(--amb)');
   } else c12 = chip('位置', B.out ? '室外場區' : tacFlr(B, B.of)) + chip('狀態', '處置中');
   let h =
+    (typeof tacHistBannerHTML === 'function' ? tacHistBannerHTML(inc, B) : '') +
     '<div class="tstat">' +
     c12 +
     (B.psych
@@ -731,13 +735,13 @@ function tacUI() {
     tTopH = a;
     morph($('tacTop'), a);
   }
-  if (w !== tWarnH) {
+  const elW = $('tacWarn');
+  if (w !== tWarnH || (elW && elW.hidden !== !w)) {
     tWarnH = w;
-    const el = $('tacWarn');
-    if (el) {
-      el.hidden = !w;
-      if (w) morph(el, w);
-      else el.innerHTML = '';
+    if (elW) {
+      elW.hidden = !w;
+      if (w) morph(elW, w);
+      else elW.innerHTML = '';
     }
   }
   if (b !== tSideH) {

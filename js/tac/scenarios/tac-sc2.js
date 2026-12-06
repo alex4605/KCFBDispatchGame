@@ -281,16 +281,21 @@ function tacSc2Init(inc, B, T, put, seed) {
         const x = cel(f + 1, n.c);
         x.rub = 1;
       }
-    for (let i = 0, n = /聲音|阿伯|有人/.test(t) ? tacRint(1, 3) : tacRint(0, 2); i < n; i++) {
-      const c = pk(rb).c;
-      put(f, c, 1, 0.7 + R() * 0.2, R() < 0.6);
+    const vicN = T.secCol ? 2 : /聲音|阿伯|有人/.test(t) ? tacRint(1, 3) : tacRint(0, 2);
+    for (let i = 0; i < vicN; i++) {
+      const c = rb[i % rb.length].c;
+      put(f, c, 1, T.secCol ? 0.78 + R() * 0.14 : 0.7 + R() * 0.2, T.secCol ? i === 0 : R() < 0.6);
     }
     only(B.cells.filter((x) => x.rub).map((x) => [x.f, x.c]));
     B.dmg = 0.55;
     B.of = f;
     B.oc = rb[0].c;
     B.sc.brief =
-      '建物倒塌：' +
+      (T.secCol === 'front'
+        ? '【前棟倒塌區】建物主體崩塌，'
+        : T.secCol === 'rear'
+          ? '【後棟倒塌區】相鄰後棟樓板擠壓坍塌，'
+          : '建物倒塌：') +
       tacFlr(B, f) +
       '有 ' +
       rb.length +

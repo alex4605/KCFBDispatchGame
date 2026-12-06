@@ -577,20 +577,34 @@ function tacDressN(B, q) {
   if (scba) return q.usar || q.ty === 'ladder' ? 10 : 12;
   return q.ty === 'boat' ? 3 : q.usar ? 4 : q.ty === 'resc' ? 5 : q.ty === 'med' ? 3 : 6;
 }
-// 每秒更新停放模型；新到小組依停車位置設定整裝完成時間（畫面外每 12 公尺再加 1 秒＝現場約 10 秒步行）
+// 每秒更新停放模型；新到小組依停車位置設定整裝完成時間（畫面外每 12 公尺再加 1 秒＝現場約 10 秒步行，上限 8 秒）
 function tacParkStep(inc, B, dt) {
+  const needInit = B.sq.some((q) => q.rdy === undefined);
   B.parkT = (B.parkT || 0) - dt;
-  if (B.parkT > 0 && B.park) return;
+  if (B.parkT > 0 && B.park && !needInit) return;
   B.parkT = 1;
   B.park = tacParkModel(inc, B);
   for (const q of B.sq) {
     const sl = B.park.slots[q.u];
     q.off = sl && sl.off ? 1 : 0;
-    q.offD = sl && sl.off ? sl.d : 0;
+    q.offD = sl && sl.off && Number.isFinite(sl.d) ? sl.d : 0;
     q.xh = q.off ? Math.ceil(q.offD / 20) : 0;
+    const walkPen = q.off ? Math.min(8, q.offD / (B.st.stage ? 18 : 12)) : 0;
+    const curDur = q.epa ? 0 : Math.max(1, tacDressN(B, q) + walkPen);
     // 有集結區：在集結區整裝報到即可派用；沒有集結區：要自行整裝、找入口交 passkey，較慢
-    if (q.rdy === undefined)
-      q.rdy = S.t + (q.epa ? 0 : tacDressN(B, q) + (q.off ? q.offD / (B.st.stage ? 18 : 12) : 0));
+    if (q.rdy === undefined || !Number.isFinite(q.rdy)) {
+      q.rdyDur = curDur;
+      q.rdy = S.t + curDur;
+    } else if (S.t < q.rdy) {
+      // 若途中開設集結區或車輛進場使所需整裝時間變短，平滑縮短剩餘時間，避免進度條倒退或卡在 0%
+      const rem = q.rdy - S.t;
+      if (!Number.isFinite(q.rdyDur) || q.rdyDur < rem) q.rdyDur = Math.max(1, rem, curDur);
+      if (rem > curDur + 0.5) {
+        const el = Math.max(0, q.rdyDur - rem);
+        q.rdy = S.t + curDur;
+        q.rdyDur = Math.max(1, el + curDur);
+      }
+    }
   }
 }
-const tacReady = (q) => q.rdy === undefined || S.t >= q.rdy;
+const tacReady = (q) => q.rdy === undefined || !Number.isFinite(q.rdy) || S.t >= q.rdy;

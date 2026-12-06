@@ -1246,6 +1246,7 @@ function sdayHQHTML() {
       '</span></button>';
   }
   h += '</div>';
+  if (typeof tacHistHqHTML === 'function') h += tacHistHqHTML();
   h +=
     '<div class="shopg">災害情境演練挑戰 <span class="sub">（立即發布預警；結算與隨機災害相同）</span></div><div class="buy hqbuy">';
   for (const k in SDAY) {

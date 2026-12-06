@@ -887,11 +887,13 @@ function tacSc4HTML(inc, B) {
     h += rw(
       B.mach
         ? '機電力公司源（上鎖掛牌）'
-        : B.wire !== undefined
-          ? '掉落電線（電力公司）'
-          : sc === 'elec'
-            ? '變電箱電力'
-            : tacRailPw(B),
+        : B.rtcPow
+          ? '事故電桿／高壓電（電力公司）'
+          : B.wire !== undefined
+            ? '掉落電線（電力公司）'
+            : sc === 'elec'
+              ? '變電箱電力'
+              : tacRailPw(B),
       inc.pow === 2
         ? '<b style="color:var(--grn)">已斷電</b>'
         : inc.pow === 1
@@ -912,7 +914,7 @@ function tacSc4HTML(inc, B) {
 function tacPowReq(inc, B, quiet) {
   if (inc.pow) return;
   inc.pow = 1;
-  inc.powT = 30 + rng() * 30;
+  inc.powT = inc.train ? 10 : 30 + rng() * 30;
   radio(
     inc,
     '受理',

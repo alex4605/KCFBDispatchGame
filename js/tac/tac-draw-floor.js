@@ -291,7 +291,8 @@ function tacDrawStations(g, inc, B, G, T) {
       const sp = slots[i++ % slots.length],
         x = sp[0],
         y = sp[1];
-      const lbl = typeof tacStnLabel === 'function' ? tacStnLabel(d.k, inc, B) : d.n;
+      const dw = hist && typeof tacHistStnDown === 'function' && tacHistStnDown(inc, B, d.k) ? ' ⚠下風' : '';
+      const lbl = (typeof tacStnLabel === 'function' ? tacStnLabel(d.k, inc, B) : d.n) + dw;
       g.save();
       g.translate(x, y);
       g.scale(sc, sc);
@@ -299,11 +300,11 @@ function tacDrawStations(g, inc, B, G, T) {
       g.restore();
       g.font = '600 9.5px ' + FONT;
       const tw2 = g.measureText(lbl).width + 8;
-      g.fillStyle = 'rgba(18,18,16,.84)';
+      g.fillStyle = dw ? 'rgba(127,29,29,.9)' : 'rgba(18,18,16,.84)';
       const ly = y + (hist && d.k !== 'fwd' ? 29 : 15) * sc;
       scRR(g, x - tw2 / 2, ly, tw2, 13, 3);
       g.fill();
-      g.fillStyle = '#eceae3';
+      g.fillStyle = dw ? '#fca5a5' : '#eceae3';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(lbl, x, ly + 6.5);

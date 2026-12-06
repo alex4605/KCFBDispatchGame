@@ -5,7 +5,8 @@ function tacSquadOutTask(inc, B, q, k, dt, eff) {
   if (q.hp < 1) q.hp = Math.min(1, q.hp + dt * 0.03);
   const rehabU = B.st.rehab && B.st.rehab.u != null ? S.units.find((x) => x.id === B.st.rehab.u) : null;
   const logSup = (B.volLog || 0) > 0 ? 1.3 : 1;
-  const rehabMul = (rehabU && rehabU.vstats ? rehabU.vstats.rehabBonus || 1 : 1) * logSup;
+  const rhHist = typeof tacHistRehabMult === 'function' ? tacHistRehabMult(inc, B) : 1;
+  const rehabMul = (rehabU && rehabU.vstats ? rehabU.vstats.rehabBonus || 1 : 1) * logSup * rhHist;
   q.fat = Math.max(0, q.fat - dt / (B.st.rehab ? 16 / rehabMul : 80 / logSup));
   if (q.air < 1 && q.ty !== 'robot' && q.ty !== 'ladder') {
     // 換瓶：充填區依 71 車空壓機等級（機械 3 秒／電動 2.1 秒／數位 1.4 秒）；否則用車上備用瓶 7 秒；備用瓶用完又沒有充填區就無法換瓶（等救助器材車到場）
@@ -13,13 +14,15 @@ function tacSquadOutTask(inc, B, q, k, dt, eff) {
     if (!q.refill) {
       q.refill = B.st.air ? 'air' : q.cyl > 0 ? 'cyl' : 'none';
       if (q.refill === 'cyl') q.cyl--;
+      if (q.refill !== 'none' && typeof tacHistAirUse === 'function') tacHistAirUse(inc, B);
       if (q.refill === 'none' && !q.noCyl) {
         q.noCyl = 1;
         radio(inc, q.cs, '車上備用氣瓶用完，現場沒有氣瓶充填區，無法換瓶！請派救助器材車（71）。');
       }
     }
     const ac = tacAirComp(inc);
-    if (q.refill !== 'none') q.air = Math.min(1, q.air + dt / (q.refill === 'air' ? ac.airTime : 7));
+    const airM = typeof tacHistAirMult === 'function' ? tacHistAirMult(inc, B) : 1;
+    if (q.refill !== 'none') q.air = Math.min(1, q.air + (dt * airM) / (q.refill === 'air' ? ac.airTime : 7));
     if (q.refill === 'air' && ac.fatBonus > 0) q.fat = Math.max(0, q.fat - dt * ac.fatBonus * 0.12);
     if (q.air >= 1) q.refill = null;
     return;

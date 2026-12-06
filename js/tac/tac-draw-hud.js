@@ -56,11 +56,12 @@ function tacTaskProg(inc, B, q) {
     return { p: clamp((q.wk || 0) / Math.max(1, need)), l: '著裝中', col: '#a78bfa' };
   }
   if (!tacIn(q) && !tacReady(q)) {
-    const dur = Math.max(
-      2,
+    const fb = Math.max(
+      1,
       (q.epa ? 0 : typeof tacDressN === 'function' ? tacDressN(B, q) : 4) +
-        (q.off ? (q.offD || 18) / (B.st.stage ? 18 : 12) : 0),
+        (q.off ? Math.min(8, (q.offD || 18) / (B.st.stage ? 18 : 12)) : 0),
     );
+    const dur = Math.max(1, Number.isFinite(q.rdyDur) && q.rdyDur > 0 ? q.rdyDur : fb);
     return { p: clamp(1 - (q.rdy - S.t) / dur), l: '停車整裝', col: '#94a3b8' };
   }
   if (q.refill === 'none' && q.air < 1) return { wait: '缺備用瓶', col: '#ef4444' };
@@ -265,12 +266,22 @@ function tacTaskProg(inc, B, q) {
     const effM = q.vcfg ? q.vcfg.identMult || 1 : 1;
     return { p: clamp((q.wk || 0) / ((q.epa ? 8 : 25) / effM)), l: '化災偵檢', col: '#a78bfa' };
   }
-  if (k === 'plug')
-    return { p: clamp((q.wk || 0) / (q.epa ? 8 : q.ty === 'hazmat' ? 14 : 20)), l: '止漏作業', col: '#f59e0b' };
+  if (k === 'plug') {
+    const pw = B.leak && Number.isFinite(B.leak.pw) ? B.leak.pw : 0;
+    return { p: clamp(pw), l: B.lift ? '電梯斷電' : '止漏作業', col: '#f59e0b' };
+  }
   if (k === 'dike')
     return { p: clamp((q.wk || 0) / (q.ty === 'hazmat' || q.epa ? 12 : 20)), l: '圍堵作業', col: '#f59e0b' };
-  if (k === 'neut')
-    return { p: clamp((q.wk || 0) / (q.ty === 'hazmat' || q.epa ? 12 : 22)), l: '中和覆蓋', col: '#a78bfa' };
+  if (k === 'neut') {
+    const P = B.chem ? tacCP(B.chem) : {};
+    const fcm = !P.wr && !P.cor && q.vcfg ? q.vcfg.foamChemMult || 1 : 1;
+    const need = B.chem && B.chem.veh ? 8 : (q.ty === 'hazmat' || q.epa ? 12 : 22) / fcm;
+    return {
+      p: clamp((q.wk || 0) / Math.max(1, need)),
+      l: B.chem && B.chem.veh ? '吸附油漬' : '中和覆蓋',
+      col: '#a78bfa',
+    };
+  }
   if (k === 'vent') {
     const needB = typeof tacWinBreakNeed === 'function' && tacWinBreakNeed(B, cl, 0);
     const dur = needB ? (q.ty === 'vent' ? 2.5 : 4.5) / (q.vcfg ? q.vcfg.breakMult : 1) : q.ty === 'vent' ? 1.4 : 2.5;

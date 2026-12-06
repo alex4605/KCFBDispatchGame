@@ -480,7 +480,10 @@ function tacReport(inc, B) {
   const notes = [];
   tacCbRep(B, sc, notes);
   tacRescRep(B, sc, notes);
-  const avg = (sc.time + sc.resc + sc.safe + sc.loss) / 4,
+  const histAar = inc && inc.hist && typeof tacHistReport === 'function' ? tacHistReport(inc, B, sc, notes) : null;
+  const avg = histAar
+      ? (sc.time + sc.resc + sc.safe + sc.loss + sc.hist) / 5
+      : (sc.time + sc.resc + sc.safe + sc.loss) / 4,
     grade = avg >= 90 ? 'S' : avg >= 80 ? 'A' : avg >= 65 ? 'B' : avg >= 50 ? 'C' : 'D';
   if (v.noRit) notes.push('有小組入室時尚未編成 RIT');
   if (v.noAcc) notes.push('入室時尚未設置人員管制板，無法掌握氣量');
@@ -513,12 +516,14 @@ function tacReport(inc, B) {
       ];
   return {
     nm: (inc.nm || KIND[inc.k].n) + ' · ' + inc.addr,
+    hist: !!histAar,
     dur,
     grade,
     avg: Math.round(avg),
     sc,
     notes,
     sum: baseSum
+      .concat(histAar && histAar.sum ? histAar.sum : [])
       .concat(
         B.played
           ? [
@@ -562,7 +567,9 @@ function tacShowRep(r) {
     warn: 'var(--amb)',
   };
   el.innerHTML =
-    '<div class="rbox"><div class="row" style="padding:0"><b style="font-size:16px">結案報告</b><button data-rclose="1">關閉</button></div>' +
+    '<div class="rbox"><div class="row" style="padding:0"><b style="font-size:16px">' +
+    (r.hist ? '🏛 歷史性案件・戰區總指揮結案報告' : '結案報告') +
+    '</b><button data-rclose="1">關閉</button></div>' +
     '<div class="sub" style="margin:4px 0 10px">' +
     esc(r.nm) +
     ' · 戰術指揮 ' +
@@ -578,6 +585,7 @@ function tacShowRep(r) {
     bar('救援', r.sc.resc) +
     bar('安全', r.sc.safe) +
     bar('財損控制', r.sc.loss) +
+    (r.sc.hist !== undefined ? bar('總指揮調度', r.sc.hist) : '') +
     '</div>' +
     '<div class="kv" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
     r.sum.map((s) => '<div><b>' + s[0] + '</b>' + s[1] + '</div>').join('') +

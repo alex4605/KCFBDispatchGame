@@ -54,6 +54,20 @@ function tacSecDefs(inc, T) {
       { n: '後棟（連棟延燒區）', sh: '後棟', T: { secBld: 'adj', gas: 0.45, vic: [1, 2] } },
     ];
   }
+  if (T.secs === 'collapse2') {
+    return [
+      {
+        n: '前棟倒塌區（主體瓦礫・支撐搜救）',
+        sh: '前棟倒塌',
+        T: { secCol: 'front', f: [2, 2], k: [2, 2], b: 0, nofire: 1, sc: 'collapse' },
+      },
+      {
+        n: '後棟倒塌區（樓板擠壓・深層受困）',
+        sh: '後棟倒塌',
+        T: { secCol: 'rear', f: [2, 2], k: [2, 2], b: 0, nofire: 1, sc: 'collapse' },
+      },
+    ];
+  }
   return [{ n: '現場', sh: '現場', T: {} }];
 }
 // 分區內尚待處置的人數（受困、隱藏、待後送、搬運中）
@@ -87,6 +101,11 @@ function tacSecAssign(inc, init, nInit) {
   let rr = 0;
   for (const u of tacSecRaw(inc)) {
     if (u.st !== 'work' || u.tsec !== undefined) continue;
+    if (!init && typeof tacHistHoldIncoming === 'function' && tacHistHoldIncoming(inc)) {
+      u.tsec = -1;
+      radio(inc, u.cs, '已抵達待命集結區（Staging Area）報到，待總指揮官指派前往分區。');
+      continue;
+    }
     if (init || !Bs.length) {
       u.tsec = rr++ % n;
       continue;
@@ -198,9 +217,11 @@ function tacSecInit(inc, T) {
           ? '夜市主街多點瓦斯桶連環氣爆，火勢與人潮橫跨東西兩段街區，'
           : T.secs === 'dualbld'
             ? '大型連棟市場火警，主棟全面燃燒並向相鄰連棟延燒，'
-            : inc.pm.cars
-              ? '列車 ' + inc.pm.cars + ' 節車廂出軌，'
-              : '';
+            : T.secs === 'collapse2'
+              ? '大型建築倒塌事故（分前棟主體／後棟樓板兩區），瓦礫結構不穩有二次崩塌風險，請先支撐後搜救，'
+              : inc.pm.cars
+                ? '列車 ' + inc.pm.cars + ' 節車廂出軌，'
+                : '';
   radio(
     inc,
     '受理',
@@ -224,6 +245,7 @@ function tacSecInit(inc, T) {
 }
 // 每幀：分區分配、完成分區人車轉移、逐區模擬，最後彙整進度與結案
 function tacSecStep(inc, dt, first, flow) {
+  if (inc.hist && typeof tacHistStep === 'function') tacHistStep(inc, dt);
   tacSecAssign(inc, false);
   tacSecAutoMove(inc);
   const A = inc.tac;
@@ -269,7 +291,12 @@ function tacSecStep(inc, dt, first, flow) {
   inc.tac = A;
   inc.lines = Math.max(1, lines);
   const n = inc.tacS.length,
-    done = inc.tacS.every((B) => B.done);
+    trWait =
+      inc.train &&
+      typeof TRAIN_LV !== 'undefined' &&
+      TRAIN_LV[inc.train - 1] &&
+      !TRAIN_LV[inc.train - 1].goals.every((g) => g[1](inc, inc.tac)),
+    done = !trWait && inc.tacS.every((B) => B.done);
   const p = inc.tacS.reduce((a, B) => a + (B.done ? 1 : Math.min(0.96, B.p)), 0) / n;
   const w = inc.dur * (done ? 1 : Math.min(0.96, p));
   if (w > inc.work) inc.work = w;
@@ -280,6 +307,8 @@ function tacSecStep(inc, dt, first, flow) {
   }
   if (done && !inc.secDone) {
     inc.secDone = 1;
+    if (inc.hist && !inc.train && typeof tacHistLogRecord === 'function')
+      tacHistLogRecord(inc, inc.tacS[0].report0 || tacReport(inc, inc.tacS[0]));
     const r = (k) => inc.tacS.reduce((a, B) => a + (B[k] || 0), 0);
     radio(
       inc,
@@ -298,12 +327,17 @@ function tacSecStep(inc, dt, first, flow) {
 // 切換檢視的分區
 function tacSecSwitch(inc, i) {
   const B = inc.tacS && inc.tacS[i];
-  if (!B || inc.tacA === i) return;
+  if (!B) return;
+  if (inc.hist) inc.hist.view = 'sec';
+  if (inc.tacA === i && TAC.B === B) {
+    tTopH = tWarnH = tSideH = tBotH = '';
+    return;
+  }
   inc.tacA = i;
   inc.tac = B;
   B.played = 1;
   TAC.B = B;
-  TAC.vf = 0;
+  TAC.vf = Math.min(B.F - 1, B.of);
   TAC.sq = null;
   TAC.ms = [];
   TAC.ord = null;
@@ -354,8 +388,11 @@ function tacSecMove(inc, B, j) {
     TAC.ord = null;
   }
 }
-// 戰術畫面頂部：分區頁籤（剩餘傷患、小組數、MAYDAY、完成）
+// 戰術畫面頂部：分區頁籤（歷史性案件統一含總指揮總覽頁籤；其餘維持多區頁籤）
 function tacSecTabsHTML(inc) {
+  if (typeof tacIsHistoric === 'function' && typeof tacHistTabsHTML === 'function' && tacIsHistoric(inc, inc.tac)) {
+    return tacHistTabsHTML(inc);
+  }
   if (!inc.tacS) return '';
   return (
     '<span class="tsecs">' +

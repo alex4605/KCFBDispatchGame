@@ -178,8 +178,44 @@ button.hand:hover{background:#2d5a4a}
 .tdec button{display:block;width:100%;text-align:left;margin:5px 0 0;padding:6px 8px;font-weight:600}
 .tdec button span{display:block;font-weight:400;font-size:11px;opacity:.75;margin-top:2px}
 .tmore{opacity:.85}
-#tacTop .tsecs{display:flex;gap:4px;flex-shrink:0}#tacTop .tsecs button{display:flex;flex-direction:column;align-items:flex-start;padding:2px 8px;line-height:1.15;border:1px solid #555;background:#222;color:#ddd;border-radius:4px;cursor:pointer;font-weight:600}
-#tacTop .tsecs button i{font-style:normal;font-weight:400;font-size:10px;opacity:.8}#tacTop .tsecs button.on{border-color:#e8a33a;background:#3a2a12;color:#fff}#tacTop .tsecs button.done{opacity:.6}#tacTop .tsecs button.alert{border-color:#e24b4a;box-shadow:0 0 0 1px #e24b4a inset}
+#tacTop .tsecs{display:flex;gap:3px;flex-shrink:0}#tacTop .tsecs button{display:flex;flex-direction:column;align-items:flex-start;padding:2px 6px;line-height:1.12;font-size:11.5px;border:1px solid #555;background:#222;color:#ddd;border-radius:4px;cursor:pointer;font-weight:600;white-space:nowrap}
+#tacTop .tsecs button i{font-style:normal;font-weight:400;font-size:9.5px;opacity:.8}#tacTop .tsecs button.on{border-color:#e8a33a;background:#3a2a12;color:#fff}#tacTop .tsecs button.done{opacity:.6}#tacTop .tsecs button.alert{border-color:#e24b4a;box-shadow:0 0 0 1px #e24b4a inset}
+#tacTop .tsecs button.th-ov.has-stg{border-color:#f59e0b;box-shadow:0 0 0 1px rgba(245,158,11,.55) inset}
+#tacTop:has(.tsecs) .tadr{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tacTop .tt-exit-desk{flex-shrink:0;white-space:nowrap}
+/* 歷史性案件 Phase 1：指揮權橫幅、分區總覽卡、Staging Area 調派列 */
+.th-ban{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;margin-bottom:6px;border-radius:7px;font-size:11.5px;border:1px solid var(--line)}
+.th-ban.ai{background:rgba(14,165,233,.13);border-color:rgba(56,189,248,.45)}.th-ban.ply{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.55)}
+.th-ban-t{display:flex;flex-direction:column;gap:1px}.th-ban-t span{font-size:10.5px;opacity:.8}.th-ban-b{display:flex;gap:4px;flex-wrap:wrap}
+.th-btn-take{background:rgba(217,119,6,.9)!important;border-color:#fbbf24!important;color:#fff!important;font-weight:600}
+.th-list,.th-stg-list,.th-dep{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.th-card{padding:7px 8px;border-radius:7px;background:var(--pnl2);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.th-card.ai{border-color:rgba(56,189,248,.4)}.th-card.ply{border-color:rgba(245,158,11,.6)}.th-card.done{opacity:.68;border-color:rgba(52,211,153,.4)}.th-card.alert{border-color:#ef4444;box-shadow:0 0 0 1px rgba(239,68,68,.5) inset}
+.th-chd{display:flex;justify-content:space-between;align-items:center;gap:6px}.th-badge{font-size:10.5px;padding:1px 6px;border-radius:10px;font-weight:600;white-space:nowrap}
+.th-badge.ai{background:rgba(14,165,233,.25);color:#7dd3fc}.th-badge.ply{background:rgba(245,158,11,.28);color:#fde68a}.th-badge.done{background:rgba(16,185,129,.25);color:#6ee7b7}
+.th-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--fg2)}.th-acts{display:flex;gap:5px;margin-top:2px}.th-acts button{flex:1;padding:3px 6px;font-size:11px}
+.th-hdrow{display:flex;justify-content:space-between;align-items:center;gap:6px}.th-mini{padding:2px 7px;font-size:10.5px;border-radius:4px;white-space:nowrap;flex-shrink:0}.th-mini.on{border-color:#fbbf24;background:rgba(217,119,6,.25);color:#fde68a}
+.th-stg-top{margin:4px 0}.th-urow{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border-radius:5px;background:rgba(255,255,255,.03);border:1px solid var(--line);font-size:11.5px}
+.th-unm{display:flex;flex-direction:column;line-height:1.2}.th-unm span{font-size:10px;color:var(--fg3)}.th-ubtns{display:flex;flex-wrap:wrap;gap:3px}.th-ubtns button{padding:2px 6px;font-size:10.5px}
+.th-dep-g{display:flex;flex-direction:column;gap:3px}.th-dep-h{font-size:11px;font-weight:600;color:var(--fg2)}
+.th-bot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px}
+.th-bot-l{display:flex;align-items:center;gap:10px;font-size:12px}.th-bot-l span{color:var(--fg2)}.th-bot-r{display:flex;flex-wrap:wrap;gap:5px}
+.th-wbox{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 8px;margin-top:4px;border-radius:7px;background:rgba(14,165,233,.12);border:1px solid rgba(56,189,248,.4);font-size:11.5px}
+.th-wbox>div{display:flex;flex-direction:column;gap:1px}.th-wbox span{font-size:10.5px;color:#7dd3fc}
+.th-zlist{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.th-zrow{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 6px;border-radius:6px;background:rgba(255,255,255,.03);border:1px solid var(--line);font-size:11px}
+.th-znm{display:flex;flex-direction:column;gap:1px;min-width:0}.th-znm span{font-size:10px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th-sbtns{display:flex;gap:2px;flex-shrink:0}.th-sbtns button{padding:2px 6px;font-size:10.5px;min-width:24px;border-radius:4px}
+.th-sbtns button.up{border-color:rgba(56,189,248,.5)}.th-sbtns button.dn{border-color:rgba(239,68,68,.45)}
+.th-sbtns button.on{background:#3a2a12;border-color:#fbbf24;color:#fff;font-weight:700}
+.th-sbtns button.on.up{background:rgba(14,116,144,.85);border-color:#38bdf8}.th-sbtns button.on.dn{background:rgba(153,27,27,.85);border-color:#ef4444}
+.th-wp{font-style:normal;font-size:9.5px;padding:0 5px;border-radius:8px;background:rgba(148,163,184,.2);color:#cbd5e1;font-weight:600}
+.th-wp.up{background:rgba(16,185,129,.22);color:#6ee7b7}.th-wp.dn{background:rgba(239,68,68,.24);color:#fca5a5}
+.th-lrow{display:flex;flex-direction:column;gap:2px;margin-bottom:3px}.th-lhd{display:flex;justify-content:space-between;font-size:11px}
+.th-lbar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.th-lbar i{display:block;height:100%;border-radius:3px}
+#tacSide .ttabs button{white-space:nowrap;padding:4px 5px;font-size:11px}
+.th-esc{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;margin-bottom:6px;border-radius:7px;background:rgba(220,38,38,.18);border:1px solid rgba(248,113,113,.7);font-size:11px}
+.th-esc>div{display:flex;flex-direction:column;gap:2px}.th-esc b{color:#fca5a5}.th-esc span{font-size:10.5px;color:#fecaca}.th-esc button{flex-shrink:0}
 /* 戰術統一結案條件清單 */
 .tclose{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 6px;padding:5px 7px;background:var(--pnl2);border:1px solid var(--line);border-radius:6px;font-size:11px}
 .tclose.ok{border-color:rgba(93,202,165,.55);background:rgba(93,202,165,.1)}

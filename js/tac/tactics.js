@@ -304,7 +304,16 @@ function tacIncident(inc, dt, first, flow) {
   tacAIRun = 1;
   try {
     if (inc.tacS) tacSecStep(inc, dt, first, flow);
-    else tacIncident0(inc, dt, first, flow);
+    else {
+      if (inc.hist && typeof tacHistStep === 'function') tacHistStep(inc, dt);
+      const prevHid = typeof tacHistBoardId !== 'undefined' ? tacHistBoardId : null;
+      if (inc.hist && typeof tacHistBoardId !== 'undefined') tacHistBoardId = inc.id;
+      try {
+        tacIncident0(inc, dt, first, flow);
+      } finally {
+        if (typeof tacHistBoardId !== 'undefined') tacHistBoardId = prevHid;
+      }
+    }
   } finally {
     tacAIRun = 0;
   }
@@ -350,7 +359,10 @@ function tacIncident0(inc, dt, first, flow) {
     tacOnce(inc, B, 'water', '首線出水');
   }
   // AI 指揮時，到場就把現場民眾問一輪
-  const ply = TAC.open && TAC.id === inc.id && (!sec || inc.tacS[inc.tacA] === B);
+  const ply =
+    typeof tacHistIsPlayerCmd === 'function'
+      ? tacHistIsPlayerCmd(inc, B)
+      : TAC.open && TAC.id === inc.id && (!sec || inc.tacS[inc.tacA] === B);
   if (!ply && tacCivOn(B)) for (const a of TAC_ASK) tacAsk(inc, B, a.k);
   tacStnStep(inc, B, dt);
   tacEMS(inc, B, dt);
@@ -428,6 +440,7 @@ function tacIncident0(inc, dt, first, flow) {
     tacScReadyDone(B);
   const trWait =
     inc.train &&
+    !inc.tacS &&
     typeof TRAIN_LV !== 'undefined' &&
     TRAIN_LV[inc.train - 1] &&
     !TRAIN_LV[inc.train - 1].goals.every((g) => g[1](inc, B));
@@ -484,10 +497,17 @@ function tacIncident0(inc, dt, first, flow) {
             '。',
         );
       if (B.st.media) repGain(B.st.media.auto ? 1 : 2);
+      if (B.st.morgue) {
+        const clash =
+          inc.hist && inc.hist.zones && inc.hist.zones.media && inc.hist.zones.media === inc.hist.zones.morgue;
+        if (!clash) repGain(1);
+      }
       // 親自指揮的戰術案件：為唯一專案獎金來源（依結案等級、案件等級與親自指揮比例核發，萬元計）
       const pf = tacPlayF(B),
         gd = B.played && !inc.train && pf > 0 ? (B.report0 = tacReport(inc, B)).grade : '',
         rg = ({ S: 7, A: 5, B: 2.5, C: 1 }[gd] || 0) * pf * (sec ? 1 / inc.tacS.length : 1);
+      if (inc.hist && !sec && !inc.train && typeof tacHistLogRecord === 'function')
+        tacHistLogRecord(inc, B.report0 || tacReport(inc, B));
       B.pf = pf;
       if (rg) {
         const g = repGain(rg),
