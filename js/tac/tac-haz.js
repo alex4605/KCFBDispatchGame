@@ -173,7 +173,11 @@ function tacHazStep(inc, B, q, dt) {
       q.task = 'idle';
       q.dcNeed = 0;
       q.dqw = 0;
-      if (B.dq === q.u) B.dq = null;
+      if (Array.isArray(B.dqs)) {
+        const i = B.dqs.indexOf(q.u);
+        if (i >= 0) B.dqs.splice(i, 1);
+      }
+      if (B.dq === q.u) B.dq = (Array.isArray(B.dqs) && B.dqs[0]) || null;
       return true;
     }
     tacDeconStep(inc, B, q, dt);
@@ -346,33 +350,38 @@ function tacPlug(inc, B, q, dt) {
     return;
   }
   // 進度記在洩漏源上：換瓶、除污後回來接著做
-  const need = B.chem.veh
-    ? q.ty === 'resc'
-      ? 10
-      : 14
-    : B.chem.util
-      ? 10
-      : tacCP(B.chem).ph === 's'
-        ? 8
-        : q.epa
-          ? 15
-          : q.ty === 'hazmat'
-            ? 35
-            : 70;
-  lk.pw = (lk.pw || 0) + dt / need;
+  const ch = B.chem || {};
+  const need = Math.max(
+    1,
+    ch.veh
+      ? q.ty === 'resc'
+        ? 10
+        : 14
+      : ch.util
+        ? 10
+        : tacCP(ch).ph === 's'
+          ? 8
+          : q.epa
+            ? 15
+            : q.ty === 'hazmat'
+              ? 35
+              : 70,
+  );
+  lk.pw = (Number.isFinite(lk.pw) ? lk.pw : 0) + dt / need;
   if (lk.pw < 1) return;
+  lk.pw = 1;
   lk.on = 0;
   q.task = 'idle';
   radio(
     inc,
     q.cs,
-    B.chem.plug
-      ? B.chem.plug
-      : B.chem.veh
+    ch.plug
+      ? ch.plug
+      : ch.veh
         ? '以止漏膠泥、木塞封住油箱破口並拔除電瓶線，油料停止外洩；地面油漬請撒木屑或吸油棉吸附。'
-        : B.chem.fuel
+        : ch.fuel
           ? '已關閉緊急遮斷閥並止漏，油料停止外洩。'
-          : '止漏完成，' + (B.chemK ? B.chem.n : '化學品') + '停止外洩。',
+          : '止漏完成，' + (B.chemK && ch.n ? ch.n : '化學品') + '停止外洩。',
   );
   tacEvt(inc, B, 'milestone', '止漏完成（' + q.cs + '）');
 }

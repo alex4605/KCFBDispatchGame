@@ -155,7 +155,7 @@ function terrainDetail(x, y, k, t, r, s, px, py, c) {
       return;
     }
   }
-  if (t === 0 && CROP[k] >= 13 && CROP[k] <= 19) schoolDetail(k, CROP[k], px, py, c);
+  if ((t === 0 || t === 2) && CROP[k] >= 13 && CROP[k] <= 23) schoolDetail(k, CROP[k], px, py, c);
   else if (t === 0 && inCity(x, y) && !isSub(x, y)) {
     const g = c * 0.07,
       n = s < 0.4 ? 3 : 2,

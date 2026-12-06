@@ -253,6 +253,32 @@ interface Incident {
   tfl?: [number, number];
   /** 戰術指揮現場狀態（進入戰術模式後建立） */
   tac?: TacticalState;
+  /** 歷史性案件總指揮狀態（總覽、集結區、分區指揮權、空間配置、遺體暫置處與輜重） */
+  hist?: {
+    view: 'ov' | 'sec';
+    ovTab?: 'cmd' | 'site' | 'rd';
+    stageHold: number;
+    cmds: Record<number, 'ai' | 'player'>;
+    stageSide?: TacSide;
+    evacSide?: TacSide | null;
+    zones?: Record<string, TacSide>;
+    morgue?: { open: number; bodies: number; exposed: number; warned: number };
+    logi?: {
+      air: number;
+      med: number;
+      rehab: number;
+      reqT: number;
+      calls: number;
+      warnA: number;
+      warnM: number;
+      warnR: number;
+    };
+    windWarn?: Record<string, number>;
+    ev?: Record<string, any>;
+    trStgSent?: number;
+    trStgInit?: number;
+    trTook?: number;
+  };
   /** 山火作戰圖狀態 */
   wf?: any;
   ma?: Record<string, any>;
@@ -532,6 +558,7 @@ interface Squad {
   psychAct?: string;
   _wasDress?: number;
   passSfx?: number;
+  rdyDur?: number;
 }
 
 /** 特殊戰術場景元資料（B.sc） */
@@ -614,7 +641,7 @@ interface TacticalState {
   homeLost?: number;
   chem?: any;
   chemK?: number;
-  leak?: { f: number; c: number; on: number } | null;
+  leak?: { f: number; c: number; on: number; pw?: number; np?: number } | null;
   zone?: any;
   wind?: { nm: string; [key: string]: any };
   rub?: number[];
@@ -671,6 +698,9 @@ interface TacticalState {
   wire?: any;
   bdN?: number;
   mil?: any;
+  dq?: number | string | null;
+  dqs?: Array<number | string>;
+  sec?: { i: number; n: string; sh: string; cmd?: 'ai' | 'player' };
 }
 
 /** 戰術畫面 UI 狀態（TAC） */
@@ -911,7 +941,7 @@ interface Squad {
   volEms?: number;
 }
 interface Cell {
-  bd?: number; cSwp?: number; cSwpT?: number; co2T?: number; cover?: number; deep?: number; dike?: number;
+  bd?: number; brk?: number; cSwp?: number; cSwpT?: number; co2T?: number; cover?: number; deep?: number; dike?: number;
   drift?: number; dust?: number; dw?: number;
   /** 邊坡、崩塌邊緣格（土石流、坍方） */
   edge?: number;
@@ -937,6 +967,7 @@ interface TacticalState {
   /** 預防宣導在戰術畫面的效果：fiEsc 自行避難人數、fiAlarm 住警器提早發現；strat 戰略因素快取 */
   fiEsc?: number; fiAlarm?: number; strat?: any; stratK?: string;
   trCap?: number; trCare?: number; trRit?: number; trRtf?: number; trStab?: number; trStab0?: Set<string>; trSwr?: number;
+  pitGm?: number; rtcPow?: number; trHiStand?: number; trHiTac?: number; trPitPpv?: number; trBrk?: number; trWuiDef?: number; wuiPass?: number;
   /** 火災預防科安檢結果對本戰術現場造成的實體影響清單 */
   hzFx?: Array<{ n: string; fx: string; bad?: number }>;
   /** 連棟多區火警：已發出跨區延燒警示 */
@@ -987,6 +1018,8 @@ interface GameState {
     tot: { inj: number; lodd: number; paid: number };
     nextId: number;
   };
+  /** 歷史性案件結案戰史紀錄（js/tac/tac-hist-ops.js） */
+  histLog?: any[];
 }
 interface Squad {
   /** 倒地或重傷致因（供督察室職安調查報告引用） */

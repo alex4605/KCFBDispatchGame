@@ -68,6 +68,7 @@ const ICS_TREE = {
         { r: 'ems', n: '救護組長', ic: '⛑' },
         { s: 'triage', n: '檢傷區', sub: '檢傷官', ic: '🏷' },
         { s: 'treat', n: '醫療區', ic: '🩺' },
+        { s: 'morgue', n: '遺體暫置處', sub: '黑色標籤', hist: 1, ic: '🕯' },
       ],
     },
   ],
@@ -93,7 +94,14 @@ function tacIcsNode(inc, B, nd, cls) {
     }
     if (o) {
       const u = S.units.find((x) => x.id === o.u);
-      st = (o.staff ? '幕僚' : u ? u.cs + (def.drv ? ' 司機' : '') : nd.s === 'media' ? '警方' : '') || '開設中';
+      st =
+        (o.staff
+          ? '幕僚'
+          : u
+            ? u.cs + (def.drv ? ' 司機' : '')
+            : nd.s === 'media' || nd.s === 'morgue'
+              ? '警方／幕僚'
+              : '') || '開設中';
     } else {
       const r = tacStnPick(inc, B, nd.s);
       st = r.why
@@ -142,7 +150,9 @@ function tacIcsHTML(inc, B) {
     needAir = tacNeedSCBA(B),
     hist = tacIsHistoric(inc, B);
   const show = (n) =>
-    (!n.chem || B.chem) && (!nf || tacIcsOn(B, n) || (n.r !== 'water' && n.s !== 'fwd' && (n.s !== 'air' || needAir)));
+    (!n.hist || hist) &&
+    (!n.chem || B.chem) &&
+    (!nf || tacIcsOn(B, n) || (n.r !== 'water' && n.s !== 'fwd' && (n.s !== 'air' || needAir)));
   const all = [T.top, ...T.staff, ...T.secs.flatMap((s) => s.items.filter(show))],
     onN = all.filter((n) => tacIcsOn(B, n)).length;
   const logB = Math.min(2, B.volLog || 0);

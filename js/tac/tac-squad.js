@@ -824,10 +824,16 @@ function tacSquad(inc, B, q, dt, eff) {
       ? 1.07
       : 1;
   const fireCmd = typeof hqGearStats === 'function' && q.ty !== 'robot' ? hqGearStats().fire.cmdMult : 1;
+  const icpW = typeof tacHistIcpMult === 'function' ? tacHistIcpMult(inc, B) : 1;
   const inside = tacIn(q),
     cl = inside ? tacCel(B, q.f, q.c) : null,
     cmd =
-      (B.st.icp ? 1.15 * icpC : 1) * (q.vcfg ? q.vcfg.cmdBonus : 1) * repRelay * fireCmd * tacSk(q).w * tacVisF(q, cl);
+      (B.st.icp ? 1.15 * icpC * icpW : 1) *
+      (q.vcfg ? q.vcfg.cmdBonus : 1) *
+      repRelay *
+      fireCmd *
+      tacSk(q).w *
+      tacVisF(q, cl);
   if (inside && q.ty === 'robot' && q.vcfg && q.vcfg.roboSens && B.chem && !B.chemK && cl && (cl.cz || 0) > 0.03) {
     B.chemK = 1;
     radio(

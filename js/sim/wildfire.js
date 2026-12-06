@@ -584,6 +584,7 @@ function wfCrew(inc, ai) {
 }
 // 由 stepIncident 呼叫：取代原本的抽象進度
 function wfIncident(inc, dt, first) {
+  if (inc.wf && inc.wf.trainWave) return;
   if (!inc.wf) wfInit(inc);
   const W = inc.wf;
   if (inc.req) {

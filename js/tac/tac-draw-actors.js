@@ -1123,6 +1123,37 @@ function tacStnHist(g, k, T, B) {
     }
     return true;
   }
+  if (k === 'morgue') {
+    // 遺體暫時放置處：不透明深灰隱私圍幕帳篷、入口遮蔽屏風、黑色檢傷標記與警戒員警
+    zone('rgba(148,163,184,.72)');
+    tacCanopy(g, -35, -22, 48, 44, '#334155', '#94a3b8', 0.96);
+    // 隱私遮蔽屏風（阻隔媒體與外部視線）
+    g.strokeStyle = '#cbd5e1';
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(18, -20);
+    g.lineTo(18, 12);
+    g.moveTo(18, 12);
+    g.lineTo(28, 12);
+    g.stroke();
+    // 帳頂黑色檢傷標誌與識別編號牌
+    g.fillStyle = '#0f172a';
+    g.fillRect(-25, -8, 28, 16);
+    g.strokeStyle = '#64748b';
+    g.lineWidth = 1;
+    g.strokeRect(-25, -8, 28, 16);
+    g.fillStyle = '#e2e8f0';
+    g.font = '600 8px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('MORGUE', -11, 0);
+    // 入口三角錐與警戒值守員警＋紀錄人員
+    tacStnCone(g, 24, -18);
+    tacStnCone(g, 34, -18);
+    tacStnMan(g, 29, -4, Math.PI / 2, '#1e3a8a', '#0f172a', 'clip', T, 1);
+    tacStnMan(g, 30, 18, -Math.PI / 2, '#1e3a8a', '#0f172a', '', T, 2);
+    return true;
+  }
   return false;
 }
 

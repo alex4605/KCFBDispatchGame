@@ -80,13 +80,22 @@ function tacSc5Post(inc, B, T) {
       if (!(x.vic > 0)) add(x, 1, 0.6);
       x.pin = 1;
     }
+    const trPw = !!(inc.train && typeof TRAIN_LV !== 'undefined' && TRAIN_LV[inc.train - 1]?.pwTrain);
+    if (trPw) {
+      B.pwScn = 1;
+      B.rtcPow = 1;
+      B.pwOn = inc.pow !== 2;
+    }
     const p = B.cells.reduce((s, x) => s + (x.pin || 0), 0);
     B.sc.brief =
       '車禍受困：市區道路 ' +
       vs.length +
       ' 輛車碰撞，' +
       p +
-      ' 名駕駛或乘客被變形的車體夾住。先在來車方向設置警戒，車輛穩固（墊木、拔鑰匙斷電，避免未爆氣囊爆開）後破壞救援；受困較久的先醫療處置，救出後上長背板送醫' +
+      ' 名駕駛或乘客被變形的車體夾住' +
+      (trPw
+        ? '，且撞斷路旁電桿導致高壓電線垂落帶電。先於側欄「通知斷電」確認台電斷電（防觸電），再進行車輛穩固、醫療處置與破壞救援'
+        : '。先在來車方向設置警戒，車輛穩固（墊木、拔鑰匙斷電，避免未爆氣囊爆開）後破壞救援；受困較久的先醫療處置，救出後上長背板送醫') +
       (B.chem ? '；有車輛漏油，禁止火源' : '') +
       '。';
     B.sc.done = '受困者都已救出送醫';
@@ -218,6 +227,8 @@ function tacSc5Step(inc, B, dt) {
 function tacSc5Refuse(B, q, k, f, c, rt) {
   if (B.mach && B.pwOn && k === 'extr')
     return '拒絕：機台還沒斷電上鎖（LOTO），拆解時可能再轉動；先通知廠方斷電（側欄）';
+  if (B.rtcPow && B.pwOn && /^(stab|extr|care)$/.test(k))
+    return '拒絕：事故車輛旁電桿高壓線垂落仍帶電（觸電危險），先於側欄「通知斷電」確認台電斷電後再穩固與破壞救援';
   if (B.wire !== undefined && B.pwOn) {
     const bad = (p) => p === B.wire || tacCel(B, 0, p).inCar;
     if (bad(c) || rt.some((p) => p[1] === B.wire))

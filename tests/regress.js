@@ -595,7 +595,12 @@ function lint() {
       for (const x of B.cells) {
         x.h = 0;
         x.emb = 0;
+        x.vic = 0;
+        x.pin = 0;
       }
+      B.pts = [];
+      B.resc = B.vtot;
+      B.tx = B.vtot;
       for (let i = 0; i < 40 && TRAIN.inc; i++) {
         step(0.05);
         trainStep();
@@ -610,9 +615,184 @@ function lint() {
       };
     });
     ok(
-      '消防學校第一關（訓練隊出動、判定通過、解散）',
+      '消防學校第一關（合併基礎滅火與初期搜救：出動、判定通過、解散）',
       r.lock && r.pass1 && !r.open && !r.trainee && r.crew.every((c) => /^訓中/.test(c)) && !errs.length,
       r,
+    );
+    const rAll = await p.evaluate(() => {
+      TRAIN.pass = Array(TRAIN_N).fill(0);
+      trainSkip();
+      const openLv = (lv) => {
+        trainStart(lv);
+        const ic = S.inc.find((i) => i.id === TRAIN.inc);
+        for (let t = 0; t < 400 && (!TAC.open || S.units.some((u) => u.trainee && u.st === 'go')); t++) {
+          step(0.05);
+          trainStep();
+        }
+        return ic;
+      };
+
+      // 驗證田埔山域訓練場（MTN_TC）落點於田埔分隊附近且介面可正常渲染
+      const tm = SPOT.find((x) => x.n === '田埔');
+      const mtnDist = tm && MTN_TC ? Math.hypot(MTN_TC.p[0] - tm.p[0], MTN_TC.p[1] - tm.p[1]) : 999;
+      const mtnHtmlOk = typeof mtnTcHTML === 'function' && mtnTcHTML().includes('田埔山域訓練場');
+
+      // 第 3 關：7 層高樓火警（具備送水口 B.sp、雲梯車與進階戰術）
+      const inc3 = openLv(3);
+      const hiOk =
+        !!inc3?.tac && inc3.tac.F - inc3.tac.bf === 7 && !!inc3.tac.sp && inc3.tac.sq.some((q) => q.ty === 'ladder');
+      trainEnd('reset');
+
+      // 第 8 關：車禍破壞救援加入斷電安全（帶電時拒絕穩固／破壞）
+      const inc8 = openLv(8);
+      const B8 = inc8?.tac;
+      const r8 = B8?.sq.find((q) => q.ty === 'resc');
+      const vc8 = B8?.cells.find((x) => x.pin > 0);
+      const powRefuse = !!(
+        B8 &&
+        B8.pwScn &&
+        B8.rtcPow &&
+        r8 &&
+        vc8 &&
+        /帶電/.test(tacSc5Refuse(B8, r8, 'stab', 0, vc8.c, []))
+      );
+      trainEnd('reset');
+
+      // 第 9 關：局限空間與深坑缺氧救援（未偵測前拒絕入坑，完成偵測＋送風＋救出送醫即過關）
+      const inc9 = openLv(9);
+      const B9 = inc9?.tac;
+      const pitOk = !!(B9 && B9.sc && B9.sc.k === 'pit');
+      if (B9) {
+        tacStnOpen(inc9, B9, 'icp');
+        B9.pitGm = 1;
+        B9.ppv = 1;
+        for (const x of B9.cells) {
+          x.vic = 0;
+          x.pin = 0;
+        }
+        B9.pts = [];
+        B9.resc = B9.vtot;
+        B9.tx = B9.vtot;
+        for (let i = 0; i < 40 && TRAIN.inc; i++) {
+          step(0.05);
+          trainStep();
+        }
+      }
+      const pass9 = TRAIN.pass[8];
+      if (TRAIN.inc) trainEnd('reset');
+
+      // 第 11 關：大量傷病患移師田埔山域訓練場（不誤啟歷史總覽、維持「醫療站」名稱、落於田埔場）
+      const inc11 = openLv(11);
+      const lv11Ok =
+        !!inc11 &&
+        !inc11.hist &&
+        tacStnLabel('treat', inc11, inc11.tac) === '醫療站' &&
+        /田埔山域/.test(inc11.addr || '');
+      trainEnd('reset');
+
+      // 第 12 關：田埔山域訓練場山林建物防護演練（WUI）
+      const inc12 = openLv(12);
+      const B12 = inc12?.tac;
+      const wuiInitOk = !!(B12 && B12.wui && inc12.wf && inc12.wf.trainWave);
+      if (B12) {
+        const gCell = B12.cells.find((x) => B12.L.N[x.c].ty === 'room' && !B12.L.N[x.c].walled);
+        if (gCell) gCell.brk = 1;
+        B12.trWuiDef = 1;
+        inc12.wf.F.clear();
+        for (const x of B12.cells) {
+          x.h = 0;
+          x.emb = 0;
+          x.vic = 0;
+        }
+        B12.pts = [];
+        for (let i = 0; i < 60 && TRAIN.inc; i++) {
+          step(0.05);
+          trainStep();
+        }
+      }
+      const pass12 = TRAIN.pass[11];
+
+      // 第 10 關：歷史性案件演習：建築倒塌（分 2 區）
+      trainStart(10);
+      const inc = S.inc.find((i) => i.id === TRAIN.inc);
+      for (let t = 0; t < 400 && !(TAC.open && inc.hist && inc.hist.trStgInit); t++) {
+        step(0.05);
+        trainStep();
+      }
+      if (!inc || !inc.tacS || !inc.hist) return { noInit10: 1 };
+      const secN = inc.tacS.length;
+      const initOv = inc.hist.view === 'ov';
+      const initStg = tacHistStageUnits(inc).length;
+      const hasGoalUI = tacHistSideHTML(inc).includes('第十關：歷史性案件演習');
+      inc.hist.ovTab = 'site';
+      const hasIcsStrip = tacHistSideHTML(inc).includes('全戰區 ICS 關鍵站點狀態');
+      inc.hist.ovTab = 'cmd';
+      tacHistAutoUpwind(inc, true);
+      tacHistBalanceStage(inc, true);
+      tacHistSetCmd(inc, 0, 'player', true);
+      const stgAfter = tacHistStageUnits(inc).length;
+      const B0 = inc.tacS[0];
+      if (!B0.st.icp) tacStnOpen(inc, B0, 'icp');
+      const rub0 = B0.cells.find((x) => x.rub);
+      if (rub0) rub0.shore = 1;
+      for (const b of inc.tacS) {
+        for (const x of b.cells) {
+          x.vic = 0;
+          x.pin = 0;
+        }
+        b.pts = [];
+        b.resc = b.vtot;
+        b.tx = b.vtot;
+      }
+      for (let i = 0; i < 40 && TRAIN.inc; i++) {
+        step(0.05);
+        trainStep();
+      }
+      return {
+        trainN: TRAIN_N,
+        mtnDist: Math.round(mtnDist),
+        mtnHtmlOk,
+        hiOk,
+        powRefuse,
+        pitOk,
+        pass9,
+        lv11Ok,
+        wuiInitOk,
+        pass12,
+        secN,
+        initOv,
+        initStg,
+        stgAfter,
+        hasGoalUI,
+        hasIcsStrip,
+        pass10: TRAIN.pass[9],
+        open: TAC.open,
+        trainee: S.units.filter((u) => u.trainee && !u.gone).length,
+      };
+    });
+    ok(
+      '消防學校與田埔山域訓練場 12 關課程（高樓／車禍斷電／局限空間／歷史倒塌／大傷移師／山林 WUI）',
+      rAll.trainN === 12 &&
+        rAll.mtnDist <= 28 &&
+        rAll.mtnHtmlOk &&
+        rAll.hiOk &&
+        rAll.powRefuse &&
+        rAll.pitOk &&
+        rAll.pass9 === 1 &&
+        rAll.lv11Ok &&
+        rAll.wuiInitOk &&
+        rAll.pass12 === 1 &&
+        rAll.secN === 2 &&
+        rAll.initOv &&
+        rAll.initStg === 3 &&
+        rAll.stgAfter === 0 &&
+        rAll.hasGoalUI &&
+        rAll.hasIcsStrip &&
+        rAll.pass10 === 1 &&
+        !rAll.open &&
+        !rAll.trainee &&
+        !errs.length,
+      rAll,
     );
     await p.close();
   }
@@ -2573,6 +2753,318 @@ function lint() {
             hospErOk: hospSet.size === 5,
           };
         })(),
+        tacBugAndHist: (() => {
+          // 1) Bug 1: plug 止漏進度應讀取 B.leak.pw，不再卡 0%
+          const incP = { id: 99101, k: 'chemfire', pm: {}, log: [], need: [], rev: 1 };
+          const BP = {
+            F: 1,
+            bf: 0,
+            W: 1,
+            L: { N: [{ c: 0, ty: 'room', nb: [], wl: [], gx: 0, gy: 0, gw: 1, gh: 1 }], GW: 2, GH: 2 },
+            cells: [{ f: 0, c: 0, ty: 'room', h: 0, s: 0, cz: 0.5, hz: 2, srch: 1, s2: 0 }],
+            chem: { n: '氯氣', lv: 3, ph: 'g' },
+            chemK: 1,
+            leak: { f: 0, c: 0, on: 1, pw: 0 },
+            st: {},
+            role: {},
+            sq: [],
+            pts: [],
+            sd: {
+              n: { road: 1, big: 1, nm: '路' },
+              s: { road: 1, big: 1, nm: '路' },
+              w: { road: 0, big: 0, nm: '' },
+              e: { road: 0, big: 0, nm: '' },
+            },
+            arr: 's',
+            ev: [],
+          };
+          const qP = {
+            u: 901,
+            cs: '化災1',
+            ty: 'hazmat',
+            f: 0,
+            c: 0,
+            tf: 0,
+            tc: 0,
+            mt: 0,
+            task: 'plug',
+            wk: 0,
+            air: 1,
+            hp: 1,
+          };
+          BP.sq.push(qP);
+          tacPlug(incP, BP, qP, 7);
+          const plugProg = tacTaskProg(incP, BP, qP);
+          // 2) Bug 2: 整裝儲存 rdyDur，途中開集結區縮短剩餘時間且進度條不歸零
+          const prevT = S.t;
+          S.t = 100;
+          const qG = {
+            u: 902,
+            cs: '11',
+            ty: 'pump',
+            f: -1,
+            c: 0,
+            tf: -1,
+            tc: 0,
+            mt: 0,
+            task: 'idle',
+            wk: 0,
+            air: 1,
+            hp: 1,
+          };
+          BP.sq.push(qG);
+          BP.park = null;
+          BP.parkT = 0;
+          BP.T = { nofire: 0 };
+          tacParkStep(incP, BP, 0.1);
+          const initRdy = qG.rdy;
+          const initDur = qG.rdyDur;
+          S.t = 103;
+          const gearBeforeStage = tacTaskProg(incP, BP, qG);
+          BP.st.stage = { side: 's', staff: 1 };
+          BP.parkT = 0;
+          tacParkStep(incP, BP, 0.1);
+          const gearAfterStage = tacTaskProg(incP, BP, qG);
+          const rdyShortened = qG.rdy < initRdy;
+          // 3) Bug 3: 大量除污（mdecon）可同時 3 組除污、第 4 組排隊
+          BP.st.decon = { side: 'n' };
+          BP.dcn = { mode: 'wet', side: 'n' };
+          BP.wind = { d: [0, 1], nm: '北風' };
+          const dqs4 = [1, 2, 3, 4].map((i) => ({
+            u: 910 + i,
+            cs: '除污組' + i,
+            ty: 'pump',
+            f: -1,
+            c: 0,
+            tf: -1,
+            tc: 0,
+            mt: 0,
+            task: 'decon',
+            wk: 0,
+            cont: 2,
+            air: 1,
+            hp: 1,
+          }));
+          BP.sq = dqs4.slice();
+          for (const q of dqs4) tacDeconStep(incP, BP, q, 2);
+          const decon1Act = dqs4.filter((q) => !q.dqw && q.wk > 0).length;
+          const decon1Wait = dqs4.filter((q) => q.dqw).length;
+          BP.st.mdecon = { side: 'n', u: 999 };
+          for (const q of dqs4) tacDeconStep(incP, BP, q, 2);
+          const decon3Act = dqs4.filter((q) => !q.dqw && q.wk > 0).length;
+          const decon3Wait = dqs4.filter((q) => q.dqw).length;
+          S.t = prevT;
+          // 4) 歷史性案件 Phase 1：總覽、Staging Area、分區 AI 預設與 Take Over 接管
+          S.spawn = 999;
+          const prevInc = S.inc.slice();
+          S.inc = [];
+          for (const z in POOL) for (const lv in POOL[z]) POOL[z][lv] = ['derail'];
+          for (const z in POOLB) for (const lv in POOLB[z]) POOLB[z][lv] = ['derail'];
+          for (let i = 0; i < 9 && !S.inc.length; i++) spawn();
+          const incH = S.inc[0];
+          let histRes = { ok: 0 };
+          if (incH) {
+            const avail = S.units
+              .filter((u) => u.st === 'idle' && (u.code === '11' || u.code === '71' || u.code === '91'))
+              .slice(0, 5);
+            avail.slice(0, 4).forEach((u) => {
+              u.inc = incH.id;
+              u.st = 'work';
+              u.x = incH.ax;
+              u.y = incH.ay;
+              u.tsec = undefined;
+            });
+            incH.rev = 1;
+            reindex();
+            tacInit(incH);
+            tacOpen(incH);
+            const openView = incH.hist && incH.hist.view;
+            const defAi0 = tacHistCmdOf(incH, incH.tacS[0]) === 'ai';
+            const defAi1 = tacHistCmdOf(incH, incH.tacS[1]) === 'ai';
+            // 新到增援進入 Staging Area (u.tsec === -1)
+            const uNew = avail[4];
+            uNew.inc = incH.id;
+            uNew.st = 'work';
+            uNew.x = incH.ax;
+            uNew.y = incH.ay;
+            uNew.tsec = undefined;
+            reindex();
+            tacSecAssign(incH, false);
+            const stagedNew = uNew.tsec === -1 && tacHistStageUnits(incH).some((u) => u.id === uNew.id);
+            // 繪製總覽畫布與檢驗點擊熱區 + 面板 HTML（Phase 1 + Phase 2）
+            drawTac();
+            const ovHits =
+              TAC.hits.some((h) => h.t === 'hsec') &&
+              TAC.hits.some((h) => h.t === 'htake') &&
+              TAC.hits.some((h) => h.t === 'hbal') &&
+              TAC.hits.some((h) => h.t === 'hauto') &&
+              TAC.hits.some((h) => h.t === 'hsup') &&
+              TAC.hits.some((h) => h.t === 'hsite');
+            const ovHtmlOk = tacSideHTML(incH).includes('待命集結區') && tacBotHTML(incH).includes('總指揮模式');
+            // Phase 2: 自動上風配置、後送分流倍率、上風/下風倍率、遺體暫置處與輜重補給
+            const B0 = incH.tacS[0];
+            B0.wind = { d: [0, 1], nm: '北風' }; // 上風=北(n)，下風=南(s)
+            B0.cells[0].h = 0.5;
+            B0.st.icp = { u: null, side: 'n', t: S.t, staff: 0 };
+            B0.st.treat = { u: null, side: 'n', t: S.t, staff: 0 };
+            B0.st.rehab = { u: null, side: 'n', t: S.t, staff: 0 };
+            tacHistAutoUpwind(incH, true);
+            const autoUpOk =
+              incH.hist.zones.icp === 'n' &&
+              incH.hist.zones.treat === 'n' &&
+              incH.hist.zones.rehab === 'n' &&
+              incH.hist.evacSide &&
+              incH.hist.evacSide !== incH.hist.stageSide &&
+              incH.hist.zones.morgue !== incH.hist.zones.media;
+            const evacFast = tacHistEvacMult(incH);
+            tacHistSetSide(incH, 'evac', incH.hist.stageSide, true);
+            const evacSame = tacHistEvacMult(incH);
+            const icpUp = tacHistIcpMult(incH, B0);
+            const treatUp = tacHistTreatMult(incH, B0);
+            const rehabUp = tacHistRehabMult(incH, B0);
+            tacHistSetSide(incH, 'icp', 's', true);
+            tacHistSetSide(incH, 'treat', 's', true);
+            tacHistSetSide(incH, 'rehab', 's', true);
+            const icpDn = tacHistIcpMult(incH, B0);
+            const treatDn = tacHistTreatMult(incH, B0);
+            const rehabDn = tacHistRehabMult(incH, B0);
+            // 遺體暫置處吸收 exposed 罹難者，並只在歷史性案件 ICS 出現
+            B0.lost = 2;
+            tacHistStep(incH, 1);
+            const expBefore = incH.hist.morgue.exposed;
+            incH.pol = 2;
+            const morgOpenOk =
+              tacHistToggleMorgue(incH, true) &&
+              incH.hist.morgue.open === 1 &&
+              incH.hist.morgue.exposed === 0 &&
+              incH.hist.morgue.bodies === 2;
+            const morgIcsHist = tacIcsHTML(incH, B0).includes('遺體暫置處');
+            const morgDrawOk = !!tacStnHist(tctx, 'morgue', S.t, B0);
+            // 戰區輜重消耗與補給車補滿
+            B0.pts.push({ id: 999, sev: 'red', hp: 0.9, t: S.t });
+            tacHistAirUse(incH, B0);
+            tacHistStep(incH, 10);
+            const airDrop = incH.hist.logi.air < 100;
+            const medDrop = incH.hist.logi.med < 100;
+            const supReqOk = tacHistReqSupply(incH, true) && incH.hist.logi.reqT > 0;
+            tacHistStep(incH, 26);
+            const supFullOk = incH.hist.logi.air === 100 && incH.hist.logi.med === 100 && incH.hist.logi.rehab === 100;
+            // 檢驗空間・輜重分頁 HTML
+            incH.hist.ovTab = 'site';
+            const siteTabOk = tacSideHTML(incH).includes('引導後送路線') && tacSideHTML(incH).includes('戰區輜重存量');
+            incH.hist.ovTab = 'cmd';
+            // Phase 3: 風向突變、聯訪記者會決策、分區 AI 緊急求助、戰區 AAR 第五維評分、戰史與局本部啟動
+            const prevSel = sel;
+            sel = incH.id;
+            const detailHistBtn = detailHTML().includes('進入歷史性案件總指揮');
+            sel = prevSel;
+            const prevWind = B0.wind.d.slice();
+            const shiftOk =
+              tacHistWindShift(incH, true) && B0.wind.d[0] * prevWind[0] + B0.wind.d[1] * prevWind[1] <= 0.2;
+            tacHistAutoUpwind(incH, true);
+            const pressTrig = tacHistTriggerPress(incH, true) && tacSideHTML(incH).includes('現場聯合記者會');
+            const pressOk = tacHistPressPick(incH, 2, true) && incH.hist.ev.evacBoost === 0.9;
+            B0.mayday = 1;
+            tacHistScanEsc(incH);
+            const escOk = incH.hist.ev.escSec === 0 && tacSideHTML(incH).includes('分區指揮官求助');
+            B0.mayday = 0;
+            const repH = tacReport(incH, B0);
+            const aarOk =
+              repH.hist === true && typeof repH.sc.hist === 'number' && repH.sc.hist >= 0 && repH.sc.hist <= 100;
+            const prevLog = S.histLog;
+            S.histLog = [];
+            tacHistLogRecord(incH, repH);
+            const hqHtmlOk =
+              tacHistHqHTML().includes('歷史性重大災難模擬啟動') && tacHistHqHTML().includes('本局歷史性案件戰史紀錄');
+            const launchErr = tacHistLaunchScenario('terror');
+            const launchOk = !launchErr && S.inc.some((x) => x.k === 'terror');
+            S.inc = S.inc.filter((x) => x.k !== 'terror');
+            S.histLog = prevLog;
+            // 從集結區派往分區 1
+            const sentOk =
+              tacHistSendFromStage(incH, uNew.id, 1, true) &&
+              uNew.tsec === 1 &&
+              incH.tacS[1].sq.some((q) => q.u === uNew.id);
+            // 從分區 1 調回集結區
+            const recOk = tacHistRecallToStage(incH, uNew.id, true) && uNew.tsec === -1;
+            // Take Over 分區 0，確認分區 0 為 player 而分區 1 仍為 ai
+            tacHistSetCmd(incH, 0, 'player', true);
+            const takeOk =
+              incH.hist.view === 'sec' &&
+              tacHistIsPlayerCmd(incH, incH.tacS[0]) === true &&
+              tacHistIsPlayerCmd(incH, incH.tacS[1]) === false;
+            const banOk = tacSideHTML(incH).includes('玩家親自指揮中');
+            // 交回分區 AI
+            tacHistSetCmd(incH, 0, 'ai', true);
+            const handBackOk = tacHistIsPlayerCmd(incH, incH.tacS[0]) === false;
+            // 關閉戰術畫面時，集結區車輛自動平衡分派
+            tacClose('test');
+            const closeReleased = uNew.tsec >= 0;
+            // 還原測試案件與單位
+            avail.forEach((u) => {
+              u.inc = null;
+              u.st = 'idle';
+              u.tsec = undefined;
+              u.tsecT = 0;
+            });
+            S.inc = prevInc;
+            reindex();
+            histRes = {
+              ok: 1,
+              openView,
+              defAi0,
+              defAi1,
+              stagedNew,
+              ovHits,
+              ovHtmlOk,
+              autoUpOk,
+              evacFast,
+              evacSame,
+              icpUp,
+              icpDn,
+              treatUp,
+              treatDn,
+              rehabUp,
+              rehabDn,
+              expBefore,
+              morgOpenOk,
+              morgIcsHist,
+              morgDrawOk,
+              airDrop,
+              medDrop,
+              supReqOk,
+              supFullOk,
+              siteTabOk,
+              detailHistBtn,
+              shiftOk,
+              pressTrig,
+              pressOk,
+              escOk,
+              aarOk,
+              hqHtmlOk,
+              launchOk,
+              sentOk,
+              recOk,
+              takeOk,
+              banOk,
+              handBackOk,
+              closeReleased,
+            };
+          }
+          return {
+            plugP: plugProg ? plugProg.p : -1,
+            leakPw: BP.leak.pw,
+            initDur,
+            gearBefore: gearBeforeStage ? gearBeforeStage.p : -1,
+            gearAfter: gearAfterStage ? gearAfterStage.p : -1,
+            rdyShortened,
+            decon1Act,
+            decon1Wait,
+            decon3Act,
+            decon3Wait,
+            histRes,
+          };
+        })(),
       };
     });
     ok('窄巷與雲梯大車防呆（POOLB 無大車案、height 20/20 可架梯）', !r.badPoolB.length && r.heightOk === 20, {
@@ -2824,6 +3316,65 @@ function lint() {
         r.portraitsABC.mapOk &&
         r.portraitsABC.hospErOk,
       r.portraitsABC,
+    );
+    ok(
+      '止漏進度顯示、整裝不卡 0% 與大量除污 3 組同時作業',
+      r.tacBugAndHist.plugP > 0.15 &&
+        Math.abs(r.tacBugAndHist.plugP - r.tacBugAndHist.leakPw) < 0.01 &&
+        r.tacBugAndHist.initDur >= 10 &&
+        r.tacBugAndHist.gearBefore > 0.15 &&
+        r.tacBugAndHist.gearAfter >= r.tacBugAndHist.gearBefore &&
+        r.tacBugAndHist.rdyShortened &&
+        r.tacBugAndHist.decon1Act === 1 &&
+        r.tacBugAndHist.decon1Wait === 3 &&
+        r.tacBugAndHist.decon3Act === 3 &&
+        r.tacBugAndHist.decon3Wait === 1 &&
+        !errs.length,
+      r.tacBugAndHist,
+    );
+    ok(
+      '歷史性案件 Phase 1+2+3（總覽、集結區、分區 AI/Take Over、上風設站、後送道、遺體暫置、輜重、風向突變、記者會、戰區 AAR 與局本部啟動）',
+      r.tacBugAndHist.histRes.ok === 1 &&
+        r.tacBugAndHist.histRes.openView === 'ov' &&
+        r.tacBugAndHist.histRes.defAi0 &&
+        r.tacBugAndHist.histRes.defAi1 &&
+        r.tacBugAndHist.histRes.stagedNew &&
+        r.tacBugAndHist.histRes.ovHits &&
+        r.tacBugAndHist.histRes.ovHtmlOk &&
+        r.tacBugAndHist.histRes.autoUpOk &&
+        r.tacBugAndHist.histRes.evacFast < 0.8 &&
+        r.tacBugAndHist.histRes.evacSame > r.tacBugAndHist.histRes.evacFast &&
+        r.tacBugAndHist.histRes.icpUp > 1 &&
+        r.tacBugAndHist.histRes.icpDn < 1 &&
+        r.tacBugAndHist.histRes.treatUp < 1 &&
+        r.tacBugAndHist.histRes.treatDn > 1 &&
+        r.tacBugAndHist.histRes.rehabUp > 1 &&
+        r.tacBugAndHist.histRes.rehabDn < 1 &&
+        r.tacBugAndHist.histRes.expBefore === 2 &&
+        r.tacBugAndHist.histRes.morgOpenOk &&
+        r.tacBugAndHist.histRes.morgIcsHist &&
+        r.tacBugAndHist.histRes.morgDrawOk &&
+        r.tacBugAndHist.histRes.airDrop &&
+        r.tacBugAndHist.histRes.medDrop &&
+        r.tacBugAndHist.histRes.supReqOk &&
+        r.tacBugAndHist.histRes.supFullOk &&
+        r.tacBugAndHist.histRes.siteTabOk &&
+        r.tacBugAndHist.histRes.detailHistBtn &&
+        r.tacBugAndHist.histRes.shiftOk &&
+        r.tacBugAndHist.histRes.pressTrig &&
+        r.tacBugAndHist.histRes.pressOk &&
+        r.tacBugAndHist.histRes.escOk &&
+        r.tacBugAndHist.histRes.aarOk &&
+        r.tacBugAndHist.histRes.hqHtmlOk &&
+        r.tacBugAndHist.histRes.launchOk &&
+        r.tacBugAndHist.histRes.sentOk &&
+        r.tacBugAndHist.histRes.recOk &&
+        r.tacBugAndHist.histRes.takeOk &&
+        r.tacBugAndHist.histRes.banOk &&
+        r.tacBugAndHist.histRes.handBackOk &&
+        r.tacBugAndHist.histRes.closeReleased &&
+        !errs.length,
+      r.tacBugAndHist.histRes,
     );
     await p.close();
   }

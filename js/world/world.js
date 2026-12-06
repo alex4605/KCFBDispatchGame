@@ -192,6 +192,7 @@ function inFacility(x, y) {
   for (const h of HOSP) for (const q of h.cells || [h.p]) if (q[0] === x && q[1] === y) return true;
   if (typeof SCHOOL !== 'undefined' && SCHOOL && SCHOOL.set && SCHOOL.set.has(K(x, y))) return true;
   if (typeof POL_TC !== 'undefined' && POL_TC && POL_TC.set && POL_TC.set.has(K(x, y))) return true;
+  if (typeof MTN_TC !== 'undefined' && MTN_TC && MTN_TC.set && MTN_TC.set.has(K(x, y))) return true;
   if (typeof LMKC !== 'undefined' && LMKC.has(K(x, y))) return true;
   return false;
 }
@@ -273,6 +274,7 @@ function build() {
   if (typeof SCHOOL !== 'undefined') {
     SCHOOL = null;
     POL_TC = null;
+    MTN_TC = null;
   }
   if (typeof LMKC !== 'undefined') {
     LMK = [];
@@ -938,13 +940,18 @@ function reindex() {
   }
   S.ix = { m, bySt, idle };
 }
-// 分區指揮（tac-sec.js）：模擬或畫面正在處理某一分區時，只回傳該分區的車（尚未編入分區、仍在途中的車各分區都看得到）
+// 分區指揮（tac-sec.js）與歷史性案件集結區（tac-hist.js）：模擬或畫面正在處理某一分區時，只回傳該分區的車（尚未編入分區、仍在途中的車各分區都看得到）
 const onScene = (inc) => {
   const a = (S.ix && S.ix.m.get(inc.id)) || [];
-  if (!inc.tacS) return a;
-  const s = tacSecOf(inc);
-  if (s < 0) return a;
-  return a.filter((u) => (u.tsec === undefined ? u.st !== 'work' : u.tsec === s && !(u.tsecT > S.t)));
+  if (inc.tacS) {
+    const s = tacSecOf(inc);
+    if (s < 0) return a;
+    return a.filter((u) => (u.tsec === undefined ? u.st !== 'work' : u.tsec === s && !(u.tsecT > S.t)));
+  }
+  if (inc.hist && typeof tacHistFilterStage === 'function' && tacHistFilterStage(inc)) {
+    return a.filter((u) => u.tsec !== -1);
+  }
+  return a;
 };
 /** 本案是否有符合條件的單位（現場作業中或已指派前往） @param {Incident} inc @param {(u:Unit)=>boolean} pred */
 const incHasUnit = (inc, pred) => onScene(inc).some(pred) || S.units.some((u) => u.inc === inc.id && pred(u));
@@ -1014,6 +1021,13 @@ function reset(seed) {
     !S.hyd.some((h) => h[0] === POL_TC.x[0] && h[1] === POL_TC.x[1])
   )
     S.hyd.push(POL_TC.x.slice());
+  if (
+    typeof MTN_TC !== 'undefined' &&
+    MTN_TC &&
+    MTN_TC.x &&
+    !S.hyd.some((h) => h[0] === MTN_TC.x[0] && h[1] === MTN_TC.x[1])
+  )
+    S.hyd.push(MTN_TC.x.slice());
   if (typeof airportHydrants === 'function') airportHydrants();
   const roster = [
     [0, '11', '16', '71', '71', '99'],

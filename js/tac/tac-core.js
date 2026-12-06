@@ -184,8 +184,13 @@ function tacVar(inc) {
     t = tacTxt(inc);
   T.txt = t;
   for (const v of TAC_VAR[inc.k] || []) if (v[0].test(t)) Object.assign(T, v[1]);
-  if (inc.k === 'forest' && inc.wf) T.fdir = wfFireDir(inc); // 建物防護：林地朝向作戰圖上火的來向
+  if (inc.k === 'forest' && inc.wf) T.fdir = inc.wf.trainDir || wfFireDir(inc); // 建物防護：林地朝向作戰圖上火的來向
   if (inc.tfl) T.f = inc.tfl; // 地標超高層（88 天際大樓、50 層大樓）
+  if (inc.pm && inc.pm.secs) T.secs = inc.pm.secs;
+  if (inc.train && typeof TRAIN_LV !== 'undefined' && TRAIN_LV[inc.train - 1] && TRAIN_LV[inc.train - 1].secs) {
+    T.secs = TRAIN_LV[inc.train - 1].secs;
+    T.trainSecs = 1;
+  }
   if (typeof tacRtfScale === 'function') tacRtfScale(inc, T); // 高危情境：樓層與空間隨難度複雜化（tac-rtf.js）
   return T;
 }
@@ -193,7 +198,7 @@ function tacVar(inc) {
 /** @param {Incident} inc */
 const tacHas = (inc) =>
   inc.k === 'forest'
-    ? !!(inc.tac || (inc.wf && wfWuiTodo(inc.wf).length))
+    ? !!(inc.tac || inc.train || (inc.wf && wfWuiTodo(inc.wf).length))
     : !!TACK[inc.k] && (!TACK[inc.k].only || !!tacVar(inc).ok);
 // 非火災戰術情境（初始無火且尚未起火）：隱藏純火場標記與參數，一旦起火自動恢復火場顯示
 /** @param {TacticalState} B */

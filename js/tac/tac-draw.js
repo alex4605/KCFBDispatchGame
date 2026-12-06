@@ -998,8 +998,12 @@ function drawTac() {
   }
   const B = inc.tac,
     g = tctx,
-    G = tacGeo(B),
-    T = S.t,
+    T = S.t;
+  if (inc.hist && inc.hist.view === 'ov' && typeof tacHistDrawOverview === 'function') {
+    tacHistDrawOverview(g, tW, tH, inc, T);
+    return;
+  }
+  const G = tacGeo(B),
     L = B.L,
     t = G.t;
   if (TAC.vf === undefined || TAC.vf > B.F) TAC.vf = Math.min(B.F - 1, B.of);

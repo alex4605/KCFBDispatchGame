@@ -33,10 +33,13 @@ const tacGearing = (B, q) =>
   !tacIn(q) && !tacReady(q) && q.f < 0 && !q.epa && q.ty !== 'ladder' && q.ty !== 'robot' && q.ty !== 'boat';
 // 整裝進度 0~1
 function tacGearP(B, q) {
-  const dur = Math.max(
-    2,
-    (typeof tacDressN === 'function' ? tacDressN(B, q) : 4) + (q.off ? (q.offD || 18) / (B.st.stage ? 18 : 12) : 0),
+  if (!Number.isFinite(q.rdy)) return 1;
+  const fb = Math.max(
+    1,
+    (typeof tacDressN === 'function' ? tacDressN(B, q) : 4) +
+      (q.off ? Math.min(8, (q.offD || 18) / (B.st.stage ? 18 : 12)) : 0),
   );
+  const dur = Math.max(1, Number.isFinite(q.rdyDur) && q.rdyDur > 0 ? q.rdyDur : fb);
   return Math.max(0, Math.min(1, 1 - (q.rdy - S.t) / dur));
 }
 // 車上幫浦是否運轉（有水線由此車供水、或佔用消防栓供水）

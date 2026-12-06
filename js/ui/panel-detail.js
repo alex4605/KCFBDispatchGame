@@ -35,6 +35,7 @@ function detailHTML() {
   }
   if (sel === SCHOOL_ID) return mm + schoolHTML();
   if (typeof POL_TC_ID !== 'undefined' && sel === POL_TC_ID) return mm + polTcHTML();
+  if (typeof MTN_TC_ID !== 'undefined' && sel === MTN_TC_ID) return mm + mtnTcHTML();
   if (typeof HQ_ID !== 'undefined' && sel === HQ_ID) return mm + hqHTML();
   const mr = (S.mr || []).find((x) => x.id === sel);
   if (mr) return mrHTML(mr, mm);
@@ -93,6 +94,8 @@ function detailHTML() {
     '</div>';
   if (tacHas(inc)) {
     const locked = !tacUnlocked() && !inc.train;
+    const isHist = typeof tacIsHistoric === 'function' && tacIsHistoric(inc, inc.tac);
+    const stgN = isHist && inc.hist && typeof tacHistStageUnits === 'function' ? tacHistStageUnits(inc).length : 0;
     h +=
       '<div class="row" style="padding:5px 0 1px;flex-wrap:wrap;gap:6px">' +
       (locked
@@ -100,20 +103,29 @@ function detailHTML() {
           '<button data-gosch="1">🎓 消防學校</button>' +
           '<button data-trainskip="1" title="不經訓練直接取得現場指揮權">⏭ 跳過教學</button>'
         : '') +
-      '<button data-tac="1" class="tacbtn"' +
+      '<button data-tac="1" class="tacbtn' +
+      (isHist ? ' histbtn' : '') +
+      '"' +
       (tacOK(inc) && !locked ? '' : ' disabled') +
       (locked ? ' hidden' : '') +
+      (isHist ? ' style="border-color:#fbbf24;background:rgba(180,83,9,.32);color:#fef3c7"' : '') +
       '>' +
-      (inc.k === 'forest' ? '⚔ 建物防護戰術' : '⚔ 進入戰術指揮') +
+      (inc.k === 'forest' ? '⚔ 建物防護戰術' : isHist ? '🏛 進入歷史性案件總指揮' : '⚔ 進入戰術指揮') +
       '</button>' +
       '<span class="sub">' +
-      (inc.tac
-        ? TAC.open
-          ? ''
-          : '現場由 AI 指揮官處置'
-        : tacOK(inc)
-          ? '親自指揮各小組；期間戰略 AI 代理派遣'
-          : '首車到場後可進入') +
+      (isHist
+        ? inc.hist
+          ? '🏛 歷史性案件總指揮' + (stgN ? ' · 集結待命 ' + stgN + ' 車' : '（分區指揮／上風設站／輜重）')
+          : tacOK(inc)
+            ? '🏛 歷史性案件模式：分區 AI 指揮官／Staging Area／上風設站／輜重'
+            : '🏛 歷史性重大案件：首車到場後啟動總指揮'
+        : inc.tac
+          ? TAC.open
+            ? ''
+            : '現場由 AI 指揮官處置'
+          : tacOK(inc)
+            ? '親自指揮各小組；期間戰略 AI 代理派遣'
+            : '首車到場後可進入') +
       '</span></div>';
   }
   if (inc.drill && typeof sdayAbortCost === 'function') {

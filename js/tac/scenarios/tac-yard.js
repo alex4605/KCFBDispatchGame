@@ -939,6 +939,12 @@ function tacWuiStep(inc, B, dt, first) {
     inc.tac = null;
     return;
   }
+  if (inc.train && W.trainWave) {
+    for (const [fk, fc] of W.F.entries()) {
+      fc.h = Math.max(0, fc.h - dt * 0.015);
+      if (fc.h <= 0.01) W.F.delete(fk);
+    }
+  }
   const x = (B.wk / N) | 0,
     y = B.wk % N;
   let heat = 0;
@@ -971,12 +977,16 @@ function tacWuiStep(inc, B, dt, first) {
     if (n.kind === 'home' && c.h > 0.6 && !c.lostF) {
       c.lostF = 1;
       B.homeLost = (B.homeLost || 0) + 1;
-      S.rep -= 2;
-      radio(inc, '受理', tacNm(B, 0, c.c) + '遭山火延燒（評鑑 -2）。');
-      tacEvt(inc, B, 'danger', tacNm(B, 0, c.c) + '燒毀', 1);
-      if (S.rep <= 0) {
-        S.rep = 0;
-        S.over = true;
+      if (!inc.train) {
+        S.rep -= 2;
+        radio(inc, '受理', tacNm(B, 0, c.c) + '遭山火延燒（評鑑 -2）。');
+        tacEvt(inc, B, 'danger', tacNm(B, 0, c.c) + '燒毀', 1);
+        if (S.rep <= 0) {
+          S.rep = 0;
+          S.over = true;
+        }
+      } else {
+        radio(inc, '安全官', tacNm(B, 0, c.c) + '遭山火延燒！');
       }
     }
   }
@@ -987,6 +997,10 @@ function tacWuiStep(inc, B, dt, first) {
   for (const q of B.sq) left += q.carry;
   const evac = B.pts.length + onScene(inc).filter((u) => u.load > 0).length;
   if (heat < 0.05 && out && !left && !evac) {
+    if (inc.train) {
+      B.wuiPass = 1;
+      return;
+    }
     B.doneT += dt;
     if (B.doneT >= 3) {
       const hs = B.cells.filter((c) => B.L.N[c.c].kind === 'home'),

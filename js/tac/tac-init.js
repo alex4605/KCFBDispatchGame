@@ -2,8 +2,8 @@
 'use strict';
 function tacInit(inc) {
   const T = tacVar(inc);
-  // 分區指揮（大型現場切成多個戰術板，tac-sec.js）
-  if (T.secs && typeof tacSecInit === 'function' && !inc.train) {
+  // 分區指揮（大型現場切成多個戰術板，tac-sec.js；教學關卡僅於 T.trainSecs 明確啟用多分區）
+  if (T.secs && typeof tacSecInit === 'function' && (!inc.train || T.trainSecs)) {
     tacSecInit(inc, T);
     return;
   }
@@ -211,7 +211,7 @@ function tacBuild(inc, T) {
   if (T.wui && inc.wf) {
     const W = inc.wf;
     B.wui = 1;
-    B.wk = wfWuiTodo(W)[0];
+    B.wk = W.trainWk !== undefined ? W.trainWk : wfWuiTodo(W)[0];
     (W.prot || (W.prot = new Set())).add(B.wk);
     B.doneT = 0;
   }

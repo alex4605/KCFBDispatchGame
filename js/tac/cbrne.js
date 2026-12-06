@@ -331,21 +331,37 @@ const tacDownSide = (B, s) => {
   return v[0] * w.d[0] + v[1] * w.d[1] > 0.3;
 };
 // ===== 除污 =====
-// 除污站：B.dcn={mode:'wet'|'dry', side}；一次一組，其餘排隊；設在下風處時除污人員會再暴露、速度變慢
+// 除污站：B.dcn={mode:'wet'|'dry', side}；一般一次一組、開設大量除污（mdecon）時可同時 3 組，其餘排隊；設在下風處時除污人員會再暴露、速度變慢
 function tacDcn(B) {
   if (!B.dcn) B.dcn = { mode: B.chemK ? tacCP(B.chem).dec : 'wet', side: (B.st.decon && B.st.decon.side) || B.arr };
   return B.dcn;
+}
+function tacDeconCap(B) {
+  return B.st && B.st.mdecon ? 3 : 1;
+}
+function tacDeconAct(B) {
+  if (!Array.isArray(B.dqs)) B.dqs = B.dq ? [B.dq] : [];
+  const cap = tacDeconCap(B);
+  B.dqs = B.dqs.filter((id, i, a) => a.indexOf(id) === i && B.sq.some((y) => y.u === id && y.task === 'decon'));
+  if (B.dqs.length > cap) B.dqs.length = cap;
+  B.dq = B.dqs[0] || null;
+  return B.dqs;
 }
 function tacDeconStep(inc, B, q, dt) {
   const D = tacDcn(B),
     P = tacCP(B.chem);
   q.side = D.side;
-  if (B.dq && B.dq !== q.u && B.sq.some((y) => y.u === B.dq && y.task === 'decon')) {
-    q.dqw = 1;
-    q.dcNeed = 0;
-    return;
+  const cap = tacDeconCap(B),
+    dqs = tacDeconAct(B);
+  if (!dqs.includes(q.u)) {
+    if (dqs.length >= cap) {
+      q.dqw = 1;
+      q.dcNeed = 0;
+      return;
+    }
+    dqs.push(q.u);
+    B.dq = dqs[0] || null;
   }
-  B.dq = q.u;
   q.dqw = 0;
   const down = tacDownSide(B, D.side),
     dry = D.mode === 'dry';
@@ -357,7 +373,9 @@ function tacDeconStep(inc, B, q, dt) {
   if (q.wk < need) return;
   q.wk = 0;
   q.dcNeed = 0;
-  B.dq = null;
+  const idx = dqs.indexOf(q.u);
+  if (idx >= 0) dqs.splice(idx, 1);
+  B.dq = dqs[0] || null;
   if (down && !(B.viol || {}).dcDown) {
     (B.viol || (B.viol = {})).dcDown = 1;
     tacEvt(inc, B, 'warn', '除污站設在下風處');
@@ -754,10 +772,15 @@ function tacDeconDraw(g, G, B, vf, T) {
     dg = tacDeconGeom(G, B),
     dn = tacDownSide(B, dg.s),
     dry = D.mode === 'dry';
-  const actQ = B.dq ? B.sq.find((q) => q.u === B.dq && q.task === 'decon') : null;
-  const waitN = B.sq.filter((q) => q.task === 'decon' && q.dqw).length;
+  const cap = tacDeconCap(B);
+  const actIds = tacDeconAct(B);
+  const actQs = actIds.map((id) => B.sq.find((q) => q.u === id && q.task === 'decon')).filter(Boolean);
+  const actQ = actQs[0] || null;
+  const waitN = B.sq.filter((q) => q.task === 'decon' && !actIds.includes(q.u)).length;
   const patN = B.pts.filter((p) => p.cont > 0).length;
-  const prog = actQ && actQ.dcNeed > 0 ? Math.min(1, actQ.wk / actQ.dcNeed) : 0;
+  const prog = actQs.length
+    ? actQs.reduce((a, q) => a + (q.dcNeed > 0 ? Math.min(1, q.wk / q.dcNeed) : 0), 0) / actQs.length
+    : 0;
   const rx = dg.x - dg.w / 2,
     ry = dg.y - dg.h / 2;
   g.save();
@@ -907,7 +930,13 @@ function tacDeconDraw(g, G, B, vf, T) {
     (dry ? '乾' : '濕') +
     '除污站' +
     (B.st.mdecon ? '＋大量' : '') +
-    (dn ? ' ⚠下風!' : actQ ? ' ' + Math.round(prog * 100) + '%' : waitN ? ' 待排' + waitN : '');
+    (dn
+      ? ' ⚠下風!'
+      : actQs.length
+        ? (cap > 1 ? ' ' + actQs.length + '/' + cap + '組' : '') + ' ' + Math.round(prog * 100) + '%'
+        : waitN
+          ? ' 待排' + waitN
+          : '');
   g.font = '600 10px ' + FONT;
   const tw = g.measureText(lb).width + 10;
   const ly = dg.s === 'n' ? ry - 15 : ry + dg.h + 14;
@@ -953,7 +982,10 @@ function tacCbHTML(inc, B) {
   );
   if (B.st.decon) {
     const dn = tacDownSide(B, D.side),
+      cap = tacDeconCap(B),
+      actN = tacDeconAct(B).length,
       qn = B.sq.filter((q) => q.task === 'decon').length,
+      wn = Math.max(0, qn - actN),
       pn = B.pts.filter((p) => p.cont > 0).length;
     h += rw(
       '除污站',
@@ -964,7 +996,7 @@ function tacCbHTML(inc, B) {
         '側' +
         (dn ? '（下風！）' : '') +
         '</button>' +
-        (qn ? ' · 除污中 ' + qn + ' 組' : '') +
+        (qn ? ' · 除污中 ' + actN + '/' + cap + ' 組' + (wn ? '（排隊 ' + wn + '）' : '') : '') +
         (pn ? ' · 傷患待除污 ' + pn : ''),
     );
   } else if (B.sq.some((q) => q.cont) || B.pts.some((p) => p.cont))

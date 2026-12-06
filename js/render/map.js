@@ -160,6 +160,17 @@ function draw() {
       ctx.setLineDash([]);
     }
   }
+  if (typeof MTN_TC !== 'undefined' && MTN_TC) {
+    if (c < 34) box(MTN_TC.x0, MTN_TC.y0, MTN_TC.w || 2, MTN_TC.h || 2, '#2f7d4a', '山', '山域訓練場');
+    if (sel === MTN_TC_ID) {
+      ctx.strokeStyle = '#86efac';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      rr(MTN_TC.x0 * c - 2, MTN_TC.y0 * c - 2, (MTN_TC.w || 2) * c + 4, (MTN_TC.h || 2) * c + 4, Math.max(3, m * 0.2));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
   // 放大後：分隊、醫院、機場與地標改畫俯視圖（map-sites.js），否則依實際格數等比例縮放繪製
   drawTHSR(c, x0, x1, y0, y1);
   if (c >= 34) lmkLabels(c, x0, x1, y0, y1);

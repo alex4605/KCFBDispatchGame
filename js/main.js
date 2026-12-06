@@ -363,6 +363,7 @@ const MAIN_CLICK = [
   'donrej',
   'rosterclose',
   'gosch',
+  'gomtn',
   'train',
   'trainstop',
   'trainskip',
@@ -377,6 +378,7 @@ const MAIN_CLICK = [
   'mgmtrun',
   'sdprep',
   'sdgo',
+  'hlaunch',
   'stfilt',
   'strep',
   'stfocus',
@@ -620,6 +622,13 @@ document.body.addEventListener('click', (e) => {
     ui();
     return;
   }
+  if (D.hlaunch && typeof tacHistLaunchScenario === 'function') {
+    const er = tacHistLaunchScenario(D.hlaunch);
+    if (er) msg = er;
+    dirty();
+    ui();
+    return;
+  }
   if (D.hqgear) {
     const [gk, ik, tk] = String(D.hqgear).split(':');
     hqBuyGear(gk, ik, tk);
@@ -858,6 +867,15 @@ document.body.addEventListener('click', (e) => {
     sel = SCHOOL_ID;
     selU = null;
     if (SCHOOL) center({ x: SCHOOL.p[0], y: SCHOOL.p[1] });
+    if (isMob()) setMobTab('detail');
+    dirty();
+    return;
+  }
+  // 田埔山域訓練場
+  if (D.gomtn) {
+    sel = MTN_TC_ID;
+    selU = null;
+    if (typeof MTN_TC !== 'undefined' && MTN_TC) center({ x: MTN_TC.p[0], y: MTN_TC.p[1] });
     if (isMob()) setMobTab('detail');
     dirty();
     return;
@@ -1331,6 +1349,21 @@ cv.addEventListener('pointerup', (e) => {
     y <= POL_TC.y0 + POL_TC.h
   ) {
     sel = POL_TC_ID;
+    selU = null;
+    dirty();
+    if (isMob()) setMobTab('detail');
+    return;
+  }
+  if (
+    typeof MTN_TC !== 'undefined' &&
+    MTN_TC &&
+    best === null &&
+    x >= MTN_TC.x0 &&
+    x <= MTN_TC.x0 + MTN_TC.w &&
+    y >= MTN_TC.y0 &&
+    y <= MTN_TC.y0 + MTN_TC.h
+  ) {
+    sel = MTN_TC_ID;
     selU = null;
     dirty();
     if (isMob()) setMobTab('detail');

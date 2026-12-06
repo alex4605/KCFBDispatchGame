@@ -87,6 +87,9 @@ function tacOpen(inc) {
   TAC.mPane = '';
   stratT = 0;
   inc.tac.played = 1;
+  if (typeof tacHistOpen === 'function' && typeof tacIsHistoric === 'function' && tacIsHistoric(inc, inc.tac)) {
+    tacHistOpen(inc);
+  }
   const tacEl = document.getElementById('tac');
   tacEl.hidden = false;
   tacEl.dataset.mpane = '';
@@ -101,6 +104,7 @@ if (window.ResizeObserver)
   }).observe(document.getElementById('tacMid'));
 function tacClose(why) {
   const inc = S.inc.find((i) => i.id === TAC.id);
+  if (inc && typeof tacHistOnClose === 'function') tacHistOnClose(inc);
   if (inc && inc.tac && !why) radio(inc, '受理', '指揮中心退出戰術畫面，現場戰術交由 AI 指揮官。');
   TAC.open = false;
   TAC.id = null;
@@ -334,6 +338,9 @@ function tacCmd(k) {
   qs.forEach((q, i) => {
     if (tacOrder(inc, q, k, k === 'roof' || k === 'roofres' ? B.F - 1 : -1, 0, i > 0)) ok++;
   });
+  if (ok && inc.hist && typeof tacHistCmdOf === 'function' && tacHistCmdOf(inc, B) === 'ai') {
+    tacHistSetCmd(inc, tacHistIdxOf(inc, B), 'player');
+  }
   if (qs.length > 1) msg = TAC_TASK[k] + '：' + ok + ' / ' + qs.length + ' 組受令';
   TAC.ord = null;
   TAC.guideTgt = null;
@@ -386,6 +393,10 @@ tcv.addEventListener('pointerdown', (e) => {
     x = (e.clientX - r.left) / TAC_UIS,
     y = (e.clientY - r.top) / TAC_UIS;
   const hit = TAC.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+  if (inc.hist && inc.hist.view === 'ov' && typeof tacHistCanvasClick === 'function') {
+    if (hit) tacHistCanvasClick(inc, hit);
+    return;
+  }
   if (e.pointerType === 'touch') {
     TAC.hov = { x, y, pin: 1 };
     if (TAC.mPane === 'tools' || TAC.mPane === 'side') {
@@ -601,6 +612,9 @@ function tacClick(inc, B, hit, e, x, y) {
     }
     if (tacOrder(inc, q, k, f, c2, i > 0, side, door)) ok++;
   });
+  if (ok && inc.hist && typeof tacHistCmdOf === 'function' && tacHistCmdOf(inc, B) === 'ai') {
+    tacHistSetCmd(inc, tacHistIdxOf(inc, B), 'player');
+  }
   if (qs.length > 1) msg = '下令 ' + ok + ' / ' + qs.length + ' 組';
   TAC.ord = null;
   TAC.guideTgt = null;
@@ -652,6 +666,19 @@ const TAC_CLICK = [
   'tstrat',
   'tsec',
   'tsecmv',
+  'thov',
+  'thtake',
+  'thai',
+  'thsend',
+  'thret',
+  'thbal',
+  'thhold',
+  'thotab',
+  'thside',
+  'thauto',
+  'thmorg',
+  'thsup',
+  'thpress',
   'tsfx',
   'thelp',
   'tmpane',
@@ -692,8 +719,14 @@ document.getElementById('tac').addEventListener('click', (e) => {
     if (D.text) tacExtCall(ic, B, D.text);
     if (D.tret) tacRetTog(ic, +D.tret);
     if (D.tma) maCall(ic, D.tma);
+    if (typeof tacHistClick === 'function' && tacHistClick(ic, D)) {
+      tTopH = tWarnH = tBotH = tSideH = '';
+      tacUI();
+      return;
+    }
     if (D.tsec !== undefined) {
-      tacSecSwitch(ic, +D.tsec);
+      if (ic.tacS) tacSecSwitch(ic, +D.tsec);
+      else if (typeof tacHistInspect === 'function') tacHistInspect(ic, +D.tsec);
       tacUI();
       return;
     }
@@ -916,7 +949,12 @@ document.addEventListener('keydown', (e) => {
     } else tacClose();
   } else if (k === 'tab' || k === '`') {
     e.preventDefault();
-    if (k === 'tab' && !e.shiftKey && inc.tacS && inc.tacS.length > 1) {
+    if (k === 'tab' && !e.shiftKey && inc.hist && typeof tacHistBoards === 'function') {
+      const Bs = tacHistBoards(inc);
+      if (inc.hist.view === 'ov') tacHistInspect(inc, 0);
+      else if (inc.tacS && (inc.tacA || 0) + 1 < Bs.length) tacSecSwitch(inc, (inc.tacA || 0) + 1);
+      else tacHistOpenOverview(inc);
+    } else if (k === 'tab' && !e.shiftKey && inc.tacS && inc.tacS.length > 1) {
       const next = ((inc.tacA || 0) + 1) % inc.tacS.length;
       tacSecSwitch(inc, next);
     } else {

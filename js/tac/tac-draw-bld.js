@@ -909,8 +909,14 @@ function tacSqPos(B, G, q, i) {
       }
       if (B.st.decon && q.task === 'decon') {
         const dg = tacDeconGeom(G, B);
-        if (B.dq === q.u || (!B.dq && !q.dqw)) return [dg.inX, dg.inY];
-        const ws = B.sq.filter((y) => y.task === 'decon' && y.u !== B.dq);
+        const actIds = typeof tacDeconAct === 'function' ? tacDeconAct(B) : B.dq ? [B.dq] : [];
+        const ai = actIds.indexOf(q.u);
+        if (ai >= 0 || (!actIds.length && !q.dqw)) {
+          const cnt = Math.max(1, actIds.length);
+          const off = cnt > 1 ? ((ai >= 0 ? ai : 0) - (cnt - 1) / 2) * (dg.hz ? dg.w * 0.28 : dg.h * 0.28) : 0;
+          return dg.hz ? [dg.inX + off, dg.inY] : [dg.inX, dg.inY + off];
+        }
+        const ws = B.sq.filter((y) => y.task === 'decon' && !actIds.includes(y.u));
         const qi = Math.max(0, ws.indexOf(q));
         return [dg.entX + dg.qDirX * (12 + qi * 18), dg.entY + dg.qDirY * (12 + qi * 18)];
       }

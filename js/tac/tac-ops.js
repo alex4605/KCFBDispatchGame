@@ -66,7 +66,7 @@ const TAC_STN = [
     n: '大量除污',
     need: '除污站已開設，且一輛屋外待命的幫浦車',
     codes: ['11', '16', '57'],
-    fx: '兩側消防車噴霧形成沖淋通道：受污染民眾與傷患每人約 4 秒、同時 3 人除污',
+    fx: '兩側消防車噴霧形成沖淋通道：消防小組可同時 3 組除污；受污染民眾與傷患每人約 4 秒、同時 3 人除污',
   },
   {
     k: 'media',
@@ -74,6 +74,14 @@ const TAC_STN = [
     need: '指揮站已開設，且警方到場或另一輛指揮車',
     codes: ['41', '警'],
     fx: '統一對媒體與家屬發布，避免扣評鑑；結案評鑑 +2',
+  },
+  {
+    k: 'morgue',
+    n: '遺體暫置處',
+    need: '警方到場協助圍設或指揮站已開設（歷史性重大案件專屬）',
+    codes: ['警'],
+    hist: 1,
+    fx: '於隱蔽方位搭設隱私圍幕與遺體暫時放置處（應與聯訪處分開），妥善安置罹難者維護尊嚴；結案評鑑 +1',
   },
 ];
 const TAC_ROLE = [
@@ -92,6 +100,12 @@ const tacStnBusy = (B, uid) => Object.values(B.st).some((s) => s && s.u === uid)
 // 可擔任站點的單位：小組須在屋外閒置；救護車不能正在裝載後送
 function tacStnPick(inc, B, k, auto) {
   const d = tacStnDef(k);
+  if (k === 'morgue') {
+    if (!(typeof tacIsHistoric === 'function' && tacIsHistoric(inc, B)))
+      return { why: '僅歷史性重大案件需開設遺體暫置處' };
+    if (inc.pol === 2 || B.st.icp) return { u: null };
+    return { why: '需警方到場協助圍設或先開設指揮站' };
+  }
   if (k === 'media' && !B.st.icp) return { why: '需先開設指揮站' };
   if (k === 'media' && inc.pol === 2) return { u: null };
   if (k === 'fwd' && (!B.st.icp || B.F - B.bf < 5)) return { why: !B.st.icp ? '需先開設指揮站' : '五層以上建物才需要' };
@@ -188,10 +202,23 @@ function tacStnOpen(inc, B, k, quiet) {
     if (!quiet) msg = tacStnDef(k).n + '：' + r.why;
     return false;
   }
-  B.st[k] = { u: r.u, side: B.arr, t: S.t, staff: r.staff || 0 };
+  const hSide =
+    k === 'stage' && inc.hist && inc.hist.stageSide
+      ? inc.hist.stageSide
+      : inc.hist && inc.hist.zones && inc.hist.zones[k]
+        ? inc.hist.zones[k]
+        : B.arr;
+  B.st[k] = { u: r.u, side: hSide, t: S.t, staff: r.staff || 0 };
+  if (k === 'morgue' && inc.hist && inc.hist.morgue) {
+    inc.hist.morgue.open = 1;
+    if (inc.hist.morgue.exposed > 0) {
+      inc.hist.morgue.bodies += inc.hist.morgue.exposed;
+      inc.hist.morgue.exposed = 0;
+    }
+  }
   if (r.staff) {
     tacEvt(inc, B, 'milestone', '開設' + tacStnDef(k).n);
-    radio(inc, '指揮站', tacStnDef(k).n + '由幕僚於' + TAC_SDN[B.arr] + '側開設完成，後續到場小組至集結區報到。');
+    radio(inc, '指揮站', tacStnDef(k).n + '由幕僚於' + TAC_SDN[hSide] + '側開設完成，後續到場小組至集結區報到。');
     return true;
   }
   if (r.selfDcn) {
@@ -239,7 +266,10 @@ function tacStnOpen(inc, B, k, quiet) {
   radio(
     inc,
     u ? u.cs : q ? q.cs : '110',
-    tacStnDef(k).n + '開設完成' + (u || q ? '，由本車人員負責' + tentNote : '，由到場警方協助') + '。',
+    tacStnDef(k).n +
+      '開設完成' +
+      (u || q ? '，由本車人員負責' + tentNote : k === 'morgue' ? '，已架設隱私圍幕與警戒區' : '，由到場警方協助') +
+      '。',
   );
   return true;
 }
@@ -247,6 +277,10 @@ function tacStnClose(inc, B, k, why) {
   const s = B.st[k];
   if (!s) return;
   delete B.st[k];
+  if (k === 'morgue' && inc.hist && inc.hist.morgue) {
+    const Bs = typeof tacHistBoards === 'function' ? tacHistBoards(inc) : [B];
+    inc.hist.morgue.open = Bs.some((b) => b && b.st && b.st.morgue) ? 1 : 0;
+  }
   if (k === 'triage') tacTriStop(inc, B);
   const q = B.sq.find((x) => x.u === s.u);
   if (q && (q.task === 'station' || q.task === 'fwdgo')) {
@@ -487,10 +521,11 @@ function tacEMS(inc, B, dt) {
   B._bedSlowMult = bestBed;
   const has99 =
     B.sq.some((q) => q.ty === 'med' && !tacIn(q)) || onScene(inc).some((u) => u.code === '99' && u.st === 'work');
+  const hmTreat = typeof tacHistTreatMult === 'function' ? tacHistTreatMult(inc, B) : 1;
   for (const p of B.pts.slice()) {
     let r = p.sev === 'red' ? 0.006 : p.sev === 'yellow' ? 0.0018 : 0;
-    if (B.st.treat) r *= 0.3;
-    else if (B.st.triage && p.sev === 'red') r *= 0.75;
+    if (B.st.treat) r *= 0.3 * hmTreat;
+    else if (B.st.triage && p.sev === 'red') r *= 0.75 * Math.min(1.2, Math.max(0.9, hmTreat));
     if (bestStab < 1) r *= bestStab;
     if (has99) r *= 0.42 / bestTent; // 特搜醫療組（大傷包＋醫療帳篷／負壓帳）在場：現場醫療處置與帳篷收治
     p.hp -= dt * r;
@@ -512,6 +547,7 @@ function tacEMS(inc, B, dt) {
     }
   }
   // 救護車／大傷巴士裝載與後送（95 大傷巴士一次可載運 6 名傷患）
+  const evM = typeof tacHistEvacMult === 'function' ? tacHistEvacMult(inc) : 1;
   for (const u of onScene(inc)) {
     if (!isAmb(u) || u.st !== 'work' || tacStnBusy(B, u.id)) continue;
     if (u.load > 0) {
@@ -587,7 +623,8 @@ function tacEMS(inc, B, dt) {
     const lm =
       ((u.vstats ? (u.vstats.loadMult || 1) * (u.vstats.stairMult || 1) : 1) *
         (emsG ? emsG.loadMult * emsG.stairMult : 1) *
-        (u.volEms ? 0.72 : 1)) /
+        (u.volEms ? 0.72 : 1) *
+        evM) /
       bestTri;
     u.carryP = take;
     u.load = (u.code === '95' ? (B.st.triage ? 6 : 9) : B.st.triage ? 4 : 7) * lm;
