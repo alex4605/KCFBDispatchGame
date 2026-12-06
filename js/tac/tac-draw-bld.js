@@ -1052,13 +1052,15 @@ function tacDoorMid(G, a, b) {
   ];
 }
 // 屋外水帶：車 → 垂直拉到牆外通道 → 沿通道（轉角處轉彎）→ 入口門外 → 門口；o 為並排錯開量
-function tacHoseOut(B, G, ts, tp, es, d, o) {
+function tacHoseOut(B, G, ts, tp, es, d, o, lead) {
   const lane = (s) =>
     s === 'n' ? G.by - 16 - o : s === 's' ? G.by + G.bh + 16 + o : s === 'w' ? G.bx - 16 - o : G.bx + G.bw + 16 + o;
   const hz = (s) => s === 'n' || s === 's',
     pts = [[tp[0], tp[1]]];
+  const anchor = lead && (lead[0] !== tp[0] || lead[1] !== tp[1]) ? lead : tp;
+  if (anchor !== tp) pts.push([anchor[0], anchor[1]]);
   const onLane = (s, p) => (hz(s) ? [p[0], lane(s)] : [lane(s), p[1]]);
-  pts.push(onLane(ts, tp));
+  pts.push(onLane(ts, anchor));
   let cur = ts;
   const turn = (to) => {
     const c = hz(cur) ? [lane(to), lane(cur)] : [lane(cur), lane(to)];

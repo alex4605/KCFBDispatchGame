@@ -15,6 +15,24 @@ const WCOL = {
 };
 // 車輛在現場畫面上的中心座標（含停車偏移）
 const scPos = (u, c, X, Y) => [X(u.x + (u.ox || 0)) + c / 2, Y(u.y + (u.oy || 0)) + c / 2];
+// 車輛車尾出水／進水口座標與向車尾後方延伸的導引點（車頭為 +hd、車尾為 -hd）
+function scVehRear(u, c, X, Y, extMul, latMul) {
+  const [ux, uy] = scPos(u, c, X, Y);
+  const [L, W2] =
+    typeof tacVehDim === 'function'
+      ? tacVehDim(u.code, c * 0.09, c * 0.18, u)
+      : [c * (u.code === '95' ? 0.82 : 0.66), c * (u.code === '95' ? 0.38 : 0.34)];
+  const hd = u.hd || 0;
+  const rx = -Math.cos(hd),
+    ry = -Math.sin(hd);
+  const lx = -ry,
+    ly = rx;
+  const lat = (latMul || 0) * W2;
+  const p = [ux + rx * (L * 0.5) + lx * lat, uy + ry * (L * 0.5) + ly * lat];
+  const ext = (extMul === undefined ? 0.32 : extMul) * c;
+  const out = [p[0] + rx * ext, p[1] + ry * ext];
+  return { p, out, rx, ry };
+}
 // 取折線前段（比例 f）
 function polyCut(pts, f) {
   if (f >= 1 || pts.length < 2) return pts;
@@ -76,8 +94,21 @@ function coupling(g, p, c) {
 // 佔水接管進度 0~1：接管完成為 1；倒數中依剩餘秒數；尚未開始為 0
 const hookProg = (inc) => (inc.hooked ? 1 : inc.hook > 0 ? 1 - inc.hook / HOOKT : 0);
 
+// 由車尾延伸的三次貝茲曲線點列（首尾皆沿車尾軸線接出／接入）
+function rearCubicPts(A, B, steps) {
+  const pts = [];
+  for (let s = 0; s <= steps; s++) {
+    const q = s / steps,
+      v = 1 - q;
+    const x = v * v * v * A.p[0] + 3 * v * v * q * A.out[0] + 3 * v * q * q * B.out[0] + q * q * q * B.p[0];
+    const y = v * v * v * A.p[1] + 3 * v * v * q * A.out[1] + 3 * v * q * q * B.out[1] + q * q * q * B.p[1];
+    pts.push([x, y]);
+  }
+  return pts;
+}
+
 function scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, sup, atk) {
-  // 供水：消防栓→佔水車（→中繼車）→攻擊車；水庫車→攻擊車
+  // 供水：消防栓→佔水車尾（→中繼車尾）→攻擊車尾；水庫車尾→攻擊車尾
   if (!d.w || inc.shuttle) return;
   const prog = hookProg(inc),
     wet = !!inc.hooked;
@@ -86,30 +117,25 @@ function scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, sup, atk) {
     if (!tk.length || !atk.length || prog <= 0) return;
     tk.forEach((t, i) => {
       const a = atk[i % atk.length],
-        A = scPos(t, c, X, Y),
-        B = scPos(a, c, X, Y);
-      const mx = (A[0] + B[0]) / 2 + (B[1] - A[1]) * 0.15,
-        my = (A[1] + B[1]) / 2 - (B[0] - A[0]) * 0.15;
-      const pts = [];
-      for (let s = 0; s <= 10; s++) {
-        const q = s / 10,
-          v = 1 - q;
-        pts.push([v * v * A[0] + 2 * v * q * mx + q * q * B[0], v * v * A[1] + 2 * v * q * my + q * q * B[1]]);
-      }
+        A = scVehRear(t, c, X, Y, 0.42, 0),
+        B = scVehRear(a, c, X, Y, 0.42, -0.18);
+      const pts = rearCubicPts(A, B, 12);
       hoseLine(g, polyCut(pts, prog), c, wet && t.tank > 0);
-      coupling(g, A, c);
-      if (prog >= 1) coupling(g, B, c);
+      coupling(g, A.p, c);
+      if (prog >= 1) coupling(g, B.p, c);
     });
     return;
   }
   if (!inc.hy || !sup.length) return;
-  // 路徑：消防栓→道路→進場口→佔水車
+  // 路徑：消防栓→道路→車尾延伸點→佔水車尾進水口
+  const supR = scVehRear(sup[0], c, X, Y, 0.34, -0.16);
   const pts = [[X(inc.hy[0]) + c / 2, Y(inc.hy[1]) + c / 2]];
   if (inc.hp) for (const q of inc.hp) pts.push([X(q[0]) + c / 2, Y(q[1]) + c / 2]);
-  pts.push(scPos(sup[0], c, X, Y));
+  pts.push(supR.out, supR.p);
   const laid = polyCut(pts, prog);
   hoseLine(g, laid, c, wet, 26);
   if (prog > 0) coupling(g, pts[0], c);
+  if (prog >= 1) coupling(g, supR.p, c);
   // 水壓脈衝：充水後由消防栓流向現場
   if (wet && laid.length > 1) {
     let tot = 0;
@@ -135,23 +161,16 @@ function scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, sup, atk) {
       g.fill();
     }
   }
-  // 中繼：佔水車→中繼車…→第一輛攻擊車（車輛不同時才畫）
+  // 中繼：佔水車尾→中繼車尾…→第一輛攻擊車尾（車輛不同時才畫）
   const chain = sup.slice();
   if (atk[0] && chain.indexOf(atk[0]) < 0) chain.push(atk[0]);
   for (let i = 0; i + 1 < chain.length; i++) {
-    const A = scPos(chain[i], c, X, Y),
-      B = scPos(chain[i + 1], c, X, Y),
-      mx = (A[0] + B[0]) / 2 + (B[1] - A[1]) * 0.12,
-      my = (A[1] + B[1]) / 2 - (B[0] - A[0]) * 0.12;
-    const cp = [];
-    for (let s = 0; s <= 8; s++) {
-      const q = s / 8,
-        v = 1 - q;
-      cp.push([v * v * A[0] + 2 * v * q * mx + q * q * B[0], v * v * A[1] + 2 * v * q * my + q * q * B[1]]);
-    }
+    const A = scVehRear(chain[i], c, X, Y, 0.38, 0.16),
+      B = scVehRear(chain[i + 1], c, X, Y, 0.38, -0.16);
+    const cp = rearCubicPts(A, B, 10);
     hoseLine(g, polyCut(cp, prog), c, wet, 22);
-    coupling(g, A, c);
-    if (prog >= 1) coupling(g, B, c);
+    coupling(g, A.p, c);
+    if (prog >= 1) coupling(g, B.p, c);
   }
 }
 
@@ -187,7 +206,7 @@ function scHydrant(inc, g, showHyd, c, X, Y) {
 }
 
 function scWaterJets(inc, g, wOK, c, X, Y, cx, cy, atk, laid) {
-  // 攻擊水線：每條線依佈設時間由車輛拉向火點，充水後才射水；爆管的那一線停水
+  // 攻擊水線：每條線由車輛車尾接出並沿車尾延伸後彎向火點，充水後才射水；爆管的那一線停水
   // 第一次看這件案件時，已經在出水的水線視為早已鋪好，不重播鋪設動畫
   const first = !inc.jl,
     T = inc.jl || (inc.jl = []),
@@ -197,27 +216,32 @@ function scWaterJets(inc, g, wOK, c, X, Y, cx, cy, atk, laid) {
   for (let li = 0; li < laid && atk.length; li++) {
     const a = atk[li % atk.length],
       foam = a.code === '57' || a.code === '機' || !!(a.vstats && a.vstats.foamSys);
-    const [ax, ay] = scPos(a, c, X, Y);
+    const sameIdx = Math.floor(li / atk.length);
+    const latMul = sameIdx === 0 ? 0.14 : sameIdx === 1 ? -0.18 : 0;
+    const ar = scVehRear(a, c, X, Y, 0.42, latMul);
+    const [ax, ay] = ar.p;
+    const [c1x, c1y] = ar.out;
     const off = li - (laid - 1) / 2,
       tgx = cx + off * c * 0.3,
       tgy = cy + c * 0.22;
-    const mx = ax + (cx - ax) * 0.5 + off * c * 0.2,
-      my = ay + (cy - ay) * 0.5 + off * c * 0.2;
     const st = S.t - Math.max(T[li], a.at || 0),
       lay = Math.max(0, Math.min(1, st / 2.5));
     const bst = inc.burst > 0 && li === laid - 1,
       flow = lay >= 1 && wOK && !bst && !inc.dry;
-    const sw = flow ? Math.sin(S.t * 4 + li * 1.9) * c * 0.05 : 0,
-      qx = mx + sw,
-      qy = my - sw;
+    const sw = flow ? Math.sin(S.t * 4 + li * 1.9) * c * 0.05 : 0;
+    const c2x = c1x + (tgx - c1x) * 0.55 + off * c * 0.2 + sw,
+      c2y = c1y + (tgy - c1y) * 0.55 + off * c * 0.2 - sw;
     const full0 = Math.hypot(tgx - ax, tgy - ay),
       end = (full0 > 0 ? Math.max(0.55, 1 - (c * 1.3) / full0) : 0.55) * lay;
+    const evalC = (q) => {
+      const v = 1 - q;
+      return [
+        v * v * v * ax + 3 * v * v * q * c1x + 3 * v * q * q * c2x + q * q * q * tgx,
+        v * v * v * ay + 3 * v * v * q * c1y + 3 * v * q * q * c2y + q * q * q * tgy,
+      ];
+    };
     const pts = [];
-    for (let s = 0; s <= 16; s++) {
-      const q = (end * s) / 16,
-        v = 1 - q;
-      pts.push([v * v * ax + 2 * v * q * qx + q * q * tgx, v * v * ay + 2 * v * q * qy + q * q * tgy]);
-    }
+    for (let s = 0; s <= 16; s++) pts.push(evalC((end * s) / 16));
     g.lineCap = 'round';
     g.lineJoin = 'round';
     g.setLineDash([]);
@@ -238,18 +262,13 @@ function scWaterJets(inc, g, wOK, c, X, Y, cx, cy, atk, laid) {
       g.stroke();
       g.setLineDash([]);
     }
+    coupling(g, [ax, ay], c);
     // 瞄子位置：停在距火點約 1.3 格處（距離不足時取水線 55%），之後由水柱接到火點
-    const nt = end,
-      nv = 1 - nt,
-      nx = nv * nv * ax + 2 * nv * nt * qx + nt * nt * tgx,
-      ny = nv * nv * ay + 2 * nv * nt * qy + nt * nt * tgy;
+    const [nx, ny] = evalC(end);
     coupling(g, [nx, ny], c);
     if (flow) J.push([nx, ny, tgx, tgy - c * 0.22, foam, li, S.t - T[li] - 2.5]);
     if (bst) {
-      const bt = 0.45,
-        bv = 1 - bt,
-        bx = bv * bv * ax + 2 * bv * bt * qx + bt * bt * tgx,
-        by = bv * bv * ay + 2 * bv * bt * qy + bt * bt * tgy;
+      const [bx, by] = evalC(0.45);
       g.fillStyle = 'rgba(40,75,110,.3)';
       g.beginPath();
       g.ellipse(bx, by + c * 0.06, c * 0.45, c * 0.2, 0, 0, TAU);
@@ -277,11 +296,11 @@ function scWaterJets(inc, g, wOK, c, X, Y, cx, cy, atk, laid) {
     g.lineCap = 'butt';
     g.lineJoin = 'miter';
   }
-  // 分水器：同一輛車拉出兩條以上水線時，畫在車與火點之間
+  // 分水器：同一輛車拉出兩條以上水線時，畫在車尾延伸出去與火點之間
   if (laid > atk.length && atk[0]) {
-    const [ax, ay] = scPos(atk[0], c, X, Y),
-      mx = (ax + cx) / 2,
-      my = (ay + cy) / 2;
+    const ar0 = scVehRear(atk[0], c, X, Y, 0.48, 0),
+      mx = (ar0.out[0] + cx) / 2,
+      my = (ar0.out[1] + cy) / 2;
     g.fillStyle = '#f0c53a';
     scRR(g, mx - c * 0.08, my - c * 0.06, c * 0.16, c * 0.12, c * 0.02);
     g.fill();

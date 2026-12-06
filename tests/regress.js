@@ -2197,6 +2197,86 @@ function lint() {
           } catch {
             sfxOk = false;
           }
+          // 3) 水線由車尾接出並向車尾後方延伸（戰術畫面 tacVehRear／tacHoseOut 與現場畫面 scVehRear）
+          const prevTv = TAC.tv;
+          TAC.tv = {
+            9901: { x: 200, y: 300, vert: 0, s: 's', len: 40, wid: 14 },
+            9902: { x: 100, y: 200, vert: 1, s: 'w', len: 40, wid: 14 },
+          };
+          const rHz = tacVehRear(9901, [200, 300], 0, 9);
+          const rVt = tacVehRear(9902, [100, 200], 0, 9);
+          TAC.tv = prevTv;
+          const scR = scVehRear(
+            { x: 10, y: 10, ox: 0, oy: 0, hd: 0, code: '11' },
+            20,
+            (x) => x * 20,
+            (y) => y * 20,
+            0.4,
+            0,
+          );
+          const rearHoseOk =
+            rHz.p[0] > 215 &&
+            rHz.out[0] > rHz.p[0] &&
+            rVt.p[1] > 215 &&
+            rVt.out[1] > rVt.p[1] &&
+            scR.p[0] < 210 &&
+            scR.out[0] < scR.p[0];
+
+          // 4) 救護車固定比例尾門（無底盤等級差異，約 60% 掀蓋／40% 對開）＋側滑門繪製與戰略模式 radio chatter
+          let liftCnt = 0,
+            barnCnt = 0;
+          for (let id = 1; id <= 100; id++) {
+            if (tacAmbDoorType({ id, code: '91' }) === 'lift') liftCnt++;
+            else barnCnt++;
+          }
+          const sameAcrossTier =
+            tacAmbDoorType({ id: 12, code: '91', cfg: { ch: 1 } }) ===
+            tacAmbDoorType({ id: 12, code: '91', cfg: { ch: 3 } });
+          let ambDoorDrawOk = true;
+          try {
+            const cv2 = document.createElement('canvas');
+            cv2.width = 160;
+            cv2.height = 120;
+            const g3 = cv2.getContext('2d');
+            g3.translate(80, 60);
+            const liftId = Array.from({ length: 20 }, (_, i) => i + 1).find(
+              (id) => tacAmbDoorType({ id, code: '91' }) === 'lift',
+            );
+            const barnId = Array.from({ length: 20 }, (_, i) => i + 1).find(
+              (id) => tacAmbDoorType({ id, code: '91' }) === 'barn',
+            );
+            tacAmbDoors(g3, { id: liftId, code: '91' }, 44, 16, 1, 'all');
+            tacAmbDoors(g3, { id: barnId, code: '91' }, 44, 16, 1, 'all');
+          } catch {
+            ambDoorDrawOk = false;
+          }
+          const ambDoorOk = liftCnt >= 45 && liftCnt <= 75 && barnCnt >= 25 && sameAcrossTier && ambDoorDrawOk;
+          // 戰略模式（!TAC.open）無線電紀錄應排入背景通聯佇列
+          const prevTacOpen = TAC.open;
+          const prevUn2 = SFX.unlocked;
+          const prevChat = SFX.chat;
+          const prevPau = paused;
+          TAC.open = false;
+          SFX.unlocked = true;
+          SFX.chat = true;
+          paused = true; // 暫停狀態不實際發聲但應進入排程驗證
+          chatFlush();
+          const mockStratInc = { id: 9912, log: [], t0: 0 };
+          sel = 9912;
+          radio(mockStratInc, '苓和11', '水線佈設完成，開始出水。');
+          // paused=true 時 chatSpeak 回傳 0 並消費該句；改測 chatSay 帶 strat 旗標可安全執行
+          const prevQ = CHAT.q.length;
+          CHAT.busy = true;
+          radio(mockStratInc, '指揮官', '各單位注意，回報現場火勢。');
+          const stratChatQueued =
+            CHAT.q.length > prevQ && !!(CHAT.q[CHAT.q.length - 1].opt && CHAT.q[CHAT.q.length - 1].opt.strat);
+          CHAT.busy = false;
+          chatFlush();
+          TAC.open = prevTacOpen;
+          SFX.unlocked = prevUn2;
+          SFX.chat = prevChat;
+          paused = prevPau;
+
           return {
             initEnroute,
             multiYelp,
@@ -2213,6 +2293,9 @@ function lint() {
             pttFMin: Math.min(P.order.t1.f0, P.disp.t1.f0),
             pttFMax: Math.max(P.order.t2.f1, P.disp.t2.f1),
             pttFiltOk: P.hpFreq > 0 && P.bpFreq >= 1300 && P.bpFreq <= 1900,
+            rearHoseOk,
+            ambDoorOk,
+            stratChatQueued,
             sfxOk,
           };
         })(),
@@ -2294,14 +2377,14 @@ function lint() {
       },
     );
     ok(
-      '局本部 9 科俯視圖渲染（含熱區陣列）與警笛非對稱 Hi-Lo（0.20s/0.32s）／Yelp 合成規格',
+      '局本部 9 科俯視圖渲染（含熱區陣列）與警笛非對稱 Hi-Lo（週期 1.0s、比例 0.20:0.32）／Yelp 合成規格',
       r.deptOk === 9 &&
         r.siren.hiloLoMin >= 780 &&
         r.siren.hiloLoMax <= 850 &&
         r.siren.hiloHiMin >= 1180 &&
         r.siren.hiloHiMax <= 1250 &&
-        r.siren.hiloHiDur === 0.2 &&
-        r.siren.hiloLoDur === 0.32 &&
+        Math.abs(r.siren.hiloHiDur + r.siren.hiloLoDur - 1) < 0.001 &&
+        Math.abs(r.siren.hiloHiDur / r.siren.hiloLoDur - 0.2 / 0.32) < 0.002 &&
         r.siren.dutyRatio >= 0.36 &&
         r.siren.dutyRatio <= 0.41 &&
         r.siren.yelpLo === 650 &&
@@ -2446,6 +2529,9 @@ function lint() {
         r.rtfPolAndSfx.pttFMin >= 1300 &&
         r.rtfPolAndSfx.pttFMax <= 1900 &&
         r.rtfPolAndSfx.pttFiltOk &&
+        r.rtfPolAndSfx.rearHoseOk &&
+        r.rtfPolAndSfx.ambDoorOk &&
+        r.rtfPolAndSfx.stratChatQueued &&
         r.rtfPolAndSfx.sfxOk &&
         !errs.length,
       r.rtfPolAndSfx,

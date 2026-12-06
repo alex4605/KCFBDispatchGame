@@ -79,6 +79,22 @@ function tacDrawSurroundings(g, G, B, T) {
   }
 }
 
+// 戰術畫面：計算車輛車尾出水／進水口座標 p 與向車尾後方延伸的導引點 out（車頭朝 hd，車尾朝 -hd）
+function tacVehRear(uId, tp, latOff, ext) {
+  const tv = TAC.tv && TAC.tv[uId];
+  if (!tv || !tp) return { p: tp, out: tp };
+  const hd = tv.vert ? -Math.PI / 2 : Math.PI;
+  const rx = -Math.cos(hd),
+    ry = -Math.sin(hd);
+  const lx = -ry,
+    ly = rx;
+  const lat = Math.max(-tv.wid * 0.36, Math.min(tv.wid * 0.36, latOff || 0));
+  const p = [tp[0] + rx * (tv.len * 0.5) + lx * lat, tp[1] + ry * (tv.len * 0.5) + ly * lat];
+  const d = ext === undefined ? 9 : ext;
+  const out = [p[0] + rx * d, p[1] + ry * d];
+  return { p, out };
+}
+
 function tacDrawVehicles(g, inc, B, G, T) {
   // 車輛：依真實車長與間距停在建物各側道路上（見 tacParkPlan）；停不下的列為「已抵達（畫面外）」
   const TP = {},
@@ -155,7 +171,7 @@ function tacDrawVehicles(g, inc, B, G, T) {
         : [e[0] + lat + (o.s === 'w' ? -4 : 4), e[1] + along];
     }
   }
-  // 消防栓與供水管（非火災且非化災不顯示）
+  // 消防栓與供水管（非火災且非化災不顯示；水帶由車尾進水口接出並延伸至消防栓）
   if (B.hyd && (!tacNoFire(B) || (B.chem && !B.chem.nochem))) {
     const b = G.band[B.hyd.side],
       s = B.hyd.side;
@@ -165,12 +181,22 @@ function tacDrawVehicles(g, inc, B, G, T) {
         : [b[0] + b[2] / 2, Math.min(b[1] + b[3] - 20, G.by + G.bh + 40)];
     const sup = B.sq.find((q) => q.ty === 'pump' && q.tside === s && !q.tmv);
     if (sup && TP[sup.u]) {
+      const rr = tacVehRear(sup.u, TP[sup.u], -3, 10);
       g.strokeStyle = 'rgba(125,179,232,.85)';
       g.lineWidth = 4;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
       g.beginPath();
       g.moveTo(hp[0], hp[1]);
-      g.lineTo(TP[sup.u][0], TP[sup.u][1]);
+      g.lineTo(rr.out[0], rr.out[1]);
+      g.lineTo(rr.p[0], rr.p[1]);
       g.stroke();
+      g.lineCap = 'butt';
+      g.lineJoin = 'miter';
+      g.fillStyle = '#d6ae4a';
+      g.beginPath();
+      g.arc(rr.p[0], rr.p[1], 2.4, 0, TAU);
+      g.fill();
     }
     g.fillStyle = '#c8332c';
     g.beginPath();
@@ -286,12 +312,22 @@ function tacDrawEntrances(g, B, G, TP, vf, t, T) {
     const p = [d[0] + (hz ? t * 0.45 : 0) + dv[0] * 6, d[1] + (hz ? 0 : t * 0.45) + dv[1] * 6];
     const su = B.sq.find((q) => q.u === B.sp.u);
     if (B.sp.on && su && TP[su.u]) {
+      const rr = tacVehRear(su.u, TP[su.u], 2.5, 9);
       g.strokeStyle = 'rgba(125,179,232,.9)';
       g.lineWidth = 3.5;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
       g.beginPath();
-      g.moveTo(TP[su.u][0], TP[su.u][1]);
+      g.moveTo(rr.p[0], rr.p[1]);
+      g.lineTo(rr.out[0], rr.out[1]);
       g.lineTo(p[0], p[1]);
       g.stroke();
+      g.lineCap = 'butt';
+      g.lineJoin = 'miter';
+      g.fillStyle = '#d6ae4a';
+      g.beginPath();
+      g.arc(rr.p[0], rr.p[1], 2.2, 0, TAU);
+      g.fill();
     }
     g.fillStyle = B.sp.on ? '#7db3e8' : '#8d8a81';
     g.beginPath();
@@ -480,10 +516,20 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
         }
       }
     }
-  // 水線：從供水車沿道路拉到入口，再沿入室路線拉到人員身上。
+  // 水線：從供水車車尾出水口接出延伸，沿道路拉到入口，再沿入室路線拉到人員身上。
   // 充水時飽滿鮮明（線越粗水壓越高）；未出水（沒水、燒破、壓力不足、尚未分到水）就扁掉變淡
   let li = 0;
   const entN = {};
+  const vehN = {};
+  const rearDot = (p) => {
+    g.save();
+    g.setLineDash([]);
+    g.fillStyle = '#d6ae4a';
+    g.beginPath();
+    g.arc(p[0], p[1], 2.2, 0, TAU);
+    g.fill();
+    g.restore();
+  };
   for (const q of B.sq) {
     if (!(q.line || (TAC_WET[q.task] && q.task !== 'master'))) continue;
     li++;
@@ -511,16 +557,18 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
     };
     pen(col);
     if (q.ty === 'ladder') {
-      // 梯上水帶：梯節伸到位後才沿梯身接到窗口
+      // 梯上水帶：由車尾接出經轉台沿梯身接到窗口
       if (q.lf === vf && TP[q.u] && q.ext >= 1 && q.lside) {
         const w = tacWinPt(G, q.lc, q.lside),
           tp = TP[q.u],
+          rr = tacVehRear(q.u, tp, 0, 5),
           bs = tacLadBase(q, tp);
         g.beginPath();
-        g.moveTo(tp[0], tp[1]);
+        g.moveTo(rr.p[0], rr.p[1]);
         g.lineTo(bs[0], bs[1]);
         g.lineTo(w[0], w[1]);
         g.stroke();
+        rearDot(rr.p);
       }
       g.setLineDash([]);
       continue;
@@ -528,18 +576,27 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
     const sp = q.line && q.src === 'sp',
       lu = q.lu || q.u,
       tp = TP[lu];
+    const vIdx = (vehN[lu] = (vehN[lu] || 0) + 1);
+    const latOff = vIdx === 1 ? 2.5 : vIdx === 2 ? -2.5 : vIdx === 3 ? 0 : ((vIdx % 3) - 1) * 3;
+    const rr = tp ? tacVehRear(lu, tp, latOff, 9) : null;
     const ts = (B.sq.find((x) => x.u === lu) || q).tside;
     if (q.task === 'cover') {
       const b = G.band[q.cside];
-      if (tp && b) {
-        const org = q.vol ? tacSqPos(B, G, q, 0) || tp : tp;
-        if (q.vol && org !== tp) {
+      if (tp && rr && b) {
+        const org = q.vol ? tacSqPos(B, G, q, 0) || rr.out : rr.out;
+        if (q.vol && org !== rr.out) {
           g.beginPath();
-          g.moveTo(tp[0], tp[1]);
-          const ps = tacHoseOut(B, G, ts, tp, q.ws || q.side, org, eo);
+          const ps = tacHoseOut(B, G, ts, rr.p, q.ws || q.side, org, eo, rr.out);
+          g.moveTo(ps[0][0], ps[0][1]);
           for (let k = 1; k < ps.length; k++) g.lineTo(ps[k][0], ps[k][1]);
           g.stroke();
+        } else {
+          g.beginPath();
+          g.moveTo(rr.p[0], rr.p[1]);
+          g.lineTo(rr.out[0], rr.out[1]);
+          g.stroke();
         }
+        rearDot(rr.p);
         const cx = Math.max(b[0], Math.min(b[0] + b[2], org[0])),
           cy = Math.max(b[1], Math.min(b[1] + b[3], org[1]));
         g.beginPath();
@@ -560,19 +617,20 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
       g.setLineDash([]);
       continue;
     }
-    // 過渡射水：車 → 沿道路 → 窗外的射水手
+    // 過渡射水：車尾 → 延伸出車尾沿道路 → 窗外的射水手
     if (q.task === 'sky') {
       g.setLineDash([]);
       continue;
     } // 車頂砲塔：不拉水帶
     if (q.task === 'trans') {
       const pp = tacSqPos(B, G, q, 0);
-      if (tp && pp) {
+      if (tp && rr && pp) {
         g.beginPath();
-        g.moveTo(tp[0], tp[1]);
-        const ps = tacHoseOut(B, G, ts, tp, q.ws || q.side, pp, eo);
+        const ps = tacHoseOut(B, G, ts, rr.p, q.ws || q.side, pp, eo, rr.out);
+        g.moveTo(ps[0][0], ps[0][1]);
         for (let k = 1; k < ps.length; k++) g.lineTo(ps[k][0], ps[k][1]);
         g.stroke();
+        rearDot(rr.p);
       }
       g.setLineDash([]);
       continue;
@@ -580,14 +638,14 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
     const ent = (q.line && q.lent) || q.inEnt || q.ent;
     g.beginPath();
     const ef = ent ? tacEF(B, ent) : B.bf;
-    if (!sp && ent && tp) {
+    if (!sp && ent && tp && rr) {
       const d = tacEDoor(G, ent);
       if (vf !== ef) {
         g.stroke();
         pen(charged ? tacPfCol(q.pf, 0.35) : 'rgba(150,170,190,.15)');
         g.beginPath();
       } // 地面段在其他樓層畫淡
-      const ps = tacHoseOut(B, G, ts, tp, ent.side, d, eo);
+      const ps = tacHoseOut(B, G, ts, rr.p, ent.side, d, eo, rr.out);
       g.moveTo(ps[0][0], ps[0][1]);
       for (let k = 1; k < ps.length; k++) g.lineTo(ps[k][0], ps[k][1]);
       if (q.f < 0) {
@@ -623,6 +681,7 @@ function tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T) {
     }
     g.stroke();
     g.setLineDash([]);
+    if (!sp && ent && tp && rr && vf === ef) rearDot(rr.p);
   }
   // 雲梯：目標樓層實線，其他樓層半透明；轉台→起梯旋轉→三節梯伸出（雲梯消防車另有工作籃）
   for (const q of B.sq) {
