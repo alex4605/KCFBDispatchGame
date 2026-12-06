@@ -145,6 +145,9 @@ function helpRender() {
         else if (D.sfxtest === 'ptt') sfxPtt('order');
         else if (D.sfxtest === 'passkey') sfxPasskey();
         else if (D.sfxtest === 'radio') sfxRadio(1);
+        else if (D.sfxtest === 'lowair') sfxLowAir();
+        else if (D.sfxtest === 'breach') sfxBreach();
+        else if (D.sfxtest === 'clear') sfxClear();
         if (!SFX.cd[D.sfxtest]) SFX.cd[D.sfxtest] = prevCd || 0;
       }
     });

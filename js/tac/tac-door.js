@@ -145,6 +145,7 @@ function tacDoorBrk(B, key, panel) {
     d.st = 'brk';
     if (panel) d.panel = 1;
   }
+  if (typeof TAC !== 'undefined' && TAC.open && TAC.B === B && typeof sfxBreach === 'function') sfxBreach();
 }
 // 變形的鐵門破壞較久
 const tacDoorHard = (B, key) => {
