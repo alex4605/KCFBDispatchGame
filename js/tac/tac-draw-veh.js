@@ -76,7 +76,16 @@ function tacVeh(g, u, T, L, W, mv) {
     : st === 'arff'
       ? arffCol
       : red;
-  const cabL = Math.min(L * (lv >= 3 ? 0.265 : lv === 0 ? 0.225 : 0.24), W * (lv >= 3 ? 1.24 : 1.15)),
+  // 救護車為短車鼻廂型車（Granvia／T5／T6 類）：車鼻引擎蓋＋斜前擋＋駕駛室車頂，後段為醫療艙
+  const amb = st === 'amb',
+    noseL = amb ? L * (lv === 0 ? 0.1 : lv === 1 ? 0.14 : 0.125) : 0,
+    wsL = amb ? L * (lv === 0 ? 0.075 : 0.09) : 0,
+    vanXh = hl - noseL,
+    vanXw = vanXh - wsL,
+    vanNw = lv === 0 ? 0.72 : lv === 1 ? 0.6 : 0.64;
+  const cabL = amb
+      ? noseL + wsL + L * 0.12
+      : Math.min(L * (lv >= 3 ? 0.265 : lv === 0 ? 0.225 : 0.24), W * (lv >= 3 ? 1.24 : 1.15)),
     cabX = hl - cabL; // 駕駛艙長度（Lv.3 高頂流線略長）
   const cabR = lv === 0 ? W * 0.05 : lv === 1 ? W * 0.11 : lv === 2 ? W * 0.14 : W * 0.19;
   const R = (x, y, w, h, col) => {
@@ -85,8 +94,23 @@ function tacVeh(g, u, T, L, W, mv) {
   };
   // 車頂警示燈位置：緊貼前擋風玻璃後方（各世代前擋深度不同），Lv.3 高頂導流脊改放在燈條後方不再互相重疊
   const wsK = lv === 0 ? 0.24 : lv === 1 ? 0.28 : lv === 2 ? 0.34 : 0.38,
-    lbW = Math.max(2.4, cabL * (strobe ? 0.13 : 0.16)),
-    lbX = hl - cabL * wsK - lbW - cabL * 0.05;
+    lbW = amb ? Math.max(2.4, L * 0.05) : Math.max(2.4, cabL * (strobe ? 0.13 : 0.16)),
+    lbX = amb ? vanXw - lbW - L * 0.012 : hl - cabL * wsK - lbW - cabL * 0.05;
+  // 救護車外型輪廓（車鼻收窄圓弧）
+  const vanPath = () => {
+    const rr = W * (lv === 0 ? 0.06 : 0.1);
+    g.beginPath();
+    g.moveTo(-hl + rr, -hw);
+    g.lineTo(vanXh - noseL * 0.2, -hw);
+    g.bezierCurveTo(vanXh + noseL * 0.5, -hw, hl, -hw * (vanNw + 0.3), hl, -hw * vanNw);
+    g.lineTo(hl, hw * vanNw);
+    g.bezierCurveTo(hl, hw * (vanNw + 0.3), vanXh + noseL * 0.5, hw, vanXh - noseL * 0.2, hw);
+    g.lineTo(-hl + rr, hw);
+    g.quadraticCurveTo(-hl, hw, -hl, hw - rr);
+    g.lineTo(-hl, -hw + rr);
+    g.quadraticCurveTo(-hl, -hw, -hl + rr, -hw);
+    g.closePath();
+  };
   // 陰影與輪胎（依車長 2～3 軸）
   g.fillStyle = 'rgba(0,0,0,.38)';
   scRR(g, -hl + 2, -hw + 2.5, L, W, cabR);
@@ -167,104 +191,185 @@ function tacVeh(g, u, T, L, W, mv) {
     R(-hl * 0.62, -W * 0.12, L * 0.06, W * 0.24, '#cbd5e1');
     return;
   }
-  // 車身主體
-  g.fillStyle = body;
-  scRR(g, -hl, -hw, L, W, cabR);
-  g.fill();
-  g.strokeStyle = lv >= 3 ? 'rgba(15,23,42,.55)' : 'rgba(0,0,0,.42)';
-  g.lineWidth = lv >= 3 ? 0.95 : 0.8;
-  g.stroke();
-  // 駕駛艙（Lv.0 方正舊車頭 → Lv.1 標準 → Lv.2 雙色流線強化 → Lv.3 高頂流線＋立體導流脊＋大面積全景前擋）
-  const cabCol = white
-    ? lv === 0
-      ? '#c7c3b7'
-      : lv === 1
-        ? '#e7e7e0'
-        : lv === 2
-          ? '#eef2f6'
-          : '#f8fafc'
-    : st === 'arff'
-      ? lv === 0
-        ? '#96863d'
-        : lv >= 3
-          ? '#a3e635'
-          : '#c8b030'
-      : redD;
-  g.fillStyle = cabCol;
-  scRR(g, cabX, -hw + 1, cabL - 1, W - 2, cabR * 0.85);
-  g.fill();
-  if (lv === 0) {
-    g.fillStyle = '#24303c';
-    g.fillRect(hl - cabL * 0.24, -hw * 0.74, cabL * 0.18, W * 0.74);
-    R(cabX + cabL * 0.12, -hw * 0.68, cabL * 0.46, W * 0.68, 'rgba(0,0,0,.11)');
-    R(hl - cabL * 0.4, -hw - W * 0.08, W * 0.12, W * 0.1, '#3a3e44');
-    R(hl - cabL * 0.4, hw - W * 0.02, W * 0.12, W * 0.1, '#3a3e44');
-    // 舊車漆面褪色與擦痕
-    g.fillStyle = 'rgba(60,40,30,.22)';
-    for (const [fx, fy, fw] of [
-      [0.18, -0.7, 0.12],
-      [0.5, 0.48, 0.16],
-      [0.78, -0.2, 0.1],
-    ])
-      g.fillRect(-hl + L * fx, hw * fy, L * fw, W * 0.08);
-  } else if (lv === 1) {
-    g.fillStyle = '#1b2733';
-    g.beginPath();
-    g.moveTo(hl - cabL * 0.28, -hw * 0.82);
-    g.lineTo(hl - 1.2, -hw * 0.7);
-    g.lineTo(hl - 1.2, hw * 0.7);
-    g.lineTo(hl - cabL * 0.28, hw * 0.82);
-    g.closePath();
+  if (amb) {
+    // 車身＋車鼻
+    g.fillStyle = body;
+    vanPath();
     g.fill();
-    g.fillStyle = 'rgba(180,210,235,.25)';
-    g.fillRect(hl - cabL * 0.26, -hw * 0.6, cabL * 0.08, W * 0.3);
-    R(hl - cabL * 0.4, -hw - W * 0.1, W * 0.14, W * 0.12, '#2a2f36');
-    R(hl - cabL * 0.4, hw - W * 0.02, W * 0.14, W * 0.12, '#2a2f36');
-  } else if (lv === 2) {
-    g.fillStyle = '#162230';
-    g.beginPath();
-    g.moveTo(hl - cabL * 0.34, -hw * 0.85);
-    g.lineTo(hl - 1, -hw * 0.7);
-    g.lineTo(hl - 1, hw * 0.7);
-    g.lineTo(hl - cabL * 0.34, hw * 0.85);
-    g.closePath();
-    g.fill();
-    g.fillStyle = 'rgba(186,230,253,.3)';
-    g.fillRect(hl - cabL * 0.3, -hw * 0.64, cabL * 0.09, W * 0.36);
-    R(cabX + cabL * 0.06, -hw * 0.62, cabL * 0.44, W * 0.08, white ? 'rgba(30,64,175,.28)' : 'rgba(255,255,255,.2)');
-    R(cabX + cabL * 0.06, hw * 0.54, cabL * 0.44, W * 0.08, white ? 'rgba(30,64,175,.28)' : 'rgba(255,255,255,.2)');
-    if (!white) R(lbX - cabL * 0.12, -hw + 1.2, Math.max(1, cabL * 0.06), W - 2.4, 'rgba(255,255,255,.5)'); // 電控世代車頂白色識別橫帶
-    R(hl - cabL * 0.42, -hw - W * 0.12, W * 0.16, W * 0.13, '#1f2937');
-    R(hl - cabL * 0.42, hw - W * 0.01, W * 0.16, W * 0.13, '#1f2937');
-  } else {
-    g.fillStyle = white ? '#e2e8f0' : st === 'arff' ? '#84cc16' : '#b91c1c';
-    const podW = Math.max(cabL * 0.2, lbX - cabL * 0.05 - (cabX + cabL * 0.06));
-    scRR(g, cabX + cabL * 0.06, -hw * 0.76, podW, W * 0.76, cabR * 0.65);
-    g.fill();
-    g.strokeStyle = white ? 'rgba(100,116,139,.45)' : 'rgba(254,202,202,.42)';
-    g.lineWidth = 0.8;
+    g.strokeStyle = lv >= 3 ? 'rgba(15,23,42,.55)' : 'rgba(0,0,0,.42)';
+    g.lineWidth = lv >= 3 ? 0.95 : 0.8;
     g.stroke();
-    R(cabX + cabL * 0.12, -hw * 0.46, podW - cabL * 0.12, W * 0.06, 'rgba(255,255,255,.35)');
-    R(cabX + cabL * 0.12, hw * 0.4, podW - cabL * 0.12, W * 0.06, 'rgba(255,255,255,.35)');
-    // 高頂四角 LED 照明燈
-    for (const fy of [-hw * 0.62, hw * 0.62 - W * 0.1])
-      R(cabX + cabL * 0.1, fy, Math.max(1, W * 0.08), Math.max(1, W * 0.1), '#f8fafc');
-    g.fillStyle = '#0f1a28';
+    g.save();
+    vanPath();
+    g.clip();
+    // 引擎蓋陰影漸層（往前收斜）＋壓線
+    const hg = g.createLinearGradient(vanXh, 0, hl, 0);
+    hg.addColorStop(0, 'rgba(15,23,42,.03)');
+    hg.addColorStop(1, 'rgba(15,23,42,.2)');
+    g.fillStyle = hg;
+    g.fillRect(vanXh, -hw, noseL + 1, W);
+    g.strokeStyle = 'rgba(100,116,139,.4)';
+    g.lineWidth = 0.6;
     g.beginPath();
-    g.moveTo(hl - cabL * 0.38, -hw * 0.88);
-    g.quadraticCurveTo(hl - 0.6, -hw * 0.74, hl - 0.8, -hw * 0.58);
-    g.lineTo(hl - 0.8, hw * 0.58);
-    g.quadraticCurveTo(hl - 0.6, hw * 0.74, hl - cabL * 0.38, hw * 0.88);
+    for (const sy of [-1, 1]) {
+      g.moveTo(vanXh + noseL * 0.12, sy * hw * 0.42);
+      g.lineTo(hl - noseL * 0.22, sy * hw * 0.3);
+    }
+    g.stroke();
+    // 水箱罩與車標
+    const grW = Math.max(1, noseL * 0.09);
+    R(hl - grW, -hw * vanNw * 0.6, grW, hw * vanNw * 1.2, lv === 0 ? '#3a3e44' : '#1f2937');
+    if (lv >= 1) R(hl - grW * 1.6, -W * 0.04, grW * 0.7, W * 0.08, '#cbd5e1');
+    // 頭燈（隨車鼻圓角）
+    const hdC = lv >= 3 ? '#e0f2fe' : '#fff7d6';
+    for (const sy of [-1, 1]) {
+      g.fillStyle = hdC;
+      g.beginPath();
+      g.moveTo(hl - 0.4, sy * hw * vanNw * 0.66);
+      g.lineTo(hl - 0.4, sy * hw * (vanNw + 0.04));
+      g.lineTo(hl - noseL * 0.3, sy * hw * (vanNw + 0.26));
+      g.lineTo(hl - noseL * 0.34, sy * hw * (vanNw + 0.12));
+      g.closePath();
+      g.fill();
+    }
+    g.restore();
+    // 前擋風玻璃（往後收寬的梯形）
+    g.fillStyle = lv === 0 ? '#24303c' : lv >= 3 ? '#0f1a28' : '#1b2733';
+    g.beginPath();
+    g.moveTo(vanXh, -hw * 0.8);
+    g.lineTo(vanXh, hw * 0.8);
+    g.lineTo(vanXw, hw * 0.9);
+    g.lineTo(vanXw, -hw * 0.9);
     g.closePath();
     g.fill();
-    g.fillStyle = 'rgba(191,219,254,.36)';
-    g.fillRect(hl - cabL * 0.33, -hw * 0.68, cabL * 0.09, W * 0.42);
-    g.fillStyle = 'rgba(255,255,255,.2)';
-    g.fillRect(hl - cabL * 0.2, -hw * 0.6, cabL * 0.04, W * 0.26);
-    R(hl - cabL * 0.44, -hw - W * 0.14, W * 0.18, W * 0.14, '#111827');
-    R(hl - cabL * 0.44, hw, W * 0.18, W * 0.14, '#111827');
-    R(hl - cabL * 0.4, -hw - W * 0.13, W * 0.1, W * 0.04, '#94a3b8');
-    R(hl - cabL * 0.4, hw + W * 0.09, W * 0.1, W * 0.04, '#94a3b8');
+    g.fillStyle = 'rgba(191,219,254,.3)';
+    g.fillRect(vanXw + wsL * 0.3, -hw * 0.62, wsL * 0.22, W * 0.3);
+    // 駕駛室車頂＋側窗
+    const cabCol = lv === 0 ? '#c7c3b7' : lv === 1 ? '#e7e7e0' : lv === 2 ? '#eef2f6' : '#f8fafc';
+    g.fillStyle = cabCol;
+    scRR(g, cabX, -hw * 0.9, vanXw - cabX, hw * 1.8, W * 0.06);
+    g.fill();
+    R(cabX + (vanXw - cabX) * 0.15, -hw, (vanXw - cabX) * 0.7, W * 0.05, 'rgba(15,23,42,.45)');
+    R(cabX + (vanXw - cabX) * 0.15, hw - W * 0.05, (vanXw - cabX) * 0.7, W * 0.05, 'rgba(15,23,42,.45)');
+    // Lv.2～3 醫療艙高頂（FRP 加高車頂）
+    if (lv >= 2) {
+      g.fillStyle = lv >= 3 ? '#ffffff' : '#f8fafc';
+      scRR(g, -hl + 1, -hw * 0.9, cabX + (vanXw - cabX) * 0.2 + hl - 1, hw * 1.8, W * (lv >= 3 ? 0.2 : 0.12));
+      g.fill();
+      g.strokeStyle = 'rgba(100,116,139,.5)';
+      g.lineWidth = 0.7;
+      g.stroke();
+    }
+    // 後照鏡
+    for (const sy of [-1, 1]) R(vanXw + wsL * 0.05, sy < 0 ? -hw - W * 0.13 : hw, W * 0.13, W * 0.13, '#1f2937');
+    if (lv === 0) {
+      g.fillStyle = 'rgba(60,40,30,.22)';
+      for (const [fx, fy, fw] of [
+        [0.18, -0.7, 0.12],
+        [0.5, 0.48, 0.16],
+      ])
+        g.fillRect(-hl + L * fx, hw * fy, L * fw, W * 0.08);
+    }
+  } else {
+    // 車身主體
+    g.fillStyle = body;
+    scRR(g, -hl, -hw, L, W, cabR);
+    g.fill();
+    g.strokeStyle = lv >= 3 ? 'rgba(15,23,42,.55)' : 'rgba(0,0,0,.42)';
+    g.lineWidth = lv >= 3 ? 0.95 : 0.8;
+    g.stroke();
+    // 駕駛艙（Lv.0 方正舊車頭 → Lv.1 標準 → Lv.2 雙色流線強化 → Lv.3 高頂流線＋立體導流脊＋大面積全景前擋）
+    const cabCol = white
+      ? lv === 0
+        ? '#c7c3b7'
+        : lv === 1
+          ? '#e7e7e0'
+          : lv === 2
+            ? '#eef2f6'
+            : '#f8fafc'
+      : st === 'arff'
+        ? lv === 0
+          ? '#96863d'
+          : lv >= 3
+            ? '#a3e635'
+            : '#c8b030'
+        : redD;
+    g.fillStyle = cabCol;
+    scRR(g, cabX, -hw + 1, cabL - 1, W - 2, cabR * 0.85);
+    g.fill();
+    if (lv === 0) {
+      g.fillStyle = '#24303c';
+      g.fillRect(hl - cabL * 0.24, -hw * 0.74, cabL * 0.18, W * 0.74);
+      R(cabX + cabL * 0.12, -hw * 0.68, cabL * 0.46, W * 0.68, 'rgba(0,0,0,.11)');
+      R(hl - cabL * 0.4, -hw - W * 0.08, W * 0.12, W * 0.1, '#3a3e44');
+      R(hl - cabL * 0.4, hw - W * 0.02, W * 0.12, W * 0.1, '#3a3e44');
+      // 舊車漆面褪色與擦痕
+      g.fillStyle = 'rgba(60,40,30,.22)';
+      for (const [fx, fy, fw] of [
+        [0.18, -0.7, 0.12],
+        [0.5, 0.48, 0.16],
+        [0.78, -0.2, 0.1],
+      ])
+        g.fillRect(-hl + L * fx, hw * fy, L * fw, W * 0.08);
+    } else if (lv === 1) {
+      g.fillStyle = '#1b2733';
+      g.beginPath();
+      g.moveTo(hl - cabL * 0.28, -hw * 0.82);
+      g.lineTo(hl - 1.2, -hw * 0.7);
+      g.lineTo(hl - 1.2, hw * 0.7);
+      g.lineTo(hl - cabL * 0.28, hw * 0.82);
+      g.closePath();
+      g.fill();
+      g.fillStyle = 'rgba(180,210,235,.25)';
+      g.fillRect(hl - cabL * 0.26, -hw * 0.6, cabL * 0.08, W * 0.3);
+      R(hl - cabL * 0.4, -hw - W * 0.1, W * 0.14, W * 0.12, '#2a2f36');
+      R(hl - cabL * 0.4, hw - W * 0.02, W * 0.14, W * 0.12, '#2a2f36');
+    } else if (lv === 2) {
+      g.fillStyle = '#162230';
+      g.beginPath();
+      g.moveTo(hl - cabL * 0.34, -hw * 0.85);
+      g.lineTo(hl - 1, -hw * 0.7);
+      g.lineTo(hl - 1, hw * 0.7);
+      g.lineTo(hl - cabL * 0.34, hw * 0.85);
+      g.closePath();
+      g.fill();
+      g.fillStyle = 'rgba(186,230,253,.3)';
+      g.fillRect(hl - cabL * 0.3, -hw * 0.64, cabL * 0.09, W * 0.36);
+      R(cabX + cabL * 0.06, -hw * 0.62, cabL * 0.44, W * 0.08, white ? 'rgba(30,64,175,.28)' : 'rgba(255,255,255,.2)');
+      R(cabX + cabL * 0.06, hw * 0.54, cabL * 0.44, W * 0.08, white ? 'rgba(30,64,175,.28)' : 'rgba(255,255,255,.2)');
+      if (!white) R(lbX - cabL * 0.12, -hw + 1.2, Math.max(1, cabL * 0.06), W - 2.4, 'rgba(255,255,255,.5)'); // 電控世代車頂白色識別橫帶
+      R(hl - cabL * 0.42, -hw - W * 0.12, W * 0.16, W * 0.13, '#1f2937');
+      R(hl - cabL * 0.42, hw - W * 0.01, W * 0.16, W * 0.13, '#1f2937');
+    } else {
+      g.fillStyle = white ? '#e2e8f0' : st === 'arff' ? '#84cc16' : '#b91c1c';
+      const podW = Math.max(cabL * 0.2, lbX - cabL * 0.05 - (cabX + cabL * 0.06));
+      scRR(g, cabX + cabL * 0.06, -hw * 0.76, podW, W * 0.76, cabR * 0.65);
+      g.fill();
+      g.strokeStyle = white ? 'rgba(100,116,139,.45)' : 'rgba(254,202,202,.42)';
+      g.lineWidth = 0.8;
+      g.stroke();
+      R(cabX + cabL * 0.12, -hw * 0.46, podW - cabL * 0.12, W * 0.06, 'rgba(255,255,255,.35)');
+      R(cabX + cabL * 0.12, hw * 0.4, podW - cabL * 0.12, W * 0.06, 'rgba(255,255,255,.35)');
+      // 高頂四角 LED 照明燈
+      for (const fy of [-hw * 0.62, hw * 0.62 - W * 0.1])
+        R(cabX + cabL * 0.1, fy, Math.max(1, W * 0.08), Math.max(1, W * 0.1), '#f8fafc');
+      g.fillStyle = '#0f1a28';
+      g.beginPath();
+      g.moveTo(hl - cabL * 0.38, -hw * 0.88);
+      g.quadraticCurveTo(hl - 0.6, -hw * 0.74, hl - 0.8, -hw * 0.58);
+      g.lineTo(hl - 0.8, hw * 0.58);
+      g.quadraticCurveTo(hl - 0.6, hw * 0.74, hl - cabL * 0.38, hw * 0.88);
+      g.closePath();
+      g.fill();
+      g.fillStyle = 'rgba(191,219,254,.36)';
+      g.fillRect(hl - cabL * 0.33, -hw * 0.68, cabL * 0.09, W * 0.42);
+      g.fillStyle = 'rgba(255,255,255,.2)';
+      g.fillRect(hl - cabL * 0.2, -hw * 0.6, cabL * 0.04, W * 0.26);
+      R(hl - cabL * 0.44, -hw - W * 0.14, W * 0.18, W * 0.14, '#111827');
+      R(hl - cabL * 0.44, hw, W * 0.18, W * 0.14, '#111827');
+      R(hl - cabL * 0.4, -hw - W * 0.13, W * 0.1, W * 0.04, '#94a3b8');
+      R(hl - cabL * 0.4, hw + W * 0.09, W * 0.1, W * 0.04, '#94a3b8');
+    }
   }
   // 車身（後段設備區）
   const x0 = -hl + 1.5,
@@ -707,11 +812,13 @@ function tacVeh(g, u, T, L, W, mv) {
           : lv >= 3
             ? '#dc2626'
             : '#d8362f';
-    R(x0, -hw + W * 0.06, bl + cabL * 0.6, W * 0.09, ambStripe);
-    R(x0, hw - W * 0.15, bl + cabL * 0.6, W * 0.09, ambStripe);
+    const stL = amb ? cabX - x0 : bl + cabL * 0.6,
+      stL2 = amb ? cabX - x0 : bl + cabL * 0.3;
+    R(x0, -hw + W * 0.06, stL, W * 0.09, ambStripe);
+    R(x0, hw - W * 0.15, stL, W * 0.09, ambStripe);
     if (lv >= 2) {
-      R(x0, -hw + W * 0.16, bl + cabL * 0.3, W * 0.035, lv >= 3 ? '#bef264' : '#facc15');
-      R(x0, hw - W * 0.195, bl + cabL * 0.3, W * 0.035, lv >= 3 ? '#bef264' : '#facc15');
+      R(x0, -hw + W * 0.16, stL2, W * 0.035, lv >= 3 ? '#bef264' : '#facc15');
+      R(x0, hw - W * 0.195, stL2, W * 0.035, lv >= 3 ? '#bef264' : '#facc15');
     }
     if (st === 'bus') {
       // 95 大傷巴士：側窗列＋Lv.0~Lv.3 車頂空調／高頂整流外觀差異＋負壓隔離空調＋集中供氧匯流排
@@ -944,117 +1051,76 @@ function tacVeh(g, u, T, L, W, mv) {
     bw = lbW,
     bc = bx + bw / 2,
     lOff = u.st === 'idle' || u.st === 'oos'; // 在隊待命或報停：警示燈不亮
-  if (!strobe) {
-    const ph = (T * 2.6 + u.id * 0.37) % 1,
-      on = ph < 0.5;
-    if (lv === 0) {
-      // Lv.0 舊式雙紅色旋轉燈罩（左右兩顆，光束輪流掃過）
-      const rr = Math.max(1.4, Math.min(W * 0.13, cabL * 0.12));
-      for (const sy of [-1, 1]) {
-        const cy = sy * hw * 0.48,
-          a0 = T * 7 + u.id + (sy > 0 ? Math.PI : 0);
-        if (!lOff) {
-          const gr = g.createRadialGradient(bc, cy, 0, bc, cy, W * 0.75);
-          gr.addColorStop(0, 'rgba(255,48,40,.3)');
-          gr.addColorStop(1, 'rgba(255,48,40,0)');
-          g.fillStyle = gr;
-          g.beginPath();
-          g.moveTo(bc, cy);
-          g.arc(bc, cy, W * 0.75, a0 - 0.45, a0 + 0.45);
-          g.closePath();
-          g.fill();
-        }
-        g.fillStyle = '#3b1111';
-        g.beginPath();
-        g.arc(bc, cy, rr + 0.5, 0, TAU);
-        g.fill();
-        g.fillStyle = lOff ? '#7a1c1c' : '#e11d1d';
-        g.beginPath();
-        g.arc(bc, cy, rr, 0, TAU);
-        g.fill();
-        if (!lOff) g.fillStyle = 'rgba(255,220,210,.85)';
-        else g.fillStyle = 'rgba(0,0,0,0)';
-        g.beginPath();
-        g.arc(bc + Math.cos(a0) * rr * 0.45, cy + Math.sin(a0) * rr * 0.45, rr * 0.38, 0, TAU);
-        g.fill();
-      }
-    } else {
-      // Lv.1 鹵素雙區紅色燈條／Lv.2～3 分段式紅色 LED 燈條（左右兩區輪流閃爍）
-      g.fillStyle = '#1f2937';
-      scRR(g, bx - 0.5, -hw * 0.8, bw + 1, hw * 1.6, Math.min(1.2, bw * 0.3));
-      g.fill();
-      g.strokeStyle = 'rgba(226,232,240,.55)';
-      g.lineWidth = 0.5;
-      g.stroke();
-      const segN = lv === 1 ? 1 : 3,
-        sh = (hw * 0.7) / segN;
-      for (const sy of [-1, 1]) {
-        const lit = !lOff && (sy < 0 ? on : !on);
-        for (let k = 0; k < segN; k++) {
-          const y0 = sy < 0 ? -hw * 0.76 + k * sh : hw * 0.06 + k * sh;
-          g.fillStyle = lit ? '#ff2d26' : '#8a1c1c';
-          g.fillRect(bx, y0 + 0.25, bw, sh - 0.5);
-          if (lit && lv >= 2) {
-            g.fillStyle = 'rgba(255,210,200,.8)';
-            g.fillRect(bx + bw * 0.3, y0 + sh * 0.3, bw * 0.4, sh * 0.4);
-          }
-        }
-      }
-      const gy = on ? -hw * 0.4 : hw * 0.4;
+  const emsL = amb || st === 'bus',
+    LT = tacLightClock(); // 警示燈以現實時間閃爍，不受戰術慢放倍率影響
+  if (!strobe && lv === 0) {
+    // Lv.0 舊式雙紅色旋轉燈罩（左右兩顆，光束輪流掃過）
+    const rr = Math.max(1.4, Math.min(W * 0.13, cabL * 0.12));
+    for (const sy of [-1, 1]) {
+      const cy = sy * hw * 0.48,
+        a0 = LT * 7 + u.id + (sy > 0 ? Math.PI : 0);
       if (!lOff) {
-        const gl = g.createRadialGradient(bc, gy, 0, bc, gy, W * 0.9);
-        gl.addColorStop(0, 'rgba(255,45,38,.26)');
-        gl.addColorStop(1, 'rgba(255,45,38,0)');
-        g.fillStyle = gl;
+        const gr = g.createRadialGradient(bc, cy, 0, bc, cy, W * 0.75);
+        gr.addColorStop(0, 'rgba(255,48,40,.3)');
+        gr.addColorStop(1, 'rgba(255,48,40,0)');
+        g.fillStyle = gr;
         g.beginPath();
-        g.arc(bc, gy, W * 0.9, 0, TAU);
+        g.moveTo(bc, cy);
+        g.arc(bc, cy, W * 0.75, a0 - 0.45, a0 + 0.45);
+        g.closePath();
         g.fill();
       }
+      g.fillStyle = '#3b1111';
+      g.beginPath();
+      g.arc(bc, cy, rr + 0.5, 0, TAU);
+      g.fill();
+      g.fillStyle = lOff ? '#7a1c1c' : '#e11d1d';
+      g.beginPath();
+      g.arc(bc, cy, rr, 0, TAU);
+      g.fill();
+      if (!lOff) g.fillStyle = 'rgba(255,220,210,.85)';
+      else g.fillStyle = 'rgba(0,0,0,0)';
+      g.beginPath();
+      g.arc(bc + Math.cos(a0) * rr * 0.45, cy + Math.sin(a0) * rr * 0.45, rr * 0.38, 0, TAU);
+      g.fill();
     }
   } else {
-    // 高亮度矩陣爆閃燈：薄型全幅透明燈罩，左紅／中白／右藍三區；紅藍雙連閃交替＋白光插閃
-    const p = (T * 5.5 + u.id * 0.37) % 1;
-    const fR = !lOff && (p < 0.14 || (p > 0.2 && p < 0.34)),
-      fB = !lOff && p >= 0.5 && (p < 0.64 || (p > 0.7 && p < 0.84)),
-      fW = !lOff && ((p > 0.4 && p < 0.46) || (p > 0.9 && p < 0.96));
-    g.fillStyle = 'rgba(226,232,240,.9)';
-    scRR(g, bx - 0.45, -hw * 0.88, bw + 0.9, hw * 1.76, bw * 0.4);
-    g.fill();
-    g.fillStyle = '#0f172a';
-    g.fillRect(bx, -hw * 0.84, bw, hw * 1.68);
-    const seg = (y0, h, col, dim, lit) => {
-      g.fillStyle = lit ? col : dim;
-      g.fillRect(bx + 0.2, y0, bw - 0.4, h);
-      if (lit) {
-        g.fillStyle = '#fff';
-        g.fillRect(bx + bw * 0.25, y0 + h * 0.2, bw * 0.5, h * 0.6);
+    // Lv.1～3 分段燈條與 LED 爆閃燈：依車種（消防／救護）套用各自的閃爍序列
+    const lp = tacLightPat(emsL, lv, strobe, LT + u.id * 0.37);
+    tacLightBar(g, bx, bw, hw, W, lp, lOff, strobe, lv);
+    // 救護車車前（水箱罩）LED 燈：左右同步
+    if (amb) {
+      const fOn = !lOff && lp.front,
+        fx = hl - Math.max(1.6, noseL * 0.2),
+        fh = Math.max(1, W * 0.09);
+      for (const sy of [-1, 1]) {
+        const fy = sy * hw * vanNw * 0.42;
+        g.fillStyle = fOn ? (strobe ? '#ffffff' : '#ff2d26') : '#5b1414';
+        g.fillRect(fx, fy - fh / 2, Math.max(1, noseL * 0.1), fh);
+        if (fOn) {
+          const gl = g.createRadialGradient(hl, fy, 0, hl, fy, W * 0.7);
+          gl.addColorStop(0, strobe ? 'rgba(255,255,255,.4)' : 'rgba(255,45,38,.34)');
+          gl.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gl;
+          g.beginPath();
+          g.arc(hl, fy, W * 0.7, 0, TAU);
+          g.fill();
+        }
       }
-    };
-    seg(-hw * 0.82, hw * 0.56, '#ff1f1f', '#5b1111', fR);
-    seg(-hw * 0.2, hw * 0.4, '#ffffff', '#64748b', fW);
-    seg(hw * 0.26, hw * 0.56, '#2f6bff', '#172554', fB);
-    if (fR || fB || fW) {
-      const gy = fR ? -hw * 0.5 : fB ? hw * 0.5 : 0,
-        gr2 = W * (fW ? 1.1 : 1.38);
-      const gl = g.createRadialGradient(bc, gy, 0, bc, gy, gr2);
-      gl.addColorStop(0, fR ? 'rgba(255,40,40,.42)' : fB ? 'rgba(47,107,255,.42)' : 'rgba(255,255,255,.34)');
-      gl.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gl;
-      g.beginPath();
-      g.arc(bc, gy, gr2, 0, TAU);
-      g.fill();
     }
   }
   // 車側警示燈（傳統：紅色；爆閃：紅藍交替＋白色光芯）
+  // 救護車：左右同步閃、爆閃為紅白；消防車爆閃：紅藍夾雜白光插閃
   if (!lOff)
     tacSideLights(
       g,
-      [hl - cabL * 0.18, x0 + bl * 0.5, -hl + W * 0.14],
+      [amb ? cabX + (vanXw - cabX) * 0.3 : hl - cabL * 0.18, x0 + bl * 0.5, -hl + W * 0.14],
       hw,
       W,
-      T * (strobe ? 6.5 : 3.2) + u.id * 0.37,
-      strobe ? '#2f6bff' : null,
+      LT * (strobe ? 6.5 : 3.2) + u.id * 0.37,
+      strobe ? (emsL ? '#ffffff' : '#2f6bff') : null,
       strobe,
+      { sync: emsL, white: strobe && !emsL },
     );
   // 頭燈（駛入中）與煞車燈（減速時）
   if (mv > 0) {
@@ -1070,9 +1136,11 @@ function tacVeh(g, u, T, L, W, mv) {
     g.closePath();
     g.fill();
   }
-  const hdCol = lv >= 3 ? '#e0f2fe' : '#fff7d6';
-  R(hl - 1.2, -hw * 0.85, 1.2, W * 0.18, hdCol);
-  R(hl - 1.2, hw * 0.67, 1.2, W * 0.18, hdCol);
+  if (!amb) {
+    const hdCol = lv >= 3 ? '#e0f2fe' : '#fff7d6';
+    R(hl - 1.2, -hw * 0.85, 1.2, W * 0.18, hdCol);
+    R(hl - 1.2, hw * 0.67, 1.2, W * 0.18, hdCol);
+  }
   const br = mv > 0 ? '#ff2d20' : '#7f1d1d';
   R(-hl, -hw * 0.85, 1.4, W * 0.18, br);
   R(-hl, hw * 0.67, 1.4, W * 0.18, br);
@@ -1084,23 +1152,136 @@ function tacVeh(g, u, T, L, W, mv) {
     g.fill();
   }
 }
+// 警示燈時鐘（秒，現實時間）：戰術畫面慢放（1:2～1:10）時燈號仍維持實車節奏
+function tacLightClock() {
+  return typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+}
+// 車頂燈條閃爍序列：回傳每側各段（由內往外）亮滅、顏色與救護車車前燈狀態；t 為秒
+// 救護車（左右對稱）
+//   Lv.1：暗閃/閃暗 ↔ 閃暗/暗閃（內外段交替），車前 閃/閃 ↔ 暗/暗
+//   Lv.2：閃閃/暗暗 ↔ 暗暗/閃閃（左右交替），車前 閃/閃 ↔ 暗/暗
+//   Lv.3：閃閃/閃閃＋車前暗/暗 ↔ 暗暗/暗暗＋車前閃/閃
+//   爆閃：紅白 LED 閃閃/閃閃 ↔ 暗暗/暗暗（快速）
+// 消防車
+//   Lv.1：左右兩區交替（維持）
+//   Lv.2～3：暗暗閃/閃暗暗 → 暗閃暗/暗閃暗 → 閃暗暗/暗暗閃（×2）→ 閃閃閃/閃閃閃（×4）
+//   爆閃：純紅矩陣，左雙閃 → 全閃 → 右雙閃 → 全閃
+function tacLightPat(ems, lv, strobe, t) {
+  const R = '#ff2d26',
+    Wc = '#ffffff',
+    all = (n, v) => Array(n).fill(!!v);
+  if (ems) {
+    if (strobe) {
+      const on = (t * 7) % 1 < 0.5;
+      return { n: 2, L: all(2, on), R: all(2, on), col: [Wc, '#ff1f1f'], front: on, core: true };
+    }
+    const on = (t * 2.6) % 1 < 0.5;
+    if (lv <= 1) return { n: 2, L: [on, !on], R: [on, !on], col: [R, R], front: on };
+    if (lv === 2) return { n: 2, L: all(2, on), R: all(2, !on), col: [R, R], front: on, core: true };
+    return { n: 2, L: all(2, on), R: all(2, on), col: [R, R], front: !on, core: true };
+  }
+  if (strobe) {
+    const p = t * 5.5 - Math.floor(t * 5.5);
+    const fL = p < 0.14 || (p > 0.2 && p < 0.34),
+      fR = p >= 0.5 && (p < 0.64 || (p > 0.7 && p < 0.84)),
+      fA = (p > 0.4 && p < 0.46) || (p > 0.9 && p < 0.96);
+    return { n: 3, L: all(3, fL || fA), R: all(3, fR || fA), col: ['#ff1f1f', '#ff1f1f', '#ff1f1f'], core: true };
+  }
+  if (lv <= 1) {
+    const on = (t * 2.6) % 1 < 0.5;
+    return { n: 1, L: [on], R: [!on], col: [R] };
+  }
+  const SW = 0.11,
+    FL = 0.06,
+    C = SW * 6 + FL * 8,
+    q = t - Math.floor(t / C) * C;
+  if (q < SW * 6) {
+    const k = Math.floor(q / SW) % 3,
+      a = [k === 0, k === 1, k === 2];
+    return { n: 3, L: a, R: a.slice(), col: [R, R, R], core: true };
+  }
+  const on = Math.floor((q - SW * 6) / FL) % 2 === 0;
+  return { n: 3, L: all(3, on), R: all(3, on), col: [R, R, R], core: true };
+}
+// 依 tacLightPat 繪製車頂燈條（傳統：深色燈座；爆閃：薄型透明燈罩）＋路面光暈
+function tacLightBar(g, bx, bw, hw, W, lp, off, strobe, lv) {
+  const bc = bx + bw / 2;
+  if (strobe) {
+    g.fillStyle = 'rgba(226,232,240,.9)';
+    scRR(g, bx - 0.45, -hw * 0.88, bw + 0.9, hw * 1.76, bw * 0.4);
+    g.fill();
+    g.fillStyle = '#0f172a';
+    g.fillRect(bx, -hw * 0.84, bw, hw * 1.68);
+  } else {
+    g.fillStyle = '#1f2937';
+    scRR(g, bx - 0.5, -hw * 0.8, bw + 1, hw * 1.6, Math.min(1.2, bw * 0.3));
+    g.fill();
+    g.strokeStyle = 'rgba(226,232,240,.55)';
+    g.lineWidth = 0.5;
+    g.stroke();
+  }
+  const sh = (hw * 0.7) / lp.n;
+  let nL = 0,
+    nR = 0,
+    wh = false;
+  for (const sy of [-1, 1])
+    for (let k = 0; k < lp.n; k++) {
+      const lit = !off && (sy < 0 ? lp.L[k] : lp.R[k]),
+        col = lp.col[k],
+        y0 = sy < 0 ? -hw * 0.06 - (k + 1) * sh : hw * 0.06 + k * sh;
+      if (lit) {
+        if (sy < 0) nL++;
+        else nR++;
+        if (col === '#ffffff') wh = true;
+      }
+      g.fillStyle = lit ? col : col === '#ffffff' ? '#64748b' : '#7a1919';
+      g.fillRect(bx + 0.2, y0 + 0.25, bw - 0.4, sh - 0.5);
+      if (lit && (lp.core || lv >= 2)) {
+        g.fillStyle = 'rgba(255,235,230,.85)';
+        g.fillRect(bx + bw * 0.28, y0 + sh * 0.28, bw * 0.44, sh * 0.44);
+      }
+    }
+  if (off || nL + nR === 0) return;
+  const gy = nL && nR ? 0 : nL ? -hw * 0.45 : hw * 0.45,
+    rad = W * (strobe ? 1.3 : 0.9) * (nL && nR ? 1.2 : 1),
+    a = strobe ? 0.4 : 0.26;
+  const gl = g.createRadialGradient(bc, gy, 0, bc, gy, rad);
+  gl.addColorStop(0, 'rgba(255,40,36,' + a + ')');
+  gl.addColorStop(1, 'rgba(255,40,36,0)');
+  g.fillStyle = gl;
+  g.beginPath();
+  g.arc(bc, gy, rad, 0, TAU);
+  g.fill();
+  if (wh) {
+    const gw = g.createRadialGradient(bc, 0, 0, bc, 0, W * 0.8);
+    gw.addColorStop(0, 'rgba(255,255,255,.3)');
+    gw.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gw;
+    g.beginPath();
+    g.arc(bc, 0, W * 0.8, 0, TAU);
+    g.fill();
+  }
+}
 // 車側警示燈：xs 為沿車身的位置，並在路面投出光暈
 // col2=null：消防／救護傳統燈具，僅紅色明暗交替；hi=true：高亮度 LED 爆閃（紅／col2 雙連閃交替＋白色光芯）；
 // 其他（警車）：紅色與 col2 交替
-function tacSideLights(g, xs, hw, W, ph, col2, hi) {
+function tacSideLights(g, xs, hw, W, ph, col2, hi, opt) {
+  const sync = !!(opt && opt.sync),
+    wIns = !!(opt && opt.white);
   const lw = Math.max(2, W * (hi ? 0.2 : 0.18)),
     lh = Math.max(1.2, W * 0.07);
   for (let i = 0; i < xs.length; i++)
     for (const sy of [-1, 1]) {
-      const p = (ph + i * 0.5 + (sy > 0 ? 0.25 : 0)) % 1,
+      const p = (ph + i * 0.5 + (sy > 0 && !sync ? 0.25 : 0)) % 1,
         x = xs[i],
         y = sy * (hw - lh / 2);
       let lit, col, dim;
       if (hi) {
         const a = p < 0.16 || (p > 0.22 && p < 0.38),
           b = p >= 0.5 && (p < 0.66 || (p > 0.72 && p < 0.88));
-        lit = a || b;
-        col = a ? '#ff2424' : col2 || '#2f6bff';
+        const w = wIns && ((p > 0.4 && p < 0.46) || (p > 0.9 && p < 0.96));
+        lit = a || b || w;
+        col = a ? '#ff2424' : w ? '#ffffff' : col2 || '#2f6bff';
         dim = 'rgba(70,24,30,.9)';
       } else if (col2) {
         lit = true;
@@ -1113,7 +1294,7 @@ function tacSideLights(g, xs, hw, W, ph, col2, hi) {
       }
       if (lit) {
         const rad = W * (hi ? 0.62 : 0.45),
-          rgb = col === '#ff3b30' || col === '#ff2424' ? '255,48,40' : '47,107,255';
+          rgb = col === '#ff3b30' || col === '#ff2424' ? '255,48,40' : col === '#ffffff' ? '255,255,255' : '47,107,255';
         const gr = g.createRadialGradient(x, sy * hw, 0, x, sy * hw, rad);
         gr.addColorStop(0, 'rgba(' + rgb + ',' + (hi ? 0.36 : 0.22) + ')');
         gr.addColorStop(1, 'rgba(' + rgb + ',0)');
@@ -1211,7 +1392,7 @@ function tacPvCar(g, u, T, L, W, mv) {
   const quiet = u.st === 'dgo' || u.st === 'duty' || (u.st === 'idle' && !mv),
     bw = Math.max(1.6, L * 0.07),
     bx = x - bw - L * 0.02,
-    on = (T * 2.6 + u.id * 0.37) % 1 < 0.5;
+    on = (tacLightClock() * 2.6 + u.id * 0.37) % 1 < 0.5;
   g.fillStyle = '#1f2937';
   scRR(g, bx - 0.4, -hw * 0.86, bw + 0.8, hw * 1.72, Math.min(1, bw * 0.3));
   g.fill();

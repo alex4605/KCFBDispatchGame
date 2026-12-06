@@ -3,6 +3,8 @@
 function radio(inc, cs, s) {
   inc.log.push(cs === '受理' ? { w: '台', s, t: S.t - inc.t0 } : { w: '場', s: '（' + cs + '）' + s, t: S.t - inc.t0 });
   if (inc.log.length > 70) inc.log.splice(0, inc.log.length - 50);
+  // 戰術畫面開啟中的事件：播放模糊的背景通聯聲
+  if (typeof chatSay === 'function' && typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id) chatSay(cs, s);
   if (typeof sfxRadio === 'function' && (cs === '指揮官' || cs === '安全官' || cs === '受理')) {
     const cur =
       (typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id) || (typeof sel !== 'undefined' && sel === inc.id);

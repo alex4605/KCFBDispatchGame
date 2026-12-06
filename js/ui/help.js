@@ -143,6 +143,7 @@ function helpRender() {
         if (D.sfxtest === 'call') sfxCall(2, '火警');
         else if (D.sfxtest === 'alert') sfxAlert('danger');
         else if (D.sfxtest === 'ptt') sfxPtt('order');
+        else if (D.sfxtest === 'chat') chatSay('指揮官', '各單位注意，二樓搜索完畢，準備轉移至三樓。');
         else if (D.sfxtest === 'passkey') sfxPasskey();
         else if (D.sfxtest === 'radio') sfxRadio(1);
         else if (D.sfxtest === 'lowair') sfxLowAir();
