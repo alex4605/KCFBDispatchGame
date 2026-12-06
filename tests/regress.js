@@ -1760,20 +1760,36 @@ function lint() {
         siren: (() => {
           const h = SIREN_TYPE.hilo,
             y = SIREN_TYPE.yelp;
-          let voiceOk = true;
+          let voiceOk = true,
+            dutyRatio = 0;
           try {
             const v1 = sirenVoice('hilo', 1),
               v2 = sirenVoice('yelp', 2);
             if (v1 && !v1.osc2) voiceOk = false;
             if (v2 && !v2.osc2) voiceOk = false;
+            if (v1 && v1.lfo && v1.lfo.buffer) {
+              const ch = v1.lfo.buffer.getChannelData(0);
+              let pos = 0;
+              for (let i = 0; i < ch.length; i++) if (ch[i] > 0) pos++;
+              dutyRatio = +(pos / ch.length).toFixed(3);
+            } else if (v1) {
+              voiceOk = false;
+            }
             sirenStopAll();
           } catch {
             voiceOk = false;
           }
+          const sp = 3 * (h.spread || 0);
           return {
             hiloLo: h.f - h.dev,
+            hiloLoMin: h.f - sp - h.dev,
+            hiloLoMax: h.f + sp - h.dev,
             hiloHi: h.f + h.dev,
-            hiloAlt: +(h.lf * 2).toFixed(2),
+            hiloHiMin: h.f - sp + h.dev,
+            hiloHiMax: h.f + sp + h.dev,
+            hiloHiDur: h.hiDur,
+            hiloLoDur: h.loDur,
+            dutyRatio,
             yelpLo: y.f - y.dev,
             yelpHi: y.f + y.dev,
             yelpLf: y.lf,
@@ -2118,6 +2134,85 @@ function lint() {
             htmlOk: html.includes('data-civmode=') && html.includes('data-civchief='),
           };
         })(),
+        rtfPolAndSfx: (() => {
+          // 1) RTF 警力動態增援：同時 1～3 台在路上、非固定間隔、SWAT／NPASOG 維持較晚抵達、多車同步鳴笛
+          const ic = spawn({ k: 'lonewolf' });
+          tacInit(ic);
+          const B = ic.tac;
+          const R = B.rtf;
+          tacRtfReinforce(ic, B, R, 0.5);
+          const initEnroute = R.polQ.length;
+          // 測試多台同時在倒數 < 20s 內可輸出多組重疊 yelp 聲部
+          const mockInc = {
+            id: 9909,
+            pol: 2,
+            polT: 0,
+            tac: {
+              rtf: {
+                pol: [{ id: 1 }],
+                maxPol: 8,
+                cleared: 0,
+                polQ: [
+                  { id: 1, tier: 'patrol', eta: 6 },
+                  { id: 2, tier: 'patrol', eta: 12 },
+                ],
+              },
+            },
+          };
+          const multiYelp = sirenWanted(mockInc).filter((x) => x[1] === 'yelp').length;
+          // 比較巡邏與特勤 ETA 分布（SWAT／NPASOG 明顯較晚）
+          const pEtas = [],
+            sEtas = [],
+            nEtas = [];
+          for (let i = 0; i < 8; i++) {
+            pEtas.push(tacRtfRollEta(R, 'patrol', 0));
+            sEtas.push(tacRtfRollEta(R, 'swat', 0));
+            nEtas.push(tacRtfRollEta(R, 'npasog', 0));
+          }
+          const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+          const variedPatrol = new Set(pEtas.map((x) => Math.round(x))).size >= 3;
+          const idx = S.inc.indexOf(ic);
+          if (idx >= 0) S.inc.splice(idx, 1);
+
+          // 2) 無線電拍馬音聲學規格與新增音效皆可呼叫不拋錯
+          const P = SFX_PTT_SPEC;
+          let sfxOk = true;
+          try {
+            const prevUn = SFX.unlocked;
+            SFX.unlocked = true;
+            SFX.cd = {};
+            sfxPtt('order');
+            sfxPtt('disp');
+            sfxLowAir();
+            sfxBreach();
+            sfxShot(true);
+            sfxFlashbang();
+            sfxWater();
+            sfxRescue();
+            sfxClear();
+            SFX.unlocked = prevUn;
+          } catch {
+            sfxOk = false;
+          }
+          return {
+            initEnroute,
+            multiYelp,
+            pAvg: +avg(pEtas).toFixed(1),
+            sAvg: +avg(sEtas).toFixed(1),
+            nAvg: +avg(nEtas).toFixed(1),
+            variedPatrol,
+            pttOrdDur: P.order.totalDur,
+            pttDispDur: P.disp.totalDur,
+            pttGapMax: Math.max(P.order.gap, P.disp.gap),
+            pttAtk: P.order.t1.atk,
+            pttDecMin: Math.min(P.order.t1.decay, P.disp.t1.decay),
+            pttDecMax: Math.max(P.order.t2.decay, P.disp.t2.decay),
+            pttFMin: Math.min(P.order.t1.f0, P.disp.t1.f0),
+            pttFMax: Math.max(P.order.t2.f1, P.disp.t2.f1),
+            pttFiltOk: P.hpFreq > 0 && P.bpFreq >= 1300 && P.bpFreq <= 1900,
+            sfxOk,
+          };
+        })(),
       };
     });
     ok('窄巷與雲梯大車防呆（POOLB 無大車案、height 20/20 可架梯）', !r.badPoolB.length && r.heightOk === 20, {
@@ -2196,14 +2291,16 @@ function lint() {
       },
     );
     ok(
-      '局本部 9 科俯視圖渲染（含熱區陣列）與警笛 Hi-Lo／Yelp 合成規格',
+      '局本部 9 科俯視圖渲染（含熱區陣列）與警笛非對稱 Hi-Lo（0.20s/0.32s）／Yelp 合成規格',
       r.deptOk === 9 &&
-        r.siren.hiloLo >= 750 &&
-        r.siren.hiloLo <= 900 &&
-        r.siren.hiloHi >= 1150 &&
-        r.siren.hiloHi <= 1300 &&
-        r.siren.hiloAlt >= 1.5 &&
-        r.siren.hiloAlt <= 2.2 &&
+        r.siren.hiloLoMin >= 780 &&
+        r.siren.hiloLoMax <= 850 &&
+        r.siren.hiloHiMin >= 1180 &&
+        r.siren.hiloHiMax <= 1250 &&
+        r.siren.hiloHiDur === 0.2 &&
+        r.siren.hiloLoDur === 0.32 &&
+        r.siren.dutyRatio >= 0.36 &&
+        r.siren.dutyRatio <= 0.41 &&
         r.siren.yelpLo === 650 &&
         r.siren.yelpHi === 1450 &&
         r.siren.yelpLf === 3.5 &&
@@ -2325,6 +2422,30 @@ function lint() {
         r.civChief.htmlOk &&
         !errs.length,
       r.civChief,
+    );
+    ok(
+      'RTF 警力 1～3 台同時在途（非固定間隔／特勤較晚）、多警笛重疊與拍馬音 40～80ms 規格',
+      r.rtfPolAndSfx.initEnroute >= 1 &&
+        r.rtfPolAndSfx.initEnroute <= 3 &&
+        r.rtfPolAndSfx.multiYelp === 2 &&
+        r.rtfPolAndSfx.variedPatrol &&
+        r.rtfPolAndSfx.sAvg > r.rtfPolAndSfx.pAvg + 8 &&
+        r.rtfPolAndSfx.nAvg > r.rtfPolAndSfx.sAvg + 4 &&
+        r.rtfPolAndSfx.pttOrdDur >= 0.04 &&
+        r.rtfPolAndSfx.pttOrdDur <= 0.08 &&
+        r.rtfPolAndSfx.pttDispDur >= 0.04 &&
+        r.rtfPolAndSfx.pttDispDur <= 0.08 &&
+        r.rtfPolAndSfx.pttGapMax < 0.02 &&
+        r.rtfPolAndSfx.pttAtk >= 0.001 &&
+        r.rtfPolAndSfx.pttAtk <= 0.003 &&
+        r.rtfPolAndSfx.pttDecMin >= 0.03 &&
+        r.rtfPolAndSfx.pttDecMax <= 0.06 &&
+        r.rtfPolAndSfx.pttFMin >= 1300 &&
+        r.rtfPolAndSfx.pttFMax <= 1900 &&
+        r.rtfPolAndSfx.pttFiltOk &&
+        r.rtfPolAndSfx.sfxOk &&
+        !errs.length,
+      r.rtfPolAndSfx,
     );
     await p.close();
   }

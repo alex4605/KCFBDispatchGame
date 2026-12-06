@@ -278,50 +278,84 @@ function tacRtfPhase(inc, B, R, activeT, hasSpec, dt) {
   }
 }
 
-// 警力逐步自主增援（孤狼攻擊／高危戒護最多 8 組，戰力上限 NPASOG：員警 2~4／霹靂小組 4~6／NPASOG 4~6；
-// 複合式恐怖攻擊最多 12 組，第 12 組為陸戰隊特勤隊（ROCMCSSC）4~6 人＋悍馬車，是唯一會動用陸戰隊的情境；同步增加外圍車輛）
+// 依情境與波次決定下一個增援警力層級（巡邏警網先行，霹靂小組／維安特勤／陸戰隊特勤逐階接續）
+function tacRtfPickTier(R, w, k) {
+  if (R.mode === 'brawl') return w <= 5 ? 'patrol' : 'swat';
+  if (R.mode === 'psych') return 'patrol';
+  if (R.terror && k >= R.maxPol) return 'marine';
+  if (w <= 3) return 'patrol';
+  if (w === 4) return 'swat';
+  if (w === 5) return R.mode === 'active' ? 'swat' : 'patrol';
+  if (w === 6) return 'swat';
+  if (w === 7) return 'npasog';
+  return w % 2 ? 'swat' : 'npasog';
+}
+
+// 依單位層級擲出非固定抵達時間（秒）：轄區巡邏車快打馳援最快且常多台接連到場；霹靂／維安／陸戰隊整裝跨區機動，維持明顯較晚抵達
+function tacRtfRollEta(R, tier, slotIdx) {
+  const tm = R.terror ? 0.58 : 1;
+  let eta;
+  if (tier === 'patrol') {
+    eta = (8 + rng() * 14 + slotIdx * (2.5 + rng() * 5.5)) * (R.terror ? 0.65 : 1);
+  } else if (tier === 'swat') {
+    const base = R.mode === 'brawl' ? 30 + rng() * 16 : 25 + rng() * 15;
+    eta = (base + slotIdx * (3 + rng() * 5)) * tm;
+  } else if (tier === 'npasog') {
+    eta = (36 + rng() * 18 + slotIdx * (4 + rng() * 5)) * tm;
+  } else {
+    // 陸戰隊特勤隊（ROCMCSSC）：國安層級跨區重裝機動，最晚抵達
+    eta = (44 + rng() * 18) * (R.terror ? 0.65 : 1);
+  }
+  // 錯開彼此極度重疊的到場時間，保持自然交錯滑入感
+  if (Array.isArray(R.polQ)) {
+    for (let tries = 0; tries < 6; tries++) {
+      if (!R.polQ.some((e) => Math.abs(e.eta - eta) < 1.8)) break;
+      eta += 2 + rng() * 2.6;
+    }
+  }
+  return +eta.toFixed(2);
+}
+
+// 警力逐步自主增援（同時可有 1～3 台增援警力在路上且抵達間隔不固定；SWAT／NPASOG／陸戰隊維持較晚抵達）
 function tacRtfReinforce(inc, B, R, dt) {
-  if (R.pol.length >= R.maxPol) return;
-  R.nextPolT -= dt;
-  if (R.nextPolT > 0) return;
-  const w = (R.wave = (R.wave || 2) + 1);
-  // 互毆沒有槍械：先由轄區員警陸續增援，霹靂小組較晚才到（且不出動 NPASOG）
-  if (R.mode === 'brawl') {
-    tacRtfSpawnPol(inc, B, w <= 5 ? 'patrol' : 'swat', false);
-    R.nextPolT = w <= 4 ? 16 : w === 5 ? 34 : 22;
+  if (R.pol.length >= R.maxPol) {
+    if (R.polQ && R.polQ.length) R.polQ.length = 0;
+    R.nextPolT = 0;
     return;
   }
-  if (R.mode === 'psych') {
-    if (inc.pol < 2) return;
-    tacRtfSpawnPol(inc, B, 'patrol', false);
-    R.nextPolT = 14;
-    return;
+  if (R.mode === 'psych' && inc.pol < 2) return;
+  if (!Array.isArray(R.polQ)) R.polQ = [];
+
+  // 1) 推進所有在途警力倒數，到場者即刻投入現場
+  for (let i = R.polQ.length - 1; i >= 0; i--) {
+    R.polQ[i].eta -= dt;
+    if (R.polQ[i].eta <= 0) {
+      const arr = R.polQ.splice(i, 1)[0];
+      if (R.pol.length < R.maxPol) tacRtfSpawnPol(inc, B, arr.tier, false);
+    }
   }
-  const k = R.pol.length + 1; // 即將到場的是第幾組
-  tacRtfSpawnPol(
-    inc,
-    B,
-    R.terror && k >= R.maxPol
-      ? 'marine'
-      : w <= 3
-        ? 'patrol'
-        : w === 4
-          ? 'swat'
-          : w === 5
-            ? R.mode === 'active'
-              ? 'swat'
-              : 'patrol'
-            : w === 6
-              ? 'swat'
-              : w === 7
-                ? 'npasog'
-                : w % 2
-                  ? 'swat'
-                  : 'npasog',
-    false,
-  );
-  // 恐怖攻擊：國安層級全面動員，增援間隔較短
-  R.nextPolT = (w <= 4 ? 16 : w <= 6 ? 18 : w <= 8 ? 20 : 24) * (R.terror ? 0.5 : 1);
+
+  // 2) 動態補派 1～3 台同時在路上（剩餘名額不足時依剩餘名額派發）
+  const rem = R.maxPol - R.pol.length - R.polQ.length;
+  if (rem > 0) {
+    if (!R.polQ.length) {
+      // 每批在途車數在 1～3 台間自然變動（首波多為 2～3 台快打馳援）
+      const firstBatch = !R.polQSeq;
+      R.polWant = firstBatch ? 2 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 3);
+    }
+    const want = Math.min(R.maxPol - R.pol.length, Math.max(1, Math.min(3, R.polWant || 2)));
+    let slot = R.polQ.length;
+    while (R.polQ.length < want && R.pol.length + R.polQ.length < R.maxPol) {
+      const w = (R.wave = (R.wave || R.pol.length || 2) + 1);
+      const k = R.pol.length + R.polQ.length + 1;
+      const tier = tacRtfPickTier(R, w, k);
+      const eta = tacRtfRollEta(R, tier, slot++);
+      R.polQ.push({ id: (R.polQSeq = (R.polQSeq || 0) + 1), tier, eta });
+    }
+  }
+
+  if (R.polQ.length > 1) R.polQ.sort((a, b) => a.eta - b.eta);
+  R.nextPolT = R.polQ.length ? R.polQ[0].eta : 0;
 }
 
 // 嫌犯 AI：躲藏、位移／撤退／繞背、反鎖房門、干擾（觸發警鈴、取用滅火器噴乾粉、極少數煙霧彈）、攻擊民眾／消防員與還擊警力
@@ -728,6 +762,10 @@ function tacRtfHunt(inc, B, R, p, cfg, activeT, hasSpec, dmg, dt) {
         bestT.state = 'pinned';
         const tp = tacRtfPos(B, bestT);
         R.flashes.push({ f: bestT.f, x: tp[0], y: tp[1], t: 0.75, maxT: 0.75 });
+        if (typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id) {
+          if (typeof sfxBreach === 'function') sfxBreach();
+          if (typeof sfxFlashbang === 'function') sfxFlashbang();
+        }
         radio(inc, p.cs, '破門成功！投擲震撼彈突入' + tacNm(B, bestT.f, bestT.c) + '攻堅！');
       }
       return;
@@ -769,6 +807,15 @@ function tacRtfHunt(inc, B, R, p, cfg, activeT, hasSpec, dmg, dt) {
           t: 0.24 + bi * 0.08,
           maxT: 0.24 + bi * 0.08,
         });
+      if (
+        R.mode !== 'psych' &&
+        R.mode !== 'brawl' &&
+        typeof TAC !== 'undefined' &&
+        TAC.open &&
+        TAC.id === inc.id &&
+        typeof sfxShot === 'function'
+      )
+        sfxShot(p.tier !== 'patrol');
       p.recT = 0.12;
       p.recI = mi;
       if (S.t - (R.lastComT || 0) >= 14) {

@@ -508,6 +508,7 @@ function tacSc6Hints(inc, B, add) {
   if (B.rtf) {
     if (!B.rtf.cleared) {
       const act = B.rtf.threats.filter((t) => t.state !== 'down').length;
+      const enr = B.rtf.polQ ? B.rtf.polQ.length : 0;
       add(
         0,
         '現場尚有 ' +
@@ -517,7 +518,9 @@ function tacSc6Hints(inc, B, add) {
           B.rtf.pol.length +
           '/' +
           B.rtf.maxPol +
-          ' 組）。',
+          ' 組' +
+          (enr ? '，另有 ' + enr + ' 組馳援途中' : '') +
+          '）。',
       );
       if (B.cells.some((x) => x.vic > 0 && tacRtfZone(B, x.f, x.c) === 'warm') && B.rtf.pol.some((p) => !p.rtfQ))
         add(1, '暖區有待救傷患，可對消防組下達「編成 RTF」由警方武裝護衛進入急救後送。');

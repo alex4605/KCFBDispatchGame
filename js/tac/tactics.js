@@ -181,9 +181,21 @@ function tacLines(inc, B, dt) {
     }
   }
   tacFlowShare(inc, B);
+  if (
+    n > 0 &&
+    !tacWaterSfxSeen.has(B) &&
+    typeof TAC !== 'undefined' &&
+    TAC.open &&
+    TAC.id === inc.id &&
+    typeof sfxWater === 'function'
+  ) {
+    tacWaterSfxSeen.add(B);
+    sfxWater();
+  }
   inc.lines = Math.max(1, n); // 用水量依實際出水線數計算
   return L;
 }
+const tacWaterSfxSeen = new WeakSet();
 // 流量分享：需求超過供水能力時，同一來源的各線一起掉壓（以一般 1.5 吋攻擊線為 1）
 // 需求：車頂砲塔 2、雲梯射水 1.6、2.5 吋線（過渡射水、周界防護）1.3
 // 幫浦能力：小型幫浦車 1.4、一般幫浦車 2.4、泡沫車 3、機場／特化消防車 4；只用車上水箱時 ×0.85；連結送水管 2.4

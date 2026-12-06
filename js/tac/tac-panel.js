@@ -165,9 +165,10 @@ function tacSideHTML(inc) {
       );
   } else if (B.rtf) {
     const act = B.rtf.threats.filter((t) => t.state !== 'down').length;
+    const enr = B.rtf.polQ ? B.rtf.polQ.length : 0;
     c12 =
       chip('威脅', act ? act + ' 名活動' : '已排除', act ? 'var(--red)' : 'var(--grn)') +
-      chip('警力', B.rtf.pol.length + '/' + B.rtf.maxPol + ' 組');
+      chip('警力', B.rtf.pol.length + '/' + B.rtf.maxPol + ' 組' + (enr ? '（+' + enr + '途中）' : ''));
   } else if (B.chem && !B.chem.nochem) {
     c12 =
       chip('洩漏', B.leak && B.leak.on ? '外洩中' : '已止漏', B.leak && B.leak.on ? 'var(--red)' : 'var(--grn)') +

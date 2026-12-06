@@ -594,6 +594,7 @@ function closeIncident(inc, i) {
   S.solved++;
   rg += repGain(1.2 + (KIND[inc.k].lv || 0) * 0.55);
   msg = '結案：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 +' + rg.toFixed(1) + '）' + tail;
+  if (!inc.train && typeof sfxClear === 'function') sfxClear();
   if (typeof fiOnClose === 'function') fiOnClose(inc);
   if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 1);
   if (typeof statsRecord === 'function') statsRecord(inc, 1, rg);
