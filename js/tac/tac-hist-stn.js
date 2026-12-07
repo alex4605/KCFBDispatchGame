@@ -107,6 +107,8 @@ function tacHistDrawModule(g, k, cx, cy, wm, T, B) {
     g.stroke();
     g.restore();
   }
+  // 歷史性案件實景素材（公尺繪製）優先，無對應者沿用制式站點素材
+  if (typeof tacHistDrawStnReal === 'function' && tacHistDrawStnReal(g, k, cx, cy, wm, T, B)) return;
   g.save();
   g.translate(cx, cy);
   g.scale(s, s);
@@ -1610,7 +1612,7 @@ function tacHistDrawStationView(g, W, H, inc, T) {
     // 實體設施（真實比例）＋站務資訊面板（固定字級）
     const P0 = tacHistPanelRect(W, hdrH, botAreaY, 560, 340);
     {
-      const wmF = tacHistFitW(28, VS),
+      const wmF = tacHistFitW(16, VS),
         wpx = Mm(wmF),
         hpx = (wpx * 54) / 84;
       const [mx, my] = tacHistModPos(VS, P0, wpx, hpx);
@@ -1984,7 +1986,7 @@ function tacHistDrawStationView(g, W, H, inc, T) {
     // 實體設施（真實比例）＋站務資訊面板（固定字級）
     const P0 = tacHistPanelRect(W, hdrH, botAreaY, 520, 330);
     {
-      const wmF = tacHistFitW(24, VS),
+      const wmF = tacHistFitW(16, VS),
         wpx = Mm(wmF),
         hpx = (wpx * 54) / 84;
       const [mx, my] = tacHistModPos(VS, P0, wpx, hpx);
@@ -2192,7 +2194,7 @@ function tacHistDrawStationView(g, W, H, inc, T) {
     // 實體設施（真實比例）＋站務資訊面板（固定字級）
     const P0 = tacHistPanelRect(W, hdrH, botAreaY, 520, 330);
     {
-      const wmF = tacHistFitW(26, VS),
+      const wmF = tacHistFitW(22, VS),
         wpx = Mm(wmF),
         hpx = (wpx * 54) / 84;
       const [mx, my] = tacHistModPos(VS, P0, wpx, hpx);
@@ -2266,7 +2268,7 @@ function tacHistDrawStationView(g, W, H, inc, T) {
     // 實體設施（真實比例）＋站務資訊面板（固定字級）
     const P0 = tacHistPanelRect(W, hdrH, botAreaY, 440, 280);
     {
-      const wmF = tacHistFitW(18, VS),
+      const wmF = tacHistFitW(16, VS),
         wpx = Mm(wmF),
         hpx = (wpx * 54) / 84;
       const [mx, my] = tacHistModPos(VS, P0, wpx, hpx);
@@ -2314,7 +2316,7 @@ function tacHistDrawStationView(g, W, H, inc, T) {
     // 實體設施（真實比例）＋站務資訊面板（固定字級）
     const P0 = tacHistPanelRect(W, hdrH, botAreaY, 560, 330);
     {
-      const wmF = tacHistFitW(22, VS),
+      const wmF = tacHistFitW(14, VS),
         wpx = Mm(wmF),
         hpx = (wpx * 54) / 84;
       const [mx, my] = tacHistModPos(VS, P0, wpx, hpx);
