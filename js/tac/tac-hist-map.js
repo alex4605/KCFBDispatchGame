@@ -965,6 +965,14 @@ function tacHistCanPlace(inc, stnKey, space) {
   ) {
     warn.push('下風露天煙霧區');
   }
+  // 降落場需 45 m 見方安全區；與其他站共駐時依面寬檢查旋翼下洗風險
+  if ((stnKey === 'lz' || space.stations.includes('lz')) && typeof TAC_HIST_VENUE_M !== 'undefined') {
+    const vm = TAC_HIST_VENUE_M[space.ty];
+    const nAfter = space.stations.length + (alreadyHere ? 0 : 1);
+    if (vm && vm[1] < 45) warn.push('場地縱深不足 45 m 安全區');
+    else if (vm && nAfter > 1 && vm[0] - 45 - 4 < 30 * (nAfter - 1))
+      warn.push('與降落場共駐面寬不足，旋翼下洗恐波及鄰區');
+  }
   if (stnKey === 'morgue' && space.exposure === 'high') {
     warn.push('高曝光區易遭媒體拍攝');
   }
