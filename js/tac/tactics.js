@@ -425,8 +425,14 @@ function tacIncident0(inc, dt, first, flow) {
     B.p = ck / Math.max(1, hs.length);
     if (ck < hs.length) out = false;
   }
-  // 結案條件：火全滅、受困者都已處置、傷患都已後送（或不治）
-  const evac = B.pts.length + onScene(inc).filter((u) => u.load > 0).length;
+  // 結案條件：火全滅、受困者都已處置、傷患都已後送（或不治）；歷史性案件納入總覽醫療站該區傷患
+  const hSecIdx = inc.hist && typeof tacHistIdxOf === 'function' ? tacHistIdxOf(inc, B) : -1;
+  const hMedQ = inc.hist && inc.hist.med ? inc.hist.med.queue.filter((p) => p.secIdx === hSecIdx).length : 0;
+  const hLoading =
+    inc.hist && typeof tacSecRaw === 'function'
+      ? tacSecRaw(inc).filter((u) => u.load > 0 && u.carryP && u.carryP.some((p) => p.secIdx === hSecIdx)).length
+      : 0;
+  const evac = B.pts.length + hMedQ + hLoading + onScene(inc).filter((u) => u.load > 0).length;
   // 主要目標達成（火已撲滅、受困者與現場傷患都已處置、沒有洩漏）：可交給轄區分隊善後
   B.hOK =
     !B.hoax &&
@@ -435,6 +441,7 @@ function tacIncident0(inc, dt, first, flow) {
     out &&
     !left &&
     !B.pts.length &&
+    !hMedQ &&
     !tacLeakOn(B) &&
     !tacVapLeft(B) &&
     tacScReadyDone(B);

@@ -647,18 +647,36 @@ function trainStart(lv) {
   }
   if (L.wuiTrain) {
     const wk = K(siteCell[0], siteCell[1]);
+    const fx0 = siteCell[0],
+      fy0 = Math.max(0, siteCell[1] - 1),
+      fx1 = Math.min(N - 1, siteCell[0] + 1);
     const fm = new Map();
-    fm.set(K(siteCell[0], Math.max(0, siteCell[1] - 1)), { h: 0.78 });
-    fm.set(K(Math.min(N - 1, siteCell[0] + 1), Math.max(0, siteCell[1] - 1)), { h: 0.65 });
+    fm.set(K(fx0, fy0), { x: fx0, y: fy0, h: 0.78, fu: 1, f0: 1, wet: 0 });
+    fm.set(K(fx1, fy0), { x: fx1, y: fy0, h: 0.65, fu: 1, f0: 1, wet: 0 });
     inc.wf = {
       trainWave: 1,
       trainWk: wk,
       trainDir: 'n',
-      wind: { d: [0, 1], nm: '北風 3 m/s', v: 1.1 },
+      o: [fx0, fy0],
+      wind: { d: [0, 1], nm: '北風 3 m/s', v: 1.1, ms: 3 },
       F: fm,
+      B: new Set(),
+      BK: new Set(),
+      bp: {},
+      E: [],
+      peak: fm.size,
+      as: {},
+      auto: 0,
+      heli: { st: 0, t: 0, n: 0, sec: 'head', cd: 0, fx: [] },
+      crew: { st: 0, t: 0, n: 0, sec: 'head' },
+      thr: new Set([wk]),
       prot: new Set(),
       wd: new Set(),
       hit: new Set(),
+      lost: 0,
+      mop: 0,
+      done: 0,
+      t0: S.t,
     };
   }
   inc.nm = (useMtn ? '田埔山域演訓（' : usePol ? '警消聯合演訓（' : '消防學校訓練（') + L.n.split('：')[0] + '）';

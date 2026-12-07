@@ -1,20 +1,24 @@
-// 戰術指揮：歷史性案件模式介面（頂列分區頁籤、指揮權橫幅、總覽側欄、底部列與按鈕分派）（由 tac-hist.js 拆出）
+// 戰術指揮：歷史性案件模式介面（頂列分區與站點頁籤、指揮權橫幅、總覽側欄、手拉站點調色盤、路線繪製、集中醫療與按鈕分派）
 'use strict';
-// ===== 頂列分區與總指揮頁籤（歷史性案件統一呈現） =====
+
+// ===== 頂列分區、總指揮與已設站點頁籤（歷史性案件統一呈現） =====
 function tacHistTabsHTML(inc) {
   const H = tacHistEnsure(inc);
   const Bs = tacHistBoards(inc);
   if (!H || !Bs.length) return '';
+  if (typeof tacHistMapEnsure === 'function') tacHistMapEnsure(inc);
   const stgN = tacHistStageUnits(inc).length;
+  const medQ = typeof tacHistTotalMedQueue === 'function' ? tacHistTotalMedQueue(inc) : 0;
   const isOv = H.view === 'ov';
+  const isStn = H.view === 'stn';
   const lowLogi = H.logi && Math.min(H.logi.air, H.logi.med, H.logi.rehab) <= 25;
   const ovBtn =
     '<button data-thov="1" class="th-ov' +
     (isOv ? ' on' : '') +
     (stgN || lowLogi ? ' has-stg' : '') +
-    '" title="切換至歷史性案件總指揮總覽：檢視各分區態勢、風向與上風設站、引導後送路線、Staging Area 與輜重補給">' +
+    '" title="切換至歷史性案件總指揮空間總覽：拖放站點至周邊空間、手拉救護路線與調度兵力">' +
     '🏛 總指揮總覽<i>' +
-    (stgN ? '🅿 集結 ' + stgN + ' 車' : lowLogi ? '📦 輜重偏低' : Bs.length + ' 分區') +
+    (stgN ? '🅿 集結 ' + stgN + ' 車' : lowLogi ? '📦 輜重偏低' : Bs.length + ' 作業區') +
     '</i></button>';
   const secBtns = Bs.map((B, i) => {
     const left = tacSecLeft(B),
@@ -29,7 +33,7 @@ function tacHistTabsHTML(inc) {
     if (left > 0) st.push('待救' + left);
     st.push(B.sq.length + '組');
     if (mv) st.push('+' + mv);
-    const active = !isOv && (inc.tacS ? i === inc.tacA : i === 0);
+    const active = !isOv && !isStn && (inc.tacS ? i === inc.tacA : i === 0);
     return (
       '<button data-tsec="' +
       i +
@@ -49,23 +53,54 @@ function tacHistTabsHTML(inc) {
       '</i></button>'
     );
   }).join('');
-  return '<span class="tsecs">' + ovBtn + secBtns + '</span>';
+
+  // 已設置於周邊空間的站點快捷 2D 視圖鈕
+  const stnBtns =
+    typeof TAC_HIST_STNS !== 'undefined'
+      ? TAC_HIST_STNS.filter(
+          (st) =>
+            ['icp', 'treat', 'treat2', 'rehab', 'stage', 'air', 'family', 'lz'].includes(st.k) &&
+            tacHistSpaceOf(inc, st.k),
+        )
+          .map(
+            (st) =>
+              '<button data-thstn="' +
+              st.k +
+              '" class="th-stntab' +
+              (isStn && H.stnView === st.k ? ' on' : '') +
+              '" title="進入「' +
+              st.n +
+              '」專屬 2D 俯視圖">' +
+              st.ic +
+              ' ' +
+              st.sh +
+              ((st.k === 'treat' || st.k === 'treat2') && medQ ? '<i>' + medQ + '</i>' : '') +
+              '</button>',
+          )
+          .join('')
+      : '';
+
+  return '<span class="tsecs">' + ovBtn + secBtns + stnBtns + '</span>';
 }
 
-// ===== 進入分區板時：側欄頂部指揮權狀態橫幅 =====
+// ===== 進入作業區分區板時：側欄頂部指揮權狀態橫幅 =====
 function tacHistBannerHTML(inc, B) {
-  if (!inc || !inc.hist || inc.hist.view === 'ov') return '';
+  if (!inc || !inc.hist || inc.hist.view === 'ov' || inc.hist.view === 'stn') return '';
   const i = tacHistIdxOf(inc, B),
     cmd = tacHistCmdOf(inc, B),
-    stgN = tacHistStageUnits(inc).length;
+    stgN = tacHistStageUnits(inc).length,
+    medQ = typeof tacHistTotalMedQueue === 'function' ? tacHistTotalMedQueue(inc) : 0;
+  const medSp = typeof tacHistSpaceOf === 'function' ? tacHistSpaceOf(inc, 'treat') : null;
+  const medBtn = medSp ? '<button data-thstn="treat">🩺 醫療站' + (medQ ? ' (' + medQ + ')' : '') + '</button>' : '';
   if (cmd === 'ai') {
     return (
       '<div class="th-ban ai">' +
-      '<div class="th-ban-t"><b>🤖 分區 AI 指揮官代理中</b><span>巡視中：下令將自動接管</span></div>' +
+      '<div class="th-ban-t"><b>🤖 分區 AI 指揮官代理中</b><span>純作業區：站點由總覽同步套用，傷患轉送醫療站</span></div>' +
       '<div class="th-ban-b">' +
       '<button data-thtake="' +
       i +
       '" class="th-btn-take">⚔ Take Over 接管</button>' +
+      medBtn +
       '<button data-thov="1">🏛 總覽' +
       (stgN ? ' (🅿' + stgN + ')' : '') +
       '</button>' +
@@ -74,11 +109,12 @@ function tacHistBannerHTML(inc, B) {
   }
   return (
     '<div class="th-ban ply">' +
-    '<div class="th-ban-t"><b>⚔ 玩家親自指揮中</b><span>本分區由您直接下令</span></div>' +
+    '<div class="th-ban-t"><b>⚔ 玩家親自指揮中</b><span>純作業區：站點由總覽同步套用，傷患轉送醫療站</span></div>' +
     '<div class="th-ban-b">' +
     '<button data-thai="' +
     i +
     '">🤖 交回分區 AI</button>' +
+    medBtn +
     '<button data-thov="1">🏛 總覽' +
     (stgN ? ' (🅿' + stgN + ')' : '') +
     '</button>' +
@@ -117,8 +153,10 @@ function tacHistSideBtnsHTML(inc, key, curSide) {
 // ===== 總指揮總覽：右側分頁指揮面板 HTML =====
 function tacHistSideHTML(inc) {
   const H = tacHistEnsure(inc);
+  if (typeof tacHistMapEnsure === 'function') tacHistMapEnsure(inc);
   const Bs = tacHistBoards(inc);
   const staged = tacHistStageUnits(inc);
+  const medQ = typeof tacHistTotalMedQueue === 'function' ? tacHistTotalMedQueue(inc) : H.med ? H.med.queue.length : 0;
   const totVic = Bs.reduce((a, B) => a + (B.vtot || 0), 0);
   const totResc = Bs.reduce((a, B) => a + (B.resc || 0), 0);
   const totTx = Bs.reduce((a, B) => a + (B.tx || 0), 0);
@@ -127,23 +165,23 @@ function tacHistSideHTML(inc) {
   const chip = (k, v, c) =>
     '<span class="tch"><i>' + k + '</i><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b></span>';
   const minLogi = Math.min(H.logi.air, H.logi.med, H.logi.rehab);
+  const polShort = H.map.spaces.filter((s) => s.stations.length > 0 && s.police < tacHistSpacePolNeed(s)).length;
   const siteWarn =
     (H.morgue.exposed > 0 ? 1 : 0) +
     (minLogi <= 25 ? 1 : 0) +
-    (!H.evacSide ? 1 : 0) +
-    (tacHistHasPlume(inc) && ['icp', 'treat', 'rehab'].some((k) => tacHistWindStatus(inc, H.zones[k]) === 'down')
-      ? 1
-      : 0);
+    (polShort ? 1 : 0) +
+    (!H.routes.metrics.validOut && !H.evacSide ? 1 : 0);
 
   let h =
     '<div class="msheet-hd mob-only"><b>🏛 歷史性案件總指揮</b><button data-tmpane="side">✕ 關閉</button></div>' +
     (inc.train && typeof trainGoalsHTML === 'function' ? trainGoalsHTML(inc) : '') +
     '<div class="tstat">' +
-    chip('分區', Bs.length) +
+    chip('作業區', Bs.length) +
     chip('集結待命', staged.length + ' 車', staged.length ? 'var(--amb)' : '') +
     chip('投入小組', totSq) +
-    chip('受困／救出', totResc + '/' + totVic) +
-    chip('已送醫', totTx + (totLost ? ' · 罹難 ' + totLost : ''), totLost ? 'var(--red)' : 'var(--grn)') +
+    chip('救出／受困', totResc + '/' + totVic) +
+    chip('醫療待送', medQ + ' · 已送 ' + totTx, medQ ? 'var(--amb)' : 'var(--grn)') +
+    (totLost ? chip('罹難', totLost, 'var(--red)') : '') +
     '</div>' +
     (typeof tacHistOpsAlertsHTML === 'function' ? tacHistOpsAlertsHTML(inc) : '') +
     '<div class="ttabs">' +
@@ -154,8 +192,13 @@ function tacHistSideHTML(inc) {
     '</button>' +
     '<button data-thotab="site" class="' +
     (H.ovTab === 'site' ? 'on' : '') +
-    '">空間・輜重' +
+    '">空間・動線' +
     (siteWarn ? '<i>' + siteWarn + '</i>' : '') +
+    '</button>' +
+    '<button data-thotab="med" class="' +
+    (H.ovTab === 'med' ? 'on' : '') +
+    '">醫療後送' +
+    (medQ ? '<i>' + medQ + '</i>' : '') +
     '</button>' +
     '<button data-thotab="rd" class="' +
     (H.ovTab === 'rd' ? 'on' : '') +
@@ -165,88 +208,234 @@ function tacHistSideHTML(inc) {
     const B0 = tacHistRefBoard(inc);
     const w = B0 && typeof tacOWind === 'function' ? tacOWind(B0) : { nm: '無風' };
     const up = B0 && typeof tacUpSide === 'function' ? tacUpSide(B0) : null;
-    const evM = tacHistEvacMult(inc);
-    const evBonus = evM < 1 ? '後送裝載加速 +' + Math.round((1 / evM - 1) * 100) + '%' : '尚未指定（標準速度）';
+    const M = H.map;
+    const R = H.routes;
     const clash = H.morgue.open && H.zones.media === H.zones.morgue;
 
     h +=
       '<div class="th-wbox"><div><b>🧭 風向：' +
       esc(w.nm) +
       '</b>' +
-      (up ? '<span>建議上風設站：' + TAC_SDN[up] + '側</span>' : '') +
-      '</div><button data-thauto="1" class="th-btn-take">🧭 一鍵上風分流</button></div>';
+      (up ? '<span>建議上風側：' + TAC_SDN[up] + '側（或選室內空間）</span>' : '') +
+      '</div><button data-thauto="1" class="th-btn-take">🧭 智慧配置</button></div>';
 
-    // 全戰區 ICS 關鍵站點運作總覽
-    const stnKeys = [
-      ['icp', '🚩指揮站'],
-      ['triage', '🏷檢傷站'],
-      ['treat', '🩺醫療站'],
-      ['air', '🫧氣瓶充填'],
-      ['rehab', '🥤照護區'],
-      ['media', '🎙聯訪處'],
-      ['morgue', '🕯遺體暫置'],
-    ];
-    h += '<div class="hd mt">全戰區 ICS 關鍵站點狀態</div><div class="th-meta" style="margin-bottom:4px">';
-    for (const [sk, slb] of stnKeys) {
-      const on = sk === 'morgue' ? !!H.morgue.open : Bs.some((b) => b.st && b.st[sk]);
+    // 1) 可手拉戰區站點調色盤（拖放至左側沙盤空間，或點選站點再點空間）
+    h += '<div class="hd mt">全戰區 ICS 關鍵站點狀態（可手拉至空間）</div><div class="th-palette">';
+    for (const st of TAC_HIST_STNS) {
+      const sp = tacHistSpaceOf(inc, st.k);
+      const isSel = M.selStn === st.k;
       h +=
-        '<span class="th-wp' +
-        (on ? ' up' : '') +
+        '<div class="th-drag-item' +
+        (sp ? ' placed' : '') +
+        (isSel ? ' sel' : '') +
+        '" data-thdrag="' +
+        st.k +
         '" title="' +
-        (on ? '戰區內已開設' : '尚未於任一分區開設（可於分區板 ICS 分頁架設）') +
+        esc(st.desc + '（按住拖曳至地圖周邊空間，或點擊後再選空間）') +
         '">' +
-        (on ? '✓ ' : '') +
-        slb +
-        '</span>';
+        '<div class="th-di-l"><b>' +
+        st.ic +
+        ' ' +
+        st.n +
+        '</b><span>' +
+        (sp ? sp.ic + ' ' + esc(sp.name) + '（' + TAC_SDN[sp.side] + '）' : '尚未設置 · 拖曳或點選') +
+        '</span></div><div class="th-di-r">' +
+        (sp
+          ? '<button data-thstn="' +
+            st.k +
+            '" class="th-mini on" title="進入專屬 2D 俯視圖">2D</button>' +
+            '<button data-thrm="' +
+            st.k +
+            '" class="th-mini" title="撤除此站點">✕</button>'
+          : '<span class="th-grip">⋮⋮</span>') +
+        '</div></div>';
     }
     h += '</div>';
 
-    // 動線配置：Staging Area 與引導後送路線
-    h += '<div class="hd mt">動線與集結區方位</div><div class="th-zlist">';
+    // 2) 分層消救進場／救護接駁／雙後送動線規劃
+    const evM = tacHistEvacMult(inc);
+    const hasMed2 = !!tacHistSpaceOf(inc, 'treat2');
+    const evSpdTxt =
+      evM < 1
+        ? '後送加速 +' + Math.round((1 / evM - 1) * 100) + '%'
+        : evM > 1
+          ? '⚠ 交錯擁擠減速 ' + Math.round((evM - 1) * 100) + '%'
+          : '標準速度';
+    const fireM = R.metrics && R.metrics.fireMult ? R.metrics.fireMult : 1;
+    const fireTxt = fireM < 1 ? ' · 消救進場 +' + Math.round((1 / fireM - 1) * 100) + '%' : '';
+    const postCnt = R.metrics ? R.metrics.trafficPosts || 0 : 0;
     h +=
-      '<div class="th-zrow"><div class="th-znm"><b>🅿 待命集結區</b><span>Staging Area 停車方位</span></div>' +
-      tacHistSideBtnsHTML(inc, 'stage', H.stageSide) +
-      '</div>';
-    h +=
-      '<div class="th-zrow"><div class="th-znm"><b>🚑 引導後送路線</b><span style="color:' +
-      (H.evacSide && H.evacSide !== H.stageSide ? 'var(--grn)' : H.evacSide ? 'var(--amb)' : 'var(--fg3)') +
+      '<div class="hd mt">🚦 分層動線規劃（兩點起訖或拖曳成線）</div>' +
+      '<div class="th-card">' +
+      '<div class="th-pol-row" style="margin-bottom:5px">' +
+      '<button data-thambmode="stage" class="' +
+      (R.ambMode !== 'direct' ? 'on' : '') +
+      '" title="救護車進場先至集結區報到，再分批接駁醫療站載人離場，防門口塞車">🅿 救護經集結接駁</button>' +
+      '<button data-thambmode="direct" class="' +
+      (R.ambMode === 'direct' ? 'on' : '') +
+      '" title="救護車自進場道直駛醫療站裝載，單站車多時須防擁擠">🏥 救護直達醫療站</button></div>' +
+      '<div class="th-route-bar">' +
+      '<button data-thrmode="fireIn" class="' +
+      (R.mode === 'fireIn' ? 'on' : '') +
+      '" title="消救車聯外入口 → 待命集結區（琥珀色）">🚒 消救進場</button>' +
+      '<button data-thrmode="in" class="' +
+      (R.mode === 'in' ? 'on' : '') +
+      '" title="救護車進場／集結接駁 → 醫療站（藍色）">🚑 救護進場</button>' +
+      '<button data-thrmode="out" class="' +
+      (R.mode === 'out' ? 'on' : '') +
+      '" title="主醫療站① → 醫院方向出口（翠綠）">🏥 後送①</button>' +
+      (hasMed2
+        ? '<button data-thrmode="out2" class="' +
+          (R.mode === 'out2' ? 'on' : '') +
+          '" title="第二醫療站② → 醫院方向出口（青綠，雙封路分流）">🏥 後送②</button>'
+        : '') +
+      '</div>' +
+      '<div class="th-route-bar" style="margin-top:4px">' +
+      '<button data-thrauto="1" class="th-btn-take" title="自動補齊所有已設站點的消救／救護／雙後送動線">⚡ 自動補線</button>' +
+      '<button data-thtrfa="1" title="將可用交警與義交自動派駐至交錯與主要路口">🚦 自動派交管</button>' +
+      '<button data-thrclr="1">清除動線</button></div>' +
+      '<div class="sub" style="margin-top:5px;color:' +
+      (R.metrics.overlaps.length
+        ? 'var(--red)'
+        : R.metrics.validIn && (R.metrics.validOut || R.metrics.validOut2)
+          ? 'var(--grn)'
+          : 'var(--fg2)') +
       '">' +
-      (H.evacSide === H.stageSide ? '⚠ 與集結區同側（擁擠）' : evBonus) +
-      '</span></div>' +
-      tacHistSideBtnsHTML(inc, 'evac', H.evacSide) +
-      '</div></div>';
+      esc(R.metrics.status) +
+      ' · ' +
+      evSpdTxt +
+      fireTxt +
+      (postCnt ? ' · 交管 ' + postCnt + ' 處' : '') +
+      '</div>' +
+      '<div class="sub" style="margin-top:3px">醫院方向：' +
+      M.hospExits.map((he) => TAC_SDN[he.side] + '側 ' + esc(he.name) + '(' + he.etaMin + '分)').join(' · ') +
+      '</div>' +
+      '<div class="sub" style="margin-top:2px">提示：未拉線時直接點擊地圖上任一路口即可派駐／切換交警或義交。</div></div>';
 
-    // 上風處設站配置
-    h += '<div class="hd mt">戰區站點方位（上風處考量）</div><div class="th-zlist">';
-    for (const [k, nm, tip] of TAC_HIST_ZONES) {
-      const sd = H.zones[k];
-      const ws = tacHistWindStatus(inc, sd);
-      const pill =
-        k === 'morgue'
-          ? clash
-            ? '<i class="th-wp dn">⚠與聯訪同側</i>'
-            : '<i class="th-wp up">隱蔽區</i>'
-          : ws === 'up'
-            ? '<i class="th-wp up">🟢上風</i>'
-            : ws === 'down'
-              ? '<i class="th-wp dn">🔴下風</i>'
-              : '<i class="th-wp">🟡側風</i>';
+    // 2.5) 警力隨時間增援＋申請交通隊／保安大隊／義交
+    const P = typeof tacHistPolSupEnsure === 'function' ? tacHistPolSupEnsure(inc) : null;
+    const tCaps = typeof tacHistTrafficCaps === 'function' ? tacHistTrafficCaps(inc) : null;
+    if (P && tCaps) {
+      const capAll = tacHistPoliceCap(inc);
+      const usedAll = tacHistPoliceUsed(H);
+      const waveTxt =
+        P.autoWaves < 4
+          ? '下波轄區自動增援：' + Math.ceil(Math.max(1, P.autoT)) + ' 秒（第 ' + (P.autoWaves + 1) + '/4 波）'
+          : '轄區自動增援已全數到位（4/4 波）';
+      const pendTxt = P.pending.length
+        ? '<div class="sub" style="margin-top:4px;color:var(--amb)">⏳ 增援趕赴中：' +
+          P.pending.map((it) => esc(it.lbl) + ' ' + Math.ceil(it.eta) + 's').join(' · ') +
+          '</div>'
+        : '';
       h +=
-        '<div class="th-zrow" title="' +
-        esc(tip) +
-        '"><div class="th-znm"><b>' +
-        nm +
-        ' ' +
-        pill +
+        '<div class="hd mt">👮 警力增援與特勤交管調度</div>' +
+        '<div class="th-card">' +
+        '<div class="th-chd"><b>空間警力 ' +
+        usedAll +
+        '/' +
+        capAll +
         '</b><span>' +
-        esc(tip) +
+        waveTxt +
         '</span></div>' +
-        tacHistSideBtnsHTML(inc, k, sd) +
+        '<div class="sub" style="margin-top:3px">🚦 交通隊待命 ' +
+        tCaps.freeTraffic +
+        '/' +
+        tCaps.trafficCap +
+        ' · 🦺 義交待命 ' +
+        tCaps.freeYijiao +
+        '/' +
+        tCaps.yijiaoCap +
+        ' · 🛡 保大 ' +
+        P.baoCap +
+        ' 組</div>' +
+        '<div class="th-route-bar" style="margin-top:5px">' +
+        '<button data-thpolreq="traffic"' +
+        (P.reqTrafficN >= 3 || P.reqTrafficCd > 0 ? ' disabled' : '') +
+        ' title="申請交通警察大隊增援 +2 組交警（徹底化解交錯路口塞車）">' +
+        (P.reqTrafficCd > 0 ? '🚦 交通隊(' + Math.ceil(P.reqTrafficCd) + 's)' : '🚦 交通隊 ' + P.reqTrafficN + '/3') +
+        '</button>' +
+        '<button data-thpolreq="bao"' +
+        (P.reqBaoN >= 2 || P.reqBaoCd > 0 ? ' disabled' : '') +
+        ' title="申請保安警察大隊增援 +2 組（+4 空間封鎖管制力、穩控家屬與秩序）">' +
+        (P.reqBaoCd > 0 ? '🛡 保大(' + Math.ceil(P.reqBaoCd) + 's)' : '🛡 保安大隊 ' + P.reqBaoN + '/2') +
+        '</button>' +
+        '<button data-thpolreq="yijiao"' +
+        (P.reqYijiaoN >= 3 || P.reqYijiaoCd > 0 ? ' disabled' : '') +
+        ' title="申請義勇交通警察中隊增援 +3 名（快速到場疏導外圍路口）">' +
+        (P.reqYijiaoCd > 0 ? '🦺 義交(' + Math.ceil(P.reqYijiaoCd) + 's)' : '🦺 義交 ' + P.reqYijiaoN + '/3') +
+        '</button></div>' +
+        pendTxt +
         '</div>';
     }
-    h += '</div>';
 
-    // 遺體暫時放置處
+    // 3) 選定周邊空間詳細參數與警力管制調整
+    const selSp = M.spaces.find((s) => s.id === M.selSpace) || M.spaces[0];
+    if (selSp) {
+      const need = tacHistSpacePolNeed(selSp);
+      const cap = tacHistPoliceCap(inc);
+      const used = tacHistPoliceUsed(H);
+      const ctrlPct = Math.round(tacHistSpaceCtrl(selSp) * 100);
+      h +=
+        '<div class="hd mt">周邊空間參數與警力管制</div>' +
+        '<div class="th-spcard">' +
+        '<div class="th-chd"><b>' +
+        selSp.ic +
+        ' ' +
+        esc(selSp.name) +
+        '</b><span>' +
+        TAC_SDN[selSp.side] +
+        '側 · ' +
+        (selSp.indoor ? '室內抗煙' : '露天') +
+        '</span></div>' +
+        '<div class="sub">容量 ' +
+        selSp.stations.length +
+        '/' +
+        selSp.size +
+        ' · 曝光' +
+        TAC_HIST_EXP_N[selSp.exposure] +
+        ' · ' +
+        selSp.exits +
+        ' 出入口 · 效率 ' +
+        ctrlPct +
+        '%</div>' +
+        '<div class="sub">' +
+        esc(selSp.perk) +
+        '</div>' +
+        '<div class="sub">可設：' +
+        selSp.accepts.map((k) => tacHistStnMeta(k)?.sh || k).join('、') +
+        '</div>' +
+        '<div class="th-polctl"><span>👮 警力警戒 ' +
+        selSp.police +
+        '/' +
+        need +
+        '（全區 ' +
+        used +
+        '/' +
+        cap +
+        '）</span><div>' +
+        '<button data-thpol="' +
+        selSp.id +
+        ':-1"' +
+        (selSp.police <= 0 ? ' disabled' : '') +
+        '>－</button>' +
+        '<button data-thpol="' +
+        selSp.id +
+        ':1"' +
+        (used >= cap ? ' disabled' : '') +
+        '>＋</button></div></div>' +
+        (M.selStn
+          ? '<button data-thplace="' +
+            M.selStn +
+            ':' +
+            selSp.id +
+            '" class="th-btn-take" style="width:100%;margin-top:5px">將「' +
+            esc(tacHistStnMeta(M.selStn)?.n || M.selStn) +
+            '」設於此空間</button>'
+          : '') +
+        '</div>';
+    }
+
+    // 4) 遺體暫時放置處狀態
     h +=
       '<div class="hd mt">🕯 遺體暫時放置處（Temporary Morgue）</div>' +
       '<div class="th-card' +
@@ -259,16 +448,16 @@ function tacHistSideHTML(inc) {
       '">' +
       (H.morgue.open ? '撤除' : '開設暫置處') +
       '</button></div>' +
-      '<div class="th-meta"><span>已妥善移置 ' +
+      '<div class="th-meta"><span>已安置 ' +
       H.morgue.bodies +
       ' 名</span>' +
       (H.morgue.exposed
-        ? '<span style="color:var(--red);font-weight:700">⚠ 現場待移置 ' + H.morgue.exposed + ' 名</span>'
+        ? '<span style="color:var(--red);font-weight:700">⚠ 待移置 ' + H.morgue.exposed + ' 名</span>'
         : '<span>無暴露遺體</span>') +
-      (clash ? '<span style="color:var(--amb)">⚠ 與聯訪處同側，請調整方位</span>' : '') +
+      (clash ? '<span style="color:var(--amb)">⚠ 與聯訪同側</span>' : '') +
       '</div></div>';
 
-    // 戰區輜重與後勤補給
+    // 5) 戰區輜重與後勤補給
     const L = H.logi;
     const bar = (ic, lb, val, note) => {
       const col = val <= 20 ? '#ef4444' : val <= 45 ? '#f59e0b' : '#34d399';
@@ -291,16 +480,50 @@ function tacHistSideHTML(inc) {
       );
     };
     const hasAir = Bs.some((B) => B.st && B.st.air);
+    const ld = typeof tacHistLogiDist === 'function' ? tacHistLogiDist(inc) : null;
     h +=
-      '<div class="hd mt">📦 戰區輜重存量（免經費・重調度）</div><div class="th-card">' +
-      bar('🫧', '備用氣瓶（SCBA）', L.air, hasAir ? '71 氣瓶充填區運轉中（自動灌充）' : '無充填區時換瓶消耗存量') +
-      bar('🩺', '大傷醫療耗材', L.med, '止血帶／氧氣／輸液（大量傷患處置消耗）') +
-      bar('🥤', '飲水與體力補給', L.rehab, '後勤照護區人員輪休恢復消耗') +
+      '<div class="hd mt">📦 氣瓶暨輜重搬運存量（距離不可過遠）</div><div class="th-card">' +
+      bar(
+        '🫧',
+        '備用氣瓶（SCBA）',
+        L.air,
+        hasAir
+          ? '輜重區至作業區：距離 ' + (ld ? ld.toCore.d + ' 格（' + ld.toCore.lbl + '）' : '自動灌充')
+          : '未設氣瓶暨輜重區時換瓶消耗存量',
+      ) +
+      bar(
+        '🩺',
+        '大傷醫療耗材',
+        L.med,
+        ld && ld.airSp && ld.medSp
+          ? '搬運至醫療站：距離 ' + ld.toMed.d + ' 格（' + ld.toMed.lbl + (ld.toMed.far ? ' ⚠ 過遠' : '') + '）'
+          : '止血帶／氧氣／輸液（醫療站穩傷消耗）',
+      ) +
+      bar(
+        '🥤',
+        '飲水與體力補給',
+        L.rehab,
+        ld && ld.airSp && ld.rehSp
+          ? '搬運至照護區：距離 ' + ld.toRehab.d + ' 格（' + ld.toRehab.lbl + (ld.toRehab.far ? ' ⚠ 過遠' : '') + '）'
+          : '後勤照護區人員輪休恢復消耗',
+      ) +
       '<button data-thsup="1" class="th-btn-take" style="width:100%;margin-top:4px"' +
       (L.reqT > 0 ? ' disabled' : '') +
       '>' +
       (L.reqT > 0 ? '🚚 補給車前往中（剩 ' + Math.ceil(L.reqT) + ' 秒）' : '🚚 請求後勤輜重補給車（補滿 100%）') +
       '</button></div>';
+  } else if (H.ovTab === 'med') {
+    // 分頁 3：門口二次檢傷、紅黃綠區醫療官整理患者卡、後送官併車與順位排程
+    const medSp = tacHistSpaceOf(inc, 'treat');
+    h +=
+      '<div class="th-card">' +
+      '<div class="th-chd"><b>🩺 集中醫療站與後送排程</b>' +
+      (medSp
+        ? '<button data-thstn="treat" class="th-btn-take">進入 2D 視圖</button>'
+        : '<span style="color:var(--amb)">尚未於地圖設站</span>') +
+      '</div>' +
+      '<div class="sub">作業區傷患先經門口二次檢傷，再由紅／黃／綠區醫療官照護，並由後送官規劃順位與同車併載。</div></div>' +
+      (typeof tacHistMedOfficersHTML === 'function' ? tacHistMedOfficersHTML(inc) : '');
   } else if (H.ovTab === 'rd') {
     h += '<div class="hd mt">全戰區無線電通聯</div><div class="tlog" style="max-height:none">';
     for (const l of inc.log.slice(-35).reverse())
@@ -308,14 +531,13 @@ function tacHistSideHTML(inc) {
     h += '</div>';
   } else {
     // 分頁 1：指揮・兵力
-    h += '<div class="hd mt">分區指揮官態勢</div><div class="th-list">';
+    h += '<div class="hd mt">作業區分區指揮官態勢</div><div class="th-list">';
     for (let i = 0; i < Bs.length; i++) {
       const B = Bs[i],
         cmd = tacHistCmdOf(inc, B),
         left = tacSecLeft(B),
         fireP = B.peak > 0 ? Math.round((tacSecFire(B) / Math.max(0.1, B.peak)) * 100) : 0,
         lk = !!(B.leak && B.leak.on),
-        pts = B.pts.length,
         us = tacHistSecUnits(inc, i),
         rubTot = B.sc && B.sc.k === 'collapse' ? B.cells.filter((x) => x.rub && (x.vic > 0 || x.shore)).length : 0,
         rubUn = B.sc && B.sc.k === 'collapse' ? B.cells.filter((x) => x.rub && !x.shore && x.vic > 0).length : 0;
@@ -346,7 +568,6 @@ function tacHistSideHTML(inc) {
             : '') +
         '<span>👥 待救 ' +
         left +
-        (pts ? ' · 待送 ' + pts : '') +
         '</span><span>🚒 ' +
         us.length +
         ' 車 / ' +
@@ -357,7 +578,7 @@ function tacHistSideHTML(inc) {
         '<div class="th-acts">' +
         '<button data-tsec="' +
         i +
-        '">👁 巡視戰術板</button>' +
+        '">👁 巡視作業區</button>' +
         (cmd === 'ai'
           ? '<button data-thtake="' + i + '" class="th-btn-take">⚔ Take Over 接管</button>'
           : '<button data-thai="' + i + '">🤖 交回 AI</button>') +
@@ -408,11 +629,12 @@ function tacHistSideHTML(inc) {
       h += '</div>';
     } else {
       h +=
-        '<div class="sub">目前待命集結區無車輛。新抵達的增援車將自動於此報到，或可自下方分區調回車輛重新編組。</div>';
+        '<div class="sub">目前待命集結區無車輛。新抵達的增援車將自動於此報到，或可自下方作業區調回車輛重新編組。</div>';
     }
+    if (typeof tacHistVolPanelHTML === 'function') h += tacHistVolPanelHTML(inc);
 
     // 各分區已部署單位（可調回集結區）
-    h += '<div class="hd mt">分區部署車輛（可調回集結區）</div><div class="th-dep">';
+    h += '<div class="hd mt">作業區部署車輛（可調回集結區）</div><div class="th-dep">';
     for (let i = 0; i < Bs.length; i++) {
       const B = Bs[i],
         us = tacHistSecUnits(inc, i);
@@ -453,29 +675,20 @@ function tacHistSideHTML(inc) {
 // ===== 總指揮總覽：底部精簡指揮列 HTML =====
 function tacHistBotHTML(inc) {
   const H = tacHistEnsure(inc);
+  if (typeof tacHistMapEnsure === 'function') tacHistMapEnsure(inc);
   const Bs = tacHistBoards(inc);
   const staged = tacHistStageUnits(inc);
-  const evTxt = H.evacSide
-    ? '🚑 後送道：' + TAC_SDN[H.evacSide] + '側' + (H.evacSide !== H.stageSide ? '（分流加速）' : '（同側擁擠）')
-    : '🚑 尚未指定後送路線';
-  const stgTxt = staged.length
-    ? '🅿 集結 ' +
-      staged.length +
-      ' 車（' +
-      staged
-        .slice(0, 4)
-        .map((u) => u.cs)
-        .join('、') +
-      (staged.length > 4 ? '…' : '') +
-      '）'
-    : '🅿 集結 0 車';
+  const medQ = H.med ? H.med.queue.length : 0;
+  const medSp = tacHistSpaceOf(inc, 'treat');
+  const routeTxt = H.routes && H.routes.metrics ? H.routes.metrics.status : '尚未規劃進出場路線';
   return (
     '<div class="th-bot">' +
     '<div class="th-bot-l"><b>🏛 總指揮模式</b><span>' +
-    esc(stgTxt + ' · ' + evTxt) +
+    esc('🅿 集結 ' + staged.length + ' 車 · 🚑 ' + routeTxt + ' · 🩺 待送 ' + medQ + ' 名') +
     '</span></div>' +
     '<div class="th-bot-r">' +
-    '<button data-thauto="1" title="一鍵將指揮／醫療／照護設於上風側，並錯開集結區、後送道、聯訪與遺體區">🧭 上風分流</button>' +
+    '<button data-thauto="1" title="一鍵依風向與空間參數完成全戰區站點配置與單向救護動線">🧭 智慧配置</button>' +
+    (medSp ? '<button data-thstn="treat">🩺 醫療站 2D' + (medQ ? ' (' + medQ + ')' : '') + '</button>' : '') +
     (staged.length ? '<button data-thbal="1" class="th-btn-take">⚡ 平衡分派</button>' : '') +
     Bs.map((B, i) => {
       const cmd = tacHistCmdOf(inc, B);
@@ -504,6 +717,156 @@ function tacHistClick(inc, D) {
   if (D.thotab) {
     const H = tacHistEnsure(inc);
     if (H) H.ovTab = D.thotab;
+    return true;
+  }
+  if (D.thstn) {
+    if (typeof tacHistOpenStation === 'function') tacHistOpenStation(inc, D.thstn);
+    return true;
+  }
+  if (D.thdrag) {
+    const H = tacHistEnsure(inc);
+    if (H && H.map) {
+      H.map.selStn = H.map.selStn === D.thdrag ? null : D.thdrag;
+      if (H.routes) H.routes.mode = null;
+      const meta = tacHistStnMeta(D.thdrag);
+      msg = H.map.selStn
+        ? '已選取「' + (meta ? meta.n : D.thdrag) + '」，請點選地圖上的綠色可設空間或直接拖曳放置'
+        : '已取消站點選取';
+    }
+    return true;
+  }
+  if (D.thplace) {
+    const [stnKey, spId] = String(D.thplace).split(':');
+    if (tacHistPlaceStation(inc, stnKey, spId)) {
+      const H = tacHistEnsure(inc);
+      if (H && H.map) H.map.selStn = null;
+    }
+    return true;
+  }
+  if (D.thrm) {
+    tacHistRemoveStation(inc, D.thrm);
+    return true;
+  }
+  if (D.thpol) {
+    const [spId, dStr] = String(D.thpol).split(':');
+    tacHistAdjPolice(inc, spId, +dStr);
+    return true;
+  }
+  if (D.thambmode) {
+    if (typeof tacHistSetAmbMode === 'function') tacHistSetAmbMode(inc, D.thambmode);
+    return true;
+  }
+  if (D.thrauto) {
+    const H = tacHistEnsure(inc);
+    if (H && H.routes && typeof tacHistRouteAutoOne === 'function') {
+      H.routes.mode = null;
+      H.routes._anchorMode = null;
+      tacHistRouteAutoOne(inc, 'out', true);
+      if (tacHistSpaceOf(inc, 'treat2')) tacHistRouteAutoOne(inc, 'out2', true);
+      tacHistRouteAutoOne(inc, 'in', true);
+      tacHistRouteAutoOne(inc, 'fireIn', true);
+      tacHistRouteEval(inc);
+      msg = '⚡ 已自動補全消救／救護與醫療站後送動線：' + (H.routes.metrics ? H.routes.metrics.status : '');
+      tSideH = tBotH = '';
+    }
+    return true;
+  }
+  if (D.thtrfa) {
+    if (typeof tacHistAutoPostTraffic === 'function') tacHistAutoPostTraffic(inc);
+    return true;
+  }
+  if (D.thpolreq) {
+    if (typeof tacHistReqPolSup === 'function') tacHistReqPolSup(inc, D.thpolreq);
+    return true;
+  }
+  if (D.thrmode) {
+    const H = tacHistEnsure(inc);
+    if (H && H.routes) {
+      H.routes.mode = H.routes.mode === D.thrmode ? null : D.thrmode;
+      H.routes._anchorMode = null;
+      if (H.map) H.map.selStn = null;
+      const modeHints = {
+        fireIn: '🚒 請點擊起訖道路格（或按住拖曳）規劃【消救進場道】（聯外入口 → 集結區）',
+        in: '🚑 請點擊起訖道路格（或按住拖曳）規劃【救護進場／接駁道】（入口／集結 → 醫療站）',
+        out: '🏥 請點擊起訖道路格（或按住拖曳）規劃【主醫療站①出場往醫院道】',
+        out2: '🏥 請點擊起訖道路格（或按住拖曳）規劃【第二醫療站②出場往醫院道】',
+      };
+      msg = modeHints[H.routes.mode] || '已結束路線繪製模式';
+    }
+    return true;
+  }
+  if (D.thrclr) {
+    const H = tacHistEnsure(inc);
+    if (H && H.routes) {
+      H.routes.fireIn = [];
+      H.routes.inbound = [];
+      H.routes.outbound = [];
+      H.routes.outbound2 = [];
+      H.routes.mode = null;
+      H.routes._anchorMode = null;
+      tacHistRouteEval(inc);
+      msg = '已清除全部消救與救護後送動線';
+    }
+    return true;
+  }
+  if (D.thmreg !== undefined) {
+    tacHistMedRegister(inc, +D.thmreg);
+    return true;
+  }
+  if (D.thmregall) {
+    tacHistMedRegAll(inc);
+    return true;
+  }
+  if (D.thmhosp) {
+    const [pid, hi] = String(D.thmhosp).split(':').map(Number);
+    tacHistMedSetHosp(inc, pid, hi);
+    return true;
+  }
+  if (D.thmpol) {
+    tacHistMedSetPolicy(inc, D.thmpol);
+    return true;
+  }
+  if (D.thmtab) {
+    const H = tacHistEnsure(inc);
+    if (H && H.med) H.med.medTab = D.thmtab;
+    return true;
+  }
+  if (D.thmboost !== undefined) {
+    if (typeof tacHistMedBoostTreat === 'function') tacHistMedBoostTreat(inc, +D.thmboost);
+    return true;
+  }
+  if (D.thmord) {
+    const [pid, dir] = String(D.thmord).split(':').map(Number);
+    if (typeof tacHistMedMoveOrder === 'function') tacHistMedMoveOrder(inc, pid, dir);
+    return true;
+  }
+  if (D.thmpair !== undefined) {
+    if (typeof tacHistMedTogglePair === 'function') tacHistMedTogglePair(inc, +D.thmpair);
+    return true;
+  }
+  if (D.thminc !== undefined && typeof tacHistMediaIncPick === 'function') {
+    tacHistMediaIncPick(inc, +D.thminc);
+    return true;
+  }
+  if (D.thfam && typeof tacHistFamilyProcess === 'function') {
+    tacHistFamilyProcess(inc);
+    return true;
+  }
+  if (D.thlz && typeof tacHistLzCall === 'function') {
+    tacHistLzCall(inc, D.thlz);
+    return true;
+  }
+  if (D.thvol && typeof tacHistVolAssign === 'function') {
+    const [role, dStr] = String(D.thvol).split(':');
+    tacHistVolAssign(inc, role, +dStr);
+    return true;
+  }
+  if (D.thsrole) {
+    if (typeof tacHistToggleRoleAll === 'function') tacHistToggleRoleAll(inc, D.thsrole);
+    return true;
+  }
+  if (D.threst) {
+    if (typeof tacHistRecallFatigued === 'function') tacHistRecallFatigued(inc);
     return true;
   }
   if (D.thside) {

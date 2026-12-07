@@ -1078,6 +1078,7 @@ function tacWuiStep(inc, B, dt, first) {
 // 作戰圖上仍待防護的民宅（受威脅、未燒毀、未完成防護）
 // 受威脅民宅的處理順序：指揮官指定優先的排最前，其餘依周邊火勢由急到緩
 function wfHeatAt(W, k) {
+  if (!W || !W.F) return 0;
   const x = (k / N) | 0,
     y = k % N;
   let h = 0;
@@ -1094,6 +1095,8 @@ function wfHeatAt(W, k) {
 }
 // 只列仍受火勢威脅的（周邊火格還在燒）；山火已過境的民宅不需再防護
 const wfWuiTodo = (W) =>
-  [...W.thr]
-    .filter((k) => !W.hit.has(k) && !(W.wd && W.wd.has(k)) && !(W.prot && W.prot.has(k)) && wfHeatAt(W, k) > 0.05)
+  (W && W.thr ? [...W.thr] : [])
+    .filter(
+      (k) => !(W.hit && W.hit.has(k)) && !(W.wd && W.wd.has(k)) && !(W.prot && W.prot.has(k)) && wfHeatAt(W, k) > 0.05,
+    )
     .sort((a, b) => +(b === W.pri) - +(a === W.pri) || wfHeatAt(W, b) - wfHeatAt(W, a));

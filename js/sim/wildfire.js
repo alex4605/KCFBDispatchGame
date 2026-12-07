@@ -619,10 +619,27 @@ function wfIncident(inc, dt, first) {
   }
   if (!W.done) inc.left -= dt * (first ? 0.15 : 1);
 }
+function wfEnsure(W, inc) {
+  if (!W) return null;
+  if (!(W.F instanceof Map)) W.F = new Map();
+  if (!(W.B instanceof Set)) W.B = new Set(Array.isArray(W.B) ? W.B : []);
+  if (!(W.BK instanceof Set)) W.BK = new Set(Array.isArray(W.BK) ? W.BK : []);
+  if (!(W.thr instanceof Set)) W.thr = new Set(Array.isArray(W.thr) ? W.thr : []);
+  if (!(W.hit instanceof Set)) W.hit = new Set(Array.isArray(W.hit) ? W.hit : []);
+  if (!W.bp || typeof W.bp !== 'object') W.bp = {};
+  if (!W.as || typeof W.as !== 'object') W.as = {};
+  if (!Array.isArray(W.o) || W.o.length < 2) W.o = inc ? [inc.x, inc.y] : [0, 0];
+  if (!W.wind || !Array.isArray(W.wind.d)) W.wind = { d: [0, 1], nm: '北風 3 m/s', v: 0.4, ms: 3 };
+  if (!W.heli || typeof W.heli !== 'object') W.heli = { st: 0, t: 0, n: 0, sec: 'head', cd: 0, fx: [] };
+  if (!Array.isArray(W.heli.fx)) W.heli.fx = [];
+  if (!W.crew || typeof W.crew !== 'object') W.crew = { st: 0, t: 0, n: 0, sec: 'head' };
+  if (!Number.isFinite(W.peak) || W.peak < 1) W.peak = Math.max(1, W.F.size);
+  return W;
+}
 // ===== 繪製：大地圖疊加 =====
 function wfDrawMap(ctx, c) {
   for (const inc of S.inc) {
-    const W = inc.wf;
+    const W = wfEnsure(inc.wf, inc);
     if (!W) continue;
     ctx.fillStyle = 'rgba(10,8,6,.55)';
     for (const k of W.B) {
@@ -631,31 +648,36 @@ function wfDrawMap(ctx, c) {
       ctx.fillRect(x * c, y * c, c + 0.6, c + 0.6);
     }
     ctx.fillStyle = 'rgba(160,120,70,.55)';
-    for (const k of W.BK) {
-      const x = (k / N) | 0,
-        y = k % N;
-      ctx.fillRect(x * c + c * 0.2, y * c + c * 0.2, c * 0.6, c * 0.6);
-    }
-    for (const f of W.F.values()) {
-      ctx.fillStyle = 'rgba(255,' + ((140 - f.h * 90) | 0) + ',40,' + (0.35 + 0.5 * f.h).toFixed(2) + ')';
-      ctx.fillRect(f.x * c, f.y * c, c + 0.6, c + 0.6);
-    }
+    if (W.BK)
+      for (const k of W.BK) {
+        const x = (k / N) | 0,
+          y = k % N;
+        ctx.fillRect(x * c + c * 0.2, y * c + c * 0.2, c * 0.6, c * 0.6);
+      }
+    if (W.F)
+      for (const [fk, f] of W.F.entries()) {
+        const fx = Number.isFinite(f.x) ? f.x : (fk / N) | 0,
+          fy = Number.isFinite(f.y) ? f.y : fk % N;
+        ctx.fillStyle = 'rgba(255,' + ((140 - f.h * 90) | 0) + ',40,' + (0.35 + 0.5 * f.h).toFixed(2) + ')';
+        ctx.fillRect(fx * c, fy * c, c + 0.6, c + 0.6);
+      }
     // 派到各分區的資源：在分區火線重心標示水線車數、防火線組數、直升機
-    if (c >= 8)
+    if (c >= 8 && W.E && W.E.length)
       for (const k of WF_SECK) {
-        const L = (W.E || []).filter((e) => e.sec === k);
+        const L = W.E.filter((e) => e.sec === k);
         if (!L.length) continue;
         let nw = 0,
           nb = 0;
+        const as = W.as || {};
         for (const u of onScene(inc)) {
-          const a = W.as[u.id];
+          const a = as[u.id];
           if (a && a.sec === k && u.st === 'work') {
             if (a.task === 'water') nw++;
             else nb++;
           }
         }
-        if (W.crew.st === 2 && W.crew.sec === k) nb += W.crew.n;
-        const hl = W.heli.st === 2 && W.heli.sec === k;
+        if (W.crew && W.crew.st === 2 && W.crew.sec === k) nb += W.crew.n;
+        const hl = !!(W.heli && W.heli.st === 2 && W.heli.sec === k);
         if (!nw && !nb && !hl) continue;
         const x = (L.reduce((a, e) => a + e.x, 0) / L.length + 0.5) * c,
           y = (L.reduce((a, e) => a + e.y, 0) / L.length + 0.5) * c;
@@ -678,7 +700,7 @@ function wfDrawMap(ctx, c) {
 // ===== 繪製：現場畫面改為山火作戰圖 =====
 let _wfGlow = null;
 function wfScene(inc, g) {
-  const W = inc.wf;
+  const W = wfEnsure(inc.wf, inc);
   if (!W) {
     g.fillStyle = '#0b0b0a';
     g.fillRect(0, 0, scW, scH);
@@ -695,32 +717,35 @@ function wfScene(inc, g) {
     c2.fillRect(0, 0, 64, 64);
     _wfGlow = cv;
   }
-  let x0 = W.o[0],
-    x1 = W.o[0],
-    y0 = W.o[1],
-    y1 = W.o[1];
-  for (const k of W.F.keys()) {
-    const x = (k / N) | 0,
-      y = k % N;
-    if (x < x0) x0 = x;
-    if (x > x1) x1 = x;
-    if (y < y0) y0 = y;
-    if (y > y1) y1 = y;
-  }
-  for (const k of W.B) {
-    const x = (k / N) | 0,
-      y = k % N;
-    if (x < x0) x0 = x;
-    if (x > x1) x1 = x;
-    if (y < y0) y0 = y;
-    if (y > y1) y1 = y;
-  }
+  const o = W.o || [inc.x, inc.y];
+  let x0 = o[0],
+    x1 = o[0],
+    y0 = o[1],
+    y1 = o[1];
+  if (W.F)
+    for (const k of W.F.keys()) {
+      const x = (k / N) | 0,
+        y = k % N;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  if (W.B)
+    for (const k of W.B) {
+      const x = (k / N) | 0,
+        y = k % N;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
   x0 -= 4;
   x1 += 4;
   y0 -= 4;
   y1 += 4;
   // 指揮站（報案地點）離火場不遠才一起框進來
-  const near = Math.hypot(inc.x - W.o[0], inc.y - W.o[1]) < 10;
+  const near = Math.hypot(inc.x - o[0], inc.y - o[1]) < 10;
   if (near) {
     x0 = Math.min(x0, inc.x - 2);
     x1 = Math.max(x1, inc.x + 2);
@@ -788,61 +813,70 @@ function wfScene(inc, g) {
         g.fillRect(X(x), Y(y), c + 0.6, c + 0.6);
       }
     }
-  for (const k of W.B) {
-    const x = (k / N) | 0,
-      y = k % N;
-    g.fillStyle = 'rgba(8,6,5,.75)';
-    g.fillRect(X(x), Y(y), c + 0.6, c + 0.6);
-  }
-  for (const kk in W.bp) {
-    const k = +kk,
-      x = (k / N) | 0,
-      y = k % N;
-    g.fillStyle = 'rgba(200,160,90,' + (0.15 + 0.4 * W.bp[k]).toFixed(2) + ')';
-    g.fillRect(X(x) + c * 0.15, Y(y) + c * 0.15, c * 0.7 * W.bp[k], c * 0.7);
-  }
-  for (const k of W.BK) {
-    const x = (k / N) | 0,
-      y = k % N;
-    g.fillStyle = '#5a4530';
-    g.fillRect(X(x) + 1, Y(y) + 1, c - 2, c - 2);
-    g.strokeStyle = '#c9a060';
-    g.lineWidth = 1;
-    for (let i = 1; i < 4; i++) {
-      g.beginPath();
-      g.moveTo(X(x) + (c * i) / 4, Y(y) + 2);
-      g.lineTo(X(x) + (c * i) / 4, Y(y) + c - 2);
-      g.stroke();
+  if (W.B)
+    for (const k of W.B) {
+      const x = (k / N) | 0,
+        y = k % N;
+      g.fillStyle = 'rgba(8,6,5,.75)';
+      g.fillRect(X(x), Y(y), c + 0.6, c + 0.6);
     }
-  }
-  for (const f of W.F.values()) {
-    const px = X(f.x),
-      py = Y(f.y);
-    g.fillStyle = 'rgba(255,' + ((120 - f.h * 70) | 0) + ',30,' + (0.3 + 0.4 * f.h).toFixed(2) + ')';
-    g.fillRect(px, py, c + 0.6, c + 0.6);
-    for (let i = 0; i < Math.ceil(f.h * 3); i++) {
-      const fx = px + c * (0.2 + 0.6 * (((f.x * 7 + i * 13) % 11) / 11)),
-        fy = py + c * (0.2 + 0.6 * (((f.y * 5 + i * 7) % 9) / 9)),
-        fr = c * (0.12 + 0.18 * f.h) * (0.8 + 0.3 * Math.sin(T * 8 + i + f.x));
-      g.drawImage(_wfGlow, fx - fr, fy - fr, fr * 2, fr * 2);
+  if (W.bp)
+    for (const kk in W.bp) {
+      const k = +kk,
+        x = (k / N) | 0,
+        y = k % N;
+      g.fillStyle = 'rgba(200,160,90,' + (0.15 + 0.4 * W.bp[k]).toFixed(2) + ')';
+      g.fillRect(X(x) + c * 0.15, Y(y) + c * 0.15, c * 0.7 * W.bp[k], c * 0.7);
     }
-    if (f.wet > 0) {
-      g.fillStyle = 'rgba(125,179,232,.25)';
+  if (W.BK)
+    for (const k of W.BK) {
+      const x = (k / N) | 0,
+        y = k % N;
+      g.fillStyle = '#5a4530';
+      g.fillRect(X(x) + 1, Y(y) + 1, c - 2, c - 2);
+      g.strokeStyle = '#c9a060';
+      g.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        g.beginPath();
+        g.moveTo(X(x) + (c * i) / 4, Y(y) + 2);
+        g.lineTo(X(x) + (c * i) / 4, Y(y) + c - 2);
+        g.stroke();
+      }
+    }
+  if (W.F)
+    for (const [fk, f] of W.F.entries()) {
+      const cx = Number.isFinite(f.x) ? f.x : (fk / N) | 0,
+        cy = Number.isFinite(f.y) ? f.y : fk % N;
+      const px = X(cx),
+        py = Y(cy);
+      g.fillStyle = 'rgba(255,' + ((120 - f.h * 70) | 0) + ',30,' + (0.3 + 0.4 * f.h).toFixed(2) + ')';
       g.fillRect(px, py, c + 0.6, c + 0.6);
+      for (let i = 0; i < Math.ceil(f.h * 3); i++) {
+        const fx = px + c * (0.2 + 0.6 * (((cx * 7 + i * 13) % 11) / 11)),
+          fy = py + c * (0.2 + 0.6 * (((cy * 5 + i * 7) % 9) / 9)),
+          fr = c * (0.12 + 0.18 * f.h) * (0.8 + 0.3 * Math.sin(T * 8 + i + cx));
+        g.drawImage(_wfGlow, fx - fr, fy - fr, fr * 2, fr * 2);
+      }
+      if (f.wet > 0) {
+        g.fillStyle = 'rgba(125,179,232,.25)';
+        g.fillRect(px, py, c + 0.6, c + 0.6);
+      }
     }
-  }
   // 煙流
-  for (const f of W.F.values()) {
-    if (f.h < 0.5 || (f.x + f.y) & 1) continue;
-    for (let i = 0; i < 3; i++) {
-      const ph = (T * 0.2 + i / 3 + f.x * 0.1) % 1,
-        d = ph * c * 3;
-      g.fillStyle = 'rgba(80,80,84,' + ((1 - ph) * 0.35).toFixed(2) + ')';
-      g.beginPath();
-      g.arc(X(f.x) + c / 2 + W.wind.d[0] * d, Y(f.y) + c / 2 + W.wind.d[1] * d, c * (0.3 + ph * 0.6), 0, TAU);
-      g.fill();
+  if (W.F && W.wind)
+    for (const [fk, f] of W.F.entries()) {
+      const cx = Number.isFinite(f.x) ? f.x : (fk / N) | 0,
+        cy = Number.isFinite(f.y) ? f.y : fk % N;
+      if (f.h < 0.5 || (cx + cy) & 1) continue;
+      for (let i = 0; i < 3; i++) {
+        const ph = (T * 0.2 + i / 3 + cx * 0.1) % 1,
+          d = ph * c * 3;
+        g.fillStyle = 'rgba(80,80,84,' + ((1 - ph) * 0.35).toFixed(2) + ')';
+        g.beginPath();
+        g.arc(X(cx) + c / 2 + W.wind.d[0] * d, Y(cy) + c / 2 + W.wind.d[1] * d, c * (0.3 + ph * 0.6), 0, TAU);
+        g.fill();
+      }
     }
-  }
   // 火線分區
   for (const e of W.E || []) {
     g.strokeStyle = WF_SCOL[e.sec];
@@ -850,22 +884,26 @@ function wfScene(inc, g) {
     g.strokeRect(X(e.x) + 1.5, Y(e.y) + 1.5, c - 3, c - 3);
   }
   // 民宅威脅
-  for (const k of W.thr) {
-    const x = (k / N) | 0,
-      y = k % N;
-    g.strokeStyle = W.hit.has(k) ? '#ff4a3a' : '#e9a13b';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(X(x) + c / 2, Y(y) + 3);
-    g.lineTo(X(x) + c - 3, Y(y) + c - 3);
-    g.lineTo(X(x) + 3, Y(y) + c - 3);
-    g.closePath();
-    g.stroke();
-  }
+  if (W.thr)
+    for (const k of W.thr) {
+      const x = (k / N) | 0,
+        y = k % N;
+      g.strokeStyle = W.hit && W.hit.has(k) ? '#ff4a3a' : '#e9a13b';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(X(x) + c / 2, Y(y) + 3);
+      g.lineTo(X(x) + c - 3, Y(y) + c - 3);
+      g.lineTo(X(x) + 3, Y(y) + c - 3);
+      g.closePath();
+      g.stroke();
+    }
+  const as = W.as || {};
+  const heli = W.heli || { st: 0, t: 0, n: 0, sec: 'head', cd: 0, fx: [] };
+  const crew = W.crew || { st: 0, t: 0, n: 0, sec: 'head' };
   // 現場資源：水線車停在火線外側未燃格並朝火線射水；防火線班組沿火線外側開挖；國軍／林務地面班
   {
-    const fcx0 = W.E && W.E.length ? W.E.reduce((a, e) => a + e.x, 0) / W.E.length : W.o[0],
-      fcy0 = W.E && W.E.length ? W.E.reduce((a, e) => a + e.y, 0) / W.E.length : W.o[1];
+    const fcx0 = W.E && W.E.length ? W.E.reduce((a, e) => a + e.x, 0) / W.E.length : o[0],
+      fcy0 = W.E && W.E.length ? W.E.reduce((a, e) => a + e.y, 0) / W.E.length : o[1];
     /** @type {Record<number, number>} */
     const busy = {};
     const cellOf = (sec, j) => {
@@ -878,7 +916,7 @@ function wfScene(inc, g) {
         const nx = e.x + v[0],
           ny = e.y + v[1],
           kk = K(nx, ny);
-        if (nx < 0 || ny < 0 || nx >= N || ny >= N || W.F.has(kk) || W.B.has(kk)) continue;
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N || (W.F && W.F.has(kk)) || (W.B && W.B.has(kk))) continue;
         const sc = Math.hypot(nx - fcx0, ny - fcy0) + (RD[kk] ? 0.8 : 0) - (busy[kk] || 0) * 2;
         if (sc > bd) {
           bd = sc;
@@ -893,7 +931,7 @@ function wfScene(inc, g) {
     /** @type {Record<string, number>} */
     const cnt = {};
     for (const u of onScene(inc)) {
-      const a = W.as[u.id];
+      const a = as[u.id];
       if (!a || u.st !== 'work') continue;
       const j = (cnt[a.sec] = (cnt[a.sec] || 0) + 1) - 1;
       const at = cellOf(a.sec, j);
@@ -951,10 +989,10 @@ function wfScene(inc, g) {
         }
       }
     }
-    if (W.crew.st === 2) {
-      const at = cellOf(W.crew.sec, 7);
+    if (crew.st === 2) {
+      const at = cellOf(crew.sec, 7);
       if (at)
-        for (let i = 0; i < Math.min(6, W.crew.n * 2); i++) {
+        for (let i = 0; i < Math.min(6, crew.n * 2); i++) {
           const px = X(at.p[0]) + c * (0.2 + (i % 3) * 0.3),
             py = Y(at.p[1]) + c * (0.3 + Math.floor(i / 3) * 0.4);
           g.fillStyle = '#4d7c0f';
@@ -968,15 +1006,15 @@ function wfScene(inc, g) {
   const res = {};
   for (const k of WF_SECK) res[k] = [];
   for (const u of onScene(inc)) {
-    const a = W.as[u.id];
+    const a = as[u.id];
     if (a && u.st === 'work') res[a.sec].push(u.cs + (a.task === 'water' ? '💧' : '⛏'));
   }
-  if (W.crew.st === 2) res[W.crew.sec].push('地面班×' + W.crew.n + '⛏');
-  if (W.heli.st === 2) res[W.heli.sec].push('直升機×' + W.heli.n + (wfNight() ? '（夜停）' : ''));
-  const fcx = W.E && W.E.length ? W.E.reduce((a, e) => a + e.x, 0) / W.E.length : W.o[0];
-  const fcy = W.E && W.E.length ? W.E.reduce((a, e) => a + e.y, 0) / W.E.length : W.o[1];
+  if (crew.st === 2) res[crew.sec].push('地面班×' + crew.n + '⛏');
+  if (heli.st === 2) res[heli.sec].push('直升機×' + heli.n + (wfNight() ? '（夜停）' : ''));
+  const fcx = W.E && W.E.length ? W.E.reduce((a, e) => a + e.x, 0) / W.E.length : o[0];
+  const fcy = W.E && W.E.length ? W.E.reduce((a, e) => a + e.y, 0) / W.E.length : o[1];
   /** @type {number[][]} */
-  const lbR = [[X(W.o[0]) + c / 2 - 22, Y(W.o[1]) - 16, 44, 18]]; // 預留「起火點」標籤位置
+  const lbR = [[X(o[0]) + c / 2 - 22, Y(o[1]) - 16, 44, 18]]; // 預留「起火點」標籤位置
   g.font = '600 10.5px ' + FONT;
   for (const k of WF_SECK) {
     const L = (W.E || []).filter((e) => e.sec === k);
@@ -1031,19 +1069,19 @@ function wfScene(inc, g) {
     });
   }
   // 直升機灑水動畫
-  W.heli.fx = W.heli.fx.filter((f) => T - f.t < 4);
-  for (const f of W.heli.fx) {
+  heli.fx = (heli.fx || []).filter((f) => T - f.t < 4);
+  for (const f of heli.fx) {
     const k = (T - f.t) / 4;
     g.fillStyle = 'rgba(125,179,232,' + (0.5 * (1 - k)).toFixed(2) + ')';
     g.beginPath();
     g.arc(X(f.x) + c / 2, Y(f.y) + c / 2, c * (0.6 + k * 1.2), 0, TAU);
     g.fill();
   }
-  if (W.heli.st === 2 && !wfNight())
-    for (let i = 0; i < W.heli.n; i++) {
+  if (heli.st === 2 && !wfNight())
+    for (let i = 0; i < heli.n; i++) {
       const a = T * 0.6 + i * Math.PI,
-        hx = X(W.o[0]) + Math.cos(a) * c * 3,
-        hy = Y(W.o[1]) + Math.sin(a) * c * 2;
+        hx = X(o[0]) + Math.cos(a) * c * 3,
+        hy = Y(o[1]) + Math.sin(a) * c * 2;
       g.save();
       g.translate(hx, hy);
       g.rotate(a + Math.PI / 2);
@@ -1089,9 +1127,9 @@ function wfScene(inc, g) {
   g.textAlign = 'center';
   g.textBaseline = 'bottom';
   g.fillStyle = 'rgba(12,12,11,.78)';
-  g.fillRect(X(W.o[0]) + c / 2 - 20, Y(W.o[1]) - 14, 40, 14);
+  g.fillRect(X(o[0]) + c / 2 - 20, Y(o[1]) - 14, 40, 14);
   g.fillStyle = '#ff8a6a';
-  g.fillText('起火點', X(W.o[0]) + c / 2, Y(W.o[1]));
+  g.fillText('起火點', X(o[0]) + c / 2, Y(o[1]));
   if (near) {
     g.fillStyle = '#e9a13b';
     g.beginPath();
@@ -1101,21 +1139,26 @@ function wfScene(inc, g) {
     g.fillText('指揮站', X(inc.x) + c / 2, Y(inc.y) + c / 2 + 7);
   }
   // 兩行緊湊標題列：避免窄欄右側截斷，清晰顯示面積、控制率、風向、陣風與晝夜／鋒面降雨
-  const ctl = Math.round(Math.max(0, 1 - (W.E ? W.E.length : 0) / W.peak) * 100);
+  const fN = W.F ? W.F.size : 0,
+    bN = W.B ? W.B.size : 0,
+    pk = W.peak || 1;
+  const ctl = Math.round(Math.max(0, 1 - (W.E ? W.E.length : 0) / pk) * 100);
   g.fillStyle = 'rgba(12,12,11,.88)';
   g.fillRect(0, 0, scW, 40);
   g.fillStyle = '#eceae3';
   g.font = '600 11.5px ' + FONT;
   g.textAlign = 'left';
   g.textBaseline = 'middle';
-  g.fillText('山火作戰圖 · 燃燒 ' + W.F.size + 'ha · 燒毀 ' + W.B.size + 'ha · 控制 ' + ctl + '%', 8, 12);
+  g.fillText('山火作戰圖 · 燃燒 ' + fN + 'ha · 燒毀 ' + bN + 'ha · 控制 ' + ctl + '%', 8, 12);
   g.fillStyle = W.rain ? '#7dd3fc' : '#cbd5e1';
   g.font = '500 10.5px ' + FONT;
   g.fillText(
-    W.wind.nm +
-      (W.gust && W.gust.on && W.gust.g > 1.15 ? '・陣風' + Math.round(W.wind.ms * W.gust.g) + 'm/s' : '') +
+    (W.wind ? W.wind.nm : '') +
+      (W.gust && W.gust.on && W.gust.g > 1.15
+        ? '・陣風' + Math.round(((W.wind && W.wind.ms) || 3) * W.gust.g) + 'm/s'
+        : '') +
       '（火頭往' +
-      wfDirN(W.gd || W.wind.d) +
+      wfDirN(W.gd || (W.wind ? W.wind.d : [0, 1])) +
       '） · ' +
       (W.rain ? '🌧 鋒面降雨趨緩' : wfNight() ? '🌙 夜間停飛' : '☀ 白天'),
     8,
@@ -1124,7 +1167,7 @@ function wfScene(inc, g) {
   // 風向標
   const wx = scW - 24,
     wy = 62,
-    d = W.wind.d;
+    d = W.wind ? W.wind.d : [0, 1];
   g.fillStyle = 'rgba(12,12,11,.8)';
   g.beginPath();
   g.arc(wx, wy, 16, 0, TAU);
@@ -1142,9 +1185,14 @@ function wfScene(inc, g) {
 }
 // ===== 案件詳情面板：分區派遣、外部支援 =====
 function wfPanel(inc) {
-  const W = inc.wf;
+  const W = wfEnsure(inc.wf, inc);
   if (!W) return '';
-  const ctl = Math.round(Math.max(0, 1 - (W.E ? W.E.length : 0) / W.peak) * 100);
+  const fN = W.F ? W.F.size : 0,
+    bN = W.B ? W.B.size : 0,
+    bkN = W.BK ? W.BK.size : 0,
+    thrN = W.thr ? W.thr.size : 0,
+    pk = W.peak || 1;
+  const ctl = Math.round(Math.max(0, 1 - (W.E ? W.E.length : 0) / pk) * 100);
   const preps = [];
   if (inc.wfHeliFast) preps.push('🚁 空勤預駐');
   if (inc.wfCrewFast) preps.push('⛏ 林務國軍預編');
@@ -1154,20 +1202,20 @@ function wfPanel(inc) {
     '<div class="hd mt">山火作戰圖' +
     (preps.length ? ' <span class="sub" style="font-weight:400">' + preps.join(' · ') + '</span>' : '') +
     '</div><div class="kv"><div><b>燃燒中</b>' +
-    W.F.size +
+    fN +
     ' 公頃</div><div><b>已燒毀</b>' +
-    W.B.size +
+    bN +
     ' 公頃</div><div><b>控制</b>' +
     ctl +
     '%</div><div><b>風</b>' +
-    W.wind.nm +
+    (W.wind ? W.wind.nm : '—') +
     '</div><div><b>防火線</b>' +
-    W.BK.size +
+    bkN +
     ' 格</div><div><b>民宅</b>' +
     (W.lost
       ? '<span style="color:var(--red)">延燒 ' + W.lost + ' 處</span>'
-      : W.thr.size
-        ? '<span style="color:var(--amb)">受威脅 ' + W.thr.size + ' 處</span>'
+      : thrN
+        ? '<span style="color:var(--amb)">受威脅 ' + thrN + ' 處</span>'
         : '安全') +
     '</div></div>';
   const td = wfWuiTodo(W);
@@ -1205,7 +1253,11 @@ function wfPanel(inc) {
           .join('') +
         '</div>';
   }
+  if (W.trainWave) return h;
   const E = W.E || [];
+  const as = W.as || {};
+  const heli = W.heli || { st: 0, t: 0, n: 0, sec: 'head', cd: 0, fx: [] };
+  const crew = W.crew || { st: 0, t: 0, n: 0, sec: 'head' };
   h +=
     '<div class="row" style="flex-wrap:wrap;gap:4px">' +
     WF_SECK.map(
@@ -1227,7 +1279,7 @@ function wfPanel(inc) {
     '<div class="sub" style="margin:2px 0 4px">點分區把該車派過去；點任務切換地面水線（幫浦車，需道路 2 格內）與防火線。</div>';
   for (const u of onScene(inc)) {
     if (u.st !== 'work' || u.code === '91' || u.code === '41' || u.code === '61') continue;
-    const a = W.as[u.id] || {};
+    const a = as[u.id] || {};
     h +=
       '<div class="row" style="gap:4px"><span class="mono" style="min-width:56px">' +
       u.cs +
@@ -1256,15 +1308,15 @@ function wfPanel(inc) {
   h +=
     '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span>空勤直升機</span>' +
     st(
-      W.heli,
+      heli,
       '<button data-wfheli="1">申請</button>',
-      '<span class="tag" style="background:var(--amb)">前來中 ' + fmt(W.heli.t) + '</span>',
+      '<span class="tag" style="background:var(--amb)">前來中 ' + fmt(heli.t) + '</span>',
       WF_SECK.map(
         (k) =>
           '<button data-wfhs="' +
           k +
           '" style="padding:1px 6px' +
-          (W.heli.sec === k ? ';background:' + WF_SCOL[k] + ';color:#111' : '') +
+          (heli.sec === k ? ';background:' + WF_SCOL[k] + ';color:#111' : '') +
           '">' +
           WF_SEC[k] +
           '</button>',
@@ -1274,15 +1326,15 @@ function wfPanel(inc) {
   h +=
     '<div class="row" style="gap:6px;flex-wrap:wrap"><span>林務署／國軍地面班</span>' +
     st(
-      W.crew,
+      crew,
       '<button data-wfcrew="1">請求</button>',
-      '<span class="tag" style="background:var(--amb)">集結中 ' + fmt(W.crew.t) + '</span>',
+      '<span class="tag" style="background:var(--amb)">集結中 ' + fmt(crew.t) + '</span>',
       WF_SECK.map(
         (k) =>
           '<button data-wfcs="' +
           k +
           '" style="padding:1px 6px' +
-          (W.crew.sec === k ? ';background:' + WF_SCOL[k] + ';color:#111' : '') +
+          (crew.sec === k ? ';background:' + WF_SCOL[k] + ';color:#111' : '') +
           '">' +
           WF_SEC[k] +
           '</button>',
@@ -1293,7 +1345,7 @@ function wfPanel(inc) {
 }
 // 面板按鈕
 function wfClick(inc, D) {
-  const W = inc.wf;
+  const W = wfEnsure(inc.wf, inc);
   if (!W) return false;
   if (D.wfauto) {
     W.auto = W.auto ? 0 : 1;
@@ -1335,7 +1387,7 @@ function wfClick(inc, D) {
 }
 // 建物防護場景的林地方向：從受威脅的民宅格看，附近燃燒中的火格（越猛、越近權重越大）在哪一側
 function wfFireDir(inc) {
-  const W = inc.wf;
+  const W = wfEnsure(inc.wf, inc);
   if (!W) return null;
   const k = wfWuiTodo(W)[0];
   if (k === undefined) return null;
@@ -1344,24 +1396,31 @@ function wfFireDir(inc) {
   let sx = 0,
     sy = 0,
     sw = 0;
-  for (const c of W.F.values()) {
-    const d = Math.hypot(c.x - hx, c.y - hy);
-    if (d > 5 || d < 0.5) continue;
-    const w = (c.h + 0.1) / d;
-    sx += (c.x - hx) * w;
-    sy += (c.y - hy) * w;
-    sw += w;
-  }
-  if (!sw) {
-    for (const c of W.F.values()) {
-      sx += c.x - hx;
-      sy += c.y - hy;
-      sw++;
+  if (W.F) {
+    for (const [fk, c] of W.F.entries()) {
+      const cx = Number.isFinite(c.x) ? c.x : (fk / N) | 0,
+        cy = Number.isFinite(c.y) ? c.y : fk % N;
+      const d = Math.hypot(cx - hx, cy - hy);
+      if (d > 5 || d < 0.5) continue;
+      const w = (c.h + 0.1) / d;
+      sx += (cx - hx) * w;
+      sy += (cy - hy) * w;
+      sw += w;
+    }
+    if (!sw) {
+      for (const [fk, c] of W.F.entries()) {
+        const cx = Number.isFinite(c.x) ? c.x : (fk / N) | 0,
+          cy = Number.isFinite(c.y) ? c.y : fk % N;
+        sx += cx - hx;
+        sy += cy - hy;
+        sw++;
+      }
     }
   }
   if (!sw) {
-    sx = W.o[0] - hx;
-    sy = W.o[1] - hy;
+    const o = W.o || [inc.x, inc.y];
+    sx = o[0] - hx;
+    sy = o[1] - hy;
   }
   return tacDirOf(sx, sy);
 }

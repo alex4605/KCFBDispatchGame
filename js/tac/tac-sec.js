@@ -296,7 +296,10 @@ function tacSecStep(inc, dt, first, flow) {
       typeof TRAIN_LV !== 'undefined' &&
       TRAIN_LV[inc.train - 1] &&
       !TRAIN_LV[inc.train - 1].goals.every((g) => g[1](inc, inc.tac)),
-    done = !trWait && inc.tacS.every((B) => B.done);
+    done =
+      !trWait &&
+      inc.tacS.every((B) => B.done) &&
+      !(inc.hist && typeof tacHistTotalMedQueue === 'function' && tacHistTotalMedQueue(inc) > 0);
   const p = inc.tacS.reduce((a, B) => a + (B.done ? 1 : Math.min(0.96, B.p)), 0) / n;
   const w = inc.dur * (done ? 1 : Math.min(0.96, p));
   if (w > inc.work) inc.work = w;

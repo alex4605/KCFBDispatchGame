@@ -1,33 +1,1609 @@
-// 戰術指揮：歷史性案件模式互動總覽畫布繪製與點擊處理（由 tac-hist.js 拆出）
+// 戰術指揮：歷史性案件 2D 真實街廓總覽圖（聯外幹道＋窄化真實柏油馬路＋周遭民宅與騎樓街廓＋案類封路路障＋專屬地標空間＋動態行駛救護車／搬運志工輜重推車／直升機＋無線電 Chatter 跑馬條）
 'use strict';
-// ===== 總指揮總覽：互動戰區總覽畫布（含四側上風配置帶、後送引導走廊、Staging Area 與輜重面板） =====
+
+// 純確定性雜湊（0..1，不依賴隨機數以確保零閃爍與回歸一致）
+function _thHash(a, b, c) {
+  let n = ((a | 0) * 374761393 + (b | 0) * 668265263 + (c | 0) * 1442695041) | 0;
+  n = (n ^ (n >>> 13)) | 0;
+  n = Math.imul(n, 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// 將畫布座標轉為 8x8 交通空間沙盤格位
+function tacHistGridAt(inc, x, y) {
+  const G = inc && inc.hist && inc.hist._gridGeo;
+  if (!G) return null;
+  if (x < G.x || y < G.y || x > G.x + G.w || y > G.y + G.h) return null;
+  const maxC = (typeof TAC_HIST_COLS === 'number' ? TAC_HIST_COLS : 8) - 1;
+  const maxR = (typeof TAC_HIST_ROWS === 'number' ? TAC_HIST_ROWS : 8) - 1;
+  const gx = Math.max(0, Math.min(maxC, Math.floor((x - G.x) / G.cw)));
+  const gy = Math.max(0, Math.min(maxR, Math.floor((y - G.y) / G.ch)));
+  return { gx, gy };
+}
+
+// 計算路徑點（支援在窄馬路上依方向微偏車道）
+function tacHistPathPoint(G, path, pVal) {
+  if (!path || !path.length) return { x: G.x, y: G.y, ang: 0 };
+  if (path.length === 1) {
+    return { x: G.x + (path[0][0] + 0.5) * G.cw, y: G.y + (path[0][1] + 0.5) * G.ch, ang: 0 };
+  }
+  const segF = Math.min(path.length - 1.0001, Math.max(0, pVal * (path.length - 1)));
+  const idx = Math.floor(segF);
+  const frac = segF - idx;
+  const p0 = path[idx],
+    p1 = path[idx + 1];
+  const x0 = G.x + (p0[0] + 0.5) * G.cw;
+  const y0 = G.y + (p0[1] + 0.5) * G.ch;
+  const x1 = G.x + (p1[0] + 0.5) * G.cw;
+  const y1 = G.y + (p1[1] + 0.5) * G.ch;
+  return {
+    x: x0 + (x1 - x0) * frac,
+    y: y0 + (y1 - y0) * frac,
+    ang: Math.atan2(y1 - y0, x1 - x0),
+  };
+}
+
+// 繪製俯視多層次行道樹（含地面落影、樹冠層次與亮點）
+function tacHistDrawTree2D(g, x, y, r, seed) {
+  const rad = Math.max(2.5, r);
+  g.save();
+  // 地面投影
+  g.fillStyle = 'rgba(2,6,14,.34)';
+  g.beginPath();
+  g.arc(x + 1.8, y + 2.1, rad * 1.02, 0, TAU);
+  g.fill();
+  // 深色底層樹冠
+  g.fillStyle = _thHash(seed, 1, 7) > 0.5 ? '#1b4332' : '#1e462f';
+  g.beginPath();
+  g.arc(x, y, rad, 0, TAU);
+  g.fill();
+  // 次層叢生葉團
+  g.fillStyle = _thHash(seed, 2, 11) > 0.5 ? '#2d6a4f' : '#2f7349';
+  for (let i = 0; i < 3; i++) {
+    const a = _thHash(seed, i, 19) * TAU;
+    g.beginPath();
+    g.arc(x + Math.cos(a) * rad * 0.34, y + Math.sin(a) * rad * 0.34, rad * 0.55, 0, TAU);
+    g.fill();
+  }
+  // 左上受光亮面
+  g.fillStyle = 'rgba(134,239,172,.32)';
+  g.beginPath();
+  g.arc(x - rad * 0.28, y - rad * 0.28, rad * 0.42, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
+// 繪製路邊停放民用自小客車或機車（極細俯視剪影）
+function tacHistDrawParkedCar(g, x, y, ang, seed, isScooter) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(ang);
+  if (isScooter) {
+    const scols = ['#64748b', '#991b1b', '#1d4ed8', '#cbd5e1', '#334155', '#0f766e'];
+    g.fillStyle = 'rgba(0,0,0,.35)';
+    g.fillRect(-2.5, -1, 5.5, 2.5);
+    g.fillStyle = scols[Math.floor(_thHash(seed, 3, 5) * scols.length)];
+    scRR(g, -2.6, -1.2, 5.2, 2.4, 1);
+    g.fill();
+    g.fillStyle = '#0f172a';
+    g.fillRect(-1.2, -0.9, 2.2, 1.8);
+    g.restore();
+    return;
+  }
+  const cols = ['#475569', '#64748b', '#334155', '#7f1d1d', '#1e3a5f', '#78716c', '#94a3b8'];
+  const col = cols[Math.floor(_thHash(seed, 4, 9) * cols.length)];
+  const len = 10.5,
+    wid = 5.4;
+  g.fillStyle = 'rgba(0,0,0,.36)';
+  scRR(g, -len / 2 + 1, -wid / 2 + 1.2, len, wid, 1.6);
+  g.fill();
+  g.fillStyle = col;
+  scRR(g, -len / 2, -wid / 2, len, wid, 1.6);
+  g.fill();
+  // 前後擋風玻璃
+  g.fillStyle = '#0f172a';
+  g.fillRect(len / 2 - 3.3, -wid / 2 + 0.9, 1.7, wid - 1.8);
+  g.fillRect(-len / 2 + 1.4, -wid / 2 + 1, 1.3, wid - 2);
+  // 車頂反光
+  g.fillStyle = 'rgba(255,255,255,.16)';
+  g.fillRect(-1.8, -wid / 2 + 1.1, 3.6, wid - 2.2);
+  g.restore();
+}
+
+// 繪製單棟俯視台灣常見民宅／公寓／透天屋頂（含落影、女兒牆、鐵皮加蓋、水塔、樓梯間、冷氣室外機）
+function tacHistDrawRoofBuilding(g, bx, by, bw, bh, seed, opts) {
+  if (bw < 8 || bh < 8) return;
+  const o = opts || {};
+  const h1 = _thHash(seed, 1, 3);
+  const h2 = _thHash(seed, 2, 7);
+  const h3 = _thHash(seed, 3, 13);
+  const h4 = _thHash(seed, 4, 29);
+
+  g.save();
+  // 建築落影（營造高層俯視立體感）
+  const shOff = o.outer ? 2.4 : 3.2;
+  g.fillStyle = 'rgba(2,6,14,.46)';
+  scRR(g, bx + shOff, by + shOff + 0.4, bw, bh, 2);
+  g.fill();
+
+  // 女兒牆外緣（淺混凝土邊框）
+  const wallPalette = ['#384352', '#3d3938', '#33414c', '#414752', '#363c46'];
+  const roofPalette = ['#232c38', '#2a282c', '#212e36', '#2c323c', '#262b33'];
+  const pIdx = Math.floor(h1 * wallPalette.length);
+  g.fillStyle = wallPalette[pIdx];
+  scRR(g, bx, by, bw, bh, 2);
+  g.fill();
+
+  // 內凹屋頂地坪
+  const rim = Math.min(2.4, bw * 0.12, bh * 0.12);
+  g.fillStyle = roofPalette[pIdx];
+  g.fillRect(bx + rim, by + rim, Math.max(2, bw - rim * 2), Math.max(2, bh - rim * 2));
+
+  // 屋頂細微伸縮縫或磁磚紋
+  if (bw > 20 && bh > 16) {
+    g.strokeStyle = 'rgba(255,255,255,.04)';
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.moveTo(bx + bw * 0.5, by + rim);
+    g.lineTo(bx + bw * 0.5, by + bh - rim);
+    g.stroke();
+  }
+
+  // 鐵皮屋頂加蓋（台灣都市住宅辨識度極高的特徵）
+  if (h2 > 0.42 && bw > 18 && bh > 14) {
+    const extW = bw * (0.44 + h3 * 0.34);
+    const extH = bh * (0.42 + h4 * 0.32);
+    const extX = bx + rim + (h1 > 0.5 ? 1 : Math.max(0, bw - rim * 2 - extW - 1));
+    const extY = by + rim + (h3 > 0.5 ? 1 : Math.max(0, bh - rim * 2 - extH - 1));
+    const isGreen = h4 > 0.46;
+    g.fillStyle = 'rgba(0,0,0,.28)';
+    g.fillRect(extX + 1.5, extY + 1.8, extW, extH);
+    g.fillStyle = isGreen ? '#26443b' : '#273c52';
+    g.fillRect(extX, extY, extW, extH);
+    // 浪板壓紋細線
+    g.strokeStyle = isGreen ? 'rgba(134,239,172,.12)' : 'rgba(147,197,253,.13)';
+    g.lineWidth = 0.7;
+    const horiz = extW >= extH;
+    g.beginPath();
+    if (horiz) {
+      for (let yy = extY + 2.5; yy < extY + extH - 1; yy += 3.2) {
+        g.moveTo(extX + 1, yy);
+        g.lineTo(extX + extW - 1, yy);
+      }
+    } else {
+      for (let xx = extX + 2.5; xx < extX + extW - 1; xx += 3.2) {
+        g.moveTo(xx, extY + 1);
+        g.lineTo(xx, extY + extH - 1);
+      }
+    }
+    g.stroke();
+    // 屋脊中線
+    g.strokeStyle = 'rgba(226,232,240,.18)';
+    g.beginPath();
+    if (horiz) {
+      g.moveTo(extX, extY + extH / 2);
+      g.lineTo(extX + extW, extY + extH / 2);
+    } else {
+      g.moveTo(extX + extW / 2, extY);
+      g.lineTo(extX + extW / 2, extY + extH);
+    }
+    g.stroke();
+  } else if (h2 <= 0.42 && bw > 22 && bh > 16) {
+    // 樓梯間機房＋太陽能板或採光罩
+    const stW = Math.min(11, bw * 0.28);
+    const stH = Math.min(9, bh * 0.3);
+    const stX = bx + rim + 2.5;
+    const stY = by + rim + 2.5;
+    g.fillStyle = 'rgba(0,0,0,.3)';
+    g.fillRect(stX + 1.4, stY + 1.6, stW, stH);
+    g.fillStyle = '#475569';
+    g.fillRect(stX, stY, stW, stH);
+    g.fillStyle = '#334155';
+    g.fillRect(stX + 1.2, stY + 1.2, stW - 2.4, stH - 2.4);
+
+    if (h3 > 0.55 && bw > 28) {
+      // 屋頂太陽能光電板陣列
+      const spX = bx + bw - rim - 13;
+      const spY = by + rim + 2.5;
+      g.fillStyle = '#172554';
+      g.fillRect(spX, spY, 10, Math.min(9, bh - rim * 2 - 4));
+      g.strokeStyle = 'rgba(96,165,250,.35)';
+      g.lineWidth = 0.6;
+      g.strokeRect(spX, spY, 10, Math.min(9, bh - rim * 2 - 4));
+    }
+  }
+
+  // 不鏽鋼圓柱水塔（1～2 座，帶金屬高光弧）
+  if (bw > 15 && bh > 13) {
+    const tankN = h3 > 0.6 && bw > 26 ? 2 : 1;
+    const baseTx = bx + (h1 > 0.5 ? bw - rim - 5.2 : rim + 5.2);
+    const baseTy = by + (h4 > 0.5 ? bh - rim - 5.2 : rim + 5.2);
+    for (let ti = 0; ti < tankN; ti++) {
+      const tx = baseTx + (ti ? (h1 > 0.5 ? -7.2 : 7.2) : 0);
+      const ty = baseTy;
+      if (tx < bx + 3 || tx > bx + bw - 3 || ty < by + 3 || ty > by + bh - 3) continue;
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      g.beginPath();
+      g.arc(tx + 1.1, ty + 1.3, 3.2, 0, TAU);
+      g.fill();
+      g.fillStyle = '#7c8ea3';
+      g.beginPath();
+      g.arc(tx, ty, 3.1, 0, TAU);
+      g.fill();
+      g.strokeStyle = 'rgba(241,245,249,.62)';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.arc(tx, ty, 2.2, Math.PI * 1.05, Math.PI * 1.68);
+      g.stroke();
+    }
+  }
+
+  // 冷氣室外機排組
+  if (bw > 18 && bh > 14) {
+    const acCount = bw > 34 ? 3 : 2;
+    for (let ai = 0; ai < acCount; ai++) {
+      const ax = bx + rim + 3 + ai * 5.2;
+      const ay = by + bh - rim - 3.6;
+      if (ax + 4 > bx + bw - rim) break;
+      g.fillStyle = '#64748b';
+      g.fillRect(ax, ay, 3.8, 2.6);
+      g.fillStyle = '#1e293b';
+      g.fillRect(ax + 0.7, ay + 0.6, 1.5, 1.4);
+    }
+  }
+
+  // 街邊騎樓遮雨棚（商業／角地建築）
+  if (o.awningSide && bw > 14 && bh > 12) {
+    const awColors = ['#b45309', '#0f766e', '#9a3412', '#1d4ed8', '#a16207'];
+    const ac = awColors[Math.floor(h4 * awColors.length)];
+    if (o.awningSide === 's' || o.awningSide === 'n') {
+      const ay = o.awningSide === 's' ? by + bh - 3.8 : by;
+      g.fillStyle = ac;
+      g.fillRect(bx + 2, ay, bw - 4, 3.8);
+      g.fillStyle = 'rgba(255,255,255,.32)';
+      for (let sx = bx + 4; sx < bx + bw - 5; sx += 6.5) g.fillRect(sx, ay, 2.5, 3.8);
+    } else {
+      const ax = o.awningSide === 'e' ? bx + bw - 3.8 : bx;
+      g.fillStyle = ac;
+      g.fillRect(ax, by + 2, 3.8, bh - 4);
+      g.fillStyle = 'rgba(255,255,255,.32)';
+      for (let sy = by + 4; sy < by + bh - 5; sy += 6.5) g.fillRect(ax, sy, 3.8, 2.5);
+    }
+  }
+  g.restore();
+}
+
+// 繪製完整台灣都市無關建築街廓（多棟民宅公寓＋窄巷道＋停放汽機車＋騎樓遮雨棚＋行道樹）
+function tacHistDrawUrbanBlock(g, rx, ry, w, h, seed, opts) {
+  if (w < 14 || h < 14) return;
+  const o = opts || {};
+  g.save();
+  g.beginPath();
+  g.rect(rx, ry, w, h);
+  g.clip();
+
+  // 人行道與地坪鋪面
+  g.fillStyle = o.outer ? '#151c26' : '#1a2330';
+  g.fillRect(rx, ry, w, h);
+
+  // 鋪面磚縫網格
+  g.strokeStyle = 'rgba(148,163,184,.06)';
+  g.lineWidth = 0.8;
+  g.beginPath();
+  for (let x = rx + 12; x < rx + w; x += 12) {
+    g.moveTo(x, ry);
+    g.lineTo(x, ry + h);
+  }
+  for (let y = ry + 12; y < ry + h; y += 12) {
+    g.moveTo(rx, y);
+    g.lineTo(rx + w, y);
+  }
+  g.stroke();
+
+  // 街廓路緣石外框
+  g.strokeStyle = 'rgba(148,163,184,.16)';
+  g.lineWidth = 1;
+  g.strokeRect(rx + 0.5, ry + 0.5, w - 1, h - 1);
+
+  const pad = Math.min(5, Math.max(2.5, Math.min(w, h) * 0.08));
+  const ix = rx + pad;
+  const iy = ry + pad;
+  const iw = w - pad * 2;
+  const ih = h - pad * 2;
+
+  // 若街廓足夠大，中央切出住宅防火巷／小巷（含停放機車）
+  const hasHAlley = ih > 56;
+  const hasVAlley = iw > 64;
+  const alleyW = 7;
+
+  if (hasVAlley) {
+    const splitX = ix + iw * (0.44 + _thHash(seed, 5, 1) * 0.14);
+    g.fillStyle = '#121820';
+    g.fillRect(splitX - alleyW / 2, ry + 1, alleyW, h - 2);
+    // 巷內停放機車
+    for (let k = 0; k < 2; k++) {
+      tacHistDrawParkedCar(g, splitX - 1.5, iy + 10 + k * 14, Math.PI / 2, seed + k * 13, true);
+    }
+    const leftW = splitX - alleyW / 2 - ix - 1;
+    const rightX = splitX + alleyW / 2 + 1;
+    const rightW = ix + iw - rightX;
+
+    if (hasHAlley) {
+      const splitY = iy + ih * (0.46 + _thHash(seed, 6, 2) * 0.12);
+      g.fillStyle = '#121820';
+      g.fillRect(rx + 1, splitY - alleyW / 2, w - 2, alleyW);
+      const topH = splitY - alleyW / 2 - iy - 1;
+      const botY = splitY + alleyW / 2 + 1;
+      const botH = iy + ih - botY;
+      const maxRow = (typeof TAC_HIST_ROWS === 'number' ? TAC_HIST_ROWS : 8) - 1;
+      tacHistDrawRoofBuilding(g, ix, iy, leftW, topH, seed * 11 + 1, {
+        outer: o.outer,
+        awningSide: o.shops && o.gy === maxRow ? 'n' : null,
+      });
+      tacHistDrawRoofBuilding(g, rightX, iy, rightW, topH, seed * 11 + 2, {
+        outer: o.outer,
+        awningSide: o.shops && o.gx === 0 ? 'e' : null,
+      });
+      tacHistDrawRoofBuilding(g, ix, botY, leftW, botH, seed * 11 + 3, {
+        outer: o.outer,
+        awningSide: o.shops && o.gy === 0 ? 's' : null,
+      });
+      tacHistDrawRoofBuilding(g, rightX, botY, rightW, botH, seed * 11 + 4, {
+        outer: o.outer,
+        awningSide: o.shops && o.gy === 0 ? 's' : null,
+      });
+    } else {
+      // 兩棟並排＋小型附屬屋
+      tacHistDrawRoofBuilding(g, ix, iy, leftW, ih * 0.92, seed * 11 + 5, {
+        outer: o.outer,
+        awningSide: o.shops ? (o.gy === 0 ? 's' : 'n') : null,
+      });
+      tacHistDrawRoofBuilding(g, rightX, iy, rightW, ih * 0.68, seed * 11 + 6, {
+        outer: o.outer,
+        awningSide: o.shops ? (o.gx === 0 ? 'e' : 'w') : null,
+      });
+      if (ih > 36) {
+        tacHistDrawParkedCar(g, rightX + rightW * 0.45, iy + ih - 5, 0, seed + 41, false);
+      }
+    }
+  } else if (hasHAlley) {
+    const splitY = iy + ih * 0.5;
+    g.fillStyle = '#121820';
+    g.fillRect(rx + 1, splitY - 3, w - 2, 6);
+    tacHistDrawRoofBuilding(g, ix, iy, iw, splitY - 4 - iy, seed * 11 + 7, { outer: o.outer });
+    tacHistDrawRoofBuilding(g, ix, splitY + 4, iw, iy + ih - (splitY + 4), seed * 11 + 8, { outer: o.outer });
+  } else {
+    // 緊湊街廓：一主屋一輔屋
+    const w1 = iw * (iw > 34 ? 0.58 : 1);
+    tacHistDrawRoofBuilding(g, ix, iy, w1 - (iw > 34 ? 2 : 0), ih * 0.88, seed * 11 + 9, {
+      outer: o.outer,
+      awningSide: o.shops ? (o.gy === 0 ? 's' : 'n') : null,
+    });
+    if (iw > 34) {
+      tacHistDrawRoofBuilding(g, ix + w1 + 1, iy + 2, iw - w1 - 1, ih * 0.72, seed * 11 + 10, {
+        outer: o.outer,
+      });
+    }
+  }
+
+  // 街廓轉角行道樹（1～2 棵）
+  if (w > 26 && h > 26) {
+    const tx = o.gx === 0 ? rx + w - 7 : rx + 7;
+    const ty = o.gy === 0 ? ry + h - 7 : ry + 7;
+    tacHistDrawTree2D(g, tx, ty, Math.min(6.2, Math.min(w, h) * 0.11), seed + 77);
+    if (w > 70 && h > 50) {
+      tacHistDrawTree2D(g, rx + w - tx + rx, ty, 5.2, seed + 91);
+    }
+  }
+
+  // 邊界無關街廓柔和降對比遮罩（保持中央戰術區與可設空間為視覺主軸）
+  if (o.outer) {
+    g.fillStyle = 'rgba(9,14,22,.28)';
+    g.fillRect(rx, ry, w, h);
+  } else if (o.shops) {
+    // 角地民宅商家極淡標示
+    const shopNames = ['民宅・五金行', '公寓・藥局', '透天・超商', '社區・早餐店'];
+    g.fillStyle = 'rgba(203,213,225,.38)';
+    g.font = '600 8px ' + FONT;
+    g.textAlign = 'left';
+    g.textBaseline = 'bottom';
+    g.fillText(shopNames[(o.gx + o.gy) % shopNames.length], rx + 4, ry + h - 2.5, w - 16);
+  }
+  g.restore();
+}
+
+// 繪製一條延伸至畫布邊界的聯外幹道（雙黃線＋白虛線＋方向箭頭＋路燈光暈＋外圍交通管制點）
+function tacHistDrawArterialRoad(g, x, y, w, h, horiz, dirSign, label, T, seed) {
+  if (w < 4 || h < 4) return;
+  g.save();
+  // 混凝土路緣石＋柏油車道
+  g.fillStyle = '#364152';
+  g.fillRect(x, y, w, h);
+  const curb = 2.2;
+  const rx = horiz ? x : x + curb;
+  const ry = horiz ? y + curb : y;
+  const rw = horiz ? w : Math.max(2, w - curb * 2);
+  const rh = horiz ? Math.max(2, h - curb * 2) : h;
+  g.fillStyle = '#151c25';
+  g.fillRect(rx, ry, rw, rh);
+
+  // 柏油輪胎磨耗微光帶
+  g.fillStyle = 'rgba(255,255,255,.022)';
+  if (horiz) {
+    g.fillRect(rx, ry + rh * 0.22, rw, rh * 0.14);
+    g.fillRect(rx, ry + rh * 0.64, rw, rh * 0.14);
+  } else {
+    g.fillRect(rx + rw * 0.22, ry, rw * 0.14, rh);
+    g.fillRect(rx + rw * 0.64, ry, rw * 0.14, rh);
+  }
+
+  // 雙黃中線
+  g.strokeStyle = 'rgba(234,179,8,.46)';
+  g.lineWidth = 1;
+  g.beginPath();
+  if (horiz) {
+    const cy = ry + rh / 2;
+    g.moveTo(rx, cy - 1.2);
+    g.lineTo(rx + rw, cy - 1.2);
+    g.moveTo(rx, cy + 1.2);
+    g.lineTo(rx + rw, cy + 1.2);
+  } else {
+    const cx = rx + rw / 2;
+    g.moveTo(cx - 1.2, ry);
+    g.lineTo(cx - 1.2, ry + rh);
+    g.moveTo(cx + 1.2, ry);
+    g.lineTo(cx + 1.2, ry + rh);
+  }
+  g.stroke();
+
+  // 車道邊白實線
+  g.strokeStyle = 'rgba(226,232,240,.2)';
+  g.lineWidth = 0.8;
+  g.beginPath();
+  if (horiz) {
+    g.moveTo(rx, ry + 2);
+    g.lineTo(rx + rw, ry + 2);
+    g.moveTo(rx, ry + rh - 2);
+    g.lineTo(rx + rw, ry + rh - 2);
+  } else {
+    g.moveTo(rx + 2, ry);
+    g.lineTo(rx + 2, ry + rh);
+    g.moveTo(rx + rw - 2, ry);
+    g.lineTo(rx + rw - 2, ry + rh);
+  }
+  g.stroke();
+
+  // 路面白色方向指示箭頭
+  const drawLaneArrow = (ax, ay, ang) => {
+    g.save();
+    g.translate(ax, ay);
+    g.rotate(ang);
+    g.fillStyle = 'rgba(226,232,240,.24)';
+    g.beginPath();
+    g.moveTo(5, 0);
+    g.lineTo(-1, -2.6);
+    g.lineTo(-1, -1);
+    g.lineTo(-5, -1);
+    g.lineTo(-5, 1);
+    g.lineTo(-1, 1);
+    g.lineTo(-1, 2.6);
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+  if (horiz && rw > 22) {
+    const mx = rx + rw * 0.5;
+    drawLaneArrow(mx, ry + rh * 0.27, Math.PI);
+    drawLaneArrow(mx, ry + rh * 0.73, 0);
+  } else if (!horiz && rh > 22) {
+    const my = ry + rh * 0.5;
+    drawLaneArrow(rx + rw * 0.27, my, Math.PI / 2);
+    drawLaneArrow(rx + rw * 0.73, my, -Math.PI / 2);
+  }
+
+  // 路邊暖色路燈光暈
+  const lampSpan = 48;
+  if (horiz) {
+    for (let lx = rx + 18; lx < rx + rw - 10; lx += lampSpan) {
+      g.fillStyle = 'rgba(251,191,36,.07)';
+      g.beginPath();
+      g.arc(lx, ry + 2, 13, 0, TAU);
+      g.fill();
+      g.fillStyle = '#fbbf24';
+      g.beginPath();
+      g.arc(lx, ry - 0.5, 1.2, 0, TAU);
+      g.fill();
+    }
+  } else {
+    for (let ly = ry + 18; ly < ry + rh - 10; ly += lampSpan) {
+      g.fillStyle = 'rgba(251,191,36,.07)';
+      g.beginPath();
+      g.arc(rx + 2, ly, 13, 0, TAU);
+      g.fill();
+      g.fillStyle = '#fbbf24';
+      g.beginPath();
+      g.arc(rx - 0.5, ly, 1.2, 0, TAU);
+      g.fill();
+    }
+  }
+
+  // 外圍交通改道緩行民車（位於遠離戰術核心之外側車道，營造都會封鎖線真實感）
+  const span = horiz ? rw : rh;
+  if (span > 34) {
+    const phase = ((T * 0.08 + _thHash(seed, 7, 11)) % 1) * 0.55 + 0.15;
+    const pos = dirSign < 0 ? 1 - phase : phase;
+    if (horiz) {
+      tacHistDrawParkedCar(
+        g,
+        rx + rw * pos,
+        ry + rh * (dirSign < 0 ? 0.27 : 0.73),
+        dirSign < 0 ? Math.PI : 0,
+        seed + 5,
+        false,
+      );
+    } else {
+      tacHistDrawParkedCar(
+        g,
+        rx + rw * (dirSign < 0 ? 0.73 : 0.27),
+        ry + rh * pos,
+        dirSign < 0 ? -Math.PI / 2 : Math.PI / 2,
+        seed + 5,
+        false,
+      );
+    }
+  }
+
+  // 聯外道路指示小牌（僅在空間足夠時繪製）
+  if (label && ((horiz && rw > 42) || (!horiz && rh > 22))) {
+    const cx = rx + rw / 2;
+    const cy = ry + rh / 2;
+    g.fillStyle = 'rgba(6,78,59,.84)';
+    const bw = Math.min(horiz ? rw - 8 : 66, 68);
+    scRR(g, cx - bw / 2, cy - 7, bw, 14, 3);
+    g.fill();
+    g.strokeStyle = 'rgba(52,211,153,.55)';
+    g.lineWidth = 0.8;
+    g.stroke();
+    g.fillStyle = '#a7f3d0';
+    g.font = '700 8px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(label, cx, cy, bw - 6);
+  }
+  g.restore();
+}
+
+// 繪製 8x8 沙盤外部的城市背景（無關民宅建築群＋延伸至畫布邊界的 8 條聯外幹道）
+function tacHistDrawOuterUrban(g, inc, HS, W, H, G, hdrH, botY, T) {
+  const { x: mapX, y: mapY, w: mapW, h: mapH, cw, ch } = G;
+  const nCols = typeof TAC_HIST_COLS === 'number' ? TAC_HIST_COLS : 8;
+  const nRows = typeof TAC_HIST_ROWS === 'number' ? TAC_HIST_ROWS : 8;
+  const rw = Math.max(15, Math.min(cw * 0.5, ch * 0.56));
+  const rh = Math.max(15, Math.min(ch * 0.52, cw * 0.54));
+  const M = HS.map;
+  const hospByKey = {};
+  if (M && M.hospExits) {
+    for (const he of M.hospExits) hospByKey[he.gx + ',' + he.gy] = he;
+  }
+
+  g.save();
+  g.beginPath();
+  g.rect(0, hdrH, W, Math.max(1, botY - hdrH));
+  g.clip();
+
+  // 1) 四周外圍無關民宅建築群（依 8x8 街廓對齊切塊）
+  const leftW = Math.max(0, mapX);
+  const rightX = mapX + mapW;
+  const rightW = Math.max(0, W - rightX);
+  const topH = Math.max(0, mapY - hdrH);
+  const botStartY = mapY + mapH;
+  const botH = Math.max(0, botY - botStartY);
+
+  if (leftW >= 12) {
+    const cols = Math.max(1, Math.ceil(leftW / Math.max(58, cw)));
+    const bw = leftW / cols;
+    for (let gy = 0; gy < nRows; gy++) {
+      for (let c = 0; c < cols; c++) {
+        tacHistDrawUrbanBlock(g, c * bw, mapY + gy * ch, bw, ch, 100 + gy * 17 + c * 31, { outer: true });
+      }
+    }
+  }
+  if (rightW >= 12) {
+    const cols = Math.max(1, Math.ceil(rightW / Math.max(58, cw)));
+    const bw = rightW / cols;
+    for (let gy = 0; gy < nRows; gy++) {
+      for (let c = 0; c < cols; c++) {
+        tacHistDrawUrbanBlock(g, rightX + c * bw, mapY + gy * ch, bw, ch, 200 + gy * 19 + c * 37, { outer: true });
+      }
+    }
+  }
+  if (topH >= 10) {
+    for (let gx = 0; gx < nCols; gx++) {
+      tacHistDrawUrbanBlock(g, mapX + gx * cw, hdrH, cw, topH, 300 + gx * 23, { outer: true });
+    }
+  }
+  if (botH >= 10) {
+    for (let gx = 0; gx < nCols; gx++) {
+      tacHistDrawUrbanBlock(g, mapX + gx * cw, botStartY, cw, botH, 400 + gx * 29, { outer: true });
+    }
+  }
+
+  // 2) 無縫延伸 8x8 四側主幹道（gx/gy ∈ {2,5}）至畫布四邊成為「聯外幹道」
+  for (const gy of [2, 5]) {
+    const cy = mapY + (gy + 0.5) * ch;
+    if (leftW > 2) {
+      const he = hospByKey['0,' + gy];
+      const lbl = he ? '← 往醫院' : '⇄ 西聯外';
+      tacHistDrawArterialRoad(g, 0, cy - rh / 2 - 2.2, leftW + 2, rh + 4.4, true, -1, lbl, T, 510 + gy);
+    }
+    if (rightW > 2) {
+      const he = hospByKey[nCols - 1 + ',' + gy];
+      const lbl = he ? '往醫院 →' : '⇄ 東聯外';
+      tacHistDrawArterialRoad(g, rightX - 2, cy - rh / 2 - 2.2, rightW + 2, rh + 4.4, true, 1, lbl, T, 520 + gy);
+    }
+  }
+  for (const gx of [2, 5]) {
+    const cx = mapX + (gx + 0.5) * cw;
+    if (topH > 2) {
+      tacHistDrawArterialRoad(g, cx - rw / 2 - 2.2, hdrH, rw + 4.4, topH + 2, false, -1, '', T, 530 + gx);
+    }
+    if (botH > 2) {
+      tacHistDrawArterialRoad(g, cx - rw / 2 - 2.2, botStartY - 2, rw + 4.4, botH + 2, false, 1, '', T, 540 + gx);
+    }
+  }
+
+  if (leftW > 88) {
+    const rxOuter = leftW * 0.42;
+    tacHistDrawArterialRoad(g, rxOuter - 9, hdrH, 18, botY - hdrH, false, 1, '', T, 561);
+  }
+  if (rightW > 88) {
+    const rxOuter = rightX + rightW * 0.58;
+    tacHistDrawArterialRoad(g, rxOuter - 9, hdrH, 18, botY - hdrH, false, -1, '', T, 562);
+  }
+
+  g.restore();
+}
+
+// 繪製一條手拉救護道路折線（貼合窄馬路車道、含流動箭頭）
+function tacHistDrawRouteLine(g, G, pts, col, glow, offsetPx, T) {
+  if (!pts || pts.length < 2) return;
+  const cx = (p) => G.x + (p[0] + 0.5) * G.cw + offsetPx;
+  const cy = (p) => G.y + (p[1] + 0.5) * G.ch + offsetPx;
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = glow;
+  g.lineWidth = 7;
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(cx(p), cy(p)) : g.moveTo(cx(p), cy(p))));
+  g.stroke();
+
+  g.strokeStyle = col;
+  g.lineWidth = 3;
+  g.setLineDash([8, 6]);
+  g.lineDashOffset = -(T * 26) % 14;
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(cx(p), cy(p)) : g.moveTo(cx(p), cy(p))));
+  g.stroke();
+  g.setLineDash([]);
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const x0 = cx(pts[i]),
+      y0 = cy(pts[i]),
+      x1 = cx(pts[i + 1]),
+      y1 = cy(pts[i + 1]);
+    const mx = (x0 + x1) / 2,
+      my = (y0 + y1) / 2;
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    g.save();
+    g.translate(mx, my);
+    g.rotate(ang);
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(5.5, 0);
+    g.lineTo(-3.5, -4);
+    g.lineTo(-1.8, 0);
+    g.lineTo(-3.5, 4);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  g.restore();
+}
+
+// 繪製四隅真實民宅與街邊店家街廓（委派高細節都市街廓渲染器）
+function tacHistDrawCornerShops(g, rx, ry, cw, ch, gx, gy) {
+  tacHistDrawUrbanBlock(g, rx, ry, cw, ch, gx * 19 + gy * 31 + 7, { shops: true, gx, gy });
+}
+
+// 繪製窄化真實道路格（人行道磚紋＋路緣石＋窄柏油車道＋雙黃線＋停止線與斑馬線＋號誌燈＋人孔／排水孔＋停放機車＋封路路障）
+function tacHistDrawStreetCell(g, G, gx, gy, inc, R, dockSets, hospByKey, T) {
+  const rx = G.x + gx * G.cw;
+  const ry = G.y + gy * G.ch;
+  const cw = G.cw;
+  const ch = G.ch;
+  const cx = rx + cw / 2;
+  const cy = ry + ch / 2;
+  const seed = gx * 23 + gy * 41 + 9;
+  const maxC = (typeof TAC_HIST_COLS === 'number' ? TAC_HIST_COLS : 8) - 1;
+  const maxR = (typeof TAC_HIST_ROWS === 'number' ? TAC_HIST_ROWS : 8) - 1;
+
+  // 檢查四向鄰格是否為道路（僅主幹道端點 gx/gy ∈ {2,5} 無縫銜接外部聯外幹道，外環替代道轉彎不凸出）
+  const nN = tacHistIsRoadBase(gx, gy - 1) || (gy === 0 && (gx === 2 || gx === 5));
+  const nS = tacHistIsRoadBase(gx, gy + 1) || (gy === maxR && (gx === 2 || gx === 5));
+  const nW = tacHistIsRoadBase(gx - 1, gy) || (gx === 0 && (gy === 2 || gy === 5));
+  const nE = tacHistIsRoadBase(gx + 1, gy) || (gx === maxC && (gy === 2 || gy === 5));
+
+  // 窄化車道寬度（約格寬 48%，其餘留給真實人行道與路緣石）
+  const rw = Math.max(15, Math.min(cw * 0.5, ch * 0.56));
+  const rh = Math.max(15, Math.min(ch * 0.52, cw * 0.54));
+
+  g.save();
+  // 1) 人行道底色＋地磚接縫
+  g.fillStyle = '#1d2632';
+  g.fillRect(rx, ry, cw, ch);
+  g.strokeStyle = 'rgba(148,163,184,.07)';
+  g.lineWidth = 0.8;
+  g.beginPath();
+  for (let x = rx + 10; x < rx + cw; x += 10) {
+    g.moveTo(x, ry);
+    g.lineTo(x, ry + ch);
+  }
+  for (let y = ry + 10; y < ry + ch; y += 10) {
+    g.moveTo(rx, y);
+    g.lineTo(rx + cw, y);
+  }
+  g.stroke();
+
+  // 2) 路緣石外框（帶受光斜邊）＋ 窄柏油路面
+  const drawRoadArm = (col, pad) => {
+    g.fillStyle = col;
+    g.fillRect(cx - rw / 2 - pad, cy - rh / 2 - pad, rw + pad * 2, rh + pad * 2);
+    if (nN) g.fillRect(cx - rw / 2 - pad, ry, rw + pad * 2, ch / 2 + pad);
+    if (nS) g.fillRect(cx - rw / 2 - pad, cy - pad, rw + pad * 2, ch / 2 + pad);
+    if (nW) g.fillRect(rx, cy - rh / 2 - pad, cw / 2 + pad, rh + pad * 2);
+    if (nE) g.fillRect(cx - pad, cy - rh / 2 - pad, cw / 2 + pad, rh + pad * 2);
+  };
+  drawRoadArm('#475569', 2.4); // 混凝土路緣石
+  drawRoadArm('#161d26', 0); // 柏油車道
+
+  // 柏油輪轍微亮帶與路面人孔蓋／側溝蓋
+  const deg = (nN ? 1 : 0) + (nS ? 1 : 0) + (nW ? 1 : 0) + (nE ? 1 : 0);
+  if (_thHash(seed, 1, 2) > 0.45) {
+    // 鑄鐵圓形人孔蓋
+    g.fillStyle = '#25303f';
+    g.beginPath();
+    g.arc(cx + (nW && nE ? 6 : 0), cy + (nN && nS ? 6 : 0), 2.5, 0, TAU);
+    g.fill();
+    g.strokeStyle = 'rgba(148,163,184,.25)';
+    g.lineWidth = 0.6;
+    g.stroke();
+  }
+  // 路邊排水孔格柵
+  g.fillStyle = '#0f172a';
+  if (nW && !nN) g.fillRect(rx + 4, cy - rh / 2 + 1, 4.5, 2.2);
+  if (nE && !nS) g.fillRect(rx + cw - 8.5, cy + rh / 2 - 3.2, 4.5, 2.2);
+  if (nN && !nW) g.fillRect(cx - rw / 2 + 1, ry + 4, 2.2, 4.5);
+  if (nS && !nE) g.fillRect(cx + rw / 2 - 3.2, ry + ch - 8.5, 2.2, 4.5);
+
+  // 3) 車道標線：雙黃線／虛線、白色邊線與路口停止線
+  g.strokeStyle = 'rgba(234,179,8,.46)';
+  g.lineWidth = 1.1;
+  g.setLineDash(deg >= 3 ? [4, 4] : []);
+  g.beginPath();
+  const cutX = deg >= 3 ? rw * 0.52 : 0;
+  const cutY = deg >= 3 ? rh * 0.52 : 0;
+  if (nW) {
+    g.moveTo(rx + 1, cy - 0.9);
+    g.lineTo(cx - cutX, cy - 0.9);
+    g.moveTo(rx + 1, cy + 0.9);
+    g.lineTo(cx - cutX, cy + 0.9);
+  }
+  if (nE) {
+    g.moveTo(cx + cutX, cy - 0.9);
+    g.lineTo(rx + cw - 1, cy - 0.9);
+    g.moveTo(cx + cutX, cy + 0.9);
+    g.lineTo(rx + cw - 1, cy + 0.9);
+  }
+  if (nN) {
+    g.moveTo(cx - 0.9, ry + 1);
+    g.lineTo(cx - 0.9, cy - cutY);
+    g.moveTo(cx + 0.9, ry + 1);
+    g.lineTo(cx + 0.9, cy - cutY);
+  }
+  if (nS) {
+    g.moveTo(cx - 0.9, cy + cutY);
+    g.lineTo(cx - 0.9, ry + ch - 1);
+    g.moveTo(cx + 0.9, cy + cutY);
+    g.lineTo(cx + 0.9, ry + ch - 1);
+  }
+  g.stroke();
+  g.setLineDash([]);
+
+  // 路口白斑馬線、停止線與微亮號誌燈（三叉或十字路口繪製）
+  if (deg >= 3) {
+    g.fillStyle = 'rgba(226,232,240,.28)';
+    if (nN) {
+      for (let i = -2; i <= 2; i++) g.fillRect(cx + i * 3.6 - 0.9, cy - rh / 2 - 5.5, 1.8, 4.4);
+      g.fillRect(cx - rw / 2 + 1.5, cy - rh / 2 - 7.5, rw / 2 - 2.5, 1.2);
+    }
+    if (nS) {
+      for (let i = -2; i <= 2; i++) g.fillRect(cx + i * 3.6 - 0.9, cy + rh / 2 + 1.1, 1.8, 4.4);
+      g.fillRect(cx + 1, cy + rh / 2 + 6.3, rw / 2 - 2.5, 1.2);
+    }
+    if (nW) {
+      for (let i = -2; i <= 2; i++) g.fillRect(cx - rw / 2 - 5.5, cy + i * 3.4 - 0.9, 4.4, 1.8);
+      g.fillRect(cx - rw / 2 - 7.5, cy + 1, 1.2, rh / 2 - 2.5);
+    }
+    if (nE) {
+      for (let i = -2; i <= 2; i++) g.fillRect(cx + rw / 2 + 1.1, cy + i * 3.4 - 0.9, 4.4, 1.8);
+      g.fillRect(cx + rw / 2 + 6.3, cy - rh / 2 + 1.5, 1.2, rh / 2 - 2.5);
+    }
+    // 路口角落交通號誌桿與切換紅綠燈光點
+    const nsGreen = Math.sin((T || 0) * 0.45 + gx + gy) >= 0;
+    const drawSig = (sx, sy, isGreen) => {
+      g.fillStyle = '#64748b';
+      g.beginPath();
+      g.arc(sx, sy, 1.6, 0, TAU);
+      g.fill();
+      g.fillStyle = isGreen ? '#22c55e' : '#ef4444';
+      g.beginPath();
+      g.arc(sx, sy, 1.1, 0, TAU);
+      g.fill();
+    };
+    drawSig(cx - rw / 2 - 3.8, cy - rh / 2 - 3.8, nsGreen);
+    drawSig(cx + rw / 2 + 3.8, cy + rh / 2 + 3.8, !nsGreen);
+  }
+
+  // 人行道角落行道樹、路燈微光與停放機車（僅在非道路角落）
+  if (!nN && !nW) {
+    tacHistDrawTree2D(g, rx + 7.5, ry + 7.5, 4.6, seed + 1);
+  }
+  if (!nS && !nE) {
+    tacHistDrawTree2D(g, rx + cw - 7.5, ry + ch - 7.5, 4.6, seed + 2);
+  }
+  if (!nN && !nE && _thHash(seed, 5, 8) > 0.35) {
+    tacHistDrawParkedCar(g, rx + cw - 8, ry + 6.5, 0, seed + 15, true);
+    tacHistDrawParkedCar(g, rx + cw - 15, ry + 6.5, 0, seed + 16, true);
+  }
+  if (!nS && !nW && _thHash(seed, 6, 9) > 0.4) {
+    // 暖色街燈光暈
+    g.fillStyle = 'rgba(251,191,36,.08)';
+    g.beginPath();
+    g.arc(rx + 8, ry + ch - 8, 12, 0, TAU);
+    g.fill();
+    g.fillStyle = '#fde047';
+    g.beginPath();
+    g.arc(rx + 6, ry + ch - 6, 1.3, 0, TAU);
+    g.fill();
+  }
+
+  // 4) 案類專屬封路路障（紅白／橘白反光斜紋柵欄＋三角錐＋閃爍警示燈＋封閉原因）
+  const blk = tacHistRoadBlockInfo(inc, gx, gy);
+  if (blk) {
+    g.fillStyle = 'rgba(127,29,29,.45)';
+    g.fillRect(cx - rw * 0.56, cy - rh * 0.56, rw * 1.12, rh * 1.12);
+    g.strokeStyle = '#f97316';
+    g.lineWidth = 1.8;
+    g.strokeRect(cx - rw * 0.56, cy - rh * 0.56, rw * 1.12, rh * 1.12);
+    // 橘白條紋路障橫桿
+    const barW = Math.min(cw - 10, rw * 1.15);
+    g.fillStyle = '#ea580c';
+    scRR(g, cx - barW / 2, cy - 11, barW, 7, 2);
+    g.fill();
+    g.fillStyle = '#fff';
+    for (let sx = -barW / 2 + 4; sx < barW / 2 - 4; sx += 10) {
+      g.fillRect(cx + sx, cy - 10, 4, 5);
+    }
+    // 兩側反光三角錐與閃爍橘色警示燈
+    const blink = Math.sin((T || 0) * 8 + gx * 3 + gy) > 0;
+    for (const dx of [-barW / 2 + 3, barW / 2 - 3]) {
+      g.fillStyle = '#f97316';
+      g.beginPath();
+      g.arc(cx + dx, cy - 14.5, 2.3, 0, TAU);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.arc(cx + dx, cy - 14.5, 1, 0, TAU);
+      g.fill();
+      if (blink) {
+        g.fillStyle = 'rgba(251,146,60,.45)';
+        g.beginPath();
+        g.arc(cx + dx, cy - 14.5, 6, 0, TAU);
+        g.fill();
+      }
+    }
+    g.fillStyle = '#fed7aa';
+    g.font = '700 8.5px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('🚧 ' + blk.why.slice(0, 6), cx, cy + 7, cw - 6);
+    g.restore();
+    return;
+  }
+
+  // 5) 手拉／點選路線模式高亮可拉車道與對應接駁口（消救進場／救護進場／主後送①／副後送②）
+  const rk = gx + ',' + gy;
+  if (R.mode) {
+    const modeTint =
+      R.mode === 'fireIn'
+        ? 'rgba(245,158,11,.2)'
+        : R.mode === 'in'
+          ? 'rgba(56,189,248,.18)'
+          : R.mode === 'out2'
+            ? 'rgba(45,212,191,.2)'
+            : 'rgba(52,211,153,.18)';
+    const modeStroke =
+      R.mode === 'fireIn' ? '#f59e0b' : R.mode === 'in' ? '#38bdf8' : R.mode === 'out2' ? '#2dd4bf' : '#34d399';
+    g.fillStyle = modeTint;
+    g.fillRect(cx - rw / 2, cy - rh / 2, rw, rh);
+    const isDock =
+      (R.mode === 'fireIn' && dockSets.stgAdj.has(rk)) ||
+      (R.mode === 'in' && (dockSets.medAdj.has(rk) || dockSets.med2Adj.has(rk) || dockSets.stgAdj.has(rk))) ||
+      (R.mode === 'out' && dockSets.medAdj.has(rk)) ||
+      (R.mode === 'out2' && dockSets.med2Adj.has(rk));
+    if (isDock) {
+      g.strokeStyle = modeStroke;
+      g.lineWidth = 2;
+      g.strokeRect(cx - rw / 2 - 2, cy - rh / 2 - 2, rw + 4, rh + 4);
+    }
+  }
+
+  // 6) 邊界醫院出口方向門架標牌（高辨識綠色快速道路牌風格）
+  const he = hospByKey[rk];
+  if (he) {
+    g.fillStyle = 'rgba(6,78,59,.92)';
+    scRR(g, rx + 4, ry + 4, cw - 8, ch - 8, 5);
+    g.fill();
+    g.strokeStyle = '#34d399';
+    g.lineWidth = 1.4;
+    g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.32)';
+    g.lineWidth = 0.7;
+    scRR(g, rx + 6, ry + 6, cw - 12, ch - 12, 3.5);
+    g.stroke();
+    const arr = he.side === 'n' ? '↑' : he.side === 's' ? '↓' : he.side === 'w' ? '←' : '→';
+    g.fillStyle = '#ecfdf5';
+    g.font = '700 9.5px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(arr + ' 🏥 ' + he.name.slice(0, 5), cx, ry + ch * 0.36, cw - 14);
+    g.fillStyle = '#6ee7b7';
+    g.font = '600 8.5px ' + FONT;
+    g.fillText('聯外往醫院 · ' + he.etaMin + '分', cx, ry + ch * 0.68, cw - 14);
+  }
+  g.restore();
+}
+
+// 繪製周邊可運用空間的高細節 2D 街景底紋（操場跑道＋看台／停車場車位與燈柱／診所入口雨遮／公園步道涼亭／廣場地磚／貨櫃／碼頭／橋梁等）
+function tacHistDrawSpaceBackdrop(g, sp, sx, sy, sw, sh) {
+  const seed = (sp.gx + 3) * 31 + (sp.gy + 5) * 17;
+  g.save();
+  g.beginPath();
+  scRR(g, sx + 1, sy + 1, sw - 2, sh - 2, 5);
+  g.clip();
+
+  if (sp.ty === 'school' || sp.ty === 'stadium') {
+    // 操場紅磚／藍膠跑道＋中線草坪＋側邊看台
+    g.fillStyle = 'rgba(22,101,52,.22)';
+    scRR(g, sx + 14, sy + 16, sw - 28, sh - 26, Math.min(sw, sh) * 0.22);
+    g.fill();
+    g.strokeStyle = sp.ty === 'school' ? 'rgba(217,100,72,.44)' : 'rgba(56,189,248,.36)';
+    g.lineWidth = 6.5;
+    scRR(g, sx + 10, sy + 13, sw - 20, sh - 22, Math.min(sw, sh) * 0.28);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.16)';
+    g.lineWidth = 0.8;
+    scRR(g, sx + 10, sy + 13, sw - 20, sh - 22, Math.min(sw, sh) * 0.28);
+    g.stroke();
+    // 足球場中圈
+    g.beginPath();
+    g.arc(sx + sw / 2, sy + sh * 0.52, Math.min(sw, sh) * 0.13, 0, TAU);
+    g.stroke();
+    // 側邊階梯看台
+    g.fillStyle = 'rgba(148,163,184,.18)';
+    g.fillRect(sx + 8, sy + 3, sw - 16, 4.5);
+  } else if (sp.ty === 'parking') {
+    // 停車場雙排停車格線＋輪檔＋照明燈柱＋少數停放民車
+    g.strokeStyle = 'rgba(226,232,240,.18)';
+    g.lineWidth = 1;
+    for (let x = sx + 12; x < sx + sw - 8; x += 13) {
+      g.beginPath();
+      g.moveTo(x, sy + sh - 16);
+      g.lineTo(x, sy + sh - 3);
+      g.moveTo(x, sy + 3);
+      g.lineTo(x, sy + 13);
+      g.stroke();
+      g.fillStyle = 'rgba(250,204,21,.22)';
+      g.fillRect(x + 2, sy + sh - 6, 8, 1.5);
+    }
+    if (!sp.stations.length) {
+      tacHistDrawParkedCar(g, sx + 18, sy + sh - 10, -Math.PI / 2, seed + 1, false);
+      tacHistDrawParkedCar(g, sx + sw - 18, sy + sh - 10, -Math.PI / 2, seed + 2, false);
+    }
+  } else if (sp.ty === 'shop') {
+    // 友善店家屋頂結構＋水塔＋紅白條紋遮雨棚＋門前停放機車
+    tacHistDrawRoofBuilding(g, sx + 4, sy + 4, sw - 8, sh - 14, seed + 9, { outer: false });
+    g.fillStyle = '#b45309';
+    g.fillRect(sx + 2, sy + sh - 8, sw - 4, 6);
+    g.fillStyle = 'rgba(255,255,255,.34)';
+    for (let x = sx + 5; x < sx + sw - 5; x += 9) g.fillRect(x, sy + sh - 8, 3.5, 6);
+    tacHistDrawParkedCar(g, sx + 14, sy + sh - 2.5, 0, seed + 3, true);
+    tacHistDrawParkedCar(g, sx + 22, sy + sh - 2.5, 0, seed + 4, true);
+  } else if (sp.ty === 'clinic') {
+    // 協力診所屋頂結構＋冷氣主機＋鮮明急救綠十字＋接駁雨遮
+    tacHistDrawRoofBuilding(g, sx + 4, sy + 4, sw - 8, sh - 12, seed + 12, { outer: false });
+    g.fillStyle = 'rgba(14,116,144,.32)';
+    scRR(g, sx + sw - 24, sy + 5, 16, 16, 3);
+    g.fill();
+    g.fillStyle = 'rgba(52,211,153,.72)';
+    g.fillRect(sx + sw - 18, sy + 7.5, 4, 11);
+    g.fillRect(sx + sw - 21.5, sy + 11, 11, 4);
+  } else if (sp.ty === 'park') {
+    // 社區公園彎曲石磚步道＋涼亭＋多棵層次樹冠
+    g.strokeStyle = 'rgba(203,213,225,.2)';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(sx + 4, sy + sh * 0.72);
+    g.quadraticCurveTo(sx + sw * 0.5, sy + sh * 0.35, sx + sw - 4, sy + sh * 0.62);
+    g.stroke();
+    // 六角涼亭頂
+    g.fillStyle = 'rgba(180,83,9,.42)';
+    g.beginPath();
+    g.arc(sx + sw * 0.52, sy + sh * 0.52, 8, 0, TAU);
+    g.fill();
+    tacHistDrawTree2D(g, sx + sw - 13, sy + sh - 12, 9.5, seed + 1);
+    tacHistDrawTree2D(g, sx + 14, sy + sh - 11, 8, seed + 2);
+    tacHistDrawTree2D(g, sx + sw - 16, sy + 14, 7, seed + 3);
+  } else if (sp.ty === 'plaza' || sp.ty === 'mrtplaza') {
+    // 鋪石大廣場＋同心圓地磚＋花台綠帶
+    g.strokeStyle = 'rgba(226,232,240,.13)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(sx + sw / 2, sy + sh * 0.54, Math.min(sw, sh) * 0.32, 0, TAU);
+    g.arc(sx + sw / 2, sy + sh * 0.54, Math.min(sw, sh) * 0.16, 0, TAU);
+    g.stroke();
+    tacHistDrawTree2D(g, sx + 10, sy + sh - 9, 5, seed + 4);
+    tacHistDrawTree2D(g, sx + sw - 10, sy + sh - 9, 5, seed + 5);
+  } else if (sp.ty === 'hall' || sp.ty === 'temple') {
+    // 活動中心／廟埕大屋頂與前庭階梯
+    tacHistDrawRoofBuilding(g, sx + 6, sy + 5, sw - 12, sh * 0.52, seed + 18, { outer: false });
+    g.strokeStyle = 'rgba(251,191,36,.18)';
+    g.lineWidth = 1;
+    g.strokeRect(sx + 8, sy + sh * 0.6, sw - 16, sh * 0.32);
+  } else if (sp.ty === 'containeryard') {
+    // 貨櫃堆疊區（壓紋彩色貨櫃＋吊車軌道）
+    const cCols = ['#c2410c', '#1d4ed8', '#0f766e', '#b45309'];
+    for (let i = 0; i < 3; i++) {
+      g.fillStyle = cCols[i % cCols.length];
+      g.globalAlpha = 0.45;
+      g.fillRect(sx + sw - 30, sy + 5 + i * 10, 24, 7.5);
+      g.globalAlpha = 1;
+      g.strokeStyle = 'rgba(255,255,255,.16)';
+      g.lineWidth = 0.6;
+      g.strokeRect(sx + sw - 30, sy + 5 + i * 10, 24, 7.5);
+    }
+  } else if (sp.ty === 'pier') {
+    // 港灣防波堤水域波紋＋繫船柱
+    g.fillStyle = 'rgba(14,116,144,.38)';
+    g.fillRect(sx, sy, sw, 11);
+    g.strokeStyle = 'rgba(125,211,252,.28)';
+    g.lineWidth = 0.8;
+    for (let wx = sx + 6; wx < sx + sw - 8; wx += 14) {
+      g.beginPath();
+      g.moveTo(wx, sy + 5);
+      g.lineTo(wx + 7, sy + 5);
+      g.stroke();
+    }
+    g.fillStyle = '#94a3b8';
+    for (let bx = sx + 10; bx < sx + sw - 8; bx += 22) {
+      g.beginPath();
+      g.arc(bx, sy + 13, 2, 0, TAU);
+      g.fill();
+    }
+  } else if (sp.ty === 'stationhall' || sp.ty === 'terminal') {
+    // 車站大廳玻璃帷幕採光屋頂結構格柵
+    g.strokeStyle = 'rgba(148,163,184,.18)';
+    g.lineWidth = 1;
+    for (let x = sx + 10; x < sx + sw; x += 13) {
+      g.beginPath();
+      g.moveTo(x, sy + 2);
+      g.lineTo(x, sy + sh - 2);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(56,189,248,.1)';
+    g.fillRect(sx + 6, sy + 6, sw - 12, sh * 0.35);
+  } else if (sp.ty === 'overpass' || sp.ty === 'underpass') {
+    // 高架橋墩陰影與混凝土伸縮縫
+    g.fillStyle = 'rgba(0,0,0,.28)';
+    g.fillRect(sx + 6, sy + sh - 13, 12, 9);
+    g.fillRect(sx + sw - 18, sy + sh - 13, 12, 9);
+    g.strokeStyle = 'rgba(148,163,184,.2)';
+    g.setLineDash([4, 3]);
+    g.beginPath();
+    g.moveTo(sx + 4, sy + sh * 0.5);
+    g.lineTo(sx + sw - 4, sy + sh * 0.5);
+    g.stroke();
+    g.setLineDash([]);
+  } else if (sp.ty === 'substation') {
+    // 變電設施變壓器組與高壓警戒線
+    g.strokeStyle = 'rgba(250,204,21,.28)';
+    g.lineWidth = 1;
+    g.strokeRect(sx + sw - 26, sy + 6, 18, 16);
+    g.fillStyle = 'rgba(148,163,184,.26)';
+    g.fillRect(sx + sw - 23, sy + 9, 5, 10);
+    g.fillRect(sx + sw - 16, sy + 9, 5, 10);
+  }
+  g.restore();
+}
+
+// 繪製在窄馬路上實際行駛的救護車（含頭燈光錐、車頂十字標與空調箱、閃爍紅藍警示燈＋裝載／塞車狀態標記）
+function tacHistDrawStreetAmb(g, G, actor, T) {
+  if (!actor || !actor.path || actor.path.length < 2) return;
+  const pt = tacHistPathPoint(G, actor.path, actor.st === 'load' ? 1 : actor.p);
+  const laneOff = 3.5;
+  const nx = -Math.sin(pt.ang) * laneOff;
+  const ny = Math.cos(pt.ang) * laneOff;
+  const ax = pt.x + nx;
+  const ay = pt.y + ny;
+
+  g.save();
+  g.translate(ax, ay);
+  g.rotate(pt.ang);
+
+  const isBus = actor.code === '95';
+  const len = isBus ? 22 : 17;
+  const wid = isBus ? 10.5 : 8.8;
+
+  // 車前雙頭燈柔光錐
+  if (actor.st !== 'load') {
+    g.fillStyle = 'rgba(254,249,195,.14)';
+    g.beginPath();
+    g.moveTo(len / 2, -wid * 0.32);
+    g.lineTo(len / 2 + 16, -wid * 0.85);
+    g.lineTo(len / 2 + 16, wid * 0.85);
+    g.lineTo(len / 2, wid * 0.32);
+    g.closePath();
+    g.fill();
+  }
+
+  // 車底落影
+  g.fillStyle = 'rgba(0,0,0,.48)';
+  scRR(g, -len / 2 + 1.2, -wid / 2 + 1.5, len, wid, 2.5);
+  g.fill();
+
+  // 車身（91 白車紅條；95 大傷巴士米白橘條）
+  g.fillStyle = isBus ? '#fef3c7' : '#f8fafc';
+  scRR(g, -len / 2, -wid / 2, len, wid, 2.5);
+  g.fill();
+  g.fillStyle = isBus ? '#ea580c' : '#dc2626';
+  g.fillRect(-len / 2 + 1.8, -1.2, len - 5.2, 2.4);
+
+  // 車頂空調箱與紅色十字標
+  g.fillStyle = '#cbd5e1';
+  g.fillRect(-len / 2 + 3, -wid / 2 + 2.2, 3.2, wid - 4.4);
+  if (!isBus) {
+    g.fillStyle = '#dc2626';
+    g.fillRect(-1.5, -2.5, 1.4, 5);
+    g.fillRect(-3.3, -0.7, 5, 1.4);
+  }
+
+  // 前擋風玻璃與左右後視鏡
+  g.fillStyle = '#0f172a';
+  g.fillRect(len / 2 - 4.2, -wid / 2 + 1.4, 2.6, wid - 2.8);
+  g.fillStyle = '#94a3b8';
+  g.fillRect(len / 2 - 4.4, -wid / 2 - 1, 1.3, 1.1);
+  g.fillRect(len / 2 - 4.4, wid / 2 - 0.1, 1.3, 1.1);
+
+  // 閃爍紅藍警示燈光暈
+  const flash = Math.sin(T * 16 + (actor.uid || 1)) > 0;
+  g.fillStyle = flash ? '#ef4444' : '#38bdf8';
+  g.fillRect(len / 2 - 6.8, -wid / 2 + 1, 2.2, wid / 2 - 1);
+  g.fillStyle = flash ? '#38bdf8' : '#ef4444';
+  g.fillRect(len / 2 - 6.8, 0, 2.2, wid / 2 - 1);
+  g.fillStyle = flash ? 'rgba(239,68,68,.26)' : 'rgba(56,189,248,.26)';
+  g.beginPath();
+  g.arc(len / 2 - 5.5, 0, 9.5, 0, TAU);
+  g.fill();
+  g.restore();
+
+  // 車頂狀態小標（裝載中／送醫人數／塞車）
+  if (actor.st === 'load' || actor.jammed || actor.st === 'out') {
+    g.save();
+    g.font = '700 8px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'bottom';
+    g.fillStyle = actor.jammed ? '#fca5a5' : actor.st === 'load' ? '#fde68a' : '#a7f3d0';
+    const lbl = actor.jammed
+      ? '⚠塞車'
+      : actor.st === 'load'
+        ? '裝載 ' + actor.patCount + '人'
+        : actor.hasRed
+          ? '🔴' + actor.patCount + '人'
+          : '🚑' + actor.patCount + '人';
+    g.fillText(lbl, ax, ay - 6.5);
+    g.restore();
+  }
+}
+
+// 繪製在消救進場道行駛的動態消防車／特搜車（俯視紅車身＋車頂鋁梯＋閃爍紅藍警示燈＋呼號）
+function tacHistDrawStreetFireVeh(g, G, actor, T) {
+  if (!actor || !actor.path || actor.path.length < 2) return;
+  const pt = tacHistPathPoint(G, actor.path, actor.p);
+  const laneOff = -3.8;
+  const ax = pt.x - Math.sin(pt.ang) * laneOff;
+  const ay = pt.y + Math.cos(pt.ang) * laneOff;
+
+  g.save();
+  g.translate(ax, ay);
+  g.rotate(pt.ang);
+
+  const len = 19;
+  const wid = 9.4;
+
+  // 頭燈光錐
+  g.fillStyle = 'rgba(254,240,138,.14)';
+  g.beginPath();
+  g.moveTo(len / 2, -wid * 0.34);
+  g.lineTo(len / 2 + 15, -wid * 0.85);
+  g.lineTo(len / 2 + 15, wid * 0.85);
+  g.lineTo(len / 2, wid * 0.34);
+  g.closePath();
+  g.fill();
+
+  // 車底落影
+  g.fillStyle = 'rgba(0,0,0,.5)';
+  scRR(g, -len / 2 + 1.2, -wid / 2 + 1.4, len, wid, 2.2);
+  g.fill();
+
+  // 消防車紅白車體
+  g.fillStyle = '#dc2626';
+  scRR(g, -len / 2, -wid / 2, len, wid, 2.2);
+  g.fill();
+  g.fillStyle = '#f8fafc';
+  g.fillRect(-len / 2 + 1.2, -wid / 2 + 0.6, len - 2.4, 1.3);
+  g.fillRect(-len / 2 + 1.2, wid / 2 - 1.9, len - 2.4, 1.3);
+
+  // 車頂銀色雙節梯與幫浦室蓋板
+  g.fillStyle = '#cbd5e1';
+  g.fillRect(-len / 2 + 2.2, -2.1, len - 8.8, 1.1);
+  g.fillRect(-len / 2 + 2.2, 1.0, len - 8.8, 1.1);
+  g.fillStyle = '#94a3b8';
+  for (let rx = -len / 2 + 3.5; rx < len / 2 - 7; rx += 2.4) g.fillRect(rx, -1.2, 0.8, 2.4);
+
+  // 前擋風玻璃
+  g.fillStyle = '#0f172a';
+  g.fillRect(len / 2 - 4, -wid / 2 + 1.3, 2.5, wid - 2.6);
+
+  // 閃爍紅藍警示燈與光暈
+  const flash = Math.sin(T * 18 + (actor.code ? actor.code.charCodeAt(0) : 1)) > 0;
+  g.fillStyle = flash ? '#ef4444' : '#38bdf8';
+  g.fillRect(len / 2 - 6.4, -wid / 2 + 1, 2, wid / 2 - 1);
+  g.fillStyle = flash ? '#38bdf8' : '#ef4444';
+  g.fillRect(len / 2 - 6.4, 0, 2, wid / 2 - 1);
+  g.fillStyle = flash ? 'rgba(239,68,68,.28)' : 'rgba(56,189,248,.28)';
+  g.beginPath();
+  g.arc(len / 2 - 5.2, 0, 9.5, 0, TAU);
+  g.fill();
+  g.restore();
+
+  g.save();
+  g.font = '700 7.5px ' + FONT;
+  g.textAlign = 'center';
+  g.textBaseline = 'bottom';
+  g.fillStyle = actor.jammed ? '#fca5a5' : '#fde68a';
+  g.fillText(actor.jammed ? '⚠塞車' : '🚒' + (actor.cs || '').slice(-3), ax, ay - 6.5);
+  g.restore();
+}
+
+// 繪製外環改道行駛之一般民車（遇交警／義交哨點配合減速禮讓）
+function tacHistDrawStreetCiv(g, G, actor) {
+  if (!actor || !actor.path || actor.path.length < 2) return;
+  const pt = tacHistPathPoint(G, actor.path, actor.p);
+  const laneOff = 3.2;
+  const ax = pt.x - Math.sin(pt.ang) * laneOff;
+  const ay = pt.y + Math.cos(pt.ang) * laneOff;
+  tacHistDrawParkedCar(g, ax, ay, pt.ang, actor.seed || 7, false);
+}
+
+// 繪製路口交警／義交指揮交通 2D 俯視（反光背心＋頭盔＋揮舞發光指揮棒＋三角錐＋巡邏微光）
+function tacHistDrawTrafficPost(g, G, gx, gy, kind, T) {
+  const cx = G.x + (gx + 0.5) * G.cw;
+  const cy = G.y + (gy + 0.5) * G.ch;
+  const isPol = kind === 'traffic';
+  const wave = Math.sin((T || 0) * 6.5 + gx * 1.7 + gy * 2.3);
+
+  g.save();
+  g.translate(cx, cy);
+
+  // 路口兩個反光三角錐界定交管崗位
+  for (const [dx, dy] of [
+    [-9, -6],
+    [9, 6],
+  ]) {
+    g.fillStyle = '#f97316';
+    g.beginPath();
+    g.arc(dx, dy, 2.3, 0, TAU);
+    g.fill();
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.arc(dx, dy, 0.9, 0, TAU);
+    g.fill();
+  }
+
+  // 交通指揮微光底圈
+  g.fillStyle = isPol ? 'rgba(56,189,248,.16)' : 'rgba(251,146,60,.16)';
+  g.beginPath();
+  g.arc(0, 0, 9.5, 0, TAU);
+  g.fill();
+
+  // 地面落影
+  g.fillStyle = 'rgba(0,0,0,.42)';
+  g.beginPath();
+  g.arc(1.1, 1.4, 4.8, 0, TAU);
+  g.fill();
+
+  // 擺動手臂與發光 LED 指揮棒
+  const batonAng = -Math.PI * 0.35 + wave * 0.65;
+  const bx0 = Math.cos(batonAng) * 3.2;
+  const by0 = Math.sin(batonAng) * 3.2;
+  const bx1 = Math.cos(batonAng) * 10.5;
+  const by1 = Math.sin(batonAng) * 10.5;
+  g.strokeStyle = isPol ? 'rgba(239,68,68,.45)' : 'rgba(251,146,60,.45)';
+  g.lineWidth = 4.2;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(bx0, by0);
+  g.lineTo(bx1, by1);
+  g.stroke();
+  g.strokeStyle = isPol ? '#ff4d4f' : '#fb923c';
+  g.lineWidth = 1.9;
+  g.beginPath();
+  g.moveTo(bx0, by0);
+  g.lineTo(bx1, by1);
+  g.stroke();
+
+  // 制服與高能見度反光背心
+  g.fillStyle = isPol ? '#1e3a8a' : '#ea580c';
+  g.beginPath();
+  g.ellipse(0, 0, 4.6, 3.6, 0, 0, TAU);
+  g.fill();
+  g.fillStyle = isPol ? '#a3e635' : '#fde047';
+  g.fillRect(-3.1, -1.6, 6.2, 3.2);
+
+  // 頭盔（交警白盔藍條；義交黃盔）
+  g.fillStyle = isPol ? '#f8fafc' : '#facc15';
+  g.beginPath();
+  g.arc(0, 0, 2.7, 0, TAU);
+  g.fill();
+  if (isPol) {
+    g.fillStyle = '#2563eb';
+    g.fillRect(-2.1, -0.6, 4.2, 1.2);
+  }
+
+  // 緊湊崗位標籤
+  g.fillStyle = isPol ? 'rgba(15,23,42,.88)' : 'rgba(41,24,10,.88)';
+  scRR(g, -13, 6.5, 26, 10, 3);
+  g.fill();
+  g.strokeStyle = isPol ? '#38bdf8' : '#fb923c';
+  g.lineWidth = 0.8;
+  g.stroke();
+  g.fillStyle = isPol ? '#bae6fd' : '#fed7aa';
+  g.font = '700 7.5px ' + FONT;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(isPol ? '交警' : '義交', 0, 11.5);
+  g.restore();
+}
+
+// 繪製俯視搬運志工與輜重手推車（反光背心＋安全帽＋擺動步伐＋車上可視氣瓶／醫材箱／飲水箱）
+function tacHistDrawHaulVolunteer(g, x, y, ang, kind, returning, hasPartner, T, phase) {
+  const step = Math.sin(T * 11 + phase);
+  g.save();
+  g.translate(x, y);
+  g.rotate(ang);
+
+  // 推車與人員地面落影
+  g.fillStyle = 'rgba(0,0,0,.38)';
+  scRR(g, -11, -4.5, 22, 10, 3);
+  g.fill();
+
+  // 1) 前方四輪平板手推車
+  g.fillStyle = '#334155';
+  scRR(g, -2, -4.8, 12.5, 9.6, 1.5);
+  g.fill();
+  g.strokeStyle = '#94a3b8';
+  g.lineWidth = 0.9;
+  g.stroke();
+  // 推車金屬扶手
+  g.strokeStyle = '#cbd5e1';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(-2.2, -4.2);
+  g.lineTo(-2.2, 4.2);
+  g.stroke();
+
+  // 車上物資細節（空車返程則僅顯示車板）
+  if (!returning) {
+    if (kind === 'air') {
+      // 3 支並排 SCBA 高壓黃藍氣瓶
+      for (let i = -1; i <= 1; i++) {
+        g.fillStyle = '#eab308';
+        scRR(g, 0.2, i * 2.8 - 1.1, 8.2, 2.2, 1);
+        g.fill();
+        g.fillStyle = '#1e3a8a';
+        g.fillRect(7.4, i * 2.8 - 0.8, 1.4, 1.6);
+      }
+    } else if (kind === 'med') {
+      // 白色醫材箱（帶紅十字）
+      g.fillStyle = '#f8fafc';
+      scRR(g, 0.5, -3.5, 8.2, 7, 1.2);
+      g.fill();
+      g.fillStyle = '#dc2626';
+      g.fillRect(3.9, -2.2, 1.4, 4.4);
+      g.fillRect(2.4, -0.7, 4.4, 1.4);
+    } else {
+      // 飲水補給箱＋橘色保冷桶
+      g.fillStyle = '#38bdf8';
+      g.fillRect(0.5, -3.6, 4.8, 7.2);
+      g.fillStyle = '#f97316';
+      g.beginPath();
+      g.arc(7.4, 0, 2.4, 0, TAU);
+      g.fill();
+    }
+  }
+
+  // 2) 後方推車搬運志工（高能見度橘色／螢光黃反光背心＋頭盔＋手臂推握）
+  const drawVolSprite = (vx, vy, isLead) => {
+    g.save();
+    g.translate(vx, vy);
+    // 擺動腳步
+    g.fillStyle = '#0f172a';
+    g.fillRect(-1.2 + step * 1.4, -2.6, 2.2, 1.5);
+    g.fillRect(-1.2 - step * 1.4, 1.1, 2.2, 1.5);
+    // 前伸手臂握推把
+    g.strokeStyle = isLead ? '#fb923c' : '#a3e635';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(0, -2.8);
+    g.lineTo(3.4, -2.6);
+    g.moveTo(0, 2.8);
+    g.lineTo(3.4, 2.6);
+    g.stroke();
+    // 軀幹反光背心
+    g.fillStyle = isLead ? '#f97316' : '#84cc16';
+    g.beginPath();
+    g.ellipse(0, 0, 2.8, 4.2, 0, 0, TAU);
+    g.fill();
+    // 雙條銀白反光肩帶
+    g.fillStyle = '#fef08a';
+    g.fillRect(-0.8, -3.3, 1.1, 6.6);
+    // 安全頭盔
+    g.fillStyle = '#fde047';
+    g.beginPath();
+    g.arc(0.4, 0, 2.2, 0, TAU);
+    g.fill();
+    g.strokeStyle = 'rgba(15,23,42,.55)';
+    g.lineWidth = 0.6;
+    g.stroke();
+    g.restore();
+  };
+
+  drawVolSprite(-6.4, 0, true);
+  // 若已配置 >=2 名輜重志工，側邊繪製協同扶貨搭檔志工
+  if (hasPartner) {
+    drawVolSprite(1.5, -7.2 + step * 0.4, false);
+  }
+  g.restore();
+}
+
+// 繪製站點間徒步奔走之支援志工（自集結區往醫療／照護／家屬區穿梭送物資與引導）
+function tacHistDrawStreetVolunteers(g, G, inc, HS, T) {
+  const V = HS.vol;
+  if (!V || !V.asg) return;
+  const stgSp = tacHistSpaceOf(inc, 'stage') || tacHistSpaceOf(inc, 'air');
+  if (!stgSp) return;
+  const routes = [
+    { k: 'med', stn: 'treat', col: '#34d399', box: '#f8fafc', n: V.asg.med || 0 },
+    { k: 'rehab', stn: 'rehab', col: '#38bdf8', box: '#38bdf8', n: V.asg.rehab || 0 },
+    { k: 'family', stn: 'family', col: '#f472b6', box: '#fbcfe8', n: V.asg.family || 0 },
+  ];
+  const sx0 = G.x + (stgSp.gx + 0.5) * G.cw;
+  const sy0 = G.y + (stgSp.gy + 0.5) * G.ch;
+
+  for (let ri = 0; ri < routes.length; ri++) {
+    const rt = routes[ri];
+    if (rt.n <= 0) continue;
+    const dst = tacHistSpaceOf(inc, rt.stn);
+    if (!dst || dst.id === stgSp.id) continue;
+    const tx0 = G.x + (dst.gx + 0.5) * G.cw;
+    const ty0 = G.y + (dst.gy + 0.5) * G.ch;
+    const count = Math.min(2, rt.n);
+    for (let ci = 0; ci < count; ci++) {
+      const cyc = (T * 0.12 + ri * 0.31 + ci * 0.5) % 2;
+      const back = cyc >= 1;
+      const p = back ? 2 - cyc : cyc;
+      // 沿街廓正交折線步行（先橫後直，貼近人行道感）
+      const midX = tx0;
+      const midY = sy0;
+      let vx, vy, ang;
+      if (p < 0.5) {
+        const f = p * 2;
+        vx = sx0 + (midX - sx0) * f;
+        vy = sy0;
+        ang = Math.atan2(0, midX - sx0) + (back ? Math.PI : 0);
+      } else {
+        const f = (p - 0.5) * 2;
+        vx = midX;
+        vy = midY + (ty0 - midY) * f;
+        ang = Math.atan2(ty0 - midY, 0) + (back ? Math.PI : 0);
+      }
+      g.save();
+      g.translate(vx, vy);
+      g.rotate(ang);
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      g.beginPath();
+      g.arc(1, 1.2, 3.6, 0, TAU);
+      g.fill();
+      g.fillStyle = '#84cc16';
+      g.beginPath();
+      g.ellipse(0, 0, 2.4, 3.6, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = '#fef08a';
+      g.beginPath();
+      g.arc(0.3, 0, 1.9, 0, TAU);
+      g.fill();
+      if (!back) {
+        g.fillStyle = rt.box;
+        g.fillRect(2.1, -1.8, 3.2, 3.6);
+      }
+      g.restore();
+    }
+  }
+}
+
+// ===== 總指揮總覽：聯外幹道＋周遭民宅＋窄化真實馬路＋中央作業區＋周邊空間與專屬地標＋動態車流與搬運志工 =====
 function tacHistDrawOverview(g, W, H, inc, T) {
   const HS = tacHistEnsure(inc);
+  if (!HS) return;
+  if (typeof tacHistMapEnsure === 'function') tacHistMapEnsure(inc);
+  const M = HS.map;
+  const R = HS.routes;
   const Bs = tacHistBoards(inc);
   const staged = tacHistStageUnits(inc);
   TAC.hits = [];
 
-  // 背景底圖與戰術座標網格
+  // 1) 深色都會底圖
   g.fillStyle = '#0b1118';
   g.fillRect(0, 0, W, H);
-  g.strokeStyle = 'rgba(125,179,232,.07)';
-  g.lineWidth = 1;
-  g.beginPath();
-  for (let x = 0; x < W; x += 36) {
-    g.moveTo(x, 0);
-    g.lineTo(x, H);
-  }
-  for (let y = 0; y < H; y += 36) {
-    g.moveTo(0, y);
-    g.lineTo(W, y);
-  }
-  g.stroke();
 
-  const pad = Math.max(12, Math.min(20, W * 0.02));
-  const hdrH = 42;
+  const pad = Math.max(8, Math.min(16, W * 0.015));
+  const hdrH = 40;
 
-  // 頂部標題橫條
-  g.fillStyle = 'rgba(15,23,34,.94)';
+  // 2) 計算 8x8 雙環交通街廓總覽區、無線電 Chatter 條與底部精簡 Dock（先定幾何再繪外圍城市底景）
+  const nCols = typeof TAC_HIST_COLS === 'number' ? TAC_HIST_COLS : 8;
+  const nRows = typeof TAC_HIST_ROWS === 'number' ? TAC_HIST_ROWS : 8;
+  const radioH = 22;
+  const dockH = Math.max(70, Math.min(84, H * 0.145));
+  const mapTop = hdrH + 8;
+  const botAreaY = H - radioH - dockH - 8;
+  const availH = Math.max(210, botAreaY - mapTop - 6);
+  const availW = Math.max(280, W - pad * 2);
+  // 略微擴大 8x8 交通圖佔比以清晰呈現雙環路網、交警指揮與四層車流，同時保留兩側聯外幹道與周遭民宅上下文
+  const mapW = Math.min(availW * 0.93, Math.max(availH * 1.28, availW * 0.85));
+  const mapH = availH;
+  const mapX = (W - mapW) / 2;
+  const mapY = mapTop;
+  const cw = mapW / nCols;
+  const ch = mapH / nRows;
+  const G = { x: mapX, y: mapY, w: mapW, h: mapH, cw, ch };
+  HS._gridGeo = G;
+
+  // 2.5) 繪製外部都會無關建築（民宅公寓群）與無縫延伸之聯外道路
+  tacHistDrawOuterUrban(g, inc, HS, W, H, G, hdrH, botAreaY, T);
+
+  // 頂部標題橫條 + 風向羅盤 + 一鍵智慧配置鈕
+  g.fillStyle = 'rgba(15,23,34,.96)';
   g.fillRect(0, 0, W, hdrH);
   g.strokeStyle = 'rgba(232,163,58,.35)';
   g.beginPath();
@@ -36,216 +1612,438 @@ function tacHistDrawOverview(g, W, H, inc, T) {
   g.stroke();
 
   g.fillStyle = '#f8fafc';
-  g.font = '700 13.5px ' + FONT;
+  g.font = '700 13px ' + FONT;
   g.textAlign = 'left';
   g.textBaseline = 'middle';
-  g.fillText('🏛 歷史性案件・總指揮總覽  |  ' + (inc.nm || KIND[inc.k].n), pad, 15);
-  g.fillStyle = '#94a3b8';
+  g.fillText('🏛 歷史性案件・8×8 交通與空間總覽  |  ' + (inc.nm || KIND[inc.k].n), pad, 14, W - 320);
+
+  const subCue = R.mode
+    ? R.mode === 'fireIn'
+      ? '🚒 繪製【消救進場道】：點選起訖道路格（或拖曳）將聯外入口連至待命集結區'
+      : R.mode === 'in'
+        ? '🚑 繪製【救護進場／接駁道】：點選起訖道路格（或拖曳）連至醫療站相鄰道路'
+        : R.mode === 'out2'
+          ? '🏥 繪製【第二醫療站②後送道】：由第二醫療站相鄰道路連至醫院方向出口'
+          : '🏥 繪製【主醫療站①後送道】：由主醫療站相鄰道路連至醫院方向出口'
+    : M.selStn
+      ? '📍 已選站點「' + (tacHistStnMeta(M.selStn)?.n || M.selStn) + '」：請點選綠色可設周邊空間放置'
+      : '拖放站點至周邊空間 · 直接點擊地圖路口可派駐交警／義交 · 雙封路案可設雙醫療站與雙後送道';
+  g.fillStyle = R.mode ? '#7dd3fc' : M.selStn ? '#fde68a' : '#94a3b8';
   g.font = '10.5px ' + FONT;
-  g.fillText('點選分區卡片巡視或 Take Over；規劃上風設站、獨立後送路線、Staging Area 調派與輜重補給', pad, 31);
+  g.fillText(subCue, pad, 30, W - 320);
 
-  // 右上角風向羅盤
-  const B0 = Bs[0];
-  if (B0 && typeof tacOWind === 'function') {
-    const w = tacOWind(B0);
-    const up = typeof tacUpSide === 'function' ? tacUpSide(B0) : null;
-    const cy = 21;
-    g.save();
-    g.fillStyle = 'rgba(30,41,59,.9)';
-    scRR(g, W - 214, 5, 202, 32, 6);
-    g.fill();
-    g.strokeStyle = 'rgba(56,189,248,.45)';
-    g.lineWidth = 1;
-    g.stroke();
-    const ang = Math.atan2(w.d[1], w.d[0]);
-    g.translate(W - 194, cy);
-    g.rotate(ang);
-    g.strokeStyle = '#38bdf8';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(-8, 0);
-    g.lineTo(8, 0);
-    g.lineTo(3, -4);
-    g.moveTo(8, 0);
-    g.lineTo(3, 4);
-    g.stroke();
-    g.restore();
-
-    g.fillStyle = '#bae6fd';
-    g.font = '600 11px ' + FONT;
-    g.textAlign = 'left';
-    g.textBaseline = 'middle';
-    g.fillText(w.nm + (up ? ' · 上風' + TAC_SDN[up] + '側' : ''), W - 176, cy);
-  }
-
-  // ===== 四側戰區空間配置帶（北／南／西／東，含上風標記與後送專用道狀態） =====
-  const barY = hdrH + 8;
-  const barH = 38;
-  const sideGap = 8;
-  const autoW = 108;
-  const sideW = (W - pad * 2 - autoW - sideGap * 4) / 4;
-  const sides = ['n', 's', 'w', 'e'];
-  for (let i = 0; i < 4; i++) {
-    const s = sides[i];
-    const sx = pad + i * (sideW + sideGap);
-    const ws = tacHistWindStatus(inc, s);
-    const tags = [];
-    if (HS.stageSide === s) tags.push('🅿集結');
-    if (HS.evacSide === s) tags.push('🚑後送道');
-    if (HS.zones.icp === s) tags.push('🚩指揮');
-    if (HS.zones.treat === s) tags.push('🩺醫療');
-    if (HS.zones.rehab === s) tags.push('🥤照護');
-    if (HS.zones.media === s) tags.push('🎙聯訪');
-    if (HS.morgue.open && HS.zones.morgue === s) tags.push('🕯遺體');
-    const badDown =
-      ws === 'down' && tacHistHasPlume(inc) && (HS.zones.icp === s || HS.zones.treat === s || HS.zones.rehab === s);
-
-    g.save();
-    g.fillStyle = badDown ? 'rgba(127,29,29,.42)' : HS.evacSide === s ? 'rgba(6,78,59,.38)' : 'rgba(18,26,38,.88)';
-    scRR(g, sx, barY, sideW, barH, 6);
-    g.fill();
-    g.strokeStyle = badDown
-      ? '#ef4444'
-      : HS.evacSide === s
-        ? '#34d399'
-        : ws === 'up'
-          ? 'rgba(56,189,248,.55)'
-          : 'rgba(148,163,184,.28)';
-    g.lineWidth = badDown || HS.evacSide === s ? 1.5 : 1;
-    g.stroke();
-
-    g.fillStyle = ws === 'up' ? '#7dd3fc' : ws === 'down' ? '#fca5a5' : '#cbd5e1';
-    g.font = '700 10.5px ' + FONT;
-    g.textAlign = 'left';
-    g.textBaseline = 'middle';
-    g.fillText(
-      TAC_SDN[s] + '側 ' + (ws === 'up' ? '🟢上風' : ws === 'down' ? '🔴下風' : '🟡側風'),
-      sx + 7,
-      barY + 12,
-      sideW - 14,
-    );
-    g.fillStyle = tags.length ? '#f1f5f9' : '#64748b';
-    g.font = '10px ' + FONT;
-    g.fillText(tags.length ? tags.join(' ') : '（空置方位）', sx + 7, barY + 27, sideW - 14);
-    g.restore();
-    TAC.hits.push({ t: 'hsite', x: sx, y: barY, w: sideW, h: barH });
-  }
-  // 右側「一鍵上風分流」快捷鈕
-  const ax = W - pad - autoW;
+  // 一鍵智慧配置鈕（hauto）
+  const autoW = 98,
+    autoH = 28,
+    autoX = W - pad - autoW,
+    autoY = 6;
   g.save();
-  g.fillStyle = 'rgba(14,116,144,.88)';
-  scRR(g, ax, barY, autoW, barH, 6);
+  g.fillStyle = 'rgba(14,116,144,.9)';
+  scRR(g, autoX, autoY, autoW, autoH, 6);
   g.fill();
   g.strokeStyle = '#38bdf8';
-  g.lineWidth = 1.2;
+  g.lineWidth = 1.1;
   g.stroke();
   g.fillStyle = '#fff';
   g.font = '700 11px ' + FONT;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('🧭 上風分流', ax + autoW / 2, barY + 13);
-  g.fillStyle = '#bae6fd';
-  g.font = '9.5px ' + FONT;
-  g.fillText('一鍵最佳配置', ax + autoW / 2, barY + 27);
+  g.fillText('🧭 智慧配置', autoX + autoW / 2, autoY + autoH / 2);
   g.restore();
-  TAC.hits.push({ t: 'hauto', x: ax, y: barY, w: autoW, h: barH });
+  TAC.hits.push({ t: 'hauto', x: autoX, y: autoY, w: autoW, h: autoH });
 
-  // ===== 中段：各分區指揮卡片 =====
-  const secTop = barY + barH + 12;
-  const stgH = Math.max(122, Math.min(158, H * 0.28));
-  const gapMid = 28;
-  const secH = Math.max(150, H - secTop - stgH - gapMid - pad);
-  const n = Math.max(1, Bs.length);
-  const cardGap = 14;
-  const cardW = Math.min(390, (W - pad * 2 - cardGap * (n - 1)) / n);
-  const rowW = cardW * n + cardGap * (n - 1);
-  const startX = (W - rowW) / 2;
-
-  const stgY = secTop + secH + gapMid;
-  const stgX = pad;
-  const logiW = Math.max(220, Math.min(285, (W - pad * 2) * 0.32));
-  const stgW = W - pad * 2 - logiW - 12;
-
-  // 連接線（Staging Area -> 各分區）＋ 若有後送道則畫綠色後送動線標示
-  for (let i = 0; i < n; i++) {
-    const cx = startX + i * (cardW + cardGap) + cardW / 2;
-    const y0 = stgY;
-    const y1 = secTop + secH;
-    const mv = inc.tacS ? tacSecRaw(inc).filter((u) => u.tsec === i && u.tsecT > S.t).length : 0;
+  // 風向羅盤
+  const B0 = Bs[0];
+  if (B0 && typeof tacOWind === 'function') {
+    const w = tacOWind(B0);
+    const up = typeof tacUpSide === 'function' ? tacUpSide(B0) : null;
+    const compW = 166,
+      compX = autoX - compW - 8;
     g.save();
-    g.strokeStyle = mv ? 'rgba(251,191,36,.75)' : 'rgba(148,163,184,.3)';
-    g.lineWidth = mv ? 2.2 : 1.4;
-    g.setLineDash([6, 5]);
-    g.lineDashOffset = -(T * 18) % 22;
-    g.beginPath();
-    g.moveTo(cx, y0);
-    g.lineTo(cx, y1);
-    g.stroke();
-    g.setLineDash([]);
-    g.fillStyle = mv ? '#fbbf24' : 'rgba(148,163,184,.5)';
-    g.beginPath();
-    g.moveTo(cx, y1 + 1);
-    g.lineTo(cx - 5, y1 + 9);
-    g.lineTo(cx + 5, y1 + 9);
-    g.closePath();
+    g.fillStyle = 'rgba(30,41,59,.92)';
+    scRR(g, compX, 6, compW, 28, 6);
     g.fill();
-    if (mv) {
-      const lb = '調派中 +' + mv;
-      g.font = '600 10px ' + FONT;
-      const tw = g.measureText(lb).width + 10;
-      g.fillStyle = 'rgba(120,53,15,.92)';
-      scRR(g, cx - tw / 2, (y0 + y1) / 2 - 8, tw, 16, 4);
-      g.fill();
-      g.fillStyle = '#fde68a';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(lb, cx, (y0 + y1) / 2);
-    }
-    g.restore();
-  }
-  // 中央走廊：救護引導後送專用道狀態標籤
-  if (HS.evacSide) {
-    const evM = tacHistEvacMult(inc);
-    const sep = HS.evacSide !== HS.stageSide;
-    const elbl =
-      '🚑 引導後送專用道（' +
-      TAC_SDN[HS.evacSide] +
-      '側 → 醫院）' +
-      (sep ? ' · 裝載 +' + Math.round((1 / evM - 1) * 100) + '%' : ' · ⚠與集結同側');
-    g.save();
-    g.font = '600 10.5px ' + FONT;
-    const tw = g.measureText(elbl).width + 16;
-    const ex = W / 2 - tw / 2,
-      ey = secTop + secH + 5;
-    g.fillStyle = sep ? 'rgba(6,78,59,.92)' : 'rgba(120,53,15,.92)';
-    scRR(g, ex, ey, tw, 18, 9);
-    g.fill();
-    g.strokeStyle = sep ? '#34d399' : '#f59e0b';
+    g.strokeStyle = 'rgba(56,189,248,.4)';
     g.lineWidth = 1;
     g.stroke();
-    g.fillStyle = sep ? '#a7f3d0' : '#fde68a';
-    g.textAlign = 'center';
+    const ang = Math.atan2(w.d[1], w.d[0]);
+    g.translate(compX + 16, 20);
+    g.rotate(ang);
+    g.strokeStyle = '#38bdf8';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-7, 0);
+    g.lineTo(7, 0);
+    g.lineTo(3, -3.5);
+    g.moveTo(7, 0);
+    g.lineTo(3, 3.5);
+    g.stroke();
+    g.restore();
+    g.fillStyle = '#bae6fd';
+    g.font = '600 10.5px ' + FONT;
+    g.textAlign = 'left';
     g.textBaseline = 'middle';
-    g.fillText(elbl, W / 2, ey + 9);
+    g.fillText(w.nm + (up ? ' · 上風' + TAC_SDN[up] : ''), compX + 30, 20, compW - 36);
+  }
+
+  // 戰區管制警戒線外框（極細黃色虛線界定 8x8 核心戰區，仍保留聯外路網視覺連續性）
+  g.save();
+  g.fillStyle = '#121923';
+  g.fillRect(mapX, mapY, mapW, mapH);
+  g.strokeStyle = 'rgba(250,204,21,.34)';
+  g.lineWidth = 1.2;
+  g.setLineDash([6, 4]);
+  g.strokeRect(mapX - 1, mapY - 1, mapW + 2, mapH + 2);
+  g.setLineDash([]);
+  g.restore();
+
+  // 4) 繪製 8x8 雙環窄化真實道路網格與所有非道路／非可用空間的無關民宅街廓
+  const medSp = tacHistSpaceOf(inc, 'treat');
+  const med2Sp = tacHistSpaceOf(inc, 'treat2');
+  const stgSp = tacHistSpaceOf(inc, 'stage');
+  const dockSets = {
+    medAdj: new Set(tacHistAdjRoads(medSp, inc).map((p) => p[0] + ',' + p[1])),
+    med2Adj: new Set(tacHistAdjRoads(med2Sp, inc).map((p) => p[0] + ',' + p[1])),
+    stgAdj: new Set(tacHistAdjRoads(stgSp, inc).map((p) => p[0] + ',' + p[1])),
+  };
+  const hospByKey = {};
+  for (const he of M.hospExits) hospByKey[he.gx + ',' + he.gy] = he;
+  const occSet = new Set();
+  for (const sp of M.spaces) occSet.add(sp.gx + ',' + sp.gy);
+  for (const c of M.core) {
+    for (let dy = 0; dy < c.h; dy++) for (let dx = 0; dx < c.w; dx++) occSet.add(c.gx + dx + ',' + (c.gy + dy));
+  }
+
+  for (let gy = 0; gy < nRows; gy++) {
+    for (let gx = 0; gx < nCols; gx++) {
+      if (tacHistIsRoadBase(gx, gy)) {
+        tacHistDrawStreetCell(g, G, gx, gy, inc, R, dockSets, hospByKey, T);
+      } else if (!occSet.has(gx + ',' + gy)) {
+        tacHistDrawCornerShops(g, mapX + gx * cw, mapY + gy * ch, cw, ch, gx, gy);
+      }
+    }
+  }
+
+  // 5) 繪製氣瓶暨輜重區至醫療／第二醫療／照護／作業區的搬運距離細虛線（提示距離不可太遠）
+  const ld = typeof tacHistLogiDist === 'function' ? tacHistLogiDist(inc) : null;
+  if (ld && ld.airSp) {
+    const ax = mapX + (ld.airSp.gx + 0.5) * cw;
+    const ay = mapY + (ld.airSp.gy + 0.5) * ch;
+    const drawLink = (tx, ty, far, col) => {
+      g.save();
+      g.strokeStyle = far ? 'rgba(248,113,113,.55)' : col;
+      g.lineWidth = far ? 1.8 : 1.2;
+      g.setLineDash([4, 5]);
+      g.beginPath();
+      g.moveTo(ax, ay);
+      g.lineTo(tx, ty);
+      g.stroke();
+      g.setLineDash([]);
+      g.restore();
+    };
+    if (ld.medSp)
+      drawLink(mapX + (ld.medSp.gx + 0.5) * cw, mapY + (ld.medSp.gy + 0.5) * ch, ld.toMed.far, 'rgba(16,185,129,.35)');
+    if (ld.med2Sp)
+      drawLink(
+        mapX + (ld.med2Sp.gx + 0.5) * cw,
+        mapY + (ld.med2Sp.gy + 0.5) * ch,
+        ld.toMed.far,
+        'rgba(45,212,191,.35)',
+      );
+    if (ld.rehSp)
+      drawLink(
+        mapX + (ld.rehSp.gx + 0.5) * cw,
+        mapY + (ld.rehSp.gy + 0.5) * ch,
+        ld.toRehab.far,
+        'rgba(52,211,153,.32)',
+      );
+    drawLink(mapX + 4 * cw, mapY + 4 * ch, ld.toCore.far, 'rgba(96,165,250,.32)');
+  }
+
+  // 6) 繪製四層分流動線：消救進場道（琥珀）、救護進場／接駁（天藍）、主後送①（翠綠）、副後送②（青綠）
+  tacHistDrawRouteLine(g, G, R.fireIn, '#f59e0b', 'rgba(245,158,11,.22)', -4.2, T);
+  tacHistDrawRouteLine(g, G, R.inbound, '#38bdf8', 'rgba(56,189,248,.22)', -1.4, T);
+  tacHistDrawRouteLine(g, G, R.outbound, '#34d399', 'rgba(52,211,153,.22)', 1.6, T);
+  tacHistDrawRouteLine(g, G, R.outbound2, '#2dd4bf', 'rgba(45,212,191,.24)', 4.2, T);
+
+  // 交錯路口狀態標示（未交管紅牌 vs 已派交警／義交綠牌）
+  if (R.metrics && R.metrics.mitigatedOverlaps && R.metrics.mitigatedOverlaps.length) {
+    for (const [ox, oy] of R.metrics.mitigatedOverlaps) {
+      const mx = mapX + (ox + 0.5) * cw;
+      const my = mapY + (oy + 0.5) * ch - 11;
+      g.save();
+      g.fillStyle = 'rgba(6,95,70,.9)';
+      scRR(g, mx - 20, my - 6.5, 40, 13, 3);
+      g.fill();
+      g.fillStyle = '#a7f3d0';
+      g.font = '700 8px ' + FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('✓ 交管', mx, my);
+      g.restore();
+    }
+  }
+  if (R.metrics && R.metrics.overlaps && R.metrics.overlaps.length) {
+    for (const [ox, oy] of R.metrics.overlaps) {
+      const mx = mapX + (ox + 0.5) * cw;
+      const my = mapY + (oy + 0.5) * ch;
+      g.save();
+      g.fillStyle = 'rgba(220,38,38,.92)';
+      scRR(g, mx - 22, my - 8, 44, 16, 4);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.font = '700 8.5px ' + FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('⚠ 交錯', mx, my);
+      g.restore();
+    }
+  }
+
+  // 6.5) 繪製各路口站崗指揮交通的交通隊警員／義交
+  if (R.posts) {
+    for (const key in R.posts) {
+      const kind = R.posts[key];
+      if (!kind) continue;
+      const [px, py] = key.split(',').map(Number);
+      if (Number.isFinite(px) && Number.isFinite(py)) {
+        tacHistDrawTrafficPost(g, G, px, py, kind, T);
+      }
+    }
+  }
+
+  // 7) 繪製在窄馬路上奔馳的改道民車、消救消防車、救護車、推車搬運志工與穿梭志工
+  if (R.civActors && R.civActors.length) {
+    for (const ca of R.civActors) tacHistDrawStreetCiv(g, G, ca);
+  }
+  const haulVolN = HS.vol && HS.vol.asg ? HS.vol.asg.haul || 0 : 0;
+  if (HS.logi && HS.logi.hauls && HS.logi.hauls.length) {
+    HS.logi.hauls.forEach((hl, hi) => {
+      const pt = tacHistPathPoint(G, hl.path, hl.p);
+      const kind = hl.k || (hl.col === '#60a5fa' ? 'air' : hl.col === '#10b981' ? 'med' : 'rehab');
+      tacHistDrawHaulVolunteer(g, pt.x, pt.y, pt.ang, kind, !!hl.ret, haulVolN >= 2, T, hi * 1.9);
+      if (!hl.ret) {
+        g.save();
+        g.fillStyle = '#f8fafc';
+        g.font = '700 8px ' + FONT;
+        g.textAlign = 'center';
+        g.textBaseline = 'bottom';
+        g.fillText('🦺' + hl.lbl, pt.x, pt.y - 8);
+        g.restore();
+      }
+    });
+  }
+  tacHistDrawStreetVolunteers(g, G, inc, HS, T);
+
+  if (R.fireActors && R.fireActors.length) {
+    for (const fa of R.fireActors) tacHistDrawStreetFireVeh(g, G, fa, T);
+  }
+  if (R.ambActors && R.ambActors.length) {
+    for (const a of R.ambActors) tacHistDrawStreetAmb(g, G, a, T);
+  }
+
+  // 8) 繪製外圍 8 個參數化可運用空間（含真實街景底紋、專屬地標標記與 9 種站點徽章）
+  const activeStn = (HS.drag && HS.drag.stnKey) || M.selStn;
+  for (const sp of M.spaces) {
+    const sx = mapX + sp.gx * cw + 2;
+    const sy = mapY + sp.gy * ch + 2;
+    const sw = cw - 4;
+    const sh = ch - 4;
+    const isSel = M.selSpace === sp.id;
+    const need = tacHistSpacePolNeed(sp);
+    const lowPol = sp.stations.length > 0 && sp.police < need;
+    const dropChk = activeStn ? tacHistCanPlace(inc, activeStn, sp) : null;
+
+    g.save();
+    g.fillStyle = sp.col || '#1f2937';
+    scRR(g, sx, sy, sw, sh, 6);
+    g.fill();
+
+    // 專屬街景底紋
+    tacHistDrawSpaceBackdrop(g, sp, sx, sy, sw, sh);
+
+    if (dropChk) {
+      if (!dropChk.ok) {
+        g.fillStyle = 'rgba(10,14,20,.62)';
+        scRR(g, sx, sy, sw, sh, 6);
+        g.fill();
+        g.strokeStyle = 'rgba(148,163,184,.28)';
+        g.lineWidth = 1;
+      } else if (dropChk.warn && dropChk.warn.length) {
+        g.strokeStyle = '#f59e0b';
+        g.lineWidth = 2.2;
+      } else {
+        g.strokeStyle = '#34d399';
+        g.lineWidth = 2.2;
+      }
+    } else {
+      g.strokeStyle = isSel
+        ? '#38bdf8'
+        : lowPol
+          ? '#f59e0b'
+          : sp.special
+            ? 'rgba(251,191,36,.65)'
+            : sp.stations.length
+              ? 'rgba(56,189,248,.6)'
+              : 'rgba(148,163,184,.32)';
+      g.lineWidth = isSel ? 2 : sp.special ? 1.5 : 1.1;
+    }
+    g.stroke();
+
+    // 空間名稱列
+    g.fillStyle = '#f1f5f9';
+    g.font = '700 10.5px ' + FONT;
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillText((sp.special ? '★' : '') + sp.ic + ' ' + sp.name, sx + 5, sy + 11, sw - 10);
+
+    // 固定參數精簡文字
+    const metaStr =
+      '容' +
+      sp.stations.length +
+      '/' +
+      sp.size +
+      ' · 曝' +
+      TAC_HIST_EXP_N[sp.exposure] +
+      ' · ' +
+      sp.exits +
+      '口' +
+      (sp.indoor ? ' · 室' : '');
+    g.fillStyle = '#cbd5e1';
+    g.font = '9px ' + FONT;
+    g.fillText(metaStr, sx + 5, sy + 22, sw - 10);
+
+    if (dropChk && HS.drag) {
+      g.fillStyle = !dropChk.ok ? '#94a3b8' : dropChk.warn.length ? '#fde68a' : '#6ee7b7';
+      g.font = '700 9.5px ' + FONT;
+      g.fillText(
+        !dropChk.ok ? '✕ 不可設' : dropChk.warn.length ? '⚠ ' + dropChk.warn[0] : '✓ 放開設置',
+        sx + 5,
+        sy + sh - 9,
+        sw - 10,
+      );
+    } else if (sp.stations.length) {
+      const bGap = 3;
+      const bW = Math.min(sw - 8, (sw - 8 - bGap * (sp.stations.length - 1)) / sp.stations.length);
+      const bH = Math.min(21, Math.max(16, sh - 34));
+      const bY = sy + 29;
+      sp.stations.forEach((sk, bi) => {
+        const stM = tacHistStnMeta(sk) || { ic: '🏛', sh: sk, col: '#38bdf8' };
+        const bx = sx + 4 + bi * (bW + bGap);
+        g.fillStyle = 'rgba(15,23,42,.92)';
+        scRR(g, bx, bY, bW, bH, 4);
+        g.fill();
+        g.strokeStyle = stM.col;
+        g.lineWidth = 1.2;
+        g.stroke();
+        g.fillStyle = '#f8fafc';
+        g.font = '700 9px ' + FONT;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const extra =
+          sk === 'treat' && HS.med && tacHistTotalMedQueue(inc)
+            ? ' ' + tacHistTotalMedQueue(inc)
+            : sk === 'family' && HS.family && HS.family.waiting
+              ? ' ' + HS.family.waiting
+              : '';
+        g.fillText(stM.ic + (bW >= 42 ? stM.sh : '') + extra, bx + bW / 2, bY + bH / 2, bW - 3);
+        TAC.hits.push({ t: 'hstn_badge', k: sk, spId: sp.id, x: bx, y: bY, w: bW, h: bH });
+      });
+
+      if (sh >= 62) {
+        g.fillStyle = lowPol ? '#fbbf24' : '#7dd3fc';
+        g.font = '600 8.5px ' + FONT;
+        g.textAlign = 'left';
+        g.fillText((lowPol ? '⚠缺警 ' : '👮警 ') + sp.police + '/' + need, sx + 5, sy + sh - 7, sw - 10);
+      }
+    } else if (sh >= 52) {
+      g.fillStyle = 'rgba(203,213,225,.6)';
+      g.font = '8.5px ' + FONT;
+      g.fillText(
+        '可設：' +
+          sp.accepts
+            .slice(0, 3)
+            .map((k) => tacHistStnMeta(k)?.sh || k)
+            .join('/'),
+        sx + 5,
+        sy + sh - 8,
+        sw - 10,
+      );
+    }
+
+    // 降落場空勤直升機起降動態俯視
+    if (sp.stations.includes('lz') && HS.lz && HS.lz.heli && HS.lz.heli.st !== 'idle') {
+      const heli = HS.lz.heli;
+      const hx = sx + sw / 2 + (heli.st === 'inbound' ? (1 - heli.p) * 34 : heli.st === 'outbound' ? heli.p * 34 : 0);
+      const hy = sy + sh / 2 - (heli.st === 'inbound' ? (1 - heli.p) * 28 : heli.st === 'outbound' ? heli.p * 28 : 0);
+      g.save();
+      g.translate(hx, hy);
+      g.fillStyle = '#dc2626';
+      scRR(g, -11, -4, 22, 8, 4);
+      g.fill();
+      g.fillStyle = '#f8fafc';
+      g.fillRect(-16, -1.5, 8, 3);
+      g.rotate(T * 18);
+      g.strokeStyle = 'rgba(226,232,240,.85)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(-16, 0);
+      g.lineTo(16, 0);
+      g.moveTo(0, -16);
+      g.lineTo(0, 16);
+      g.stroke();
+      g.restore();
+    }
+
+    TAC.hits.push({ t: 'hsite', spId: sp.id, x: sx, y: sy, w: sw, h: sh });
     g.restore();
   }
 
-  // 繪製各分區卡片
-  for (let i = 0; i < n; i++) {
+  // 9) 繪製中央 2~4 格戰術核心（維持分區即時態勢顯示＋巡視／接管互動）
+  for (const c of M.core) {
+    const cx = mapX + c.gx * cw + 3;
+    const cy = mapY + c.gy * ch + 3;
+    const cardW = c.w * cw - 6;
+    const cardH = c.h * ch - 6;
+
+    if (c.link || c.secIdx < 0) {
+      const qN = tacHistTotalMedQueue(inc);
+      const txN = HS.med ? HS.med.txTotal : 0;
+      g.save();
+      g.fillStyle = 'rgba(15,34,46,.94)';
+      scRR(g, cx, cy, cardW, cardH, 7);
+      g.fill();
+      g.strokeStyle = '#34d399';
+      g.lineWidth = 1.4;
+      g.stroke();
+      g.fillStyle = '#6ee7b7';
+      g.font = '700 10.5px ' + FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('🚑 傷患轉運交接口', cx + cardW / 2, cy + cardH * 0.28, cardW - 10);
+      g.fillStyle = '#e2e8f0';
+      g.font = '600 10px ' + FONT;
+      g.fillText('醫療站待送 ' + qN + ' · 已送 ' + txN, cx + cardW / 2, cy + cardH * 0.56, cardW - 10);
+      g.fillStyle = '#94a3b8';
+      g.font = '9px ' + FONT;
+      g.fillText('救出→醫療站門口二次檢傷', cx + cardW / 2, cy + cardH * 0.8, cardW - 10);
+      g.restore();
+      continue;
+    }
+
+    const i = c.secIdx;
     const B = Bs[i];
-    const x = startX + i * (cardW + cardGap);
-    const y = secTop;
+    if (!B) continue;
     const cmd = tacHistCmdOf(inc, B);
     const fire = tacSecFire(B);
     const fireR = B.peak > 0 ? Math.min(1, fire / Math.max(0.1, B.peak)) : fire > 0 ? 0.5 : 0;
     const left = tacSecLeft(B);
-    const pts = B.pts.length;
     const lk = !!(B.leak && B.leak.on);
     const us = tacHistSecUnits(inc, i);
 
     g.save();
-    g.fillStyle = B.done ? 'rgba(16,42,36,.85)' : 'rgba(18,26,38,.94)';
-    scRR(g, x, y, cardW, secH, 10);
+    g.fillStyle = B.done ? 'rgba(16,42,36,.92)' : 'rgba(18,26,38,.96)';
+    scRR(g, cx, cy, cardW, cardH, 8);
     g.fill();
     const borderCol = B.mayday
       ? 'rgba(239,68,68,' + (0.65 + 0.35 * Math.sin(T * 7)).toFixed(2) + ')'
@@ -255,361 +2053,427 @@ function tacHistDrawOverview(g, W, H, inc, T) {
           ? '#f59e0b'
           : '#38bdf8';
     g.strokeStyle = borderCol;
-    g.lineWidth = B.mayday || cmd === 'player' ? 2.2 : 1.4;
+    g.lineWidth = B.mayday || cmd === 'player' ? 2.2 : 1.5;
     g.stroke();
 
-    // 頂部色條
-    g.fillStyle = B.done ? 'rgba(52,211,153,.22)' : cmd === 'player' ? 'rgba(245,158,11,.22)' : 'rgba(56,189,248,.16)';
-    scRR(g, x + 2, y + 2, cardW - 4, 34, 8);
+    g.fillStyle = B.done ? 'rgba(52,211,153,.2)' : cmd === 'player' ? 'rgba(245,158,11,.2)' : 'rgba(56,189,248,.16)';
+    scRR(g, cx + 2, cy + 2, cardW - 4, 24, 6);
     g.fill();
-
-    // 分區代碼徽章
-    g.fillStyle = B.done ? '#10b981' : cmd === 'player' ? '#f59e0b' : '#0284c7';
-    scRR(g, x + 10, y + 8, 22, 22, 5);
-    g.fill();
-    g.fillStyle = '#fff';
-    g.font = '700 12px ' + FONT;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(String.fromCharCode(65 + i), x + 21, y + 19);
-
     g.fillStyle = '#f8fafc';
-    g.font = '700 13px ' + FONT;
+    g.font = '700 11px ' + FONT;
     g.textAlign = 'left';
-    g.fillText(tacHistSecShort(inc, B, i), x + 40, y + 19, cardW - 140);
+    g.textBaseline = 'middle';
+    g.fillText(String.fromCharCode(65 + i) + '區 · ' + tacHistSecShort(inc, B, i), cx + 8, cy + 14, cardW - 64);
 
-    const badge = B.done ? '✓ 完成' : cmd === 'player' ? '⚔ 親自指揮' : '🤖 AI 指揮官';
-    g.font = '600 10.5px ' + FONT;
-    const bw = g.measureText(badge).width + 12;
-    g.fillStyle = B.done ? 'rgba(16,185,129,.28)' : cmd === 'player' ? 'rgba(245,158,11,.3)' : 'rgba(14,165,233,.28)';
-    scRR(g, x + cardW - bw - 10, y + 9, bw, 20, 10);
-    g.fill();
     g.fillStyle = B.done ? '#6ee7b7' : cmd === 'player' ? '#fde68a' : '#7dd3fc';
-    g.textAlign = 'center';
-    g.fillText(badge, x + cardW - bw / 2 - 10, y + 19);
+    g.font = '700 9.5px ' + FONT;
+    g.textAlign = 'right';
+    g.fillText(B.done ? '✓完成' : cmd === 'player' ? '⚔親自' : '🤖AI', cx + cardW - 8, cy + 14);
 
-    g.fillStyle = '#94a3b8';
-    g.font = '11px ' + FONT;
-    g.textAlign = 'left';
-    g.fillText(tacHistSecName(inc, B, i), x + 12, y + 48, cardW - 24);
-
-    // 火勢／災情熱度條
-    const barX = x + 12,
-      barY2 = y + 63,
-      barW = cardW - 24;
+    const barY = cy + 31;
     g.fillStyle = 'rgba(255,255,255,.08)';
-    scRR(g, barX, barY2, barW, 8, 4);
+    scRR(g, cx + 8, barY, cardW - 16, 6, 3);
     g.fill();
     if (fireR > 0.01) {
-      g.fillStyle = fireR > 0.6 ? '#ef4444' : fireR > 0.25 ? '#f59e0b' : '#fb923c';
-      scRR(g, barX, barY2, Math.max(6, barW * fireR), 8, 4);
+      g.fillStyle = fireR > 0.6 ? '#ef4444' : '#f59e0b';
+      scRR(g, cx + 8, barY, Math.max(6, (cardW - 16) * fireR), 6, 3);
       g.fill();
     } else if (B.done) {
       g.fillStyle = '#10b981';
-      scRR(g, barX, barY2, barW, 8, 4);
+      scRR(g, cx + 8, barY, cardW - 16, 6, 3);
       g.fill();
     }
 
-    g.font = '600 11.5px ' + FONT;
     g.fillStyle = '#e2e8f0';
-    const statY = y + 84;
-    const fireTxt = fire >= 0.04 ? '🔥 火勢 ' + Math.round(fireR * 100) + '%' : lk ? '☣ 化學洩漏' : '✓ 無明火';
-    g.fillText(fireTxt, x + 12, statY);
-    g.fillText('👥 待救 ' + left + (pts ? ' · 待送 ' + pts : ''), x + Math.min(130, cardW * 0.44), statY);
+    g.font = '600 10px ' + FONT;
+    g.textAlign = 'left';
+    const stLine =
+      (fire >= 0.04 ? '🔥' + Math.round(fireR * 100) + '%' : lk ? '☣洩漏' : '✓無火') +
+      ' · 👥待救' +
+      left +
+      ' · 🚒' +
+      us.length +
+      '車/' +
+      B.sq.length +
+      '組';
+    g.fillText(stLine, cx + 8, cy + 48, cardW - 16);
 
-    const vehY = y + 106;
-    g.fillStyle = '#94a3b8';
-    g.font = '10.5px ' + FONT;
-    g.fillText('已部署：' + us.length + ' 車 / ' + B.sq.length + ' 組', x + 12, vehY);
-    const maxPips = Math.min(us.length, Math.floor((cardW - 135) / 14));
-    for (let k = 0; k < maxPips; k++) {
-      const u = us[k];
-      const px = x + 122 + k * 14;
-      g.fillStyle =
-        u.code === '91' || u.code === '95' || u.code === '99'
-          ? '#e2e8f0'
-          : u.code === '71' || u.code === '搜'
-            ? '#f59e0b'
-            : u.code === '51'
-              ? '#a78bfa'
-              : u.code === '41' || u.code === '指'
-                ? '#38bdf8'
-                : '#ef4444';
-      scRR(g, px, vehY - 5, 10, 10, 2);
-      g.fill();
-    }
-    if (us.length > maxPips) {
-      g.fillStyle = '#cbd5e1';
-      g.fillText('+' + (us.length - maxPips), x + 122 + maxPips * 14 + 2, vehY);
+    if (B.mayday && cardH >= 96) {
+      g.fillStyle = '#fca5a5';
+      g.font = '700 10px ' + FONT;
+      g.fillText('🚨 MAYDAY 人員受困！', cx + 8, cy + 64, cardW - 16);
     }
 
-    let infoY = y + 126;
-    const rubUnC = B.sc && B.sc.k === 'collapse' ? B.cells.filter((x) => x.rub && !x.shore && x.vic > 0).length : 0;
-    if (B.mayday || lk || (B.rtf && !B.rtf.cleared) || rubUnC > 0) {
-      g.fillStyle = B.mayday || (B.rtf && !B.rtf.cleared) ? '#fca5a5' : '#fcd34d';
-      g.font = '700 11px ' + FONT;
-      g.fillText(
-        B.mayday
-          ? '🚨 MAYDAY 人員受困！建議立即接管'
-          : B.rtf && !B.rtf.cleared
-            ? '⚠ 現場高危威脅未排除（RTF 控場中）'
-            : lk
-              ? '☣ 熱區化學外洩中（需防護與除污）'
-              : '🧱 瓦礫區尚有 ' + rubUnC + ' 處未支撐（須救助組先架設支撐）',
-        x + 12,
-        infoY,
-        cardW - 24,
-      );
-      infoY += 18;
-    }
-
-    if (secH >= 195) {
-      const boxY = infoY + 4;
-      const boxH = Math.max(40, y + secH - 46 - boxY);
-      g.fillStyle = 'rgba(11,17,24,.58)';
-      scRR(g, x + 10, boxY, cardW - 20, boxH, 6);
-      g.fill();
-      g.strokeStyle = 'rgba(148,163,184,.16)';
-      g.lineWidth = 1;
-      g.stroke();
-
-      g.fillStyle = '#94a3b8';
-      g.font = '600 10.5px ' + FONT;
-      g.textAlign = 'left';
-      g.fillText('現場編組', x + 18, boxY + 14);
-      g.fillStyle = '#e2e8f0';
-      g.font = '11px ' + FONT;
-      const csTxt = us.length
-        ? us
-            .slice(0, 6)
-            .map((u) => u.cs)
-            .join(' · ') + (us.length > 6 ? ' +' + (us.length - 6) : '')
-        : '尚無車輛部署（可自集結區調派）';
-      g.fillText(csTxt, x + 18, boxY + 30, cardW - 36);
-
-      if (boxH >= 64) {
-        const stns = Object.keys(B.st || {})
-          .filter((k) => B.st[k])
-          .map((k) => (typeof tacStnLabel === 'function' ? tacStnLabel(k, inc, B) : k));
-        g.fillStyle = '#94a3b8';
-        g.font = '600 10.5px ' + FONT;
-        g.fillText('已設站點（ICS）', x + 18, boxY + 50);
-        g.fillStyle = stns.length ? '#6ee7b7' : '#64748b';
-        g.font = '11px ' + FONT;
-        g.fillText(stns.length ? stns.join(' · ') : '尚未開設站點', x + 18, boxY + 66, cardW - 36);
-      }
-      if (boxH >= 100) {
-        g.fillStyle = '#94a3b8';
-        g.font = '600 10.5px ' + FONT;
-        g.fillText('分區指揮備註', x + 18, boxY + 86);
-        g.fillStyle = cmd === 'player' ? '#fde68a' : '#7dd3fc';
-        g.font = '10.5px ' + FONT;
-        g.fillText(
-          cmd === 'player'
-            ? '由總指揮直接接管中，分區 AI 已暫停自動調度'
-            : '分區 AI 指揮官正自動指揮搶救與搜救，隨時可 Take Over',
-          x + 18,
-          boxY + 102,
-          cardW - 36,
-        );
-      }
-    }
-
-    // 底部兩個互動按鈕
-    const btnH = 28;
-    const btnY = y + secH - btnH - 10;
-    const btnW = (cardW - 30) / 2;
+    const btnH = Math.min(23, Math.max(18, cardH * 0.24));
+    const btnY = cy + cardH - btnH - 6;
+    const btnW = (cardW - 20) / 2;
 
     g.fillStyle = 'rgba(30,41,59,.95)';
-    scRR(g, x + 10, btnY, btnW, btnH, 6);
+    scRR(g, cx + 7, btnY, btnW, btnH, 5);
     g.fill();
     g.strokeStyle = 'rgba(148,163,184,.5)';
     g.lineWidth = 1;
     g.stroke();
     g.fillStyle = '#e2e8f0';
-    g.font = '600 11.5px ' + FONT;
+    g.font = '600 10px ' + FONT;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('👁 進入巡視', x + 10 + btnW / 2, btnY + btnH / 2);
-    TAC.hits.push({ t: 'hsec', i, x: x + 10, y: btnY, w: btnW, h: btnH });
+    g.fillText('👁 巡視', cx + 7 + btnW / 2, btnY + btnH / 2);
+    TAC.hits.push({ t: 'hsec', i, x: cx + 7, y: btnY, w: btnW, h: btnH });
 
-    const rx = x + 20 + btnW;
-    g.fillStyle = cmd === 'ai' ? 'rgba(217,119,6,.9)' : 'rgba(14,116,144,.85)';
-    scRR(g, rx, btnY, btnW, btnH, 6);
+    const rx = cx + 13 + btnW;
+    g.fillStyle = cmd === 'ai' ? 'rgba(217,119,6,.92)' : 'rgba(14,116,144,.88)';
+    scRR(g, rx, btnY, btnW, btnH, 5);
     g.fill();
     g.strokeStyle = cmd === 'ai' ? '#fbbf24' : '#38bdf8';
     g.stroke();
     g.fillStyle = '#fff';
-    g.fillText(cmd === 'ai' ? '⚔ Take Over' : '🤖 交回 AI', rx + btnW / 2, btnY + btnH / 2);
+    g.fillText(cmd === 'ai' ? '⚔ 接管' : '🤖 AI', rx + btnW / 2, btnY + btnH / 2);
     TAC.hits.push({ t: cmd === 'ai' ? 'htake' : 'hai', i, x: rx, y: btnY, w: btnW, h: btnH });
 
-    TAC.hits.push({ t: 'hsec', i, x, y, w: cardW, h: secH - btnH - 12 });
+    TAC.hits.push({ t: 'hsec', i, x: cx, y: cy, w: cardW, h: Math.max(10, cardH - btnH - 8) });
     g.restore();
   }
 
-  // ===== 下半左側：Staging Area 待命集結區停車坪 =====
+  // 10) 實時戰區無線電 Chatter 條（純文字「·」分隔，無裝飾脈動綠點）
+  const radioY = mapY + mapH + 5;
+  const lastC = HS.chatter && HS.chatter.last;
+  const fallbackLog = inc.log && inc.log.length ? inc.log[inc.log.length - 1] : null;
+  const rText = lastC
+    ? '📻 [' + lastC.cs + '] ' + lastC.s
+    : fallbackLog
+      ? '📻 ' + fallbackLog.s
+      : '📻 [總指揮站] 各作業區與周邊站點無線電待命通聯中';
   g.save();
-  g.fillStyle = '#171c22';
-  scRR(g, stgX, stgY, stgW, stgH, 10);
+  g.fillStyle = 'rgba(15,23,34,.92)';
+  scRR(g, pad, radioY, W - pad * 2, radioH, 5);
   g.fill();
-  g.strokeStyle = staged.length ? 'rgba(251,191,36,.7)' : 'rgba(148,163,184,.35)';
-  g.lineWidth = 1.6;
-  g.setLineDash([8, 5]);
+  g.strokeStyle = 'rgba(56,189,248,.28)';
+  g.lineWidth = 1;
+  g.stroke();
+  g.fillStyle = '#bae6fd';
+  g.font = '600 10.5px ' + FONT;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText(rText, pad + 10, radioY + radioH / 2, W - pad * 2 - 20);
+  g.restore();
+
+  // 11) 底部精簡 Dock：左側 Staging Area（車＋志工） ＋ 右側戰區輜重與距離效率
+  const dockY = radioY + radioH + 6;
+  const logiW = Math.max(216, Math.min(290, (W - pad * 2) * 0.36));
+  const stgW = W - pad * 2 - logiW - 10;
+
+  g.save();
+  g.fillStyle = '#151b23';
+  scRR(g, pad, dockY, stgW, dockH, 8);
+  g.fill();
+  g.strokeStyle = staged.length ? 'rgba(251,191,36,.7)' : 'rgba(148,163,184,.3)';
+  g.lineWidth = 1.2;
+  g.setLineDash([7, 4]);
   g.stroke();
   g.setLineDash([]);
 
+  const volTxt = HS.vol ? ' · 志工 ' + HS.vol.pool + '/' + HS.vol.total : '';
   g.fillStyle = '#fbbf24';
-  g.font = '700 12px ' + FONT;
+  g.font = '700 11px ' + FONT;
   g.textAlign = 'left';
   g.textBaseline = 'middle';
   g.fillText(
-    '🅿 STAGING AREA · 待命集結區（' + TAC_SDN[HS.stageSide] + '側 · 待命 ' + staged.length + ' 輛）',
-    stgX + 12,
-    stgY + 17,
-    stgW - 140,
+    '🅿 集結區（' + TAC_SDN[HS.stageSide] + '側 · 待命 ' + staged.length + ' 車' + volTxt + '）',
+    pad + 10,
+    dockY + 14,
+    stgW - 122,
   );
 
-  if (staged.length) {
-    const bw = 116,
-      bh = 22,
-      bx = stgX + stgW - bw - 10,
-      by = stgY + 6;
-    g.fillStyle = 'rgba(217,119,6,.9)';
-    scRR(g, bx, by, bw, bh, 5);
-    g.fill();
-    g.strokeStyle = '#fbbf24';
-    g.lineWidth = 1;
-    g.stroke();
-    g.fillStyle = '#fff';
-    g.font = '600 10.5px ' + FONT;
-    g.textAlign = 'center';
-    g.fillText('⚡ 一鍵平衡分派', bx + bw / 2, by + bh / 2);
-    TAC.hits.push({ t: 'hbal', x: bx, y: by, w: bw, h: bh });
-  }
+  const bw = 102,
+    bh = 20,
+    bx = pad + stgW - bw - 8,
+    by = dockY + 4;
+  g.fillStyle = staged.length ? 'rgba(217,119,6,.92)' : 'rgba(51,65,85,.7)';
+  scRR(g, bx, by, bw, bh, 4);
+  g.fill();
+  g.strokeStyle = staged.length ? '#fbbf24' : 'rgba(148,163,184,.4)';
+  g.lineWidth = 1;
+  g.stroke();
+  g.fillStyle = staged.length ? '#fff' : '#94a3b8';
+  g.font = '600 10px ' + FONT;
+  g.textAlign = 'center';
+  g.fillText('⚡ 一鍵平衡分派', bx + bw / 2, by + bh / 2);
+  TAC.hits.push({ t: 'hbal', x: bx, y: by, w: bw, h: bh });
 
-  const bayTop = stgY + 34;
-  const bayH = stgH - 42;
-  const slots = Math.max(5, Math.min(10, Math.floor((stgW - 20) / 62)));
-  const slotW = (stgW - 20) / slots;
-  for (let k = 0; k < slots; k++) {
-    const sx = stgX + 10 + k * slotW;
-    g.strokeStyle = 'rgba(251,191,36,.2)';
-    g.lineWidth = 1;
-    g.strokeRect(sx + 3, bayTop, slotW - 6, bayH);
-    const u = staged[k];
-    if (u) {
-      const vx = sx + slotW / 2;
-      const vy = bayTop + bayH * 0.43;
-      const vlen = Math.min(bayH * 0.56, 36);
-      const vwid = Math.min(slotW * 0.44, 15);
+  const bayY = dockY + 27;
+  const bayH = dockH - 32;
+  if (staged.length) {
+    const slots = Math.min(8, Math.max(4, Math.floor((stgW - 16) / 66)));
+    const slotW = (stgW - 16) / slots;
+    for (let k = 0; k < Math.min(slots, staged.length); k++) {
+      const u = staged[k];
+      const ux = pad + 8 + k * slotW;
+      g.fillStyle = 'rgba(30,41,59,.8)';
+      scRR(g, ux + 2, bayY, slotW - 4, bayH, 4);
+      g.fill();
       if (typeof tacVeh === 'function') {
         g.save();
-        g.translate(vx, vy);
-        g.rotate(-Math.PI / 2);
-        tacVeh(g, u, T, vlen, vwid, 0);
+        g.translate(ux + slotW / 2, bayY + bayH * 0.42);
+        tacVeh(g, u, T, Math.min(slotW * 0.56, 30), Math.min(bayH * 0.34, 12), 0);
         g.restore();
-      } else {
-        g.fillStyle = '#ef4444';
-        scRR(g, vx - vwid / 2, vy - vlen / 2, vwid, vlen, 3);
-        g.fill();
       }
       g.fillStyle = '#e2e8f0';
-      g.font = '600 10px ' + FONT;
+      g.font = '600 9.5px ' + FONT;
       g.textAlign = 'center';
       g.textBaseline = 'bottom';
-      g.fillText(u.cs, vx, bayTop + bayH - 3, slotW - 8);
+      g.fillText(u.cs, ux + slotW / 2, bayY + bayH - 2, slotW - 8);
     }
-  }
-  if (!staged.length) {
-    g.fillStyle = 'rgba(148,163,184,.72)';
-    g.font = '11.5px ' + FONT;
-    g.textAlign = 'center';
+  } else {
+    g.fillStyle = '#94a3b8';
+    g.font = '10px ' + FONT;
+    g.textAlign = 'left';
     g.textBaseline = 'middle';
+    const rStat = R.metrics ? R.metrics.status : '';
     g.fillText(
-      '新抵達現場的增援將自動於此集結報到，也可自右側調回分區車輛',
-      stgX + stgW / 2,
-      bayTop + bayH / 2,
-      stgW - 24,
+      '🚑 ' +
+        rStat +
+        ' · 二檢 ' +
+        (HS.med ? HS.med.intake.length : 0) +
+        ' · 待送 ' +
+        (HS.med ? HS.med.queue.length : 0),
+      pad + 10,
+      bayY + bayH / 2,
+      stgW - 20,
     );
   }
   g.restore();
 
-  // ===== 下半右側：戰區輜重與遺體暫置狀態面板 =====
-  const lx = stgX + stgW + 12;
+  // 右側：輜重存量與搬運距離狀態
+  const lx = pad + stgW + 10;
   const L = HS.logi;
   g.save();
-  g.fillStyle = 'rgba(18,26,38,.94)';
-  scRR(g, lx, stgY, logiW, stgH, 10);
+  g.fillStyle = 'rgba(18,26,38,.95)';
+  scRR(g, lx, dockY, logiW, dockH, 8);
   g.fill();
-  const lowAny = Math.min(L.air, L.med, L.rehab) <= 25;
-  g.strokeStyle = lowAny ? '#f59e0b' : 'rgba(56,189,248,.45)';
-  g.lineWidth = 1.4;
+  g.strokeStyle = Math.min(L.air, L.med, L.rehab) <= 25 || (ld && ld.warnFar) ? '#f59e0b' : 'rgba(56,189,248,.4)';
+  g.lineWidth = 1.2;
   g.stroke();
 
   g.fillStyle = '#7dd3fc';
-  g.font = '700 12px ' + FONT;
+  g.font = '700 10.5px ' + FONT;
   g.textAlign = 'left';
   g.textBaseline = 'middle';
-  g.fillText('📦 戰區輜重與後勤', lx + 12, stgY + 17);
+  g.fillText(
+    '📦 氣' + Math.round(L.air) + '% · 醫' + Math.round(L.med) + '% · 飲' + Math.round(L.rehab) + '%',
+    lx + 10,
+    dockY + 14,
+    logiW - 20,
+  );
+  const distLine =
+    ld && ld.airSp
+      ? '輜重距：醫' + ld.toMed.lbl + ' · 照' + ld.toRehab.lbl + ' · 作' + ld.toCore.lbl
+      : '尚未設氣瓶暨輜重區';
+  g.fillStyle = ld && ld.warnFar ? '#fbbf24' : '#94a3b8';
+  g.font = '600 9.5px ' + FONT;
+  g.fillText(distLine, lx + 10, dockY + 31, logiW - 20);
 
-  // 遺體暫置處狀態小徽章
-  const mTxt = HS.morgue.open
-    ? '🕯 暫置 ' + HS.morgue.bodies
-    : HS.morgue.exposed > 0
-      ? '⚠ 未安置 ' + HS.morgue.exposed
-      : '🕯 暫置未開';
-  g.font = '600 10px ' + FONT;
-  g.fillStyle = HS.morgue.exposed > 0 ? '#fca5a5' : HS.morgue.open ? '#6ee7b7' : '#94a3b8';
-  g.textAlign = 'right';
-  g.fillText(mTxt, lx + logiW - 12, stgY + 17);
-
-  const items = [
-    ['🫧 氣瓶', L.air],
-    ['🩺 醫療', L.med],
-    ['🥤 飲水', L.rehab],
-  ];
-  for (let i = 0; i < items.length; i++) {
-    const [nm, val] = items[i];
-    const ry = stgY + 38 + i * 21;
-    const col = val <= 20 ? '#ef4444' : val <= 45 ? '#f59e0b' : '#34d399';
-    g.fillStyle = '#e2e8f0';
-    g.font = '600 10.5px ' + FONT;
-    g.textAlign = 'left';
-    g.fillText(nm, lx + 12, ry);
-    const bx = lx + 68,
-      bw2 = logiW - 116;
-    g.fillStyle = 'rgba(255,255,255,.08)';
-    scRR(g, bx, ry - 4, bw2, 8, 4);
-    g.fill();
-    g.fillStyle = col;
-    scRR(g, bx, ry - 4, Math.max(4, bw2 * (val / 100)), 8, 4);
-    g.fill();
-    g.fillStyle = col;
-    g.textAlign = 'right';
-    g.fillText(Math.round(val) + '%', lx + logiW - 12, ry);
-  }
-
-  // 底部補給車請求按鈕
-  const sbH = 24,
-    sbY = stgY + stgH - sbH - 9,
-    sbW = logiW - 24;
-  g.fillStyle = L.reqT > 0 ? 'rgba(30,41,59,.95)' : 'rgba(217,119,6,.9)';
-  scRR(g, lx + 12, sbY, sbW, sbH, 5);
+  const sbH = 22,
+    sbY = dockY + dockH - sbH - 6,
+    sbW = logiW - 20;
+  g.fillStyle = L.reqT > 0 ? 'rgba(30,41,59,.95)' : 'rgba(217,119,6,.92)';
+  scRR(g, lx + 10, sbY, sbW, sbH, 5);
   g.fill();
   g.strokeStyle = L.reqT > 0 ? '#38bdf8' : '#fbbf24';
   g.lineWidth = 1;
   g.stroke();
   g.fillStyle = '#fff';
-  g.font = '600 11px ' + FONT;
+  g.font = '600 10px ' + FONT;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(
-    L.reqT > 0 ? '🚚 輜重補給車途中（' + Math.ceil(L.reqT) + 's）' : '🚚 請求後勤輜重補給',
+    L.reqT > 0 ? '🚚 補給車途中（' + Math.ceil(L.reqT) + 's）' : '🚚 請求後勤輜重補給',
     lx + logiW / 2,
     sbY + sbH / 2,
   );
-  if (L.reqT <= 0) TAC.hits.push({ t: 'hsup', x: lx + 12, y: sbY, w: sbW, h: sbH });
+  if (L.reqT <= 0) TAC.hits.push({ t: 'hsup', x: lx + 10, y: sbY, w: sbW, h: sbH });
   g.restore();
+
+  // 12) 若正在手拉站點，於游標位置繪製半透明拖曳浮標
+  if (HS.drag && HS.drag.moved) {
+    const dm = tacHistStnMeta(HS.drag.stnKey);
+    if (dm) {
+      const gx = HS.drag.x,
+        gy = HS.drag.y;
+      g.save();
+      g.fillStyle = 'rgba(15,23,42,.94)';
+      scRR(g, gx - 52, gy - 16, 104, 32, 6);
+      g.fill();
+      g.strokeStyle = dm.col;
+      g.lineWidth = 2;
+      g.stroke();
+      g.fillStyle = '#fff';
+      g.font = '700 11.5px ' + FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(dm.ic + ' ' + dm.n, gx, gy);
+      g.restore();
+    }
+  }
+}
+
+// ===== 總覽畫布點擊、拖放站點與手拉路線互動 =====
+function tacHistStartDragFromUI(inc, stnKey, e) {
+  const H = tacHistEnsure(inc);
+  if (!H) return false;
+  if (typeof tacHistMapEnsure === 'function') tacHistMapEnsure(inc);
+  const r = tcv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / TAC_UIS;
+  const y = (e.clientY - r.top) / TAC_UIS;
+  H.drag = { stnKey, x0: x, y0: y, x, y, moved: true, fromUI: true };
+  H.map.selStn = stnKey;
+  if (H.routes) H.routes.mode = null;
+  return true;
+}
+
+function tacHistPtrDown(inc, x, y, e) {
+  const H = tacHistEnsure(inc);
+  if (!H || H.view !== 'ov') return false;
+  if (typeof tacHistMapEnsure === 'function') tacHistMapEnsure(inc);
+
+  // 1) 手拉／兩點接線路線模式（支援 fireIn / in / out / out2，自動 BFS 繞過封路格）
+  if (H.routes && H.routes.mode) {
+    const gPos = tacHistGridAt(inc, x, y);
+    if (gPos && tacHistIsRoadBase(gPos.gx, gPos.gy)) {
+      const blk = tacHistRoadBlockInfo(inc, gPos.gx, gPos.gy);
+      if (blk) {
+        msg = '🚧 該路段封閉（' + blk.why + '），請改走外環替代道或設第二醫療站分流';
+        tacUI();
+        return true;
+      }
+      const which = H.routes.mode;
+      const curArr = typeof tacHistRouteArr === 'function' ? tacHistRouteArr(H.routes, which) : H.routes.inbound;
+      // 兩點接線快捷：若前一點已定為單一起點，第二次點擊另一道路格立即 BFS 自動接線並完成！
+      if (
+        H.routes._anchorMode === which &&
+        curArr &&
+        curArr.length === 1 &&
+        (curArr[0][0] !== gPos.gx || curArr[0][1] !== gPos.gy)
+      ) {
+        tacHistRoutePush(inc, which, gPos.gx, gPos.gy);
+        H.routes._anchorMode = null;
+        H.routes._drawing = null;
+        H.routes.mode = null;
+        tacHistRouteEval(inc);
+        msg = '已連線：' + (H.routes.metrics ? H.routes.metrics.status : '動線更新完成');
+        tSideH = tBotH = '';
+        tacUI();
+        return true;
+      }
+      if (which === 'fireIn') H.routes.fireIn = [[gPos.gx, gPos.gy]];
+      else if (which === 'out') H.routes.outbound = [[gPos.gx, gPos.gy]];
+      else if (which === 'out2') H.routes.outbound2 = [[gPos.gx, gPos.gy]];
+      else H.routes.inbound = [[gPos.gx, gPos.gy]];
+      H.routes._drawing = which;
+      H.routes._anchorMode = null;
+      tacHistRouteEval(inc);
+      if (e && tcv.setPointerCapture) {
+        try {
+          tcv.setPointerCapture(e.pointerId);
+        } catch (_err) {
+          /* ignore */
+        }
+      }
+      return true;
+    }
+  }
+
+  // 2) 檢查是否點到已設置站點徽章（輕點進 2D 視圖，拖曳超過 7px 改移至其他空間）
+  const hit = TAC.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+  if (hit && hit.t === 'hstn_badge') {
+    H.drag = { stnKey: hit.k, x0: x, y0: y, x, y, moved: false, fromUI: false };
+    if (e && tcv.setPointerCapture) {
+      try {
+        tcv.setPointerCapture(e.pointerId);
+      } catch (_err) {
+        /* ignore */
+      }
+    }
+    return true;
+  }
+
+  if (hit) return tacHistCanvasClick(inc, hit);
+
+  // 3) 非路線繪製模式時，直接點擊任一可通行路口道路格即可佈署／切換交通隊警員或義交！
+  if (!H.map || !H.map.selStn) {
+    const gPos = tacHistGridAt(inc, x, y);
+    if (gPos && tacHistIsRoad(gPos.gx, gPos.gy, inc) && typeof tacHistToggleTrafficPost === 'function') {
+      tacHistToggleTrafficPost(inc, gPos.gx, gPos.gy);
+      tacUI();
+      return true;
+    }
+  }
+  return false;
+}
+
+function tacHistPtrMove(inc, x, y) {
+  const H = inc && inc.hist;
+  if (!H || H.view !== 'ov') return false;
+  if (H.routes && H.routes._drawing) {
+    const gPos = tacHistGridAt(inc, x, y);
+    if (gPos && tacHistIsRoadBase(gPos.gx, gPos.gy)) {
+      tacHistRoutePush(inc, H.routes._drawing, gPos.gx, gPos.gy);
+    }
+    return true;
+  }
+  if (H.drag) {
+    H.drag.x = x;
+    H.drag.y = y;
+    if (!H.drag.moved && Math.hypot(x - H.drag.x0, y - H.drag.y0) > 7) H.drag.moved = true;
+    return true;
+  }
+  return false;
+}
+
+function tacHistPtrUp(inc, x, y) {
+  const H = inc && inc.hist;
+  if (!H || H.view !== 'ov') return false;
+  if (H.routes && H.routes._drawing) {
+    const which = H.routes._drawing;
+    const arr = typeof tacHistRouteArr === 'function' ? tacHistRouteArr(H.routes, which) : [];
+    H.routes._drawing = null;
+    if (arr && arr.length === 1) {
+      // 僅輕點起點未拖曳：保留模式等待玩家點選第二個終點道路格自動連通
+      H.routes._anchorMode = which;
+      msg = '已定起點，請直接點擊目標道路格完成自動連線（或重新拖曳）';
+    } else {
+      H.routes._anchorMode = null;
+      H.routes.mode = null;
+      tacHistRouteEval(inc);
+      msg = '交通動線：' + (H.routes.metrics ? H.routes.metrics.status : '已更新');
+    }
+    tSideH = tBotH = '';
+    tacUI();
+    return true;
+  }
+  if (H.drag) {
+    const d = H.drag;
+    H.drag = null;
+    if (!d.moved && !d.fromUI) {
+      if (typeof tacHistOpenStation === 'function') tacHistOpenStation(inc, d.stnKey);
+      tacUI();
+      return true;
+    }
+    const gPos = tacHistGridAt(inc, x, y);
+    if (gPos && H.map) {
+      const sp = H.map.spaces.find((s) => s.gx === gPos.gx && s.gy === gPos.gy);
+      if (sp) {
+        if (tacHistPlaceStation(inc, d.stnKey, sp.id)) {
+          H.map.selSpace = sp.id;
+          H.map.selStn = null;
+        }
+      }
+    }
+    tSideH = tBotH = '';
+    tacUI();
+    return true;
+  }
+  return false;
 }
 
 // 總覽畫布點擊處理
@@ -647,8 +2511,23 @@ function tacHistCanvasClick(inc, hit) {
   }
   if (hit.t === 'hsite') {
     const H = tacHistEnsure(inc);
-    if (H) H.ovTab = 'site';
-    tSideH = '';
+    if (H && H.map) {
+      if (hit.spId && H.map.selStn) {
+        if (tacHistPlaceStation(inc, H.map.selStn, hit.spId)) {
+          H.map.selStn = null;
+          H.map.selSpace = hit.spId;
+        }
+      } else if (hit.spId) {
+        H.map.selSpace = hit.spId;
+      }
+      H.ovTab = 'site';
+    }
+    tSideH = tBotH = '';
+    tacUI();
+    return true;
+  }
+  if (hit.t === 'hstn_badge') {
+    if (typeof tacHistOpenStation === 'function') tacHistOpenStation(inc, hit.k);
     tacUI();
     return true;
   }

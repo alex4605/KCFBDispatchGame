@@ -253,10 +253,11 @@ interface Incident {
   tfl?: [number, number];
   /** 戰術指揮現場狀態（進入戰術模式後建立） */
   tac?: TacticalState;
-  /** 歷史性案件總指揮狀態（總覽、集結區、分區指揮權、空間配置、遺體暫置處與輜重） */
+  /** 歷史性案件總指揮狀態（空間總覽、周邊空間、手拉路線、集中醫療站、站點 2D 視圖、集結區、分區指揮權與輜重） */
   hist?: {
-    view: 'ov' | 'sec';
-    ovTab?: 'cmd' | 'site' | 'rd';
+    view: 'ov' | 'sec' | 'stn';
+    ovTab?: 'cmd' | 'site' | 'med' | 'rd';
+    stnView?: string | null;
     stageHold: number;
     cmds: Record<number, 'ai' | 'player'>;
     stageSide?: TacSide;
@@ -272,9 +273,21 @@ interface Incident {
       warnA: number;
       warnM: number;
       warnR: number;
+      hauls?: any[];
     };
     windWarn?: Record<string, number>;
     ev?: Record<string, any>;
+    map?: Record<string, any>;
+    routes?: Record<string, any>;
+    med?: Record<string, any>;
+    family?: Record<string, any>;
+    lz?: Record<string, any>;
+    vol?: Record<string, any>;
+    rehabLog?: any[];
+    chatter?: Record<string, any>;
+    exitArmAt?: number;
+    drag?: Record<string, any> | null;
+    _gridGeo?: Record<string, number>;
     trStgSent?: number;
     trStgInit?: number;
     trTook?: number;
@@ -908,6 +921,8 @@ interface Unit {
   als?: number;
   /** 搬運中的病患 */
   carryP?: any;
+  /** 歷史性案件雙醫療站裝載車道編號（1 或 2） */
+  _histBay?: number;
   /** 改裝設定 */
   cfg?: any;
   /** 卸水倍率／卸水量（水庫車） */

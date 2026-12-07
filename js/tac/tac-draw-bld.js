@@ -123,6 +123,8 @@ function tacParkPlan(inc, B, G) {
             : [rowC('e', 0), seg.e[1] - 14];
   for (const u of onScene(inc)) {
     if (u.st !== 'work') continue;
+    // 歷史性案件作業區不進駐運輸型救護車（91／95 統一於總覽醫療站與集結區循單向動線後送）
+    if (inc && inc.hist && (u.code === '91' || u.code === '95') && !(B.tri && B.tri.u === u.id)) continue;
     const sl = P.slots[u.id];
     if (!sl) continue;
     // 高危攻擊（RTF）：消防與救護車輛統一停於外圍畫面外，建物周邊道路由警車與特勤廂型車進駐戒護

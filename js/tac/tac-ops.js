@@ -297,9 +297,11 @@ const tacStaffUsed = (B) =>
 // 職務名額：指揮站開設後，每輛在場指揮車 2 名；資通後勤義消在場可額外提供幕僚協勤（最多 +2）
 function tacRoleSlots(inc, B) {
   if (!B.st.icp) return 0;
-  const vehSlots = onScene(inc)
+  const pool = inc.hist && B.st.icp.histOv && typeof tacSecRaw === 'function' ? tacSecRaw(inc) : onScene(inc);
+  let vehSlots = pool
     .filter((u) => u.st === 'work')
     .reduce((a, u) => a + (u.code === '41' ? 2 : u.code === '指' ? 4 + (u.vstats && u.vstats.cmdWall ? 1 : 0) : 0), 0);
+  if (inc.hist && B.st.icp.histOv && vehSlots < 2) vehSlots = 2;
   const logBonus = Math.min(2, B.volLog || 0);
   return vehSlots + logBonus;
 }
@@ -421,7 +423,7 @@ function tacStnStep(inc, B, dt) {
   }
   for (const k of Object.keys(B.st)) {
     const s = B.st[k];
-    if (!s) continue;
+    if (!s || s.histOv) continue;
     if (s.staff) {
       if (!B.st.icp) tacStnClose(inc, B, k, '指揮站撤除，幕僚撤離');
       continue;
@@ -480,7 +482,11 @@ function tacPatient(inc, B, vh, who, cont, opt) {
     }
   }
   const sev = v < 0.45 ? 'red' : v < 0.8 ? 'yellow' : 'green';
-  B.pts.push({ id: (B.pid = (B.pid || 0) + 1), sev, hp: Math.min(1, v + 0.15), t: S.t, cont: cont || 0 });
+  if (inc && inc.hist && typeof tacHistMedPush === 'function') {
+    tacHistMedPush(inc, B, { sev, hp: Math.min(1, v + 0.15), cont: cont || 0 });
+  } else {
+    B.pts.push({ id: (B.pid = (B.pid || 0) + 1), sev, hp: Math.min(1, v + 0.15), t: S.t, cont: cont || 0 });
+  }
   B.resc++;
   if (typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id && typeof sfxRescue === 'function') sfxRescue();
   if (cont) radio(inc, '救護組', '救出的受困者受化學品污染，要先除污才能後送。');
@@ -490,7 +496,7 @@ function tacPatient(inc, B, vh, who, cont, opt) {
     who || '現場',
     (opt && opt.walk ? '引導可行動民眾 1 名撤出，有輕微不適／嗆傷需救護車評估（' : '救出受困者 1 名（') +
       { red: '紅色・危急', yellow: '黃色・嚴重', green: '綠色・輕傷' }[sev] +
-      '），送至傷患集結處。',
+      (inc && inc.hist ? '），已轉送至總覽醫療站進行後送登記。' : '），送至傷患集結處。'),
   );
   return true;
 }
@@ -545,6 +551,11 @@ function tacEMS(inc, B, dt) {
         S.over = true;
       }
     }
+  }
+  // 歷史性案件由總覽集中醫療站（tacHistMedStep）統一裝載後送；作業區僅於無集中佇列時才處理舊有路邊載運
+  if (inc && inc.hist && !B.pts.length && typeof tacHistMedStep === 'function') {
+    B.ambT = (B.ambT || 0) - dt;
+    return;
   }
   // 救護車／大傷巴士裝載與後送（95 大傷巴士一次可載運 6 名傷患）
   const evM = typeof tacHistEvacMult === 'function' ? tacHistEvacMult(inc) : 1;
@@ -637,16 +648,23 @@ function tacAmbReq(inc, B, quiet) {
     if (!quiet) msg = '已有一則現場請求等待回覆';
     return false;
   }
-  const red = B.pts.some((p) => p.sev === 'red');
+  const histQ = inc.hist && inc.hist.med ? inc.hist.med.queue : [];
+  const totN = B.pts.length + histQ.length;
+  const red = B.pts.some((p) => p.sev === 'red') || histQ.some((p) => p.sev === 'red');
   inc.req = {
     t: 'need',
-    s: '現場傷患 ' + B.pts.length + ' 名待送醫，請求增派救護車' + (red ? '（含 EMT-P）' : '') + '。',
+    s:
+      (inc.hist ? '總覽醫療站與作業區共 ' : '現場傷患 ') +
+      totN +
+      ' 名待送醫，請求增派救護車' +
+      (red ? '（含 EMT-P）' : '') +
+      '。',
     c: '91',
     als: red ? 1 : 0,
-    cs: '救護組',
+    cs: inc.hist ? '醫療站' : '救護組',
   };
   inc.reqT = 22;
-  radio(inc, '救護組', inc.req.s);
+  radio(inc, inc.hist ? '醫療站' : '救護組', inc.req.s);
   B.ambT = 40;
   return true;
 }

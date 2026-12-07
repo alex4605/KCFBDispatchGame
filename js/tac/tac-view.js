@@ -367,6 +367,10 @@ tcv.addEventListener('pointermove', (e) => {
   const r = tcv.getBoundingClientRect(),
     x = (e.clientX - r.left) / TAC_UIS,
     y = (e.clientY - r.top) / TAC_UIS;
+  const inc = S.inc.find((i) => i.id === TAC.id);
+  if (inc && inc.hist && inc.hist.view === 'ov' && typeof tacHistPtrMove === 'function') {
+    if (tacHistPtrMove(inc, x, y)) return;
+  }
   if (TAC.drag) {
     TAC.drag.x1 = x;
     TAC.drag.y1 = y;
@@ -392,9 +396,13 @@ tcv.addEventListener('pointerdown', (e) => {
     r = tcv.getBoundingClientRect(),
     x = (e.clientX - r.left) / TAC_UIS,
     y = (e.clientY - r.top) / TAC_UIS;
+  if (inc.hist && inc.hist.view === 'ov' && typeof tacHistPtrDown === 'function') {
+    tacHistPtrDown(inc, x, y, e);
+    return;
+  }
   const hit = TAC.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
-  if (inc.hist && inc.hist.view === 'ov' && typeof tacHistCanvasClick === 'function') {
-    if (hit) tacHistCanvasClick(inc, hit);
+  if (inc.hist && inc.hist.view === 'stn' && typeof tacHistStnCanvasClick === 'function') {
+    if (hit) tacHistStnCanvasClick(inc, hit);
     return;
   }
   if (e.pointerType === 'touch') {
@@ -441,6 +449,13 @@ tcv.addEventListener('pointerdown', (e) => {
   tcv.setPointerCapture(e.pointerId);
 });
 tcv.addEventListener('pointerup', (e) => {
+  const inc0 = S.inc.find((i) => i.id === TAC.id);
+  if (inc0 && inc0.hist && inc0.hist.view === 'ov' && typeof tacHistPtrUp === 'function') {
+    const r0 = tcv.getBoundingClientRect(),
+      x0 = (e.clientX - r0.left) / TAC_UIS,
+      y0 = (e.clientY - r0.top) / TAC_UIS;
+    if (tacHistPtrUp(inc0, x0, y0)) return;
+  }
   const d = TAC.drag;
   TAC.drag = null;
   if (!d) return;
@@ -502,7 +517,46 @@ tcv.addEventListener('pointerup', (e) => {
 });
 tcv.addEventListener('pointercancel', () => {
   TAC.drag = null;
+  const inc = S.inc.find((i) => i.id === TAC.id);
+  if (inc && inc.hist) {
+    inc.hist.drag = null;
+    if (inc.hist.routes) inc.hist.routes._drawing = null;
+  }
 });
+// 歷史性案件右側站點調色盤手拉至左側總覽地圖（支援滑鼠與觸控）
+{
+  const sdEl = document.getElementById('tacSide');
+  if (sdEl) {
+    sdEl.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) return;
+      const el = evEl(e);
+      if (el.closest('button')) return;
+      const item = el.closest('[data-thdrag]');
+      if (!item) return;
+      const inc = S.inc.find((i) => i.id === TAC.id);
+      if (!inc || !inc.hist || inc.hist.view !== 'ov') return;
+      if (typeof tacHistStartDragFromUI === 'function') tacHistStartDragFromUI(inc, item.dataset.thdrag, e);
+    });
+  }
+  window.addEventListener('pointermove', (e) => {
+    if (!TAC.open) return;
+    const inc = S.inc.find((i) => i.id === TAC.id);
+    if (!inc || !inc.hist || inc.hist.view !== 'ov' || !inc.hist.drag) return;
+    const r = tcv.getBoundingClientRect();
+    const x = (e.clientX - r.left) / TAC_UIS,
+      y = (e.clientY - r.top) / TAC_UIS;
+    if (typeof tacHistPtrMove === 'function') tacHistPtrMove(inc, x, y);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!TAC.open) return;
+    const inc = S.inc.find((i) => i.id === TAC.id);
+    if (!inc || !inc.hist || inc.hist.view !== 'ov' || !inc.hist.drag) return;
+    const r = tcv.getBoundingClientRect();
+    const x = (e.clientX - r.left) / TAC_UIS,
+      y = (e.clientY - r.top) / TAC_UIS;
+    if (typeof tacHistPtrUp === 'function') tacHistPtrUp(inc, x, y);
+  });
+}
 function tacClick(inc, B, hit, e, x, y) {
   const qs = tacSelList(B),
     q = qs[0];
@@ -679,6 +733,31 @@ const TAC_CLICK = [
   'thmorg',
   'thsup',
   'thpress',
+  'thstn',
+  'thdrag',
+  'thplace',
+  'thrm',
+  'thpol',
+  'thrmode',
+  'thrclr',
+  'thmreg',
+  'thmregall',
+  'thmhosp',
+  'thmpol',
+  'thmtab',
+  'thmboost',
+  'thmord',
+  'thmpair',
+  'thminc',
+  'thfam',
+  'thlz',
+  'thvol',
+  'thsrole',
+  'threst',
+  'thambmode',
+  'thrauto',
+  'thtrfa',
+  'thpolreq',
   'tsfx',
   'thelp',
   'tmpane',
@@ -898,6 +977,27 @@ document.getElementById('tac').addEventListener('click', (e) => {
     return;
   }
   if (D.texit) {
+    const ic = S.inc.find((i) => i.id === TAC.id);
+    if (ic && ic.hist) {
+      const now = Date.now();
+      if (ic.hist.exitArmAt && now < ic.hist.exitArmAt) {
+        ic.hist.exitArmAt = 0;
+        tacClose();
+        return;
+      }
+      ic.hist.exitArmAt = now + 4000;
+      msg = '防誤觸確認：4 秒內再點一次「返回指揮中心」即可離開歷史性案件';
+      tTopH = '';
+      tacUI();
+      setTimeout(() => {
+        if (ic && ic.hist && ic.hist.exitArmAt && Date.now() >= ic.hist.exitArmAt) {
+          ic.hist.exitArmAt = 0;
+          tTopH = '';
+          if (TAC.open && TAC.id === ic.id) tacUI();
+        }
+      }, 4100);
+      return;
+    }
     tacClose();
     return;
   }
@@ -946,6 +1046,20 @@ document.addEventListener('keydown', (e) => {
     } else if (TAC.pin) {
       TAC.pin = null;
       TAC.hov = null;
+    } else if (inc.hist && typeof tacHistOpenOverview === 'function') {
+      // 歷史性案件按 Esc 僅退回總指揮總覽或取消手拉模式，絕不誤觸離開案件
+      if (inc.hist.view !== 'ov') {
+        tacHistOpenOverview(inc);
+      } else {
+        if (inc.hist.routes) {
+          inc.hist.routes.mode = null;
+          inc.hist.routes._drawing = null;
+        }
+        if (inc.hist.map) inc.hist.map.selStn = null;
+        inc.hist.drag = null;
+        inc.hist.exitArmAt = 0;
+        msg = '已留在總指揮總覽（若要離開歷史性案件，請雙擊右上「返回指揮中心」）';
+      }
     } else tacClose();
   } else if (k === 'tab' || k === '`') {
     e.preventDefault();

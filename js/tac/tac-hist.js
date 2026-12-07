@@ -121,6 +121,7 @@ function tacHistEnsure(inc) {
     if (!H.cmds[i]) H.cmds[i] = 'ai';
     if (B && B.sec) B.sec.cmd = H.cmds[i];
   }
+  if (typeof tacHistMapEnsure === 'function') tacHistMapEnsure(inc);
   return H;
 }
 
@@ -163,14 +164,18 @@ function tacHistSecUnits(inc, secIdx) {
   });
 }
 
-// ===== Phase 2 戰術效益倍率（上風處設站、引導後送路線、戰區輜重存量） =====
+// ===== Phase 2 戰術效益倍率（上風處設站、空間參數與警力管制、單向進出場路線、戰區輜重存量） =====
 function tacHistIcpMult(inc, B) {
   if (!inc || !inc.hist || !B || !B.st || !B.st.icp) return 1;
   const side = (inc.hist.zones && inc.hist.zones.icp) || B.st.icp.side;
+  const sp = typeof tacHistSpaceOf === 'function' ? tacHistSpaceOf(inc, 'icp') : null;
+  const spMatch = sp && sp.side === side;
   const ws = tacHistWindStatus(inc, side);
-  if (ws === 'up') return 1.06;
-  if (ws === 'down' && tacHistHasPlume(inc)) return 0.88;
-  return 1;
+  let m = 1;
+  if (ws === 'up') m = 1.06;
+  else if (ws === 'down' && tacHistHasPlume(inc) && !(spMatch && sp.indoor)) m = 0.88;
+  if (spMatch && typeof tacHistSpaceCtrl === 'function') m *= tacHistSpaceCtrl(sp);
+  return m;
 }
 
 function tacHistTreatMult(inc, B) {
@@ -179,9 +184,13 @@ function tacHistTreatMult(inc, B) {
   let m = 1;
   if (B && B.st && B.st.treat) {
     const side = (H.zones && H.zones.treat) || B.st.treat.side;
+    const sp = typeof tacHistSpaceOf === 'function' ? tacHistSpaceOf(inc, 'treat') : null;
+    const spMatch = sp && sp.side === side;
     const ws = tacHistWindStatus(inc, side);
     if (ws === 'up') m *= 0.85;
-    else if (ws === 'down' && tacHistHasPlume(inc)) m *= 1.55;
+    else if (ws === 'down' && tacHistHasPlume(inc) && !(spMatch && sp.indoor)) m *= 1.55;
+    if (spMatch && sp.ty === 'clinic') m *= 0.8;
+    if (spMatch && typeof tacHistSpaceCtrl === 'function') m /= tacHistSpaceCtrl(sp);
   }
   if (H.logi && H.logi.med <= 15) m *= 1.35;
   return m;
@@ -193,19 +202,28 @@ function tacHistRehabMult(inc, B) {
   let m = 1;
   if (B && B.st && B.st.rehab) {
     const side = (H.zones && H.zones.rehab) || B.st.rehab.side;
+    const sp = typeof tacHistSpaceOf === 'function' ? tacHistSpaceOf(inc, 'rehab') : null;
+    const spMatch = sp && sp.side === side;
     const ws = tacHistWindStatus(inc, side);
     if (ws === 'up') m *= 1.25;
-    else if (ws === 'down' && tacHistHasPlume(inc)) m *= 0.65;
+    else if (ws === 'down' && tacHistHasPlume(inc) && !(spMatch && sp.indoor)) m *= 0.65;
+    if (spMatch && sp.ty === 'shop') m *= 1.15;
+    if (spMatch && typeof tacHistSpaceCtrl === 'function') m *= tacHistSpaceCtrl(sp);
   }
+  if (H.vol && H.vol.asg && H.vol.asg.rehab > 0) m *= 1 + H.vol.asg.rehab * 0.08;
   if (H.logi && H.logi.rehab <= 10) m *= 0.55;
   return m;
 }
 
-// 救護引導後送路線倍率（越小＝裝載與發車越快）
+// 救護進出場／引導後送路線倍率（越小＝裝載與發車越快；手拉單向分離路線優先採計）
 function tacHistEvacMult(inc) {
-  if (!inc || !inc.hist || !inc.hist.evacSide) return 1;
+  if (!inc || !inc.hist) return 1;
   const H = inc.hist;
   const boost = H.ev && H.ev.evacBoost ? H.ev.evacBoost : 1;
+  if (H.routes && H.routes.metrics && (H.routes.metrics.validIn || H.routes.metrics.validOut)) {
+    return H.routes.metrics.flowMult * (inc.pol === 2 ? 0.9 : 1) * boost;
+  }
+  if (!H.evacSide) return 1;
   if (H.evacSide === H.stageSide) return 0.92 * boost; // 與集結區同側，略有交錯擁擠
   return 0.72 * (inc.pol === 2 ? 0.85 : 1) * boost; // 獨立分流後送專用道（警方交管與記者會宣導再加速）
 }
@@ -277,6 +295,11 @@ function tacHistSetSide(inc, key, side, silent) {
     }
   } else if (key === 'evac') {
     H.evacSide = side;
+    if (H.routes) {
+      H.routes.inbound = [];
+      H.routes.outbound = [];
+      if (typeof tacHistRouteEval === 'function') tacHistRouteEval(inc);
+    }
     const sep = side !== H.stageSide;
     if (!silent) {
       msg = '救護引導後送路線：' + sNm + (sep ? '（獨立分流加速）' : '（與集結區同側）');
@@ -326,6 +349,7 @@ function tacHistAutoUpwind(inc, silent) {
   const evacS = pickOther([stageS], true);
   const mediaS = nonDown.find((s) => s !== evacS) || up;
   const morgueS = pickOther([mediaS, up], false);
+  if (typeof tacHistAutoPlanMap === 'function') tacHistAutoPlanMap(inc, true);
   H.zones.icp = up;
   H.zones.treat = up;
   H.zones.rehab = up;
@@ -340,17 +364,17 @@ function tacHistAutoUpwind(inc, silent) {
     if (B.st.stage) B.st.stage.side = stageS;
   }
   if (!silent) {
-    msg = '已自動完成上風設站、獨立後送路線與隱蔽遺體區配置';
+    msg = '已自動完成上風設站、周邊空間配置與單向後送路線';
     radio(
       inc,
       '總指揮',
-      '戰區配置完成：指揮／醫療／照護設於上風' +
+      '戰區配置完成：指揮／醫療／照護優先上風' +
         TAC_SDN[up] +
         '側；集結區' +
         TAC_SDN[stageS] +
-        '側、救護引導後送專用道' +
+        '側、單向救護進出場路線（往' +
         TAC_SDN[evacS] +
-        '側分流；聯訪處（' +
+        '側醫院出口）分流；聯訪處（' +
         TAC_SDN[mediaS] +
         '側）與遺體暫置處（' +
         TAC_SDN[morgueS] +
@@ -361,13 +385,19 @@ function tacHistAutoUpwind(inc, silent) {
   return true;
 }
 
-// 開設／撤除遺體暫時放置處（全戰區同步，供總覽與分區板共用）
+// 開設／撤除遺體暫時放置處（全戰區同步，並同步進出周邊低曝光空間）
 function tacHistToggleMorgue(inc, silent) {
   const H = tacHistEnsure(inc);
   const Bs = tacHistBoards(inc);
   if (!H || !Bs.length) return false;
   if (H.morgue.open) {
     H.morgue.open = 0;
+    if (H.map && H.map.spaces) {
+      for (const s of H.map.spaces) {
+        const idx = s.stations.indexOf('morgue');
+        if (idx >= 0) s.stations.splice(idx, 1);
+      }
+    }
     for (const B of Bs) if (B.st && B.st.morgue) delete B.st.morgue;
     if (!silent) {
       msg = '遺體暫時放置處已撤除';
@@ -385,8 +415,18 @@ function tacHistToggleMorgue(inc, silent) {
       H.morgue.bodies += moved;
       H.morgue.exposed = 0;
     }
+    if (H.map && H.map.spaces && !tacHistSpaceOf(inc, 'morgue')) {
+      const cand = H.map.spaces
+        .filter((s) => s.accepts.includes('morgue') && s.stations.length < s.size && !s.stations.includes('media'))
+        .sort((a, b) => (a.exposure === 'low' ? 0 : 1) - (b.exposure === 'low' ? 0 : 1))[0];
+      if (cand) {
+        cand.stations.push('morgue');
+        H.zones.morgue = cand.side;
+      }
+    }
     const side = H.zones.morgue || 's';
-    Bs[0].st.morgue = { u: null, side, t: S.t, staff: 0 };
+    Bs[0].st.morgue = { u: null, side, t: S.t, staff: 0, histOv: 1 };
+    if (typeof tacHistSyncStations === 'function') tacHistSyncStations(inc);
     if (!silent) {
       const clash = H.zones.media === side;
       msg = '遺體暫時放置處開設完成（' + TAC_SDN[side] + '側）';
@@ -478,6 +518,8 @@ function tacHistOpenOverview(inc) {
   const H = tacHistEnsure(inc);
   if (!H) return;
   H.view = 'ov';
+  H.stnView = null;
+  if (H.routes) H.routes.mode = null;
   TAC.sq = null;
   TAC.ms = [];
   TAC.ord = null;
@@ -531,11 +573,20 @@ function tacHistStep(inc, dt) {
 
   if (stepDt <= 0) return;
 
-  // 2) 戰區輜重消耗、71 空壓機自動灌充與補給車抵達
+  // 1.5) 同步總覽站點效果至所有分區並推進集中醫療站後送
+  if (typeof tacHistSyncStations === 'function') tacHistSyncStations(inc);
+  if (typeof tacHistMedStep === 'function') tacHistMedStep(inc, stepDt, activePlayer);
+
+  // 2) 戰區輜重消耗、氣瓶暨輜重區距離搬運（往醫療／照護／作業區）與補給車抵達
   const L = H.logi;
+  const ld = typeof tacHistLogiDist === 'function' ? tacHistLogiDist(inc) : null;
   const hasAirComp = Bs.some((B) => B.st && B.st.air);
-  if (hasAirComp && L.air < 100) L.air = Math.min(100, L.air + stepDt * 1.8);
-  let ptsN = 0,
+  const volRehab = H.vol && H.vol.asg ? H.vol.asg.rehab || 0 : 0;
+  if (hasAirComp && L.air < 100) {
+    const airEff = ld ? 1 / Math.max(0.75, ld.toCore.mult) : 1;
+    L.air = Math.min(100, L.air + stepDt * 1.85 * airEff);
+  }
+  let ptsN = typeof tacHistTotalMedQueue === 'function' ? tacHistTotalMedQueue(inc) : 0,
     rehabCrew = 0;
   for (const B of Bs) {
     if (B.pts && B.pts.length && (B.st.treat || B.st.triage)) ptsN += B.pts.length;
@@ -543,8 +594,125 @@ function tacHistStep(inc, dt) {
       for (const q of B.sq) if (!tacIn(q) && q.fat > 0.05) rehabCrew++;
     }
   }
-  if (ptsN > 0) L.med = Math.max(0, L.med - stepDt * Math.min(1.5, ptsN * 0.06));
-  if (rehabCrew > 0) L.rehab = Math.max(0, L.rehab - stepDt * Math.min(1.2, rehabCrew * 0.22));
+  const medDistPen = ld && ld.airSp && ld.toMed.far ? 1.25 : 1;
+  const rehDistPen = ld && ld.airSp && ld.toRehab.far ? 1.25 : 1;
+  if (ptsN > 0) L.med = Math.max(0, L.med - stepDt * Math.min(1.5, ptsN * 0.06) * medDistPen);
+  if (rehabCrew > 0) {
+    L.rehab = Math.max(
+      0,
+      L.rehab - stepDt * Math.min(1.2, rehabCrew * 0.22) * rehDistPen * Math.max(0.65, 1 - volRehab * 0.08),
+    );
+  }
+
+  // 氣瓶暨輜重區實體搬運車／推車沿道路送往醫療區、照護區、作業區
+  if (ld && ld.airSp && typeof tacHistAdjRoads === 'function' && typeof tacHistRoadBFS === 'function') {
+    if (!Array.isArray(L.hauls)) L.hauls = [];
+    L._haulCd = Math.max(0, (L._haulCd || 0) - stepDt);
+    const airR = tacHistAdjRoads(ld.airSp, inc)[0];
+    if (airR && L._haulCd <= 0 && L.hauls.length < 3) {
+      const tgts = [];
+      if (ld.medSp) {
+        const r = tacHistAdjRoads(ld.medSp, inc)[0];
+        if (r) tgts.push({ kind: 'med', lbl: '醫材', col: '#10b981', to: r, mult: ld.toMed.mult });
+      }
+      if (ld.rehSp) {
+        const r = tacHistAdjRoads(ld.rehSp, inc)[0];
+        if (r) tgts.push({ kind: 'rehab', lbl: '飲水', col: '#34d399', to: r, mult: ld.toRehab.mult });
+      }
+      if (ld.med2Sp) {
+        const r2 = tacHistAdjRoads(ld.med2Sp, inc)[0];
+        if (r2) tgts.push({ kind: 'med', lbl: '醫材②', col: '#14b8a6', to: r2, mult: ld.toMed.mult });
+      }
+      // 作業區核心鄰近道路（8x8 內環 2..5 圍繞中央 3..4 核心）
+      const coreRoads = [
+        [3, 2],
+        [4, 2],
+        [2, 3],
+        [5, 3],
+        [2, 4],
+        [5, 4],
+        [3, 5],
+        [4, 5],
+      ].filter((p) => tacHistIsRoad(p[0], p[1], inc));
+      if (coreRoads.length) {
+        const cr = coreRoads.sort(
+          (a, b) =>
+            Math.abs(a[0] - airR[0]) + Math.abs(a[1] - airR[1]) - (Math.abs(b[0] - airR[0]) + Math.abs(b[1] - airR[1])),
+        )[0];
+        tgts.push({ kind: 'core', lbl: '氣瓶', col: '#60a5fa', to: cr, mult: ld.toCore.mult });
+      }
+      if (tgts.length) {
+        const pickIdx = (L._haulIdx || 0) % tgts.length;
+        L._haulIdx = pickIdx + 1;
+        const pick = tgts[pickIdx];
+        const path = tacHistRoadBFS(airR[0], airR[1], pick.to[0], pick.to[1], null, inc);
+        if (path.length >= 2) {
+          L.hauls.push({
+            kind: pick.kind,
+            lbl: pick.lbl,
+            col: pick.col,
+            path,
+            p: 0,
+            spd: 0.28 / Math.max(0.75, pick.mult),
+            ret: false,
+          });
+          L._haulCd = 4.2 * Math.max(0.7, pick.mult);
+        }
+      }
+    }
+    for (const h of L.hauls) {
+      h.p += stepDt * h.spd;
+      if (!h.ret && h.p >= 1) {
+        // 抵達目標站點完成輜重補充並空車返回
+        if (h.kind === 'med' && L.med < 98) L.med = Math.min(100, L.med + 2.2);
+        else if (h.kind === 'rehab' && L.rehab < 98) L.rehab = Math.min(100, L.rehab + 2.5);
+        else if (h.kind === 'core' && L.air < 98) L.air = Math.min(100, L.air + 3.0);
+        h.ret = true;
+        h.p = 0;
+        h.path = h.path.slice().reverse();
+      }
+    }
+    L.hauls = L.hauls.filter((h) => !(h.ret && h.p >= 1));
+  }
+
+  // 後勤照護區人員編組進出動態追蹤（供 2D 視圖繪製進場／休息／退場歸隊）
+  if (!Array.isArray(H.rehabLog)) H.rehabLog = [];
+  const activeRestIds = new Set();
+  for (let si = 0; si < Bs.length; si++) {
+    const B = Bs[si];
+    for (const q of B.sq) {
+      if (!tacIn(q) && !q.down && q.fat > 0.1) {
+        const key = si + '_' + q.u;
+        activeRestIds.add(key);
+        let rec = H.rehabLog.find((r) => r.key === key);
+        if (!rec) {
+          rec = { key, cs: q.cs, sec: si, st: 'in', p: 0, fat: q.fat };
+          H.rehabLog.push(rec);
+        } else {
+          rec.fat = q.fat;
+          if (rec.st === 'out') {
+            rec.st = 'in';
+            rec.p = 0;
+          }
+        }
+      }
+    }
+  }
+  for (const r of H.rehabLog) {
+    if (r.st === 'in') {
+      r.p = Math.min(1, r.p + stepDt * 0.55);
+      if (r.p >= 1) r.st = 'rest';
+    } else if (r.st === 'rest') {
+      if (!activeRestIds.has(r.key)) {
+        r.st = 'out';
+        r.p = 0;
+      }
+    } else if (r.st === 'out') {
+      r.p += stepDt * 0.65;
+    }
+  }
+  H.rehabLog = H.rehabLog.filter((r) => !(r.st === 'out' && r.p >= 1)).slice(0, 12);
+
   if (L.reqT > 0) {
     L.reqT = Math.max(0, L.reqT - stepDt);
     if (L.reqT === 0) {
@@ -592,16 +760,12 @@ function tacHistStep(inc, dt) {
       H.morgue.exposed += add;
       if (!H.morgue.warned) {
         H.morgue.warned = 1;
-        radio(
-          inc,
-          '救護組',
-          '現場已有罹難者（黑色檢傷），建議於總指揮「空間・輜重」或 ICS 開設「遺體暫置處」妥善隱蔽安置。',
-        );
+        radio(inc, '救護組', '現場已有罹難者（黑色檢傷），建議於總指揮總覽拖放「遺體暫置處」至低曝光空間妥善安置。');
       }
     }
   }
 
-  // 4) 下風處設站安全官一次性提醒（僅有火煙／化災時觸發）
+  // 4) 下風處設站安全官一次性提醒（僅有火煙／化災時觸發；室內抗煙空間免警告）
   if (tacHistHasPlume(inc)) {
     for (const [k, nm] of [
       ['icp', '指揮站'],
@@ -610,6 +774,8 @@ function tacHistStep(inc, dt) {
     ]) {
       if (H.windWarn[k]) continue;
       if (!Bs.some((B) => B.st && B.st[k])) continue;
+      const sp = typeof tacHistSpaceOf === 'function' ? tacHistSpaceOf(inc, k) : null;
+      if (sp && sp.indoor && sp.side === H.zones[k]) continue;
       if (tacHistWindStatus(inc, H.zones[k]) === 'down') {
         H.windWarn[k] = 1;
         const up = typeof tacUpSide === 'function' && tacHistRefBoard(inc) ? tacUpSide(tacHistRefBoard(inc)) : null;
@@ -622,7 +788,7 @@ function tacHistStep(inc, dt) {
             TAC_SDN[H.zones[k]] +
             '側），濃煙／毒氣影響運作，請移至上風' +
             (up ? TAC_SDN[up] + '側' : '處') +
-            '！',
+            '或室內空間！',
         );
       }
     }

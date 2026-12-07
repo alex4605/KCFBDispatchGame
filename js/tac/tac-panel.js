@@ -93,9 +93,17 @@ function tacTopHTML(inc) {
     ' title="MAYDAY、閃燃、爆燃、結構警告等重大事件時自動暫停">事件暫停</button>' +
     '<button data-troeopen="1" title="開啟獨立 ROE 作戰規則頁面（本案即時微調／全域預設：41自動開站、幕僚優先序、進門關門、遇門鎖策略）">⚙ ROE</button>' +
     '<button data-thelp="1" title="開啟快捷鍵與操作速查表（按 ?）">?</button>' +
-    '<button data-texit="1" class="tt-exit-mob mob-only">返回指揮中心（交由 AI 指揮）</button>' +
+    '<button data-texit="1" class="tt-exit-mob mob-only' +
+    (inc.hist && inc.hist.exitArmAt && Date.now() < inc.hist.exitArmAt ? ' arm' : '') +
+    '">' +
+    (inc.hist && inc.hist.exitArmAt && Date.now() < inc.hist.exitArmAt
+      ? '⚠ 再點一次確認返回指揮中心'
+      : inc.hist
+        ? '返回指揮中心（雙擊確認）'
+        : '返回指揮中心（交由 AI 指揮）') +
+    '</button>' +
     '</div>' +
-    (inc.hist && inc.hist.view === 'ov'
+    (inc.hist && (inc.hist.view === 'ov' || inc.hist.view === 'stn')
       ? ''
       : '<span class="tspd tfl-ctl"><i class="tfl-lbl">樓層 </i>' +
         tacFlr(B, TAC.vf) +
@@ -104,7 +112,17 @@ function tacTopHTML(inc) {
     (paused ? '繼續' : '暫停') +
     '</button>' +
     handHtml +
-    '<button data-texit="1" class="tt-exit-desk">返回指揮中心（交由 AI 指揮）</button>' +
+    '<button data-texit="1" class="tt-exit-desk' +
+    (inc.hist && inc.hist.exitArmAt && Date.now() < inc.hist.exitArmAt ? ' arm' : '') +
+    '" title="' +
+    (inc.hist ? '歷史性案件防誤觸：需雙擊確認才會離開戰區回到指揮中心' : '返回指揮中心（交由 AI 指揮）') +
+    '">' +
+    (inc.hist && inc.hist.exitArmAt && Date.now() < inc.hist.exitArmAt
+      ? '⚠ 再點一次確認返回指揮中心'
+      : inc.hist
+        ? '返回指揮中心（雙擊）'
+        : '返回指揮中心（交由 AI 指揮）') +
+    '</button>' +
     '<button data-tmpane="tools" class="mob-only tmob-toolbtn' +
     (TAC.mPane === 'tools' ? ' on' : '') +
     '" aria-label="戰術工具">⋯</button>'
@@ -122,6 +140,7 @@ function tacWarnHTML(inc) {
 /** @param {Incident} inc */
 function tacSideHTML(inc) {
   if (inc.hist && inc.hist.view === 'ov' && typeof tacHistSideHTML === 'function') return tacHistSideHTML(inc);
+  if (inc.hist && inc.hist.view === 'stn' && typeof tacHistStnSideHTML === 'function') return tacHistStnSideHTML(inc);
   const B = inc.tac,
     L = tacCapAll(inc, B),
     used = B.sq.filter((q) => q.line).length;

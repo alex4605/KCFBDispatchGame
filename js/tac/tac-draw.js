@@ -1003,6 +1003,10 @@ function drawTac() {
     tacHistDrawOverview(g, tW, tH, inc, T);
     return;
   }
+  if (inc.hist && inc.hist.view === 'stn' && typeof tacHistDrawStationView === 'function') {
+    tacHistDrawStationView(g, tW, tH, inc, T);
+    return;
+  }
   const G = tacGeo(B),
     L = B.L,
     t = G.t;

@@ -770,6 +770,7 @@ function tacCmdInfo(B, qs, why) {
 /** @param {Incident} inc */
 function tacBotHTML(inc) {
   if (inc.hist && inc.hist.view === 'ov' && typeof tacHistBotHTML === 'function') return tacHistBotHTML(inc);
+  if (inc.hist && inc.hist.view === 'stn' && typeof tacHistStnBotHTML === 'function') return tacHistStnBotHTML(inc);
   const B = inc.tac;
   // 沒有小組的欄位縮窄，讓有小組的欄位寬一點
   /** @type {Array<[Squad, number]>} */
