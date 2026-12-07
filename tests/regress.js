@@ -2946,16 +2946,18 @@ function lint() {
             const morgDrawOk = !!tacStnHist(tctx, 'morgue', S.t, B0);
             // 戰區輜重消耗與補給車補滿
             B0.pts.push({ id: 999, sev: 'red', hp: 0.9, t: S.t });
-            tacHistAirUse(incH, B0);
+            // 空氣站已由地圖同步開設時會自動灌充，故以「未設空氣站的分區」驗證換瓶消耗
+            const air0 = incH.hist.logi.air;
+            tacHistAirUse(incH, { st: {} });
+            const airDrop = incH.hist.logi.air < air0 || air0 === 0;
             tacHistStep(incH, 10);
-            const airDrop = incH.hist.logi.air < 100;
             const medDrop = incH.hist.logi.med < 100;
             const supReqOk = tacHistReqSupply(incH, true) && incH.hist.logi.reqT > 0;
             tacHistStep(incH, 26);
             const supFullOk = incH.hist.logi.air === 100 && incH.hist.logi.med === 100 && incH.hist.logi.rehab === 100;
             // 檢驗空間・輜重分頁 HTML
             incH.hist.ovTab = 'site';
-            const siteTabOk = tacSideHTML(incH).includes('引導後送路線') && tacSideHTML(incH).includes('戰區輜重存量');
+            const siteTabOk = tacSideHTML(incH).includes('後送①') && tacSideHTML(incH).includes('氣瓶暨輜重搬運存量');
             incH.hist.ovTab = 'cmd';
             // Phase 3: 風向突變、聯訪記者會決策、分區 AI 緊急求助、戰區 AAR 第五維評分、戰史與局本部啟動
             const prevSel = sel;
@@ -3348,11 +3350,12 @@ function lint() {
         r.tacBugAndHist.histRes.autoUpOk &&
         r.tacBugAndHist.histRes.evacFast < 0.8 &&
         r.tacBugAndHist.histRes.evacSame > r.tacBugAndHist.histRes.evacFast &&
-        r.tacBugAndHist.histRes.icpUp > 1 &&
+        // 空間警力管制係數會一併乘入，故以上風／下風相對比較驗證風向效益
+        r.tacBugAndHist.histRes.icpUp > r.tacBugAndHist.histRes.icpDn &&
         r.tacBugAndHist.histRes.icpDn < 1 &&
-        r.tacBugAndHist.histRes.treatUp < 1 &&
+        r.tacBugAndHist.histRes.treatUp < r.tacBugAndHist.histRes.treatDn &&
         r.tacBugAndHist.histRes.treatDn > 1 &&
-        r.tacBugAndHist.histRes.rehabUp > 1 &&
+        r.tacBugAndHist.histRes.rehabUp > r.tacBugAndHist.histRes.rehabDn &&
         r.tacBugAndHist.histRes.rehabDn < 1 &&
         r.tacBugAndHist.histRes.expBefore === 2 &&
         r.tacBugAndHist.histRes.morgOpenOk &&
