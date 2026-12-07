@@ -872,7 +872,13 @@ function hqMgmtHTML() {
     S.nst +
     '</b> / ' +
     SPOT.length +
-    ' 個分隊；每增設 1 個分隊每日公務預算基本額度 +25萬）。</div>';
+    ' 個分隊；每增設 1 個分隊每日公務預算基本額度 +' +
+    fmtMoney(ECON.stBonus) +
+    '（市府每日總撥款上限 ' +
+    fmtMoney(ECON.dailyBudgetCap) +
+    '），日常進線頻率同步依分隊數成比例提升，目前 <b>×' +
+    (typeof spawnFreq === 'function' ? spawnFreq().toFixed(2) : '1.00') +
+    '</b>）。</div>';
   if (S.nst < SPOT.length) {
     const n2 = SPOT[S.nst].n,
       rur = SABS[n2] || SABSN[n2];
@@ -886,7 +892,7 @@ function hqMgmtHTML() {
       '分隊</b> <span class="mono" style="color:var(--amb)">' +
       fmtMoney(ECON.newStation) +
       '</span><br>' +
-      '<span class="sub">廳舍與基本編制：標準幫浦車 1 輛、救護車 1 輛' +
+      '<span class="sub">廳舍與基本編制：標準幫浦車 1 輛、救護車 1 輛、警備車 1 輛' +
       (rur ? '、越野警備車 1 輛（鄉間分隊）' : '') +
       '；其餘車輛可自購或等待民間捐贈，成立後自動重編大隊轄區</span></button>';
   } else {

@@ -57,6 +57,9 @@ const ST = {
 const ECON = {
   startMoney: 1200,
   newStation: 4800,
+  stBonus: 30,
+  dailyBaseCap: 1000,
+  dailyBudgetCap: 2500,
   emtpHire: 120,
   ccDispHire: 280,
   ccDispUpkeep: 18,

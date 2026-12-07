@@ -1217,7 +1217,7 @@ function tacHistLaunchScenario(key) {
   return '';
 }
 
-function tacHistHqHTML() {
+function tacHistHqLaunchHTML() {
   let h =
     '<div class="shopg">🏛 歷史性重大災難模擬啟動 <span class="sub">（免經費・直接於戰略地圖出題，體驗空間總覽、9 站配置、二次檢傷與後送排程）</span></div><div class="buy hqbuy">';
   for (const sc of TAC_HIST_SCENARIOS) {
@@ -1237,34 +1237,37 @@ function tacHistHqHTML() {
       '</span></button>';
   }
   h += '</div>';
+  return h;
+}
+
+function tacHistHqLogHTML() {
   const logs = Array.isArray(S.histLog) ? S.histLog : [];
-  if (logs.length) {
+  if (!logs.length) return '';
+  let h =
+    '<div class="shopg">📜 本局歷史性案件戰史紀錄 <span class="sub">（共 ' +
+    logs.length +
+    ' 場）</span></div><div class="twater" style="margin-bottom:8px">';
+  for (const r of logs.slice(-6).reverse()) {
     h +=
-      '<div class="shopg">📜 本局歷史性案件戰史紀錄 <span class="sub">（共 ' +
-      logs.length +
-      ' 場）</span></div><div class="twater" style="margin-bottom:8px">';
-    for (const r of logs.slice(-6).reverse()) {
-      h +=
-        '<div class="row"><span>第 ' +
-        r.day +
-        ' 日 · <b>' +
-        esc(r.nm) +
-        '</b>（' +
-        r.secs +
-        ' 分區）</span><span><b>' +
-        r.grade +
-        ' 級</b>（' +
-        r.avg +
-        ' 分 · 總指揮 ' +
-        r.histSc +
-        '）· 救 ' +
-        r.resc +
-        '／送 ' +
-        r.tx +
-        (r.lost ? '／亡 ' + r.lost : '') +
-        '</span></div>';
-    }
-    h += '</div>';
+      '<div class="row"><span>第 ' +
+      r.day +
+      ' 日 · <b>' +
+      esc(r.nm) +
+      '</b>（' +
+      r.secs +
+      ' 分區）</span><span><b>' +
+      r.grade +
+      ' 級</b>（' +
+      r.avg +
+      ' 分 · 總指揮 ' +
+      r.histSc +
+      '）· 救 ' +
+      r.resc +
+      '／送 ' +
+      r.tx +
+      (r.lost ? '／亡 ' + r.lost : '') +
+      '</span></div>';
   }
+  h += '</div>';
   return h;
 }

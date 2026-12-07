@@ -817,17 +817,12 @@ document.body.addEventListener('click', (e) => {
         '，配屬 1 幫浦 1 救護 1 警備' +
         (SABS[SPOT[i].n] || SABSN[SPOT[i].n] ? ' 1 越野警備' : '') +
         '）' +
-        (nb && nb.length ? '，並新成立 ' + nb.join('、') + '！' : '，每日公務預算基本額度 +25萬。');
+        (nb && nb.length
+          ? '，並新成立 ' + nb.join('、') + '！'
+          : '，每日公務預算基本額度 +' + fmtMoney(ECON.stBonus) + '。');
     }
     dirty();
     ui();
-    return;
-  }
-  if (D.u) {
-    selU = +D.u;
-    const u = S.units.find((x) => x.id === selU);
-    if (u && u.st !== 'idle') center(u);
-    dirty();
     return;
   }
   if (D.uc) {

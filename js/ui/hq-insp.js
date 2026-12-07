@@ -97,7 +97,9 @@ function hqInspDiagHTML() {
     '）</div>' +
     '<div><b>進線頻率</b>×' +
     (typeof spawnFreq === 'function' ? spawnFreq().toFixed(2) : '1.00') +
-    '</div>' +
+    '（' +
+    S.nst +
+    '/14 分隊）</div>' +
     '<div><b>車輛</b>' +
     S.units.length +
     ' 輛</div>' +

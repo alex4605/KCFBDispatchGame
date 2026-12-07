@@ -10,16 +10,34 @@ function econRepFactor(rep) {
 
 function econDailyBudget(day, rep, nst) {
   const d = Math.max(1, day | 0);
-  const base = 320 + Math.min(d - 1, 15) * 35 + Math.max(0, d - 16) * 15;
-  const stBonus = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14) * 25;
+  const rawBase = 320 + Math.min(d - 1, 15) * 35 + Math.max(0, d - 16) * 15;
+  const base = Math.min(ECON.dailyBaseCap, rawBase);
+  const stBonus = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14) * ECON.stBonus;
   const repFac = econRepFactor(rep != null ? rep : S.rep);
   const civFac = typeof civGlobalMetrics === 'function' ? civGlobalMetrics().budgetMul : 1;
-  const gross = Math.round((base + stBonus) * repFac * civFac);
+  const rawGross = Math.round((base + stBonus) * repFac * civFac);
+  const cap = ECON.dailyBudgetCap;
+  const capped = rawGross > cap;
+  const gross = capped ? cap : rawGross;
   const cc = (S && S.cc) || { disp: 1, nurse: 0 };
   const extraDisp = Math.max(0, (cc.disp | 0) - 1);
   const nurse = cc.nurse | 0;
   const upkeep = extraDisp * ECON.ccDispUpkeep + nurse * ECON.ccNurseUpkeep;
-  return { day: d, base, stBonus, repFac, civFac, gross, upkeep, net: gross - upkeep, extraDisp, nurse };
+  return {
+    day: d,
+    base,
+    stBonus,
+    repFac,
+    civFac,
+    rawGross,
+    gross,
+    cap,
+    capped,
+    upkeep,
+    net: gross - upkeep,
+    extraDisp,
+    nurse,
+  };
 }
 
 function econDailyTick() {
@@ -43,6 +61,7 @@ function econDailyTick() {
   S.budgetLog.unshift({
     day: S.day,
     gross: b.gross,
+    capped: b.capped ? 1 : 0,
     upkeep: paidUpkeep,
     net: b.gross - paidUpkeep,
     rep: Math.round(S.rep),
@@ -52,6 +71,7 @@ function econDailyTick() {
   if (S.budgetLog.length > 10) S.budgetLog.length = 10;
   const gotDon = econTryDonate(false, true);
   const civNote = b.civFac && b.civFac !== 1 ? '·民力 ×' + b.civFac.toFixed(2) : '';
+  const capNote = b.capped ? '·已達市府上限' : '';
   msg =
     '第 ' +
     S.day +
@@ -60,6 +80,7 @@ function econDailyTick() {
     '（評鑑 ×' +
     b.repFac.toFixed(2) +
     civNote +
+    capNote +
     (b.upkeep ? (pausedCC ? '；經費不足，指揮中心自動輔助暫停' : '；扣指揮中心維護 -' + fmtMoney(b.upkeep)) : '') +
     '）' +
     (gotDon ? '｜秘書室收到新的民間捐贈意向！' : '');

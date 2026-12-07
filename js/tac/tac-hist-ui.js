@@ -122,34 +122,6 @@ function tacHistBannerHTML(inc, B) {
   );
 }
 
-// 方位四選按鈕列（北／南／西／東）
-function tacHistSideBtnsHTML(inc, key, curSide) {
-  return (
-    '<span class="th-sbtns">' +
-    ['n', 's', 'w', 'e']
-      .map((s) => {
-        const ws = tacHistWindStatus(inc, s);
-        const cls = (curSide === s ? 'on ' : '') + (ws === 'up' ? 'up' : ws === 'down' ? 'dn' : '');
-        const tip = TAC_SDN[s] + '側（' + (ws === 'up' ? '上風安全' : ws === 'down' ? '下風處' : '側風') + '）';
-        return (
-          '<button data-thside="' +
-          key +
-          ':' +
-          s +
-          '" class="' +
-          cls +
-          '" title="' +
-          tip +
-          '">' +
-          TAC_SDN[s] +
-          '</button>'
-        );
-      })
-      .join('') +
-    '</span>'
-  );
-}
-
 // ===== 總指揮總覽：右側分頁指揮面板 HTML =====
 function tacHistSideHTML(inc) {
   const H = tacHistEnsure(inc);
@@ -867,11 +839,6 @@ function tacHistClick(inc, D) {
   }
   if (D.threst) {
     if (typeof tacHistRecallFatigued === 'function') tacHistRecallFatigued(inc);
-    return true;
-  }
-  if (D.thside) {
-    const [key, side] = String(D.thside).split(':');
-    tacHistSetSide(inc, key, side);
     return true;
   }
   if (D.thauto) {
