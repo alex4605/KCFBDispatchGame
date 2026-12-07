@@ -33,8 +33,60 @@ function tacHistFitW(wm, V) {
 }
 // 站點視圖大門位置（南側出入口）：設施由此拉出 1.5 m 寬人車動線
 let TAC_HIST_GATE = null;
+let TAC_HIST_OUTDOOR = false;
+// 露天站點支援設備（真實尺寸）：拖車式照明燈塔 3×1.5 m、發電機 2.5×1.2 m（含電纜）、流動廁所 1.2×1.2 m ×2
+function tacHistDrawSupportKit(g, x0, y0, T, seed) {
+  const M = (m) => m * TAC_HIST_PPM;
+  g.save();
+  // 發電機
+  g.fillStyle = 'rgba(0,0,0,.3)';
+  g.fillRect(x0 - M(2.5) + 1.5, y0 + 1.5, M(2.5), M(1.2));
+  g.fillStyle = '#ca8a04';
+  g.fillRect(x0 - M(2.5), y0, M(2.5), M(1.2));
+  g.fillStyle = '#1f2937';
+  g.fillRect(x0 - M(2.2), y0 + M(0.3), M(0.8), M(0.6));
+  // 電纜
+  g.strokeStyle = 'rgba(15,23,42,.8)';
+  g.lineWidth = Math.max(1, M(0.06));
+  g.beginPath();
+  g.moveTo(x0, y0 + M(0.6));
+  g.quadraticCurveTo(x0 + M(0.6), y0 + M(1.6), x0 + M(1.2), y0 + M(0.9));
+  g.stroke();
+  // 照明燈塔（拖車＋四燈頭，夜間光暈）
+  const ly = y0 + M(2.2);
+  g.fillStyle = 'rgba(0,0,0,.3)';
+  g.fillRect(x0 - M(3) + 1.5, ly + 1.5, M(3), M(1.5));
+  g.fillStyle = '#64748b';
+  g.fillRect(x0 - M(3), ly, M(3), M(1.5));
+  g.fillStyle = '#fde68a';
+  for (let k = 0; k < 4; k++) g.fillRect(x0 - M(2.6) + k * M(0.6), ly + M(0.5), M(0.45), M(0.5));
+  g.fillStyle = 'rgba(253,230,138,' + (0.06 + 0.02 * Math.sin((T || 0) * 2 + seed)).toFixed(3) + ')';
+  g.beginPath();
+  g.arc(x0 - M(1.5), ly + M(0.75), M(9), 0, TAU);
+  g.fill();
+  // 流動廁所 ×2
+  for (let k = 0; k < 2; k++) {
+    const tx = x0 - M(2.6) + k * M(1.4),
+      ty = ly + M(2.4);
+    g.fillStyle = 'rgba(0,0,0,.3)';
+    g.fillRect(tx + 1.2, ty + 1.2, M(1.2), M(1.2));
+    g.fillStyle = '#1d4ed8';
+    g.fillRect(tx, ty, M(1.2), M(1.2));
+    g.fillStyle = '#93c5fd';
+    g.fillRect(tx + M(0.2), ty + M(0.2), M(0.8), M(0.3));
+  }
+  g.restore();
+}
 function tacHistDrawModule(g, k, cx, cy, wm, T, B) {
   if (typeof tacStnHist !== 'function') return;
+  if (TAC_HIST_OUTDOOR && wm >= 14 && k !== 'morgue')
+    tacHistDrawSupportKit(
+      g,
+      cx - (wm * TAC_HIST_PPM) / 2 - TAC_HIST_PPM * 1.2,
+      cy - (wm * TAC_HIST_PPM * 27) / 84,
+      T,
+      wm,
+    );
   const s = (wm * TAC_HIST_PPM) / 84;
   const G = TAC_HIST_GATE;
   const by = cy + (wm * TAC_HIST_PPM * 27) / 84;
@@ -808,7 +860,7 @@ function tacHistDrawSpaceShell(g, sp, ax, ay, aw, ah, T) {
     const n = Math.floor((aw - M(2)) / stW);
     const x0 = ax + (aw - n * stW) / 2;
     const hasStage = sp.stations && sp.stations.includes('stage');
-    const rowsY = [ay + M(0.5), ay + ah - M(0.5) - stD];
+    const rowsY = hasStage ? [] : [ay + M(0.5), ay + ah - M(0.5) - stD];
     if (!hasStage) rowsY.push(ay + M(0.5) + stD + M(6), ay + ah - M(0.5) - stD * 2 - M(6));
     g.strokeStyle = 'rgba(226,232,240,.3)';
     g.lineWidth = Math.max(1, M(0.12));
@@ -905,6 +957,32 @@ function tacHistDrawSpaceShell(g, sp, ax, ay, aw, ah, T) {
         }
       }
       label('客運月台', ax + aw * 0.1, ay + M(3));
+    }
+    // 候車座椅（每排 6 m × 0.6 m，排距 1.8 m）沿東西兩側；活動中心為牆邊疊放折疊椅
+    if (sp.ty === 'stationhall' || sp.ty === 'terminal') {
+      for (const side of [0, 1]) {
+        const bx0 = side ? ax + aw - M(8) : ax + M(2);
+        for (let r = 0; r < 6; r++) {
+          const yy = ay + ah * 0.3 + r * M(1.8);
+          if (yy > ay + ah - M(5)) break;
+          g.fillStyle = 'rgba(0,0,0,.25)';
+          g.fillRect(bx0 + 1, yy + 1, M(6), M(0.6));
+          g.fillStyle = sp.ty === 'terminal' ? '#0e7490' : '#475569';
+          g.fillRect(bx0, yy, M(6), M(0.6));
+          g.strokeStyle = 'rgba(255,255,255,.18)';
+          g.lineWidth = 0.6;
+          g.beginPath();
+          for (let k = 1; k < 10; k++) {
+            g.moveTo(bx0 + M(0.6 * k), yy);
+            g.lineTo(bx0 + M(0.6 * k), yy + M(0.6));
+          }
+          g.stroke();
+        }
+      }
+    } else if (sp.ty === 'hall') {
+      g.fillStyle = 'rgba(100,116,139,.55)';
+      for (let k = 0; k < 8; k++) g.fillRect(ax + M(1) + k * M(1.3), ay + ah - M(2), M(1), M(1));
+      for (let k = 0; k < 3; k++) g.fillRect(ax + aw - M(3), ay + M(6) + k * M(2.2), M(1.8), M(0.8));
     }
     // 室內空調抗煙標示
     g.fillStyle = 'rgba(56,189,248,.16)';
@@ -1408,6 +1486,7 @@ function tacHistDrawStationView(g, W, H, inc, T) {
   const ay = Math.max(hdrH + 17 * ppm, botAreaY - 10 * ppm - ah);
   const V0 = { ax, ay, aw, ah };
   TAC_HIST_GATE = { x: ax + aw / 2, y: ay + ah };
+  TAC_HIST_OUTDOOR = !!(sp && !sp.indoor);
   // 北側不可用帶（公尺）：碼頭水域＋岸緣、貨櫃堆疊、變電設備禁入區
   V0.resM = sp ? { pier: 10, containeryard: 15, substation: vm[1] * 0.32 }[sp.ty] || 0 : 0;
   const Mm = (m) => m * ppm;
