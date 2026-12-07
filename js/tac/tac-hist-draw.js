@@ -13,6 +13,132 @@ function _thHash(a, b, c) {
 let TAC_HIST_PPM = 4;
 const _thM = (m) => m * TAC_HIST_PPM;
 // 取得街道動態車輛對應的單位（找不到時以呼號／車種建立繪圖用替身）
+// ===== 空勤直升機俯視圖（以 UH-60M 為準：全長 19.8 m、機身寬 2.4 m、主旋翼半徑 8.2 m、尾旋翼直徑 3.4 m）=====
+// 以公尺為單位繪製，ppm 為像素／公尺；機頭朝 +x。spin：0 停機（旋翼靜止）～1 全速（旋翼盤）
+function tacHistDrawHeli(g, x, y, ang, ppm, T, spin, alt) {
+  const sp = spin === undefined ? 1 : spin;
+  const h = alt || 0; // 離地高度（0~1）：影子偏移與縮小
+  g.save();
+  // 地面影子（高度越高越偏移、越淡）
+  g.save();
+  g.translate(x + h * ppm * 6, y + h * ppm * 9);
+  g.rotate(ang);
+  g.scale(ppm, ppm);
+  g.fillStyle = 'rgba(0,0,0,' + (0.32 - h * 0.18).toFixed(3) + ')';
+  g.beginPath();
+  g.ellipse(1.2, 0, 5.4, 1.4, 0, 0, TAU);
+  g.fill();
+  g.fillRect(-12.5, -0.35, 9, 0.7);
+  if (sp > 0.2) {
+    g.fillStyle = 'rgba(0,0,0,' + (0.1 - h * 0.05).toFixed(3) + ')';
+    g.beginPath();
+    g.arc(0.3, 0, 8.2, 0, TAU);
+    g.fill();
+  }
+  g.restore();
+
+  g.translate(x, y);
+  g.rotate(ang);
+  const sc = 1 + h * 0.12;
+  g.scale(ppm * sc, ppm * sc);
+  // 尾桁（漸細）
+  g.fillStyle = '#e2e8f0';
+  g.beginPath();
+  g.moveTo(-3.2, -0.6);
+  g.lineTo(-12.6, -0.25);
+  g.lineTo(-12.6, 0.25);
+  g.lineTo(-3.2, 0.6);
+  g.closePath();
+  g.fill();
+  // 尾桁紅色警示帶
+  g.fillStyle = '#dc2626';
+  g.fillRect(-11.2, -0.29, 1.1, 0.58);
+  // 水平安定面
+  g.fillStyle = '#cbd5e1';
+  g.beginPath();
+  g.moveTo(-11.4, -2.2);
+  g.lineTo(-12.4, -2.2);
+  g.lineTo(-12.6, 2.2);
+  g.lineTo(-11.6, 2.2);
+  g.closePath();
+  g.fill();
+  // 垂直尾翼＋尾旋翼（俯視為右側一條葉盤）
+  g.fillStyle = '#94a3b8';
+  g.fillRect(-13.4, -0.18, 1.4, 0.36);
+  g.fillStyle = sp > 0.2 ? 'rgba(226,232,240,.45)' : '#475569';
+  g.fillRect(-14.4, 0.32, 3.4, sp > 0.2 ? 0.22 : 0.12);
+  // 機身（圓潤機鼻、方形客艙）
+  g.fillStyle = '#f8fafc';
+  g.beginPath();
+  g.moveTo(-3.6, -1.15);
+  g.lineTo(4.4, -1.2);
+  g.quadraticCurveTo(6.6, -1.05, 6.8, 0);
+  g.quadraticCurveTo(6.6, 1.05, 4.4, 1.2);
+  g.lineTo(-3.6, 1.15);
+  g.quadraticCurveTo(-4.1, 0, -3.6, -1.15);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(15,23,42,.45)';
+  g.lineWidth = 0.08;
+  g.stroke();
+  // 機身側邊紅／藍塗裝條
+  g.fillStyle = '#dc2626';
+  g.fillRect(-3.4, -1.18, 7.6, 0.32);
+  g.fillRect(-3.4, 0.86, 7.6, 0.32);
+  g.fillStyle = '#1d4ed8';
+  g.fillRect(-3.4, -0.86, 7.4, 0.12);
+  g.fillRect(-3.4, 0.74, 7.4, 0.12);
+  // 駕駛艙擋風玻璃
+  g.fillStyle = '#0c4a6e';
+  g.beginPath();
+  g.moveTo(4.6, -0.95);
+  g.quadraticCurveTo(6.3, -0.8, 6.45, 0);
+  g.quadraticCurveTo(6.3, 0.8, 4.6, 0.95);
+  g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(186,230,253,.55)';
+  g.fillRect(5.0, -0.6, 0.5, 0.35);
+  // 雙引擎艙與排氣
+  g.fillStyle = '#cbd5e1';
+  scRR(g, -1.8, -0.85, 3.6, 0.55, 0.25);
+  g.fill();
+  scRR(g, -1.8, 0.3, 3.6, 0.55, 0.25);
+  g.fill();
+  g.fillStyle = '#334155';
+  g.fillRect(-2.2, -0.8, 0.4, 0.45);
+  g.fillRect(-2.2, 0.35, 0.4, 0.45);
+  // 外掛吊掛救生吊車（右前）
+  g.fillStyle = '#64748b';
+  g.fillRect(2.6, 1.15, 0.9, 0.35);
+  // 主旋翼
+  g.translate(0.3, 0);
+  if (sp > 0.2) {
+    g.fillStyle = 'rgba(226,232,240,' + (0.1 + sp * 0.08).toFixed(3) + ')';
+    g.beginPath();
+    g.arc(0, 0, 8.2, 0, TAU);
+    g.fill();
+    g.strokeStyle = 'rgba(241,245,249,.35)';
+    g.lineWidth = 0.12;
+    g.stroke();
+  }
+  g.rotate((T || 0) * 22 * sp);
+  g.strokeStyle = sp > 0.2 ? 'rgba(241,245,249,.55)' : '#334155';
+  g.lineWidth = 0.53;
+  g.lineCap = 'round';
+  g.beginPath();
+  for (let bi = 0; bi < 4; bi++) {
+    const ba = (bi * Math.PI) / 2 + (sp > 0.2 ? 0 : 0.3);
+    g.moveTo(Math.cos(ba) * 0.5, Math.sin(ba) * 0.5);
+    g.lineTo(Math.cos(ba) * 8.2, Math.sin(ba) * 8.2);
+  }
+  g.stroke();
+  g.fillStyle = '#1e293b';
+  g.beginPath();
+  g.arc(0, 0, 0.55, 0, TAU);
+  g.fill();
+  g.restore();
+}
+
 function _thVehUnit(actor, code) {
   const u =
     typeof S !== 'undefined' && S.units
@@ -1986,25 +2112,13 @@ function tacHistDrawOverview(g, W, H, inc, T) {
     // 降落場空勤直升機起降動態俯視
     if (sp.stations.includes('lz') && HS.lz && HS.lz.heli && HS.lz.heli.st !== 'idle') {
       const heli = HS.lz.heli;
-      const hx = sx + sw / 2 + (heli.st === 'inbound' ? (1 - heli.p) * 34 : heli.st === 'outbound' ? heli.p * 34 : 0);
-      const hy = sy + sh / 2 - (heli.st === 'inbound' ? (1 - heli.p) * 28 : heli.st === 'outbound' ? heli.p * 28 : 0);
-      g.save();
-      g.translate(hx, hy);
-      g.fillStyle = '#dc2626';
-      scRR(g, -11, -4, 22, 8, 4);
-      g.fill();
-      g.fillStyle = '#f8fafc';
-      g.fillRect(-16, -1.5, 8, 3);
-      g.rotate(T * 18);
-      g.strokeStyle = 'rgba(226,232,240,.85)';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(-16, 0);
-      g.lineTo(16, 0);
-      g.moveTo(0, -16);
-      g.lineTo(0, 16);
-      g.stroke();
-      g.restore();
+      const dx = heli.st === 'inbound' ? (1 - heli.p) * 34 : heli.st === 'outbound' ? heli.p * 34 : 0;
+      const dy = heli.st === 'inbound' ? (1 - heli.p) * 28 : heli.st === 'outbound' ? heli.p * 28 : 0;
+      const hx = sx + sw / 2 + dx,
+        hy = sy + sh / 2 - dy;
+      const hdg = heli.st === 'outbound' ? Math.atan2(-28, 34) : Math.atan2(28, -34);
+      const alt = heli.st === 'landed' ? 0 : Math.min(1, Math.hypot(dx, dy) / 44);
+      tacHistDrawHeli(g, hx, hy, hdg, Math.min(TAC_HIST_PPM, sw / 22), T, 1, alt);
     }
 
     TAC.hits.push({ t: 'hsite', spId: sp.id, x: sx, y: sy, w: sw, h: sh });
