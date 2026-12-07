@@ -61,7 +61,7 @@
 .gmbar i{display:block;height:100%;transition:width .16s ease}
 .gperf-wrap{flex:none;display:grid;grid-template-columns:258px minmax(0,1fr);gap:8px;align-items:stretch}
 .gperf{background:var(--pnl2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:11px;color:var(--fg2);display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
-.gperf b{color:var(--fg);font-weight:600}.gsep{color:var(--line2)}
+.gperf b{color:var(--fg);font-weight:600}
 .gprev{background:var(--pnl2);border:1px solid var(--line);border-radius:6px;padding:4px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 #garPrev{display:block;width:236px;height:72px;border-radius:4px;background:#101419;border:1px solid rgba(255,255,255,.07)}
 .gprev-m{width:100%;font-size:10px;color:var(--fg2);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}

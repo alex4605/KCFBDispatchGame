@@ -1765,8 +1765,28 @@ function lint() {
         } else if (inc.dur <= 6) fake++;
         S.inc.splice(S.inc.indexOf(inc), 1);
       }
-      // 驗證歷史性案件分類、一般案件 ICS 更名「檢傷區／醫療區」、主動演訓按鈕與國軍救災支援班（可指揮、菜鳥體能、比照 T-CERT 安全限制）
+      // 驗證歷史性案件分類、一般案件 ICS 更名「檢傷區／醫療區」、主動演訓按鈕、模擬演練預設收合、分隊數比例進線頻率與國軍救災支援班
+      const prevSimFold = !!UI_FOLD.sdaySim;
+      UI_FOLD.sdaySim = false;
       const hqHtml = sdayHQHTML();
+      UI_FOLD.sdaySim = true;
+      const hqHtmlOpen = sdayHQHTML();
+      UI_FOLD.sdaySim = prevSimFold;
+      const prevNst = S.nst;
+      const prevCur = S.sday.cur;
+      const freqDuringSday = spawnFreq();
+      S.sday.cur = null;
+      S.nst = 14;
+      const freq14 = spawnFreq();
+      S.nst = 28;
+      const freq28 = spawnFreq();
+      S.nst = 51;
+      const freq51 = spawnFreq();
+      S.nst = prevNst;
+      S.sday.cur = prevCur;
+      const budD1 = econDailyBudget(1, 100, 14);
+      const budD40 = econDailyBudget(40, 100, 14);
+      const budD90 = econDailyBudget(90, 250, 51);
       const lblGenTri = tacStnLabel('triage', { k: 'mfire' }, null);
       const lblGenTrt = tacStnLabel('treat', { k: 'mfire' }, null);
       const lblHistTri = tacStnLabel('triage', { k: 'mci' }, null);
@@ -1800,6 +1820,17 @@ function lint() {
       }
       const newFeatCheck = {
         hqOptIn: hqHtml.includes('參與全國城鎮韌性防空演習'),
+        hqSimFoldBtn: hqHtml.includes('data-fold="sdaySim"'),
+        hqSimHiddenClosed: !hqHtml.includes('data-hlaunch=') && !hqHtml.includes('data-sdgo="typhoon:0"'),
+        hqSimShownOpen: hqHtmlOpen.includes('data-hlaunch=') && hqHtmlOpen.includes('data-sdgo="typhoon:0"'),
+        freqDuringSday,
+        freq14,
+        freq28,
+        freq51,
+        budD1Base: budD1.base,
+        budD40Base: budD40.base,
+        budD90Gross: budD90.gross,
+        budD90Capped: budD90.capped,
         lblGenTri,
         lblGenTrt,
         lblHistTri,
@@ -1860,8 +1891,19 @@ function lint() {
       r.plCheck,
     );
     ok(
-      '歷史性案件分層、一般戰術「檢傷區／醫療區」、主動參與防空演習與國軍救災支援班（可指揮／菜鳥體能）',
+      '歷史性案件分層、一般戰術「檢傷區／醫療區」、災管科模擬演練預設收合、分隊比例進線頻率、公務預算上限與國軍救災支援班',
       r.newFeatCheck.hqOptIn &&
+        r.newFeatCheck.hqSimFoldBtn &&
+        r.newFeatCheck.hqSimHiddenClosed &&
+        r.newFeatCheck.hqSimShownOpen &&
+        r.newFeatCheck.freqDuringSday === 1 &&
+        r.newFeatCheck.freq14 === 1 &&
+        r.newFeatCheck.freq28 === 2 &&
+        Math.abs(r.newFeatCheck.freq51 - 51 / 14) < 1e-9 &&
+        r.newFeatCheck.budD1Base === 320 &&
+        r.newFeatCheck.budD40Base === 1000 &&
+        r.newFeatCheck.budD90Gross === 2500 &&
+        r.newFeatCheck.budD90Capped === true &&
         r.newFeatCheck.lblGenTri === '檢傷區' &&
         r.newFeatCheck.lblGenTrt === '醫療區' &&
         r.newFeatCheck.lblHistTri === '檢傷站' &&
@@ -2981,7 +3023,8 @@ function lint() {
             S.histLog = [];
             tacHistLogRecord(incH, repH);
             const hqHtmlOk =
-              tacHistHqHTML().includes('歷史性重大災難模擬啟動') && tacHistHqHTML().includes('本局歷史性案件戰史紀錄');
+              tacHistHqLaunchHTML().includes('歷史性重大災難模擬啟動') &&
+              tacHistHqLogHTML().includes('本局歷史性案件戰史紀錄');
             const launchErr = tacHistLaunchScenario('terror');
             const launchOk = !launchErr && S.inc.some((x) => x.k === 'terror');
             S.inc = S.inc.filter((x) => x.k !== 'terror');

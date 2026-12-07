@@ -325,6 +325,7 @@ interface GameState {
   budgetLog: Array<{
     day: number;
     gross: number;
+    capped?: number;
     upkeep: number;
     net: number;
     rep: number;

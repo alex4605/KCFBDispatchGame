@@ -43,6 +43,7 @@ function hqAcctHTML() {
     (nextB.civFac || 1).toFixed(2) +
     '</span> → ' +
     fmtMoney(nextB.gross) +
+    (nextB.capped ? ' <span class="sub">（達市府上限）</span>' : '') +
     '</div>' +
     '<div><b>指揮中心日維護</b>' +
     (nextB.upkeep ? '-' + fmtMoney(nextB.upkeep) : '0萬') +
@@ -53,7 +54,11 @@ function hqAcctHTML() {
     (S.maCredit ? '（鄰縣支援免扣）' : '') +
     '</div>' +
     '</div>' +
-    '<div class="sub">日常案件與公務計入評鑑，評鑑越高每日預算越多；親自指揮戰術案件另核發專案獎金。指揮中心維護費不足時，增聘人力會暫停上班。</div>' +
+    '<div class="sub">日常案件與公務計入評鑑，評鑑越高每日預算越多；市政府每日公務預算基本額度上限 ' +
+    fmtMoney(ECON.dailyBaseCap) +
+    '、總撥款上限 ' +
+    fmtMoney(ECON.dailyBudgetCap) +
+    '，親自指揮戰術案件另核發專案獎金。</div>' +
     '</div>';
   // 每日收支（最近 7 日，分科目）
   h +=
@@ -117,6 +122,7 @@ function hqAcctHTML() {
         '">×' +
         cf.toFixed(2) +
         '</b>' +
+        (b.capped ? ' · <span class="sub">達上限</span>' : '') +
         (b.upkeep ? ' · 扣維護 ' + fmtMoney(b.upkeep) : '') +
         '</span>' +
         '<span class="mono" style="color:var(--grn)">+' +

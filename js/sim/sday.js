@@ -1246,40 +1246,50 @@ function sdayHQHTML() {
       '</span></button>';
   }
   h += '</div>';
-  if (typeof tacHistHqHTML === 'function') h += tacHistHqHTML();
+  const simOpen = typeof UI_FOLD !== 'undefined' && !!UI_FOLD.sdaySim;
   h +=
-    '<div class="shopg">災害情境演練挑戰 <span class="sub">（立即發布預警；結算與隨機災害相同）</span></div><div class="buy hqbuy">';
-  for (const k in SDAY) {
-    if (k === 'resilience') continue;
-    for (let lv = 0; lv < 2; lv++) {
-      const lock = !!ev || !!s.wrap || (lv && S.day < 20);
-      h +=
-        '<button data-sdgo="' +
-        k +
-        ':' +
-        lv +
-        '"' +
-        (lock ? ' disabled' : '') +
-        '><b>' +
-        SDAY[k].ic +
-        ' ' +
-        sdayName(k, lv) +
-        '</b><br><span class="sub">' +
-        (lv && S.day < 20
-          ? '第 20 日後開放'
-          : ev
-            ? '災害進行中'
-            : s.wrap
-              ? '上一場收尾中'
-              : '預警 ' +
-                (k === 'quake' ? '無（25 秒後發生）' : SDAY[k].lead[lv] + ' 秒') +
-                ' · 持續約 ' +
-                SDAY[k].dur[lv] +
-                ' 秒') +
-        '</span></button>';
+    '<div class="shopg" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+    '<span>🧪 模擬演練 <span class="sub">（原本可能隨機發生之歷史性重大災難／特殊日情境）</span></span>' +
+    '<button class="fold-btn" data-fold="sdaySim" style="flex-shrink:0;white-space:nowrap">' +
+    (simOpen ? '▴ 收合' : '▸ 展開') +
+    '</button></div>';
+  if (simOpen) {
+    if (typeof tacHistHqLaunchHTML === 'function') h += tacHistHqLaunchHTML();
+    h +=
+      '<div class="shopg">災害情境演練挑戰 <span class="sub">（立即發布預警；結算與隨機災害相同）</span></div><div class="buy hqbuy">';
+    for (const k in SDAY) {
+      if (k === 'resilience') continue;
+      for (let lv = 0; lv < 2; lv++) {
+        const lock = !!ev || !!s.wrap || (lv && S.day < 20);
+        h +=
+          '<button data-sdgo="' +
+          k +
+          ':' +
+          lv +
+          '"' +
+          (lock ? ' disabled' : '') +
+          '><b>' +
+          SDAY[k].ic +
+          ' ' +
+          sdayName(k, lv) +
+          '</b><br><span class="sub">' +
+          (lv && S.day < 20
+            ? '第 20 日後開放'
+            : ev
+              ? '災害進行中'
+              : s.wrap
+                ? '上一場收尾中'
+                : '預警 ' +
+                  (k === 'quake' ? '無（25 秒後發生）' : SDAY[k].lead[lv] + ' 秒') +
+                  ' · 持續約 ' +
+                  SDAY[k].dur[lv] +
+                  ' 秒') +
+          '</span></button>';
+      }
     }
+    h += '</div>';
   }
-  h += '</div>';
+  if (typeof tacHistHqLogHTML === 'function') h += tacHistHqLogHTML();
   if (s.log.length) {
     h += '<div class="shopg">歷次災害結算</div><div class="sec-log">';
     for (const r of s.log) {
