@@ -11,6 +11,7 @@ function radioHash(t) {
   return Math.abs(h);
 }
 // 請求類（直接以「安民 OO91 ……」開頭）與重要回報類（先呼叫、待安民回答再報告）
+const RADIO_NOREQ_RE = /不需要|無需|免/;
 const RADIO_REQ_RE = /請求|需要|請安民|請.{0,6}(?:協助|支援|到場|增派|預告|轉報)|要求/;
 const RADIO_KEY_RE = /到達|抵達|到場|控制|撲滅|殘火|受困|傷患|失蹤|倒塌|爆炸|MAYDAY|撤退|二次|延燒|危險/;
 
@@ -33,7 +34,8 @@ function radioFormatStrat(cs, s) {
   }
   if (body.startsWith(cs + ' ')) body = body.slice(cs.length + 1);
   // 請求：「安民 OO91 現場需要警方到場協助」
-  if (RADIO_REQ_RE.test(body)) return CC_CALLSIGN + ' ' + cs + ' ' + body.replace(/^[，,\s]+/, '');
+  if (RADIO_REQ_RE.test(body) && !RADIO_NOREQ_RE.test(body))
+    return CC_CALLSIGN + ' ' + cs + ' ' + body.replace(/^[，,\s]+/, '');
   // 例行回報：三種常見句型輪替
   const v = radioHash(cs + body) % 3;
   if (v === 0) return CC_CALLSIGN + '，' + cs + '呼叫，' + body;
@@ -56,7 +58,7 @@ function radio(inc, cs, s, opt) {
     !cs.includes('T-CERT') &&
     !body0.startsWith(CC_CALLSIGN) &&
     RADIO_KEY_RE.test(body0) &&
-    !RADIO_REQ_RE.test(body0) &&
+    !(RADIO_REQ_RE.test(body0) && !RADIO_NOREQ_RE.test(body0)) &&
     !(inc._callAnsT !== undefined && S.t - inc._callAnsT < 40);
   let text;
   if (callAns) {
@@ -92,6 +94,11 @@ function radio(inc, cs, s, opt) {
 const RADIO_SURN = ['陳', '林', '黃', '張', '李', '王', '吳', '劉', '蔡', '楊', '許', '鄭', '謝', '郭', '洪', '曾'];
 const RADIO_DQ = new Map(); // 案件 id → 本批派遣 [[unit, eta], ...]
 let radioDqPending = false;
+/** 開新局或讀檔時清空尚未播報的出勤指令 */
+function radioResetDispatch() {
+  RADIO_DQ.clear();
+  radioDqPending = false;
+}
 function radioQueueDispatch(inc, u, eta) {
   if (!RADIO_DQ.has(inc.id)) RADIO_DQ.set(inc.id, []);
   RADIO_DQ.get(inc.id).push([u, eta]);
@@ -128,7 +135,15 @@ function radioFlushDispatch() {
     }
     let groups = 0;
     for (const [si, g] of bySi) {
-      if (++groups > 4) break; // 大量增派時只播前四個分隊，其餘由「已陸續增派」彙報
+      if (++groups > 4) {
+        // 大量增派：第五個分隊起合併成一句，避免洗版又不漏報
+        const rest = [...bySi.values()].slice(4);
+        const nV = rest.reduce((a, x) => a + x.length, 0);
+        radio(inc, CC_CALLSIGN, CC_CALLSIGN + '通報，另有 ' + rest.length + ' 個分隊共 ' + nV + ' 車陸續出動。', {
+          raw: 1,
+        });
+        break;
+      }
       const u0 = g[0][0];
       const stn = u0.cs.endsWith(u0.code) ? u0.cs.slice(0, -u0.code.length) : SPOT[si] ? SPOT[si].n : '';
       const crew = g.reduce((a, x) => a + radioCrew(x[0]), 0);

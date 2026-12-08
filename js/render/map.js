@@ -78,8 +78,8 @@ function drawHeatmap(c, x0, x1, y0, y1) {
 }
 // 行駛中的勤務狀態（出勤、公務、返隊、送醫、後送、補水）：開頭燈
 const MAP_MOVING_ST = new Set(['go', 'dgo', 'back', 'hosp', 'tx', 'fill']);
-// 開警示燈的狀態：出勤、送醫、後送、補水與現場作業；返隊途中不開
-const MAP_LIGHT_ST = new Set(['go', 'dgo', 'hosp', 'tx', 'fill', 'work']);
+// 開警示燈的狀態：與路況系統的鳴笛車一致（出勤、送醫、後送）加上現場作業；返隊、公務、補水途中不開
+const MAP_LIGHT_ST = new Set(['go', 'hosp', 'tx', 'work']);
 function draw() {
   const c = cell(),
     m = Math.min(c, 44); // m：標記尺寸上限，放大時地圖細節變多但圖示不再無限放大
@@ -100,15 +100,10 @@ function draw() {
   if (mapHeatOn) drawHeatmap(c, x0, x1, y0, y1);
   if (typeof trafficDrawMap === 'function') trafficDrawMap(ctx, c, x0, x1, y0, y1);
   mapSignalsDraw(ctx, c, x0, x1, y0, y1);
+  mapFlashDraw(ctx, c, x0, x1, y0, y1);
   routeShields(c, x0, x1, y0, y1);
   if (c < 40) mapLabels(c);
-  ctx.fillStyle = C.hyd;
-  for (const h of S.hyd) {
-    if (h[0] < x0 - 1 || h[0] > x1 + 1 || h[1] < y0 - 1 || h[1] > y1 + 1) continue;
-    ctx.beginPath();
-    ctx.arc((h[0] + 0.5) * c, (h[1] + 0.5) * c, Math.max(1.2, m * 0.11), 0, TAU);
-    ctx.fill();
-  }
+  mapHydrantsDraw(ctx, c, m, x0, x1, y0, y1);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const box = (x0, y0, w, h, col, t, sub, subOut) => {
@@ -309,7 +304,16 @@ function draw() {
       ctx.lineJoin = 'round';
       // 由消防栓沿道路接到進場口（hp 已依序由栓往進場口排列）
       ctx.beginPath();
-      ctx.moveTo((inc.hy[0] + 0.5) * c, (inc.hy[1] + 0.5) * c);
+      if (c >= 34) {
+        // 近看：由消防栓本體的出水口（地上式在人行道上，先下到路緣外的車道）接出
+        const bx = inc.hy[0] * c,
+          by = inc.hy[1] * c,
+          nx = inc.hp[0] ? (inc.hp[0][0] + 0.5) * c : bx + c / 2,
+          ny = inc.hp[0] ? (inc.hp[0][1] + 0.5) * c : by + c / 2;
+        const st = mapHydHoseStart(mapHydGeom(inc.hy[0], inc.hy[1], c, true), bx, by, nx, ny);
+        ctx.moveTo(st[0][0], st[0][1]);
+        for (let i = 1; i < st.length; i++) ctx.lineTo(st[i][0], st[i][1]);
+      } else ctx.moveTo((inc.hy[0] + 0.5) * c, (inc.hy[1] + 0.5) * c);
       for (const p of inc.hp) ctx.lineTo((p[0] + 0.5) * c, (p[1] + 0.5) * c);
       ctx.stroke();
       ctx.lineCap = 'butt';

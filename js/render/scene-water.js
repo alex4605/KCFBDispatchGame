@@ -127,15 +127,29 @@ function scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, sup, atk) {
     return;
   }
   if (!inc.hy || !sup.length) return;
-  // 路徑：消防栓→道路→車尾延伸點→佔水車尾進水口
-  const supR = scVehRear(sup[0], c, X, Y, 0.34, -0.16);
-  const pts = [[X(inc.hy[0]) + c / 2, Y(inc.hy[1]) + c / 2]];
-  if (inc.hp) for (const q of inc.hp) pts.push([X(q[0]) + c / 2, Y(q[1]) + c / 2]);
+  // 路徑：消防栓出水口→路緣→道路→車尾延伸點→佔水車側後方進水口（水帶來的那一側）
+  const hx = X(inc.hy[0]),
+    hyy = Y(inc.hy[1]);
+  const HG = mapHydGeom(inc.hy[0], inc.hy[1], c, mapHydInUse(inc));
+  const mid = (inc.hp || []).map((q) => [X(q[0]) + c / 2, Y(q[1]) + c / 2]);
+  const R0 = scVehRear(sup[0], c, X, Y, 0.34, 0);
+  const prev = mid.length ? mid[mid.length - 1] : [hx + HG.ox, hyy + HG.oy];
+  const side = (prev[0] - R0.p[0]) * -R0.ry + (prev[1] - R0.p[1]) * R0.rx >= 0 ? 1 : -1;
+  const supR = scVehRear(sup[0], c, X, Y, 0.34, 0.3 * side);
+  const nxt = mid.length ? mid[0] : supR.out;
+  const pts = mapHydHoseStart(HG, hx, hyy, nxt[0], nxt[1]);
+  for (const q of mid) pts.push(q);
   pts.push(supR.out, supR.p);
   const laid = polyCut(pts, prog);
   hoseLine(g, laid, c, wet, 26);
-  if (prog > 0) coupling(g, pts[0], c);
-  if (prog >= 1) coupling(g, supR.p, c);
+  if (prog > 0) {
+    // 栓端接頭依消防栓實際比例，不蓋住立管
+    g.fillStyle = WCOL.coupling;
+    g.beginPath();
+    g.arc(pts[0][0], pts[0][1], Math.max(1.2, 0.14 * HG.s), 0, TAU);
+    g.fill();
+  }
+  if (prog >= 1) hoseIntake(g, supR.p[0], supR.p[1], Math.max(1.8, c * 0.07));
   // 水壓脈衝：充水後由消防栓流向現場
   if (wet && laid.length > 1) {
     let tot = 0;
@@ -174,33 +188,45 @@ function scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, sup, atk) {
   }
 }
 
+// 佔水車進水口：車尾角落的進水口座（深灰）＋黃銅快速接頭（現場面板、大地圖與戰術模式共用）
+function hoseIntake(g, x, y, r) {
+  g.fillStyle = '#2b2d31';
+  g.beginPath();
+  g.arc(x, y, r * 1.35, 0, TAU);
+  g.fill();
+  g.fillStyle = WCOL.coupling;
+  g.beginPath();
+  g.arc(x, y, r * 0.85, 0, TAU);
+  g.fill();
+  g.fillStyle = '#3a3a3a';
+  g.beginPath();
+  g.arc(x, y, r * 0.4, 0, TAU);
+  g.fill();
+}
+
 function scHydrant(inc, g, showHyd, c, X, Y) {
-  // 消防栓標示：接管完成時外圈脈動，並標出供水量
+  // 消防栓：畫出地上式／地下式本體（地下式使用中為開蓋＋立管），接管完成時外圈脈動並標出供水量
   if (!showHyd) return;
-  const hx = X(inc.hy[0]) + c / 2,
-    hy = Y(inc.hy[1]) + c / 2;
+  const HG = mapHydGeom(inc.hy[0], inc.hy[1], c, mapHydInUse(inc)),
+    bx = X(inc.hy[0]),
+    by = Y(inc.hy[1]);
+  // 畫在水帶之上，水帶看起來由出水口接出（大地圖上 mapHydrantsDraw 已畫過底圖，這裡再疊一次栓體）
+  mapHydDrawAt(g, HG, bx, by);
+  const hx = bx + HG.ox,
+    hy = by + HG.oy;
   if (inc.hooked) {
     const pr = (S.t * 0.8) % 1;
     g.strokeStyle = 'rgba(125,179,232,' + (0.6 * (1 - pr)).toFixed(2) + ')';
     g.lineWidth = 1.5;
     g.beginPath();
-    g.arc(hx, hy, c * (0.26 + pr * 0.5), 0, TAU);
+    g.arc(hx, hy, c * (0.1 + pr * 0.4), 0, TAU);
     g.stroke();
-  }
-  g.fillStyle = '#7db3e8';
-  g.beginPath();
-  g.arc(hx, hy, Math.max(3, c * 0.26), 0, TAU);
-  g.fill();
-  if (c >= 15) {
-    g.fillStyle = '#08131d';
-    g.font = '600 ' + c * 0.34 + 'px ' + FONT;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('栓', hx, hy);
-    if (inc.hooked) {
+    if (c >= 15) {
       g.fillStyle = '#7db3e8';
       g.font = '600 ' + c * 0.22 + 'px ' + FONT;
-      g.fillText(inflowOf(inc) + ' L/s', hx, hy - c * 0.6);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(inflowOf(inc) + ' L/s', hx, hy - c * 0.36);
     }
   }
 }

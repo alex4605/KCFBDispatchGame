@@ -112,6 +112,7 @@
   "js/sim/strat-ai.js",
   "js/render/map-bg.js",
   "js/render/map-signals.js",
+  "js/render/map-hydrants.js",
   "js/render/map.js",
   "js/render/map-sites.js",
   "js/render/scene-kit.js",

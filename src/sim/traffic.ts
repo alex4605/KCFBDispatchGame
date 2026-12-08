@@ -143,6 +143,9 @@ let busyNodes: number[] = [];
 let freightNodes: number[] = [];
 let bridgeRampNodes: number[] = [];
 let signalNodes: number[] = [];
+// 閃光號誌路口（鄉間與市區次要道路）：1＝東西向為幹道（東西閃黃、南北閃紅），2＝南北向為幹道
+let flashMask = new Uint8Array(0);
+let flashNodes: number[] = [];
 let jams: TrafficJam[] = [];
 // 警方交通管制：案件 id → 管制範圍與程度（0～1，到場後隨時間提高）
 let incidentCtrl = new Map<number, { x: number; y: number; r: number; ctrl: number }>();
@@ -306,6 +309,8 @@ export function trafficReset(): void {
   freightNodes = [];
   bridgeRampNodes = [];
   signalNodes = [];
+  flashMask = new Uint8Array(NN);
+  flashNodes = [];
   jams = [];
   incidentBuildup = new Map();
   incidentCtrl = new Map();
@@ -447,7 +452,60 @@ export function trafficReset(): void {
     }
   }
 
+  buildFlashSignals();
   trafficRebuildGrid(true);
+}
+
+// 道路等級排序（判斷閃光號誌的幹道方向）：主幹道＞省道橋梁＞一般道路＞產業道路＞巷弄
+const FLASH_RANK: Record<number, number> = { 3: 5, 6: 4, 2: 3, 5: 2, 1: 1 };
+// 座標雜湊（0～1）：不消耗路況亂數，地圖重建後結果相同
+function cellHash(x: number, y: number, s: number): number {
+  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(s, 83492791);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+/**
+ * 鄉間與市區次要道路的路口：多數無號誌，部分設閃光號誌（幹道閃黃燈、支道閃紅燈）。
+ * 有紅綠燈的幹道路口、國道與匝道、兩條路並排（非真正路口）不設。
+ */
+function buildFlashSignals(): void {
+  if (!world) return;
+  const { N, RD, HWL } = world;
+  const rdOk = (x: number, y: number): number => {
+    if (x < 0 || y < 0 || x >= N || y >= N) return 0;
+    const r = RD[x * N + y];
+    return r && r !== 4 && r !== 7 && !HWL[x * N + y] ? r : 0;
+  };
+  for (let x = 1; x < N - 1; x++) {
+    for (let y = 1; y < N - 1; y++) {
+      const k = x * N + y;
+      if (junctionMask[k] || !rdOk(x, y)) continue;
+      const w = rdOk(x - 1, y),
+        e = rdOk(x + 1, y),
+        n = rdOk(x, y - 1),
+        s2 = rdOk(x, y + 1);
+      if ((w ? 1 : 0) + (e ? 1 : 0) + (n ? 1 : 0) + (s2 ? 1 : 0) < 3) continue;
+      // 相鄰對角也是路：並排道路或廣場，不是單純路口
+      if (rdOk(x - 1, y - 1) || rdOk(x + 1, y - 1) || rdOk(x - 1, y + 1) || rdOk(x + 1, y + 1)) continue;
+      const downtown = inCityCoord(x, y);
+      const p = downtown ? 0.22 : 0.4;
+      if (cellHash(x, y, 7) >= p) continue;
+      // 幹道方向：道路等級較高者；同級時取直通（兩側都有路）的方向
+      const ewRank = Math.max(FLASH_RANK[w] || 0, FLASH_RANK[e] || 0) + (w && e ? 0.5 : 0);
+      const nsRank = Math.max(FLASH_RANK[n] || 0, FLASH_RANK[s2] || 0) + (n && s2 ? 0.5 : 0);
+      flashMask[k] = ewRank >= nsRank ? 1 : 2;
+      flashNodes.push(k);
+    }
+  }
+}
+
+/** 閃光號誌路口格清單與幹道方向（地圖繪製用） */
+export function trafficFlashNodes(): readonly number[] {
+  return flashNodes;
+}
+export function trafficFlashMain(k: number): TrafficSignalAxis | null {
+  const v = flashMask[k];
+  return v === 1 ? 'ew' : v === 2 ? 'ns' : null;
 }
 
 /** 沿真實連通路網（BFS）擴散壅塞回堵衝擊波，避免跨河或跨街區不合理穿透 */
@@ -931,6 +989,36 @@ export function trafficStepSignal(u: TrafficUnitLike, tk: number, dt: number): n
     }
   }
   u.evp = evpEngaged;
+
+  // 閃光號誌路口：幹道閃黃燈減速通過；支道閃紅燈須停車再開（鳴笛車減速確認後通過）
+  if (!t[2] && tk >= 0 && tk < flashMask.length && flashMask[tk]) {
+    const main = (flashMask[tk] === 1 ? 'ew' : 'ns') === travelAxis(u);
+    if (main) {
+      u.sigWait = 0;
+      return emergency ? 1 : 0.85;
+    }
+    if (emergency) {
+      u.sigWait = 1;
+      return safetyTier === 'std' ? 0.7 : 0.8;
+    }
+    if (u._sigKey === tk) {
+      u.sigWait = 0;
+      return 1;
+    }
+    const dist = Math.hypot(t[0] - u.x, t[1] - u.y);
+    if (dist <= 0.6 && dist >= 0.08) {
+      const waited = (u._sigStopT || 0) + dt;
+      if (waited < 1.5) {
+        u._sigStopT = waited;
+        u.sigWait = 2;
+        return 0; // 停車再開
+      }
+      u._sigKey = tk;
+      u._sigStopT = 0;
+    }
+    u.sigWait = 0;
+    return 1;
+  }
 
   // 高架道路或非號誌交會格：清除號誌等待狀態
   if (t[2] || tk < 0 || tk >= junctionMask.length || !junctionMask[tk]) {
