@@ -46,6 +46,7 @@ function step0(dt) {
     S.dspawn = 130 + rng() * 80;
   }
   if (typeof sdayStep === 'function') sdayStep(dt);
+  if (typeof trafficStep === 'function') trafficStep(dt);
   for (const u of S.units) stepUnit(u, dt);
   if (S.units.some((u) => u.gone)) {
     S.units = S.units.filter((u) => !u.gone);
@@ -266,7 +267,9 @@ function stepUnit(u, dt) {
       tk = K(t[0], t[1]),
       tc = t[2] ? 4 : kcls(tk, modeOf(u.code)) || (HWL[tk] ? 4 : 2);
     const sdMul = typeof sdayUnitSlow === 'function' ? sdayUnitSlow(u, tk) : SDS && modeOf(u.code) !== 2 ? SDS[tk] : 1;
-    const sp = CODE[u.code].s * MULT[tc] * (u.vstats ? u.vstats.speedMult : 1) * sdMul * dt;
+    const trfMul = typeof trafficUnitSlow === 'function' ? trafficUnitSlow(u, tk) : 1;
+    if (u.jam === 2 && typeof trafficTryReroute === 'function') trafficTryReroute(u);
+    const sp = CODE[u.code].s * MULT[tc] * (u.vstats ? u.vstats.speedMult : 1) * sdMul * trfMul * dt;
     const dx = t[0] - u.x,
       dy = t[1] - u.y,
       d = Math.hypot(dx, dy);
@@ -279,6 +282,7 @@ function stepUnit(u, dt) {
       u.y += (dy / d) * sp;
     }
     if (!u.path.length) {
+      u.jam = 0;
       if (u.st === 'go') {
         if (!u.parked && stagePark(u)) u.parked = 1;
         else {

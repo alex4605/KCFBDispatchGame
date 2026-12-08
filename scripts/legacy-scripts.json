@@ -22,7 +22,6 @@
   "js/sim/dispatch.js",
   "js/sim/tender.js",
   "js/sim/economy.js",
-  "js/sim/acct.js",
   "js/sim/stats.js",
   "js/sim/prev-haz.js",
   "js/sim/prev-fi.js",

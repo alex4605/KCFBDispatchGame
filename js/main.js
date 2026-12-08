@@ -38,6 +38,7 @@ function setMobTab(tab) {
 function ui() {
   reindex();
   const hqp = typeof hqPending === 'function' ? hqPending() : { total: (S.donations || []).length, tip: '' };
+  const trfSum = typeof trafficHudSummary === 'function' ? trafficHudSummary() : null;
   const hs =
     S.day +
     '|' +
@@ -51,7 +52,9 @@ function ui() {
     '|' +
     hqp.total +
     '|' +
-    hqp.tip;
+    hqp.tip +
+    '|' +
+    (trfSum ? trfSum.label : '');
   if (hs !== hud) {
     hud = hs;
     $('hDay').textContent = S.day;
@@ -63,6 +66,13 @@ function ui() {
     let fr = 0;
     if (S.ix) for (let i = 0; i < S.nst; i++) fr += S.ix.idle[i];
     $('hIdle').textContent = fr + '/' + S.units.length;
+    const ht = $('hTraffic');
+    if (ht && trfSum) {
+      ht.textContent = trfSum.label;
+      ht.style.color = trfSum.color;
+    }
+    const ct = $('chipTraffic');
+    if (ct && trfSum && trfSum.tooltip) ct.title = trfSum.tooltip;
     const bh = $('btnHQ');
     if (bh) {
       bh.textContent = hqp.total ? '局本部 (' + hqp.total + ')' : '局本部';
@@ -340,6 +350,25 @@ if ($('zHeat')) {
     ui();
   };
 }
+const toggleTrafficLayer = () => {
+  if (typeof toggleMapTrafficOn !== 'function') return false;
+  const on = toggleMapTrafficOn();
+  const zt = $('zTraf');
+  if (zt) zt.classList.toggle('on', on);
+  if (typeof uiToast === 'function') {
+    uiToast(
+      '即時路況圖層',
+      on ? '已顯示道路即時路況色帶與回堵熱點' : '已隱藏路況色帶（背景路況模擬持續運作）',
+      'info',
+      2000,
+    );
+  }
+  dirty();
+  ui();
+  return on;
+};
+if ($('zTraf')) $('zTraf').onclick = () => toggleTrafficLayer();
+if ($('chipTraffic')) $('chipTraffic').onclick = () => toggleTrafficLayer();
 function scSetZoom(z) {
   scZoom = Math.max(0.5, Math.min(3.5, z));
 }
@@ -555,6 +584,7 @@ if (typeof registerUiHost === 'function') {
     },
     isPaused: () => paused,
     isHeatOn: () => Boolean(mapHeatOn),
+    isTrafficOn: () => Boolean(typeof mapTrafficOn !== 'undefined' && mapTrafficOn),
     getIncidents: () => {
       const out = [];
       for (const inc of S.inc) {
@@ -652,6 +682,7 @@ if (typeof registerUiHost === 'function') {
       if (b) b.click();
       return Boolean(mapHeatOn);
     },
+    toggleTraffic: () => toggleTrafficLayer(),
     swapView: () => {
       const b = $('zSwap');
       if (b) b.click();

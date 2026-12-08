@@ -1578,4 +1578,61 @@ declare function cmdPaletteOpen(): void;
 declare function cmdPaletteClose(): void;
 declare function cmdPaletteToggle(): void;
 
+// sim/traffic.ts
+interface Unit {
+  /** 戰略路況壅塞等級（0 順暢、1 車多緩行、2 嚴重塞車） */
+  jam?: number;
+  _rerouteAt?: number;
+  _jamRepAt?: number;
+}
+declare function roadNameAt(x: number, y: number, onHw?: boolean): string;
+declare var mapTrafficOn: boolean;
+declare function registerTrafficWorld(adapter: Record<string, any>): void;
+declare function trafficReset(): void;
+declare function trafficRebuildGrid(instant?: boolean): void;
+declare function trafficStep(dt: number): void;
+declare function trafficPhase(simTime?: number): {
+  id: string;
+  label: string;
+  base: number;
+  color: string;
+  tide: string;
+  tideLabel: string;
+};
+declare function trafficDensityAt(k: number): number;
+declare function trafficDensityXY(x: number, y: number): number;
+declare function trafficUnitSlow(u: Unit, tk: number): number;
+declare function trafficTryReroute(u: Unit): boolean;
+declare function trafficHudSummary(): {
+  label: string;
+  color: string;
+  jamCount: number;
+  avg: number;
+  tide: string;
+  congestedPct: number;
+  tooltip: string;
+};
+declare function trafficSnapshot(): {
+  phase: { id: string; label: string; base: number; color: string; tide: string; tideLabel: string };
+  jams: ReadonlyArray<Record<string, any>>;
+  avgDensity: number;
+  congestedRatio: number;
+  tideLabel: string;
+  overlayOn: boolean;
+};
+declare function trafficDrawMap(
+  ctx: CanvasRenderingContext2D,
+  c: number,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+): void;
+declare function toggleMapTrafficOn(): boolean;
 
+// sim/acct.ts
+declare const ACCT_CAT: Readonly<Record<string, readonly [string, '收入' | '支出' | '收支']>>;
+declare const ACCT_KEEP: number;
+declare function registerAcctState(getter: () => { day: number; acct?: GameState['acct'] } | null): void;
+declare function acctLog(cat: string, amt: number): void;
+declare function acctSum(c: Record<string, number> | null | undefined): { inc: number; out: number; net: number };

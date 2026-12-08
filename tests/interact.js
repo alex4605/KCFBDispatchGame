@@ -1,0 +1,1019 @@
+// 核心互動自動化回歸測試（零外部相依，以 Node VM + 互動式 DOM/Canvas 測試殼執行真實 dist/app.bundle.js）
+// 涵蓋：戰略路況車流與塞車改道、派遣與局本部／名冊／ROE／改裝、歷史性案件雙動線／警力增援／醫療站併車順位／防誤觸退出、Ctrl+K 指令面板、介面密度、通知中心、手機版分頁切換與確定性驗證
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+
+const BUNDLE_PATH = path.resolve(__dirname, '..', 'dist', 'app.bundle.js');
+if (!fs.existsSync(BUNDLE_PATH)) {
+  console.error('找不到 dist/app.bundle.js，請先執行 npm run bundle');
+  process.exit(1);
+}
+const BUNDLE_CODE = fs.readFileSync(BUNDLE_PATH, 'utf8');
+
+let passCount = 0;
+let failCount = 0;
+
+function check(name, cond, detail) {
+  if (cond) {
+    passCount++;
+    console.log('PASS ' + name + (detail ? '  ' + JSON.stringify(detail) : ''));
+  } else {
+    failCount++;
+    console.error('FAIL ' + name + (detail ? '  ' + JSON.stringify(detail) : ''));
+  }
+}
+
+/** 建立可互動、具事件與樹狀結構的輕量 DOM/Canvas 測試殼 */
+function createAppSandbox(opts = {}) {
+  const seed = opts.seed ?? 5;
+  const width = opts.width ?? 1440;
+  const height = opts.height ?? 900;
+  const storage = new Map();
+  const elsById = new Map();
+  const canvasStats = { draws: 0 };
+
+  function makeClassList(el) {
+    const set = new Set();
+    return {
+      add(...cls) {
+        for (const c of cls) if (c) set.add(c);
+        el._className = [...set].join(' ');
+      },
+      remove(...cls) {
+        for (const c of cls) set.delete(c);
+        el._className = [...set].join(' ');
+      },
+      toggle(c, force) {
+        if (force === undefined) {
+          if (set.has(c)) set.delete(c);
+          else set.add(c);
+        } else if (force) {
+          set.add(c);
+        } else {
+          set.delete(c);
+        }
+        el._className = [...set].join(' ');
+        return set.has(c);
+      },
+      contains(c) {
+        return set.has(c);
+      },
+      _syncFromString(str) {
+        set.clear();
+        for (const part of String(str || '').split(/\s+/)) {
+          if (part) set.add(part);
+        }
+      },
+    };
+  }
+
+  function makeCanvasCtx() {
+    const grad = { addColorStop() {} };
+    return new Proxy(
+      {
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        font: '',
+        textAlign: 'left',
+        textBaseline: 'alphabetic',
+        globalAlpha: 1,
+        shadowColor: '',
+        shadowBlur: 0,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        measureText(t) {
+          return { width: String(t || '').length * 7 };
+        },
+        createLinearGradient() {
+          return grad;
+        },
+        createRadialGradient() {
+          return grad;
+        },
+        getImageData(_x, _y, w, h) {
+          return { data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h };
+        },
+      },
+      {
+        get(target, prop) {
+          if (prop in target) return target[prop];
+          return () => {
+            canvasStats.draws++;
+          };
+        },
+      },
+    );
+  }
+
+  class MockElement {
+    constructor(tag = 'div', id = '') {
+      this.tagName = String(tag).toUpperCase();
+      this.nodeType = 1;
+      this.id = id;
+      this.style = {};
+      this.dataset = {};
+      this._attrs = new Map();
+      this._listeners = new Map();
+      this._children = [];
+      this._innerHTML = '';
+      this._textContent = '';
+      this._className = '';
+      this.classList = makeClassList(this);
+      this.parentNode = null;
+      this.parentElement = null;
+      this.hidden = false;
+      this.disabled = false;
+      this.value = '';
+      this.checked = false;
+      this.width = width;
+      this.height = height;
+      this.clientWidth = width;
+      this.clientHeight = height;
+      this.scrollHeight = 200;
+      this.scrollTop = 0;
+      this.onclick = null;
+      this.oninput = null;
+      this.onchange = null;
+      if (this.tagName === 'TEMPLATE') {
+        this.content = new MockElement('#fragment');
+      }
+      if (id) {
+        this._attrs.set('id', id);
+        elsById.set(id, this);
+      }
+    }
+    get nextSibling() {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode._children.indexOf(this);
+      return idx >= 0 ? this.parentNode._children[idx + 1] || null : null;
+    }
+    insertBefore(child, ref) {
+      if (!ref) return this.appendChild(child);
+      const idx = this._children.indexOf(ref);
+      if (idx < 0) return this.appendChild(child);
+      child.parentNode = this;
+      child.parentElement = this;
+      this._children.splice(idx, 0, child);
+      return child;
+    }
+    remove() {
+      if (this.parentNode) this.parentNode.removeChild(this);
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._syncFromString(this._className);
+    }
+    get children() {
+      return this._children;
+    }
+    get childNodes() {
+      return this._children;
+    }
+    get firstChild() {
+      return this._children[0] || null;
+    }
+    get firstElementChild() {
+      return this._children[0] || null;
+    }
+    get innerHTML() {
+      return this._innerHTML;
+    }
+    set innerHTML(html) {
+      this._innerHTML = String(html == null ? '' : html);
+      // 同步解析主要 id（例如 cmdInput / cmdList）以便事件測試直接取得
+      const idMatches = this._innerHTML.matchAll(/id="([^"]+)"/g);
+      for (const m of idMatches) {
+        const subId = m[1];
+        if (!elsById.has(subId)) {
+          const sub = new MockElement('div', subId);
+          sub.parentNode = this;
+          sub.parentElement = this;
+        }
+      }
+    }
+    get textContent() {
+      return this._textContent;
+    }
+    set textContent(v) {
+      this._textContent = String(v == null ? '' : v);
+    }
+    appendChild(child) {
+      if (!child) return child;
+      child.parentNode = this;
+      child.parentElement = this;
+      this._children.push(child);
+      return child;
+    }
+    removeChild(child) {
+      const idx = this._children.indexOf(child);
+      if (idx >= 0) {
+        this._children.splice(idx, 1);
+        child.parentNode = null;
+        child.parentElement = null;
+      }
+      return child;
+    }
+    replaceChildren(...nodes) {
+      this._children = [];
+      for (const n of nodes) this.appendChild(n);
+    }
+    setAttribute(k, v) {
+      const sv = String(v);
+      this._attrs.set(k, sv);
+      if (k === 'id') {
+        this.id = sv;
+        elsById.set(sv, this);
+      } else if (k === 'class') {
+        this.className = sv;
+      } else if (k.startsWith('data-')) {
+        const dk = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        this.dataset[dk] = sv;
+      }
+    }
+    getAttribute(k) {
+      if (k.startsWith('data-')) {
+        const dk = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (dk in this.dataset) return this.dataset[dk];
+      }
+      return this._attrs.has(k) ? this._attrs.get(k) : null;
+    }
+    removeAttribute(k) {
+      this._attrs.delete(k);
+      if (k.startsWith('data-')) {
+        const dk = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        delete this.dataset[dk];
+      }
+    }
+    hasAttribute(k) {
+      return this.getAttribute(k) !== null;
+    }
+    addEventListener(type, fn) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      this._listeners.get(type).push(fn);
+    }
+    removeEventListener(type, fn) {
+      const list = this._listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    }
+    dispatchEvent(ev) {
+      const event = Object.assign(
+        {
+          target: this,
+          currentTarget: this,
+          preventDefault() {},
+          stopPropagation() {
+            this._stopped = true;
+          },
+          stopImmediatePropagation() {
+            this._immStopped = true;
+            this._stopped = true;
+          },
+        },
+        ev,
+      );
+      if (event.type === 'click' && typeof this.onclick === 'function') this.onclick(event);
+      if (event.type === 'input' && typeof this.oninput === 'function') this.oninput(event);
+      const list = this._listeners.get(event.type) || [];
+      for (const fn of list.slice()) {
+        if (event._immStopped) break;
+        fn.call(this, event);
+      }
+      if (!event._stopped && this.parentElement) {
+        this.parentElement.dispatchEvent(event);
+      }
+      return true;
+    }
+    click() {
+      this.dispatchEvent({ type: 'click', target: this });
+    }
+    matches(sel) {
+      for (const part of String(sel).split(',')) {
+        const s = part.trim();
+        if (!s) continue;
+        if (s.startsWith('#') && this.id === s.slice(1)) return true;
+        if (s.startsWith('.') && this.classList.contains(s.slice(1))) return true;
+        const m = s.match(/^([a-z0-9]*)?\[data-([a-z0-9-]+)(?:="([^"]*)")?\]$/i);
+        if (m) {
+          const [, tag, attr, val] = m;
+          if (tag && this.tagName !== tag.toUpperCase()) continue;
+          const got = this.getAttribute('data-' + attr);
+          if (got !== null && (val === undefined || got === val)) return true;
+        }
+      }
+      return false;
+    }
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const ch of node._children) {
+          if (ch.matches && ch.matches(sel)) out.push(ch);
+          if (ch._children && ch._children.length) walk(ch);
+        }
+      };
+      walk(this);
+      return out;
+    }
+    getContext() {
+      return makeCanvasCtx();
+    }
+    getBoundingClientRect() {
+      return {
+        left: 0,
+        top: 0,
+        width: this.clientWidth,
+        height: this.clientHeight,
+        right: this.clientWidth,
+        bottom: this.clientHeight,
+      };
+    }
+    focus() {}
+    blur() {}
+    select() {}
+    scrollIntoView() {}
+    cloneNode() {
+      return new MockElement(this.tagName);
+    }
+  }
+
+  // 建立核心介面骨架（與 index.html 對應）
+  const docEl = new MockElement('html');
+  const body = new MockElement('body');
+  const app = new MockElement('div', 'app');
+  app.setAttribute('data-mobtab', 'map');
+  body.appendChild(app);
+
+  for (const id of [
+    'cv',
+    'sc',
+    'tcv',
+    'hDay',
+    'hClock',
+    'hMoney',
+    'hRep',
+    'hScore',
+    'hIdle',
+    'hHold',
+    'hTraffic',
+    'chipTraffic',
+    'btnSday',
+    'btnCmd',
+    'btnPause',
+    'btnSfx',
+    'btnMobMenu',
+    'btnHQ',
+    'btnRoster',
+    'btnRoe',
+    'btnHelp',
+    'btnFs',
+    'calls',
+    'mapwrap',
+    'scenewrap',
+    'detail',
+    'roster',
+    'zMin',
+    'zMax',
+    'zIn',
+    'zOut',
+    'zFit',
+    'zTraf',
+    'zHeat',
+    'zSwap',
+    'zLeg',
+    'sIn',
+    'sOut',
+    'sFit',
+    'tac',
+    'tacTop',
+    'tacWarn',
+    'tacSide',
+    'tacBot',
+    'tacRep',
+    'roe',
+    'garage',
+    'helpModal',
+    'sfxPop',
+    'cmdPalette',
+    'toastStack',
+    'mobCallCnt',
+    'mobHqCnt',
+  ]) {
+    const el = new MockElement(id === 'cv' || id === 'sc' || id === 'tcv' ? 'canvas' : 'div', id);
+    app.appendChild(el);
+  }
+
+  const mobNav = new MockElement('nav', 'mobNav');
+  for (const tab of ['map', 'calls', 'detail', 'hq']) {
+    const b = new MockElement('button');
+    b.setAttribute('data-mobtab', tab);
+    if (tab === 'map') b.classList.add('on');
+    mobNav.appendChild(b);
+  }
+  app.appendChild(mobNav);
+
+  const winListeners = new Map();
+  const docListeners = new Map();
+
+  const ctx = {
+    console,
+    Math,
+    Date,
+    JSON,
+    Object,
+    Array,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    Error,
+    TypeError,
+    Map,
+    Set,
+    WeakMap,
+    WeakSet,
+    Promise,
+    Symbol,
+    Proxy,
+    Reflect,
+    URLSearchParams,
+    Int32Array,
+    Uint8Array,
+    Uint8ClampedArray,
+    Float32Array,
+    Float64Array,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+    encodeURIComponent,
+    decodeURIComponent,
+    Element: MockElement,
+    HTMLElement: MockElement,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    performance: { now: () => 1000 },
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    },
+    location: { search: `?seed=${seed}&pause=1`, href: `http://localhost:3000/?seed=${seed}&pause=1` },
+    innerWidth: width,
+    innerHeight: height,
+    devicePixelRatio: 1,
+    getComputedStyle: () => ({ position: 'static', display: 'block', paddingLeft: '0', paddingRight: '0' }),
+    addEventListener(type, fn, capture) {
+      const key = `${type}:${capture ? 'cap' : 'bub'}`;
+      if (!winListeners.has(key)) winListeners.set(key, []);
+      winListeners.get(key).push(fn);
+    },
+    removeEventListener() {},
+    document: {
+      getElementById: (id) => {
+        if (!elsById.has(id)) {
+          const el = new MockElement('div', id);
+          app.appendChild(el);
+        }
+        return elsById.get(id);
+      },
+      querySelector: (sel) => {
+        if (sel === 'main') return app;
+        if (sel.startsWith('#')) return elsById.get(sel.slice(1)) || null;
+        return app.querySelector(sel);
+      },
+      querySelectorAll: (sel) => app.querySelectorAll(sel),
+      createElement: (tag) => new MockElement(tag),
+      addEventListener(type, fn) {
+        if (!docListeners.has(type)) docListeners.set(type, []);
+        docListeners.get(type).push(fn);
+      },
+      removeEventListener() {},
+      documentElement: docEl,
+      body,
+      activeElement: null,
+      fullscreenElement: null,
+    },
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  ctx.self = ctx;
+
+  function fireKey(key, extra = {}) {
+    const ev = {
+      type: 'keydown',
+      key,
+      ctrlKey: Boolean(extra.ctrlKey),
+      metaKey: Boolean(extra.metaKey),
+      shiftKey: Boolean(extra.shiftKey),
+      target: extra.target || body,
+      preventDefault() {
+        this._defaultPrevented = true;
+      },
+      stopPropagation() {
+        this._stopped = true;
+      },
+      stopImmediatePropagation() {
+        this._immStopped = true;
+        this._stopped = true;
+      },
+    };
+    for (const fn of winListeners.get('keydown:cap') || []) {
+      if (ev._immStopped) break;
+      fn(ev);
+    }
+    if (!ev._stopped) {
+      for (const fn of winListeners.get('keydown:bub') || []) {
+        if (ev._immStopped) break;
+        fn(ev);
+      }
+      for (const fn of docListeners.get('keydown') || []) {
+        if (ev._immStopped) break;
+        fn(ev);
+      }
+    }
+    return ev;
+  }
+
+  vm.createContext(ctx);
+  vm.runInContext(BUNDLE_CODE, ctx, { filename: 'dist/app.bundle.js' });
+
+  return {
+    ctx,
+    elsById,
+    storage,
+    canvasStats,
+    fireKey,
+    MockElement,
+    run: (code) => vm.runInContext(code, ctx),
+  };
+}
+
+// ============================================================
+// 測試 1：核心載入、畫面渲染與 HUD 遙測
+// ============================================================
+const sb = createAppSandbox({ seed: 5 });
+sb.run('ui(); draw();');
+check(
+  '1. 啟動載入、戰略地圖繪製與 HUD 同步無錯誤',
+  sb.canvasStats.draws > 50 && sb.elsById.get('hTraffic').textContent.length > 0,
+  {
+    draws: sb.canvasStats.draws,
+    trafficHud: sb.elsById.get('hTraffic').textContent,
+  },
+);
+
+// ============================================================
+// 測試 2：戰略背景路況模擬（潮汐波浪、路網回堵與消散尾流、警力疏導、BPR 降速、避塞改道與路況疊層）
+// ============================================================
+const trfCheck = sb.run(`(() => {
+  const pNight = trafficPhase(140); // dayT=0.70 夜間順暢
+  const pMorn = trafficPhase(25);   // dayT=0.125 早尖峰（進城潮汐）
+  const pMid = trafficPhase(60);    // dayT=0.30 日間（商務貨運）
+  const pEven = trafficPhase(98);   // dayT=0.49 晚尖峰（出城潮汐）
+  const tideOk =
+    pMorn.tide === 'inbound' &&
+    pEven.tide === 'outbound' &&
+    pMid.tide === 'freight' &&
+    pNight.tide === 'balanced';
+
+  // 推演 4 秒，確認背景遲滯網格與動態瓶頸正常更新
+  for (let i = 0; i < 80; i++) step(0.05);
+  const snap1 = trafficSnapshot();
+  const hudSum = trafficHudSummary();
+
+  // 找一格市區主幹道，驗證「沿路網 BFS 事故回堵」、「警方到場疏導」與「結案後車潮消散尾流」
+  const ox = OX, oy = OY;
+  let roadX = -1, roadY = -1;
+  for (let x = ox + 10; x < ox + CITY - 10 && roadX < 0; x++) {
+    for (let y = oy + 10; y < oy + CITY - 10; y++) {
+      if (RD[K(x, y)] === 3) { roadX = x; roadY = y; break; }
+    }
+  }
+  const densBefore = trafficDensityXY(roadX, roadY);
+  const fakeInc = { id: 99901, k: 'pileup', x: roadX, y: roadY, ax: roadX, ay: roadY, pol: 0, pm: { lvl: 2 } };
+  S.inc.push(fakeInc);
+  trafficRebuildGrid(true);
+  const densCrash = trafficDensityXY(roadX, roadY);
+  fakeInc.pol = 2; // 警力到場交管
+  trafficRebuildGrid(true);
+  const densPol = trafficDensityXY(roadX, roadY);
+  // 移除案件並執行非即時平滑更新，驗證會留下漸進消散尾流（clearing）
+  fakeInc.pol = 0;
+  trafficRebuildGrid(true);
+  S.inc.pop();
+  trafficRebuildGrid(false);
+  const clearingTailOk = trafficSnapshot().jams.some(j => j.kind === 'clearing');
+  trafficRebuildGrid(true);
+
+  // 驗證消防車、大型車、船艇與 V2X 降速係數
+  fakeInc.pol = 0;
+  S.inc.push(fakeInc);
+  trafficRebuildGrid();
+  const tk = K(roadX, roadY);
+  const uSmall = { id: 1, cs: '測試11', code: '11', x: roadX, y: roadY, st: 'go', inc: null, path: [], vstats: null };
+  const uBig = { id: 2, cs: '測試31', code: '31', x: roadX, y: roadY, st: 'go', inc: null, path: [], vstats: null };
+  const uV2x = { id: 3, cs: '測試12', code: '11', x: roadX, y: roadY, st: 'go', inc: null, path: [], vstats: { safetyTier: 'adas_pro' } };
+  const uBoat = { id: 4, cs: '測試艇', code: '艇', x: roadX, y: roadY, st: 'go', inc: null, path: [], vstats: null };
+  const mulSmall = trafficUnitSlow(uSmall, tk);
+  const mulBig = trafficUnitSlow(uBig, tk);
+  const mulV2x = trafficUnitSlow(uV2x, tk);
+  const mulBoat = trafficUnitSlow(uBoat, tk);
+
+  // 驗證嚴重塞車觸發避塞改道（找一條長度 >= 14 的真實路徑，在中段放重度事故塞車）
+  let rerouted = false;
+  let validDetour = false;
+  let detourDiff = false;
+  const srcUnit = S.units.find(u => u.code === '11');
+  if (srcUnit) {
+    let targetCell = null;
+    for (let x = ox + 15; x < ox + CITY - 15 && !targetCell; x += 3) {
+      for (let y = oy + 15; y < oy + CITY - 15; y += 3) {
+        if (RD[K(x, y)] === 3 && Math.hypot(x - srcUnit.x, y - srcUnit.y) > 22) {
+          const f = field(x, y, 0);
+          const p = chase(f, srcUnit);
+          if (p && p.length >= 16) { targetCell = { x, y, p }; break; }
+        }
+      }
+    }
+    if (targetCell) {
+      const mid = targetCell.p[Math.floor(targetCell.p.length * 0.45)];
+      const mid2 = targetCell.p[Math.floor(targetCell.p.length * 0.55)];
+      S.inc.push({ id: 99902, k: 'pileup', x: mid[0], y: mid[1], ax: mid[0], ay: mid[1], pol: 0, pm: { lvl: 3 } });
+      S.inc.push({ id: 99903, k: 'tanker', x: mid2[0], y: mid2[1], ax: mid2[0], ay: mid2[1], pol: 0, pm: { lvl: 3 } });
+      trafficRebuildGrid();
+      const origLen = targetCell.p.length;
+      const origSig = targetCell.p.map(q => q[0] + ',' + q[1]).join(';');
+      const testU = {
+        id: 888, cs: '改道11', code: '11', x: srcUnit.x, y: srcUnit.y, st: 'go',
+        inc: null, path: targetCell.p.map(q => q.slice()), vstats: null,
+      };
+      rerouted = trafficTryReroute(testU);
+      const newSig = testU.path.map(q => q[0] + ',' + q[1]).join(';');
+      detourDiff = newSig !== origSig;
+      // 確認改道路徑每一步相鄰且皆可通行
+      validDetour = testU.path.length >= 8 && testU.path.every((pt, idx) => {
+        if (!RD[K(pt[0], pt[1])]) return false;
+        if (idx === 0) return true;
+        const prev = testU.path[idx - 1];
+        return Math.abs(pt[0] - prev[0]) + Math.abs(pt[1] - prev[1]) === 1;
+      });
+      S.inc = S.inc.filter(x => x.id !== 99902 && x.id !== 99903);
+    }
+  }
+  // 驗證高架道路（layer=1）不可錯誤改道至平面道路
+  const overpassU = {
+    id: 889, cs: '高架11', code: '11', x: roadX, y: roadY, st: 'go',
+    inc: null, path: Array.from({ length: 12 }, (_, i) => [roadX + i, roadY, 1]), vstats: null,
+  };
+  const overpassGuardOk = trafficTryReroute(overpassU) === false;
+
+  S.inc = S.inc.filter(x => x.id !== 99901);
+  trafficRebuildGrid();
+
+  // 開關路況疊層並繪製地圖驗證無錯誤
+  $('zTraf').click();
+  const overlayOn = mapTrafficOn;
+  draw();
+  $('chipTraffic').click();
+  const overlayOff = mapTrafficOn;
+
+  return {
+    phaseOrder: pNight.base < pMorn.base && pMorn.base < pEven.base,
+    tideOk,
+    telemetryOk: snap1.avgDensity > 0.05 && snap1.congestedRatio >= 0 && hudSum.tooltip.includes('負荷'),
+    spillbackOk: densCrash > densBefore + 0.25 && densPol < densCrash && clearingTailOk,
+    slowOk: mulSmall < 0.78 && mulBig < mulSmall && mulV2x > mulSmall && mulBoat === 1 && uSmall.jam >= 1,
+    rerouteOk: rerouted && detourDiff && validDetour && overpassGuardOk,
+    toggleOk: overlayOn === true && overlayOff === false,
+  };
+})()`);
+check(
+  '2. 戰略背景路況模擬（潮汐通勤波、路網回堵與消散尾流、警力疏導、BPR 降速／V2X、避塞改道與路況疊層）',
+  trfCheck.phaseOrder &&
+    trfCheck.tideOk &&
+    trfCheck.telemetryOk &&
+    trfCheck.spillbackOk &&
+    trfCheck.slowOk &&
+    trfCheck.rerouteOk &&
+    trfCheck.toggleOk,
+  trfCheck,
+);
+
+// ============================================================
+// 測試 3：戰略派遣、局本部、名冊、ROE 與改裝車庫互動
+// ============================================================
+const stratCheck = sb.run(`(() => {
+  S.spawn = 999;
+  spawn({ k: 'mfire' });
+  const inc = S.inc[S.inc.length - 1];
+  selInc(inc.id);
+  const selOk = sel === inc.id;
+  auto(inc);
+  reindex();
+  const dispatched = onScene(inc).length > 0;
+  // 驗證出勤遇塞車無線電回報格式（「安民，OO呼叫，OO於XX路上遇塞車」）與戰略安民呼號
+  const u0 = onScene(inc)[0];
+  let jamRoadX = -1, jamRoadY = -1;
+  for (let x = OX + 10; x < OX + CITY - 10 && jamRoadX < 0; x++) {
+    for (let y = OY + 10; y < OY + CITY - 10; y++) {
+      if (RD[K(x, y)] === 3) { jamRoadX = x; jamRoadY = y; break; }
+    }
+  }
+  const jamFakeInc = { id: 99988, k: 'pileup', x: jamRoadX, y: jamRoadY, ax: jamRoadX, ay: jamRoadY, pol: 0, pm: { lvl: 3 } };
+  S.inc.push(jamFakeInc);
+  trafficRebuildGrid(true);
+  u0.x = jamRoadX;
+  u0.y = jamRoadY;
+  u0.st = 'go';
+  u0.jam = 0;
+  u0._jamRepAt = undefined;
+  const logLenBefore = inc.log.length;
+  trafficUnitSlow(u0, K(jamRoadX, jamRoadY));
+  // 連續同格呼叫應受冷卻保護不重複洗版
+  trafficUnitSlow(u0, K(jamRoadX, jamRoadY));
+  S.inc = S.inc.filter(x => x.id !== 99988);
+  trafficRebuildGrid(true);
+  const jamLogs = inc.log.slice(logLenBefore).map(l => l.s);
+  const expectedRoad = roadNameAt(jamRoadX, jamRoadY, false);
+  const jamRadioOk =
+    jamLogs.length === 1 &&
+    jamLogs[0].includes('安民，' + u0.cs + '呼叫，' + u0.cs + '於' + expectedRoad + '上遇塞車');
+
+  // 驗證戰略無線電通聯紀錄皆以「安民」呼號呈現
+  callPol(inc);
+  dTab = 'log';
+  const detInc = detailHTML();
+  selU = u0.id;
+  const detUnit = detailHTML();
+  selU = null;
+  const jamBadgeOk = detInc.includes('塞車') && detUnit.includes('塞車');
+  const anminRadioOk = detInc.includes('安民') && inc.log.some(l => l.w === '台' && l.r && l.s.includes('安民通報'));
+
+  // 驗證返隊與存檔讀取（含兩段確認）皆清除殘留塞車狀態
+  home(u0);
+  const homeClearOk = u0.jam === 0;
+  u0.jam = 2;
+  saveAction('save');
+  saveAction('load');
+  saveAction('confirm');
+  const loadedU = S.units.find(x => x.id === u0.id);
+  const saveClearOk = Boolean(loadedU && !loadedU.jam);
+
+  // 驗證嚴格 TypeScript 會計帳務模組（acctLog / acctSum 忽略 0 與 NaN）
+  const beforeSum = acctSum(S.acct && S.acct.tot);
+  acctLog('bonus', 50);
+  acctLog('veh', -20);
+  acctLog('veh', 0);
+  acctLog('veh', NaN);
+  const afterSum = acctSum(S.acct && S.acct.tot);
+  const acctOk =
+    afterSum.inc === beforeSum.inc + 50 &&
+    afterSum.out === beforeSum.out + 20 &&
+    afterSum.net === beforeSum.net + 30 &&
+    acctSum(null).net === 0;
+
+  // 測試局本部、名冊、ROE、改裝中心開關
+  hqFocus();
+  const hqOk = sel === HQ_ID && detailHTML().length > 100;
+  $('btnRoster').click();
+  const rosterOpened = rosterOn === true;
+  $('btnRoster').click();
+  const rosterClosed = rosterOn === false;
+  roeOpen();
+  const roeOpened = roeOn === true;
+  roeClose();
+  garageOpen();
+  const garOpened = garageOn === true;
+  garageClose();
+  return {
+    selOk,
+    dispatched,
+    jamRadioOk,
+    anminRadioOk,
+    jamBadgeOk,
+    homeClearOk,
+    saveClearOk,
+    acctOk,
+    hqOk,
+    rosterOpened,
+    rosterClosed,
+    roeOpened,
+    garOpened,
+  };
+})()`);
+check(
+  '3. 戰略派遣、遇塞車安民無線電回報、塞車清除與存讀、TS 帳務、局本部／名冊／ROE／改裝',
+  Object.values(stratCheck).every(Boolean),
+  stratCheck,
+);
+
+// ============================================================
+// 測試 4：歷史性案件核心互動（雙封路、雙後送動線、警力增援、醫療站併車與順位、家屬／降落場、防誤觸退出）
+// ============================================================
+const histCheck = sb.run(`(() => {
+  const errLaunch = tacHistLaunchScenario('gasblast');
+  const inc = S.inc.find(x => x.id === sel);
+  if (!inc) return { ok: false, errLaunch };
+  inc.rev = 1;
+  sendLv(inc, 2);
+  reindex();
+  auto(inc);
+  reindex();
+  tacOpen(inc);
+  const H = inc.hist;
+  if (!H) return { ok: false, noHist: true, k: inc.k, tacS: Boolean(inc.tacS) };
+  tacHistMapEnsure(inc);
+  const mapReady = Boolean(H && H.map && H.map.spaces.length >= 6 && H.map.hospExits.length >= 2);
+  tacHistAutoPlanMap(inc, true);
+  // 驗證雙醫療站＋四動線自動規劃與評量
+  tacHistRouteAutoOne(inc, 'fireIn', true);
+  tacHistRouteAutoOne(inc, 'in', true);
+  tacHistRouteAutoOne(inc, 'out', true);
+  tacHistRouteAutoOne(inc, 'out2', true);
+  const m0 = tacHistRouteEval(inc);
+  const routesOk = m0.validFireIn && m0.validIn && m0.validOut;
+
+  // 切換救護車進場模式（集結區／直達）
+  tacHistSetAmbMode(inc, 'direct', true);
+  const ambDirect = H.routes.ambMode === 'direct';
+  tacHistSetAmbMode(inc, 'stage', true);
+
+  // 申請交通隊／保大／義交增援並推演到場 + 自動派交管哨
+  const capBefore = tacHistTrafficCaps(inc);
+  const reqT = tacHistReqPolSup(inc, 'traffic', true);
+  const reqY = tacHistReqPolSup(inc, 'yijiao', true);
+  // 同時送入 3 名傷患至二次檢傷口（H.med.intake）
+  const B0 = tacHistBoards(inc)[0];
+  tacHistMedPush(inc, B0, { sev: 'yellow', hp: 0.72, cont: 0 });
+  tacHistMedPush(inc, B0, { sev: 'green', hp: 0.9, cont: 0 });
+  tacHistMedPush(inc, B0, { sev: 'red', hp: 0.45, cont: 0 });
+  for (let i = 0; i < 200; i++) tacHistStep(inc, 0.2);
+  const capAfter = tacHistTrafficCaps(inc);
+  const polReinfOk = reqT && reqY && (capAfter.trafficCap > capBefore.trafficCap || capAfter.yijiaoCap > capBefore.yijiaoCap);
+  tacHistAutoPostTraffic(inc, true);
+
+  // 驗證二次檢傷完成進入 H.med.queue、批次登錄、同車併載配對與順位調整
+  const qList = H.med.queue;
+  const triagedOk = qList.length >= 3;
+  tacHistMedRegAll(inc, true);
+  const py = qList.find(x => x.sev === 'yellow') || qList[0];
+  const pg = qList.find(x => x.id !== py.id && x.sev !== 'red') || qList[1];
+  const pr = qList.find(x => x.id !== py.id && x.id !== pg.id) || qList[2];
+  tacHistMedTogglePair(inc, py.id, true);
+  tacHistMedTogglePair(inc, pg.id, true);
+  const pairedOk = Boolean(py && pg && py.pairId > 0 && py.pairId === pg.pairId);
+  const sortedBefore = qList.slice().sort((a, b) => (b.pri || 0) - (a.pri || 0) || (a.order || a.id) - (b.order || b.id));
+  const lastP = sortedBefore[sortedBefore.length - 1];
+  const ordBefore = lastP.order;
+  const movedRet = tacHistMedMoveOrder(inc, lastP.id, -1, true);
+  const orderMovedOk = movedRet && lastP.order < ordBefore;
+
+  // 家屬等候區與降落場空運補給操作
+  tacHistFamilyProcess(inc, true);
+  tacHistLzCall(inc, 'supply', true);
+
+  // 測試總覽畫布繪製無錯
+  const g = document.getElementById('tcv').getContext('2d');
+  tacHistDrawOverview(g, 900, 640, inc, S.t);
+
+  // 防誤觸退出驗證：站點視圖按 Esc 只退回總覽不離開案件
+  H.view = 'stn';
+  H.stnView = 'treat';
+  const backFromStn = (() => {
+    if (H.view !== 'ov') { tacHistOpenOverview(inc); return H.view === 'ov' && TAC.open; }
+    return false;
+  })();
+  tacClose();
+  return {
+    ok: !errLaunch && mapReady && routesOk && ambDirect && polReinfOk && triagedOk && pairedOk && orderMovedOk && backFromStn,
+    mapReady, routesOk, ambDirect, polReinfOk, triagedOk, pairedOk, orderMovedOk, backFromStn,
+  };
+})()`);
+check(
+  '4. 歷史性案件核心互動（雙動線規劃、警力增援、醫療站併車配對／順位、總覽繪製與防誤觸返回）',
+  histCheck.ok,
+  histCheck,
+);
+
+// ============================================================
+// 測試 5：第三階段現代化 UI（Ctrl+K 指令面板、介面密度、速查表、通知中心、手機版分頁）
+// ============================================================
+const uiCheck = (() => {
+  // Ctrl+K 開啟指令面板、搜尋、執行與關閉
+  sb.fireKey('k', { ctrlKey: true });
+  const openedByShortcut = sb.run('cmdPaletteOn') === true;
+  const inp = sb.elsById.get('cmdInput');
+  inp.value = '路況';
+  sb.elsById.get('cmdPalette').dispatchEvent({ type: 'input', target: inp });
+  const filteredHasTraffic = sb.elsById.get('cmdList').innerHTML.includes('路況');
+  // 按 Enter 執行切換路況
+  sb.fireKey('Enter');
+  const closedAfterEnter = sb.run('cmdPaletteOn') === false;
+  const trafficToggledByCmd = sb.run('mapTrafficOn') === true;
+  // 恢復關閉路況
+  sb.run('toggleMapTrafficOn()');
+
+  // 介面密度切換與持久化
+  const d0 = sb.run('uiDensityGet()');
+  const d1 = sb.run('uiDensityToggle()');
+  const appHasCompact = sb.elsById.get('app').getAttribute('data-density') === 'compact';
+  const storedDensity = sb.storage.get('kcfb.ui.density') === 'compact';
+  sb.run('uiDensityToggle()');
+  const appCleared = sb.elsById.get('app').getAttribute('data-density') === null;
+
+  // 快捷鍵速查表（含 TAC_GRP 與密度鈕）
+  sb.run('helpOpen()');
+  const helpHtml = sb.elsById.get('helpModal').innerHTML;
+  const helpOk =
+    sb.run('helpOn') === true &&
+    helpHtml.includes('Ctrl+K') &&
+    helpHtml.includes('hlpc') &&
+    helpHtml.includes('data-uidensity');
+  sb.run('helpClose()');
+
+  // 通知堆疊上限（最多 3 則）與點擊關閉
+  const stack = sb.elsById.get('toastStack');
+  stack.replaceChildren();
+  sb.run(
+    `uiToast('通知1','細節1','info',0); uiToast('通知2','細節2','ok',0); uiToast('通知3','細節3','warn',0); uiToast('通知4','細節4','err',0);`,
+  );
+  const toastCapOk = stack.children.length === 3 && stack.children[2].className.includes('err');
+  stack.children[0].click();
+  const toastDismissOk = stack.children.length === 2;
+
+  // 行動版（<= 820px）底部 4 分頁切換驗證
+  sb.ctx.innerWidth = 390;
+  sb.run(`setMobTab('calls')`);
+  const mobCalls = sb.elsById.get('app').dataset.mobtab === 'calls';
+  sb.run(`setMobTab('hq')`);
+  const mobHq = sb.elsById.get('app').dataset.mobtab === 'detail' && sb.run('sel === HQ_ID');
+  sb.run(`setMobTab('map')`);
+  const mobMap = sb.elsById.get('app').dataset.mobtab === 'map';
+  sb.ctx.innerWidth = 1440;
+
+  return {
+    openedByShortcut,
+    filteredHasTraffic,
+    closedAfterEnter,
+    trafficToggledByCmd,
+    densityOk: d0 === 'comfortable' && d1 === 'compact' && appHasCompact && storedDensity && appCleared,
+    helpOk,
+    toastCapOk,
+    toastDismissOk,
+    mobOk: mobCalls && mobHq && mobMap,
+  };
+})();
+check(
+  '5. 第三階段 UI 與行動版互動（Ctrl+K 搜尋執行、密度持久化、速查表、通知堆疊與手機分頁）',
+  Object.values(uiCheck).every(Boolean),
+  uiCheck,
+);
+
+// ============================================================
+// 測試 6：含戰略交通系統之雙次獨立確定性驗證（同種子逐位元一致）
+// ============================================================
+function runDetHash(seed) {
+  const s = createAppSandbox({ seed });
+  const raw = s.run(`(() => {
+    for (let i = 0; i < 600; i++) step(0.05);
+    const ts = trafficSnapshot();
+    return JSON.stringify({
+      t: +S.t.toFixed(4), day: S.day, money: S.money, rep: +S.rep.toFixed(4),
+      rng: RNG_ST, trfAvg: +ts.avgDensity.toFixed(5), trfCong: +ts.congestedRatio.toFixed(5),
+      jams: ts.jams.map(j => [j.x, j.y, j.kind, +j.severity.toFixed(3), +j.buildup.toFixed(3)]),
+      inc: S.inc.map(x => [x.id, x.k, x.x, x.y, +x.work.toFixed(3)]),
+      u: S.units.map(u => [u.id, u.st, +u.x.toFixed(2), +u.y.toFixed(2), u.jam || 0]),
+    });
+  })()`);
+  return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 16);
+}
+const hA = runDetHash(7);
+const hB = runDetHash(7);
+check('6. 含動態車流之雙次獨立模擬完全確定性一致', hA === hB, { hashA: hA, hashB: hB });
+
+console.log(failCount ? `${failCount} 項失敗（通過 ${passCount} 項）` : `全部 ${passCount} 項互動回歸測試通過`);
+process.exit(failCount ? 1 : 0);

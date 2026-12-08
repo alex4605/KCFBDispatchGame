@@ -1093,6 +1093,102 @@ function reset(seed) {
   }
   cam = { x: (SPOT[0].p[0] + 0.5) * cell() - cw / 2, y: (SPOT[0].p[1] + 0.5) * cell() - ch / 2 };
   clamp();
+  if (typeof registerAcctState === 'function') registerAcctState(() => S);
+  if (typeof registerTrafficWorld === 'function') {
+    registerTrafficWorld({
+      N,
+      CITY,
+      getOX: () => OX,
+      getOY: () => OY,
+      RD,
+      HWL,
+      TR,
+      RG,
+      MULT,
+      getRC: () => RC,
+      getRR: () => RR,
+      getIncidents: () => S.inc,
+      getHospitals: () => HOSP,
+      getStations: () => SPOT,
+      getUnits: () => S.units,
+      getSdayKind: () => (S.sday && S.sday.cur ? S.sday.cur.k : null),
+      getSimTime: () => S.t,
+      getSeed: () => S.seed || 1,
+      modeOf,
+      isBig,
+      canEnter,
+      linkOK,
+      onJamRadio: (u, _tk, jamLv) => {
+        if (u.inc == null || typeof radio !== 'function') return;
+        const inc = S.inc.find((x) => x.id === u.inc);
+        if (!inc) return;
+        const onHw = Boolean(u.path && u.path[0] && u.path[0][2]);
+        const rn = roadNameAt(Math.round(u.x), Math.round(u.y), onHw);
+        const tail = jamLv >= 2 ? '，車流回堵嚴重，正尋找改道路線。' : '，車多緩行中。';
+        radio(inc, u.cs, '安民，' + u.cs + '呼叫，' + u.cs + '於' + rn + '上遇塞車' + tail);
+      },
+      onRerouteRadio: (u, savedPct) => {
+        if (u.inc == null || typeof radio !== 'function') return;
+        const inc = S.inc.find((x) => x.id === u.inc);
+        if (!inc) return;
+        const onHw = Boolean(u.path && u.path[0] && u.path[0][2]);
+        const rn = roadNameAt(Math.round(u.x), Math.round(u.y), onHw);
+        radio(
+          inc,
+          u.cs,
+          '安民，' + u.cs + '呼叫，' + u.cs + '於' + rn + '已啟動避塞改道（估計省時 ' + savedPct + '%）。',
+        );
+      },
+    });
+  }
+}
+
+let _routeNameMap = null;
+let _routeNameSrc = null;
+/** 依地圖格座標反查一致的路段名稱（供無線電回報遇塞車／改道所在路名） */
+function roadNameAt(x, y, onHw) {
+  const rx = Math.max(0, Math.min(N - 1, Math.round(x)));
+  const ry = Math.max(0, Math.min(N - 1, Math.round(y)));
+  const k = K(rx, ry);
+  if (_routeNameSrc !== ROUTES) {
+    _routeNameSrc = ROUTES;
+    _routeNameMap = new Map();
+    for (const rt of ROUTES || []) {
+      const label = /^國/.test(rt.n)
+        ? '國道' + rt.n.slice(1) + '號'
+        : /^台88/.test(rt.n)
+          ? '台88線快速道路'
+          : /^台/.test(rt.n)
+            ? rt.n + '線'
+            : rt.n;
+      for (const pt of rt.cells || []) {
+        _routeNameMap.set(K(pt[0], pt[1]), label);
+      }
+    }
+  }
+  const named = _routeNameMap && _routeNameMap.get(k);
+  if (named) return named;
+  if (onHw || (HWL[k] && !RD[k])) return '國道高架路段';
+  const r = RD[k];
+  if (r === 7) return '交流道匝道';
+  if (r === 6) return RDN[(rx + ry) % RDN.length] + '大橋';
+  if (r === 5) return '山區產業道路';
+  // 市區與鄉鎮一般道路：依東西向／南北向對齊固定路名，確保同一條街路名一致
+  const hasH = (rx > 0 && RD[K(rx - 1, ry)]) || (rx < N - 1 && RD[K(rx + 1, ry)]);
+  const hasV = (ry > 0 && RD[K(rx, ry - 1)]) || (ry < N - 1 && RD[K(rx, ry + 1)]);
+  const onRR = RR.indexOf(ry);
+  const onRC = RC.indexOf(rx);
+  let idx;
+  if (onRR >= 0 && (onRC < 0 || !hasV)) {
+    idx = onRR % RDN.length;
+  } else if (onRC >= 0) {
+    idx = (onRC + 7) % RDN.length;
+  } else if (hasH && !hasV) {
+    idx = Math.abs(ry) % RDN.length;
+  } else {
+    idx = (Math.abs(rx) + 7) % RDN.length;
+  }
+  return RDN[idx] + '路';
 }
 // 分隊均勻分布：依人口權重（市區建物 > 郊區 > 鄉鎮 > 港區 > 農地）做 Lloyd 迭代，
 // 每個可移動的分隊移到自己責任區的重心，再貼齊最近、臨一般道路或幹道的空地；鄉鎮、特搜與離島分隊固定

@@ -117,6 +117,15 @@ const commonRules = {
   'no-unreachable': 'error',
   'no-const-assign': 'error',
   'no-global-assign': 'error',
+  // 嚴格防錯規則：攔截無效條件、自比、誤用樣板字面量、死迴圈與多餘賦值
+  'no-self-compare': 'error',
+  'no-template-curly-in-string': 'error',
+  'no-unmodified-loop-condition': 'error',
+  'no-unreachable-loop': 'error',
+  'array-callback-return': 'error',
+  'no-constant-binary-expression': 'error',
+  'no-useless-assignment': 'error',
+  'no-unsafe-optional-chaining': 'error',
 };
 
 // Build per-file configs for each classic browser script so symbols declared in
@@ -176,7 +185,7 @@ export default [
     },
   },
   {
-    files: ['tests/regress.js'],
+    files: ['tests/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',

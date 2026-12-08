@@ -446,7 +446,12 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
       radio(inc, first ? first.cs : '現場', '進入「' + nm + '」階段。');
       if (first && SC[nm]) {
         const tx = pickFit(SC[nm], inc);
-        if (tx) inc.log.push({ w: '場', s: say(tx, first, inc), t: S.t - inc.t0 });
+        if (tx) {
+          const inTac = typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id;
+          const raw = say(tx, first, inc);
+          const formatted = inTac ? raw : '（' + first.cs + '）' + radioFormatStrat(first.cs, raw);
+          inc.log.push({ w: '場', s: formatted, t: S.t - inc.t0 });
+        }
       }
       medReports(inc, nm, first);
       if (rng() < 0.22) fireEvent(inc, first);

@@ -359,7 +359,7 @@ function reveal(inc, u) {
     radio(
       inc,
       u.cs,
-      '火勢延燒隔棟，升級為' + ['', '一級', '二級', '三級', '四級'][inc.pm.lvl] + '火警，請依編組增派。',
+      '火勢延燒隔棟，升級為' + ['', '一級', '二級', '三級', '四級'][inc.pm.lvl] + '火警，請安民依編組增派。',
     );
   } else if (rng() < 0.2) {
     const g = pick(inc.need);
@@ -384,7 +384,7 @@ function answer(inc, yes, timeout) {
   inc.req = null;
   inc.reqT = 0;
   if (r.t === 'note') {
-    if (!timeout) radio(inc, '受理', '收到，繼續回報。');
+    if (!timeout) radio(inc, CC_CALLSIGN, r.cs + '，安民收到，請持續回報。');
     return;
   }
   if (r.t === 'call') {
@@ -430,8 +430,10 @@ function answer(inc, yes, timeout) {
     if (!sent && !u2) msg = '無可調度的' + LB[r.c] + '，請自行指派';
     radio(
       inc,
-      '受理',
-      sent ? '同意增派' + LB[r.c] + '，已下達出動。' : '同意增派' + LB[r.c] + '，但目前無車可派，待調度後補派。',
+      CC_CALLSIGN,
+      sent
+        ? r.cs + '，安民同意增派' + LB[r.c] + '，已下達出動。'
+        : r.cs + '，安民同意增派' + LB[r.c] + '，但目前無車可派，待調度後補派。',
     );
   } else if (r.gate) {
     radio(inc, r.cs, '了解，現場先行處置，持續等待器材到場。');
@@ -513,6 +515,7 @@ function send(inc, u, mode) {
   u.turn = u.code === '搜' ? Math.round((26 + rng() * 18) * (u.vstats ? u.vstats.k9Turn || 1 : 1)) : 5 + rng() * 4;
   u.inc = inc.id;
   u.duty = null;
+  u._jamRepAt = undefined;
   u.lead = LEADC[u.code] && rng() < 0.22;
   if (u.code === '搜') radio(inc, u.cs, '特搜人員與搜救犬集結中，預計 ' + Math.round(u.turn) + ' 秒後出發。');
   let cnt = 0;
@@ -528,7 +531,7 @@ function send(inc, u, mode) {
         (etaTo(u, inc) + Math.round(u.turn)) +
         ' 秒到達。',
     );
-  else if (cnt % 4 === 0) radio(inc, '受理', '已陸續增派，目前編組 ' + cnt + ' 車。');
+  else if (cnt % 4 === 0) radio(inc, CC_CALLSIGN, '安民通報，已陸續增派，目前編組 ' + cnt + ' 車。');
   if (typeof statsOnDispatch === 'function') statsOnDispatch(u);
   return true;
 }
@@ -648,18 +651,18 @@ function callPol(inc) {
   const eta = Math.ceil(inc.polT);
   radio(
     inc,
-    '受理',
+    CC_CALLSIGN,
     withHealth
-      ? '已轉報 110，警方與衛生局公衛／自殺防治人員預估 ' + eta + ' 秒同步到場。'
+      ? '安民通報，已轉報 110，警方與衛生局公衛／自殺防治人員預估 ' + eta + ' 秒同步到場。'
       : inc.k === 'dv'
-        ? '已轉報 110（家暴緊急通報），警方預估 ' + eta + ' 秒到場協助隔離施暴方。'
+        ? '安民通報，已轉報 110（家暴緊急通報），警方預估 ' + eta + ' 秒到場協助隔離施暴方。'
         : role === 'doa'
-          ? '已轉報 110（明顯死亡現場保全），警方預估 ' + eta + ' 秒到場拉設封鎖線並接手相驗程序。'
+          ? '安民通報，已轉報 110（明顯死亡現場保全），警方預估 ' + eta + ' 秒到場拉設封鎖線並接手相驗程序。'
           : role === 'traffic'
-            ? '已轉報 110，轄區派出所與交通分隊預估 ' + eta + ' 秒到場協助交通疏導與車道警戒。'
+            ? '安民通報，已轉報 110，轄區派出所與交通分隊預估 ' + eta + ' 秒到場協助交通疏導與車道警戒。'
             : role === 'cordon'
-              ? '已轉報 110，警方預估 ' + eta + ' 秒到場協助外圍警戒與人潮疏導。'
-              : '已轉報 110，警方預估 ' + eta + ' 秒到場。',
+              ? '安民通報，已轉報 110，警方預估 ' + eta + ' 秒到場協助外圍警戒與人潮疏導。'
+              : '安民通報，已轉報 110，警方預估 ' + eta + ' 秒到場。',
   );
 }
 // 急救先鋒（志願 CPR／AED 人員）：依人口密度決定響應機率與到場時間
@@ -675,8 +678,8 @@ function callPioneer(inc) {
     inc.pioAed = rng() < (dense ? 0.62 : 0.35) ? 1 : 0;
     radio(
       inc,
-      '受理',
-      '已推播「急救先鋒」，附近有志願 CPR 人員接單前往（預估 ' +
+      CC_CALLSIGN,
+      '安民通報，已推播「急救先鋒」，附近有志願 CPR 人員接單前往（預估 ' +
         Math.ceil(inc.pioT) +
         ' 秒' +
         (inc.pioAed ? '，攜帶 AED' : '') +
@@ -684,7 +687,7 @@ function callPioneer(inc) {
     );
   } else {
     inc.pio = -1;
-    radio(inc, '受理', '已推播「急救先鋒」，目前周邊暫無志願人員接單。');
+    radio(inc, CC_CALLSIGN, '安民通報，已推播「急救先鋒」，目前周邊暫無志願人員接單。');
   }
 }
 function sendPkg(inc, p) {
@@ -728,7 +731,7 @@ function sendLv(inc, to) {
     if (!n) break;
     inc.al = L;
     sent += n;
-    radio(inc, '受理', LVN[L] + '火警編組出動，共 ' + n + ' 車。');
+    radio(inc, CC_CALLSIGN, '各分隊注意，安民下達' + LVN[L] + '火警編組出動，共 ' + n + ' 車。');
   }
   return sent;
 }
@@ -744,7 +747,7 @@ function auto(inc) {
     const p = PKG.find((x) => x.tag === 'arff');
     if (p && sendPkg(inc, p)) {
       reindex();
-      radio(inc, '受理', '機場範圍內案件，優先派遣機場消防隊出動。');
+      radio(inc, CC_CALLSIGN, '機場消防隊注意，安民派遣機場範圍內案件，請優先出動。');
     }
   }
   const skip = new Set();
@@ -795,6 +798,8 @@ function toHosp(u) {
 function home(u) {
   unpark(u);
   u.lead = false;
+  u.jam = 0;
+  u._jamRepAt = undefined;
   u.tsec = undefined;
   u.tsecT = 0;
   // 跨縣市支援車隊：任務結束直接返回原縣市（離開轄區）
@@ -978,6 +983,7 @@ function unpark(u) {
 }
 function arrive(u) {
   u.st = 'work';
+  u.jam = 0;
   u.at = S.t;
   u.rtn = 0;
   if (u.lead) {

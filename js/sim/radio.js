@@ -1,21 +1,49 @@
 // 無線電通聯文字，以及文字與現場狀態的對照規則
 'use strict';
+// 港都市政府消防局勤務指揮中心無線電呼號
+const CC_CALLSIGN = '安民';
+const RADIO_AGENCIES = new Set(['110', '電力公司', '急救先鋒', '毒化隊', '空勤', '林務署', '氣象署']);
+
+/** 戰略模式無線電通聯格式統一：以「安民」作為指揮中心呼號 */
+function radioFormatStrat(cs, s) {
+  let body = String(s || '')
+    .replace(/指揮中心/g, CC_CALLSIGN)
+    .replace(/受理台/g, CC_CALLSIGN);
+  if (cs === '受理' || cs === CC_CALLSIGN) {
+    if (body.includes(CC_CALLSIGN)) return body;
+    const tagM = body.match(/^(（(?:AI 代理|增聘派遣員)）)(.*)$/);
+    if (tagM) return tagM[1] + CC_CALLSIGN + '通報，' + tagM[2];
+    return CC_CALLSIGN + '通報，' + body;
+  }
+  if (body.startsWith(CC_CALLSIGN + '，') || body.startsWith(CC_CALLSIGN + ',')) return body;
+  if (RADIO_AGENCIES.has(cs) || cs.includes('T-CERT')) {
+    if (body.startsWith(cs)) body = body.slice(cs.length).replace(/^[，,、\s]+/, '');
+    return CC_CALLSIGN + '，' + cs + '通報，' + body;
+  }
+  if (body.startsWith(cs + ' ')) body = body.slice(cs.length + 1);
+  return CC_CALLSIGN + '，' + cs + '呼叫，' + body;
+}
+
 function radio(inc, cs, s) {
-  inc.log.push(cs === '受理' ? { w: '台', s, t: S.t - inc.t0 } : { w: '場', s: '（' + cs + '）' + s, t: S.t - inc.t0 });
+  const isCC = cs === '受理' || cs === CC_CALLSIGN;
+  const inTac = typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id;
+  const text = inTac ? s : radioFormatStrat(cs, s);
+  inc.log.push(
+    isCC ? { w: '台', r: 1, s: text, t: S.t - inc.t0 } : { w: '場', s: '（' + cs + '）' + text, t: S.t - inc.t0 },
+  );
   if (inc.log.length > 70) inc.log.splice(0, inc.log.length - 50);
-  // 背景無線電通聯聲：戰術畫面播本案通聯；戰略模式播指揮中心通聯（選取案件為主，其餘案件較輕）
+  // 背景無線電通聯聲：戰術畫面播本案通聯；戰略模式播安民勤務頻道通聯（選取案件為主，其餘案件較輕）
   if (typeof chatSay === 'function' && !inc.train) {
-    const inTac = typeof TAC !== 'undefined' && TAC.open;
-    if (inTac) {
-      if (TAC.id === inc.id) chatSay(cs, s);
+    const anyTac = typeof TAC !== 'undefined' && TAC.open;
+    if (anyTac) {
+      if (TAC.id === inc.id) chatSay(isCC ? CC_CALLSIGN : cs, text);
     } else {
       const isSel = typeof sel !== 'undefined' && sel === inc.id;
-      chatSay(cs, s, { strat: 1, bg: !isSel });
+      chatSay(isCC ? CC_CALLSIGN : cs, text, { strat: 1, bg: !isSel });
     }
   }
-  if (typeof sfxRadio === 'function' && (cs === '指揮官' || cs === '安全官' || cs === '受理')) {
-    const cur =
-      (typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id) || (typeof sel !== 'undefined' && sel === inc.id);
+  if (typeof sfxRadio === 'function' && (cs === '指揮官' || cs === '安全官' || isCC)) {
+    const cur = inTac || (typeof sel !== 'undefined' && sel === inc.id);
     if (cur) sfxRadio(0);
   }
 }
@@ -73,7 +101,7 @@ const SC = {
   轉交救護: ['{u} 傷患已轉交救護車，現場開始收整裝備。'],
   垂直疏散: ['{s}分隊協助住民由西側樓梯垂直疏散。', '{u} 已疏散十二人至一樓集結點。'],
   逐房搜索: ['{s}分隊逐房搜索，三樓完成，續往四樓。', '{u} 搜索發現一名長輩，已背負至安全區。'],
-  設立檢傷: ['{u} 檢傷站設置完成，紅二黃五綠八。', '{u} 已回報檢傷結果至指揮中心。'],
+  設立檢傷: ['{u} 檢傷站設置完成，紅二黃五綠八。', '{u} 已回報檢傷結果至安民。'],
   後送分流: ['{u} 首批傷患已分送三家醫院。'],
   旅客疏散: ['{s}分隊由左側滑梯協助旅客疏散。', '{u} 回報旅客已全數離開機身。'],
   泡沫鋪設: ['{u} 跑道泡沫鋪設完成，維持覆蓋。'],
@@ -176,7 +204,7 @@ const SC = {
     '{u} 滅火器過期，已要求限期更換。',
   ],
   開立文書: ['{u} 已開立限期改善通知單。', '{u} 已製作稽查紀錄，業者簽收。'],
-  結案回報: ['{u} 稽查完畢，回報指揮中心結案。'],
+  結案回報: ['{u} 稽查完畢，回報安民結案。'],
   規劃路線: ['{u} 依轄區圖資規劃今日查察路線。'],
   到場查察: ['{u} 抵達第一處消防栓，外觀與標示正常。', '{u} 發現消防栓遭違停車輛阻擋，已請警方協助。'],
   測試出水: ['{u} 開栓測試出水正常，水壓良好。', '{u} 該栓出水混濁，已通報自來水公司。'],
@@ -234,7 +262,7 @@ const SC = {
   等待專業小組: ['{u} 現場靜止待命，等待防爆小組到場。'],
   脊椎固定: ['{s}分隊完成頸圈與長背板固定。'],
   吊掛下降: ['{u} 雲梯就位，開始垂直吊掛下降。'],
-  現場評估: ['{u} 初步回報約二十名傷患，請指揮中心預告醫院。'],
+  現場評估: ['{u} 初步回報約二十名傷患，請安民預告醫院。'],
   分區救護: ['{u} 紅區三名處置中，黃區五名已包紮完成。', '{u} 紅色區處置中，兩名待後送。'],
   現場復原: ['{u} 傷患全數後送，現場清點裝備準備返隊。', '{u} 現場復原完成，裝備清點準備返隊。'],
   跑道警戒: ['{s}分隊於跑道旁警戒，等待塔台放行進入。'],
@@ -274,13 +302,13 @@ const CMD = [
   '{u} 指揮權由{s}分隊小隊長接掌，編成搶救、水源、救護三組。',
   '{u} 已建立現場指揮站，各隊回報請統一使用本頻道。',
   '{u} 人員責任區劃分完成，入室人員每二十分鐘輪替。',
-  '{u} 已請指揮中心預告醫院接收傷患。',
+  '{u} 已請安民預告醫院接收傷患。',
   '{u} 現場風險評估完成，維持現行搶救策略。',
   '{u} 各單位注意，人員清點時間到，請各組回報人數。',
 ];
 const AMB = {
   火警: [
-    '現場外觀與門牌已回傳指揮中心。',
+    '現場外觀與門牌已回傳安民。',
     '水源接妥，中繼線完成，供水正常。',
     '二樓窗戶已破壞排煙，熱氣明顯下降。',
     '鄰棟住戶已勸離，暫時安置在騎樓。',
@@ -322,7 +350,7 @@ const AMB = {
   ],
   其他: [
     '現場已警戒，民眾請退到安全距離。',
-    '狀況回報指揮中心，持續處理中。',
+    '狀況回報安民，持續處理中。',
     '現場照片已上傳救災群組。',
     '已通知相關單位到場處理。',
     '人員清點完成，無人失聯。',

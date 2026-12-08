@@ -56,6 +56,9 @@ const SAVE_U_SKIP = new Set([
   'clean',
   'say',
   'sayT',
+  'jam',
+  '_rerouteAt',
+  '_jamRepAt',
 ]);
 // 不屬於本市常備車隊的車輛：跨縣市支援、訓練車、已報廢
 const saveKeepUnit = (u) => !u.ma && !u.trainee && !u.gone && !u.temp;
@@ -105,6 +108,9 @@ function saveApply(snap) {
     if (!SPOT[su.si] || !CODE[su.code]) continue;
     const u = addU(su.si, su.code);
     Object.assign(u, su);
+    u.jam = 0;
+    delete u._rerouteAt;
+    delete u._jamRepAt;
     if (typeof vehSupports === 'function' && vehSupports(u.code) && u.cfg) vehApplyToUnit(u, u.cfg);
     maxId = Math.max(maxId, u.id);
   }
@@ -116,6 +122,7 @@ function saveApply(snap) {
   S.ix = null;
   reindex();
   if (typeof sdayAfterLoad === 'function') sdayAfterLoad();
+  if (typeof trafficRebuildGrid === 'function') trafficRebuildGrid();
   return '';
 }
 

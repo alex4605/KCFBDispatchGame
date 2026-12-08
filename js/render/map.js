@@ -94,6 +94,7 @@ function draw() {
     gridLines(c, x0, x1, y0, y1);
   }
   if (mapHeatOn) drawHeatmap(c, x0, x1, y0, y1);
+  if (typeof trafficDrawMap === 'function') trafficDrawMap(ctx, c, x0, x1, y0, y1);
   routeShields(c, x0, x1, y0, y1);
   if (c < 40) mapLabels(c);
   ctx.fillStyle = C.hyd;
@@ -401,6 +402,14 @@ function draw() {
       ctx.beginPath();
       ctx.arc(cx, cy - m * 0.3, Math.max(1.2, m * 0.07), 0, TAU);
       ctx.fill();
+    }
+    if (u.jam && u.jam >= 2 && c >= 10) {
+      ctx.fillStyle = 'rgba(240,90,84,.92)';
+      rr(cx + m * 0.16, cy - m * 0.44, 13, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 8.5px ' + FONT;
+      ctx.fillText('塞', cx + m * 0.16 + 6.5, cy - m * 0.44 + 6);
     }
     if (selU === u.id) {
       ctx.strokeStyle = '#fff';

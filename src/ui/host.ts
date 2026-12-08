@@ -30,6 +30,7 @@ export interface UiRuntimeHost {
   syncTacTop: () => void;
   isPaused: () => boolean;
   isHeatOn: () => boolean;
+  isTrafficOn?: () => boolean;
   getIncidents: () => UiIncidentSummary[];
   getUnits: () => UiUnitSummary[];
   selectIncident: (id: number) => void;
@@ -42,6 +43,7 @@ export interface UiRuntimeHost {
   openRoe: () => void;
   openGarage: () => void;
   toggleHeat: () => boolean;
+  toggleTraffic?: () => boolean;
   swapView: () => void;
 }
 

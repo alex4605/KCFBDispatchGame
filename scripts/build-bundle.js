@@ -77,7 +77,15 @@ function buildBundle(options = {}) {
     parts.push(`\n;/* === ${rel} === */\n${code}\n;`);
   }
 
-  const js = parts.join('\n');
+  let js = parts.join('\n');
+  if (minify) {
+    js = esbuild.transformSync(js, {
+      loader: 'js',
+      minify: true,
+      target: 'es2022',
+      charset: 'utf8',
+    }).code;
+  }
   const hash = crypto.createHash('sha256').update(js).digest('hex').slice(0, 12);
 
   if (write) {
@@ -85,15 +93,16 @@ function buildBundle(options = {}) {
     fs.writeFileSync(BUNDLE_OUT, js, 'utf8');
   }
 
-  return { js, hash, legacyCount: legacyFiles.length, outPath: BUNDLE_OUT };
+  return { js, hash, legacyCount: legacyFiles.length, outPath: BUNDLE_OUT, minified: minify };
 }
 
 if (require.main === module) {
   const t0 = Date.now();
-  const out = buildBundle({ write: true });
+  const minify = process.argv.includes('--minify');
+  const out = buildBundle({ write: true, minify });
   const kb = (Buffer.byteLength(out.js, 'utf8') / 1024).toFixed(1);
   console.log(
-    `[bundle] dist/app.bundle.js (${kb} KB, hash=${out.hash}, legacy=${out.legacyCount}) in ${Date.now() - t0}ms`,
+    `[bundle] dist/app.bundle.js (${kb} KB${minify ? ', minified' : ''}, hash=${out.hash}, legacy=${out.legacyCount}) in ${Date.now() - t0}ms`,
   );
 }
 

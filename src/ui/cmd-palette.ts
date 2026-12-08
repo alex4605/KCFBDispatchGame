@@ -74,6 +74,7 @@ function buildCommandItems(query: string): CommandItem[] {
   const compact = uiDensityGet() === 'compact';
   const paused = host ? host.isPaused() : false;
   const heatOn = host ? host.isHeatOn() : false;
+  const trafficOn = host?.isTrafficOn ? host.isTrafficOn() : false;
   const actions: CommandItem[] = [
     {
       group: '常用指令',
@@ -124,6 +125,16 @@ function buildCommandItems(query: string): CommandItem[] {
       keywords: 'garage 改裝 車庫 裝備 升級',
       run: () => {
         host?.openGarage();
+      },
+    },
+    {
+      group: '常用指令',
+      title: trafficOn ? '關閉即時路況與壅塞圖層' : '顯示即時路況與壅塞圖層',
+      subtitle: '於全市地圖疊加道路壅塞色帶、尖峰車流與事故回堵熱點',
+      badge: trafficOn ? 'ON' : 'OFF',
+      keywords: 'traffic jam road 路況 塞車 車流 壅塞 回堵 交通',
+      run: () => {
+        host?.toggleTraffic?.();
       },
     },
     {

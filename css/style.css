@@ -295,6 +295,9 @@ main.sw.mapc #mapbar button{padding:2px 8px}
 .st-dmeta{color:var(--fg2);font-size:10.5px;white-space:nowrap}
 .st-srow,.st-hrow{align-items:center;gap:8px}
 #zHeat.on{background:#9a3412;border-color:#f97316;color:#fff4e6}
+#zTraf.on{background:#124e41;border-color:#38d39f;color:#e6fff6}
+header .chip-traffic{cursor:pointer}
+header .chip-traffic:hover b{text-decoration:underline}
 
 /* 行動裝置專用元件預設於桌面隱藏；次要頂欄按鈕組於桌面維持原行內排版 */
 .mob-only{display:none}
@@ -307,7 +310,7 @@ main.sw.mapc #mapbar button{padding:2px 8px}
  #app{height:100dvh;min-height:0;overflow:hidden;position:relative}
  /* 緊湊單列頂欄（~44px） */
  header{flex-wrap:nowrap;gap:4px;padding:5px 8px;padding-top:max(5px,env(safe-area-inset-top));min-height:44px;overflow:visible;position:relative;z-index:30}
- header .brand,header .chip-score,.cmd-trigger{display:none}
+ header .brand,header .chip-score,header .chip-traffic,.cmd-trigger{display:none}
  .hdr-metrics{display:contents}
  header .chip{padding:3px 6px;gap:3px;border-radius:6px;flex-shrink:0}
  header .chip+.chip{border-left:0;padding-left:6px}

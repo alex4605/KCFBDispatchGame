@@ -22,6 +22,7 @@
   <span class="chip chip-rep" title="評鑑累積制：結案與成功的戰術指揮會增加，評鑑越高加得越少；歸零即失去指揮權"><i>評鑑</i><b id="hRep">100</b></span>
   <span class="chip chip-score"><i>分數</i><b id="hScore">0</b></span>
   <span class="chip chip-idle"><i>待命</i><b id="hIdle">0</b></span>
+  <span class="chip chip-traffic" id="chipTraffic" title="即時市區車流與壅塞狀態（點擊開關地圖路況疊層）"><i>路況</i><b id="hTraffic">順暢</b></span>
  </div>
  <button id="btnSday" class="sdaybtn" hidden title="特殊日災害：開啟局本部災害管理科應變措施"></button>
  <span class="sp"></span>
@@ -41,11 +42,12 @@
  <aside id="calls" aria-label="進線案件"></aside>
  <section id="mapwrap">
   <canvas id="cv"></canvas>
-  <div id="zc"><button id="zMin" aria-label="收合全市圖" title="收合／展開全市圖（把空間讓給案件詳情與 ARR 派遣）">▁</button><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:11px">全圖</button><button id="zHeat" aria-label="切換案件熱區圖層" title="於全市地圖疊加歷史案件熱區與分隊出勤負荷" style="font-size:11px">熱區</button><button id="zSwap" aria-label="與現場畫面交換位置" title="切換：現場畫面放大到中央／大地圖放大到中央" class="zswap-btn">⇄</button><button id="zLeg" class="mob-only" aria-label="顯示圖例" style="font-size:11px">圖例</button></div>
+  <div id="zc"><button id="zMin" aria-label="收合全市圖" title="收合／展開全市圖（把空間讓給案件詳情與 ARR 派遣）">▁</button><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:11px">全圖</button><button id="zTraf" aria-label="切換即時路況圖層" title="於全市地圖疊加即時道路車流壅塞色帶與回堵熱點" style="font-size:11px">路況</button><button id="zHeat" aria-label="切換案件熱區圖層" title="於全市地圖疊加歷史案件熱區與分隊出勤負荷" style="font-size:11px">熱區</button><button id="zSwap" aria-label="與現場畫面交換位置" title="切換：現場畫面放大到中央／大地圖放大到中央" class="zswap-btn">⇄</button><button id="zLeg" class="mob-only" aria-label="顯示圖例" style="font-size:11px">圖例</button></div>
   <div id="mapbar">全市圖（已收合）<button id="zMax">展開 ▾</button></div>
   <div id="legend">
    <div><i style="background:#e2564f"></i>火警　<i style="background:#5dcaa5"></i>救護　<i style="background:#e9a13b"></i>救助　<i style="background:#8d8a81"></i>未到場</div>
    <div><i style="background:#7db3e8"></i>消防栓　<i style="background:#a8431f"></i>分隊　<i style="background:#1a6bb8"></i>醫院</div>
+   <div><i style="background:#38d39f"></i>路況順暢　<i style="background:#f2b138"></i>車多緩行　<i style="background:#f05a54"></i>壅塞回堵（點右側「路況」切換）</div>
    <div><i style="background:#0e2436"></i>水域（艇可航行）　<i style="background:#202836"></i>港區　<i style="background:#212327"></i>機場　<i style="background:#514c43"></i>國道　<i style="background:#31322a"></i>山區產業道路，大型車禁入</div>
   </div>
   <div id="roster"></div>

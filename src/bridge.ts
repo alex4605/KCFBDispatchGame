@@ -54,6 +54,25 @@ import { uiDensityGet, uiDensitySet, uiDensityToggle } from './ui/density';
 import { registerUiHost } from './ui/host';
 import { getHelpOn, helpClose, helpHTML, helpOpen, helpRender, helpToggle, setHelpOn } from './ui/help';
 import { cmdPaletteClose, cmdPaletteOpen, cmdPaletteToggle, getCmdPaletteOn, setCmdPaletteOn } from './ui/cmd-palette';
+import {
+  getMapTrafficOn,
+  registerTrafficWorld,
+  setMapTrafficOn,
+  toggleMapTrafficOn,
+  trafficDensityAt,
+  trafficDensityXY,
+  trafficDrawMap,
+  trafficHudSummary,
+  trafficPhase,
+  trafficRebuildGrid,
+  trafficReset,
+  trafficSnapshot,
+  trafficStep,
+  trafficTryReroute,
+  trafficUnitSlow,
+} from './sim/traffic';
+
+import { ACCT_CAT, ACCT_KEEP, acctLog, acctSum, registerAcctState } from './sim/acct';
 
 /** 橋接至全域的唯讀常數／函式對照表（與 eslint.config.mjs 同步） */
 const READONLY_EXPORTS: Record<string, unknown> = {
@@ -124,6 +143,26 @@ const READONLY_EXPORTS: Record<string, unknown> = {
   cmdPaletteOpen,
   cmdPaletteClose,
   cmdPaletteToggle,
+  // sim/traffic
+  registerTrafficWorld,
+  trafficReset,
+  trafficRebuildGrid,
+  trafficStep,
+  trafficPhase,
+  trafficDensityAt,
+  trafficDensityXY,
+  trafficUnitSlow,
+  trafficTryReroute,
+  trafficHudSummary,
+  trafficSnapshot,
+  trafficDrawMap,
+  toggleMapTrafficOn,
+  // sim/acct
+  ACCT_CAT,
+  ACCT_KEEP,
+  registerAcctState,
+  acctLog,
+  acctSum,
 };
 
 /** 橋接至全域的動態 getter/setter（維持原 let 變數跨腳本讀寫一致） */
@@ -147,6 +186,10 @@ const WRITABLE_ACCESSORS: Record<string, { get: () => unknown; set: (v: unknown)
   cmdPaletteOn: {
     get: () => getCmdPaletteOn(),
     set: (v) => setCmdPaletteOn(Boolean(v)),
+  },
+  mapTrafficOn: {
+    get: () => getMapTrafficOn(),
+    set: (v) => setMapTrafficOn(Boolean(v)),
   },
 };
 

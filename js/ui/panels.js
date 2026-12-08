@@ -178,12 +178,31 @@ function logHTML(inc) {
     fh('log', '通聯紀錄', 1, ' <span class="sub">共 ' + vis.length + ' 則</span>') + '<div class="talk" id="logbox">',
   ];
   for (const l of vis) {
-    const col = l.w === '台' ? 'var(--fg3)' : l.w === '場' ? 'var(--amb)' : l.w === '警' ? 'var(--blu)' : 'var(--fg)';
+    const isAnmin = l.w === '台' && l.r;
+    const col = isAnmin
+      ? 'var(--grn)'
+      : l.w === '台'
+        ? 'var(--fg3)'
+        : l.w === '場'
+          ? 'var(--amb)'
+          : l.w === '警'
+            ? 'var(--blu)'
+            : 'var(--fg)';
     out.push(
       '<div class="ln"><span class="who" style="color:' +
         col +
         '">' +
-        (l.w === '台' ? '受理' : l.w === '場' ? '現場' : l.w === '警' ? '警方' : '報案') +
+        (isAnmin
+          ? typeof CC_CALLSIGN !== 'undefined'
+            ? CC_CALLSIGN
+            : '安民'
+          : l.w === '台'
+            ? '受理'
+            : l.w === '場'
+              ? '現場'
+              : l.w === '警'
+                ? '警方'
+                : '報案') +
         '</span><span style="color:' +
         col +
         '">' +
@@ -211,6 +230,11 @@ function unitHTML(u, inRoster) {
     '">● ' +
     ST[u.st][0] +
     '</span>' +
+    (u.jam >= 2
+      ? ' <span class="badge" style="color:#f05a54">🚧 嚴重塞車</span>'
+      : u.jam === 1
+        ? ' <span class="badge" style="color:#f2b138">🚗 車多緩行</span>'
+        : '') +
     (u.turn > 0 ? '（整裝中 ' + Math.ceil(u.turn) + ' 秒）' : '') +
     (u.st === 'oos' ? '（' + (u.oosReason ? u.oosReason + '・' : '') + Math.ceil(u.oosT) + ' 秒後復歸）' : '') +
     (u.mode
