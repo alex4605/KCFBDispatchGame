@@ -592,6 +592,7 @@ function build() {
   placeSchool();
   placeLandmarks();
   spawnCands();
+  buildMedians();
 }
 // 鋪高速公路：遇地面道路或水面成分層交會（HWL），否則為高速公路格
 function layHW(x, y, g) {
@@ -665,6 +666,50 @@ function indexLayers() {
     }
   HLC = Int32Array.from(a);
 }
+// 分隔島：平行並排的兩條地面道路（兩格都沿同一軸向延伸、沒有橫交道路貫穿）之間不能橫越，
+// 只在約每 100 公尺（5 格）留一處開口供換車道／迴轉；MEDB[格] 的第 i 位元＝往 DIR[i] 被分隔島擋住
+const MEDB = new Uint8Array(NN);
+const medSurf = (x, y) => x >= 0 && y >= 0 && x < N && y < N && RD[K(x, y)] && RD[K(x, y)] !== 4;
+function medRaw(x, y, i) {
+  const a = x + DIR[i][0],
+    b = y + DIR[i][1];
+  return medSurf(x, y) && medSurf(a, b) && linkOK(RD[K(x, y)], RD[K(a, b)]);
+}
+/** 兩格是否為平行並排道路（繪製與尋路共用的相鄰格規定） */
+function medParallel(x, y, i) {
+  const a = x + DIR[i][0],
+    b = y + DIR[i][1];
+  const perp = DIR[i][0] ? [2, 3] : [0, 1];
+  if (!perp.some((j) => medRaw(x, y, j)) || !perp.some((j) => medRaw(a, b, j))) return false;
+  return !medRaw(x, y, i ^ 1) && !medRaw(a, b, i);
+}
+const MED_GAP = 5;
+function buildMedians() {
+  MEDB.fill(0);
+  for (const i of [0, 2]) {
+    // i=0：接縫在 x 與 x+1 之間、沿 y 延伸；i=2：接縫在 y 與 y+1 之間、沿 x 延伸
+    for (let u = 0; u < N; u++) {
+      let run = [];
+      const flush = () => {
+        const L = run.length;
+        run.forEach(([x, y], j) => {
+          // 每段至少一處開口：短段開在中間，長段每 5 格開一處
+          if (L <= 3 ? j === L >> 1 : j % MED_GAP === 2) return;
+          MEDB[K(x, y)] |= 1 << i;
+          MEDB[K(x + DIR[i][0], y + DIR[i][1])] |= 1 << (i ^ 1);
+        });
+        run = [];
+      };
+      for (let v = 0; v < N; v++) {
+        const x = i === 0 ? u : v,
+          y = i === 0 ? v : u;
+        if (medRaw(x, y, i) && medParallel(x, y, i)) run.push([x, y]);
+        else if (run.length) flush();
+      }
+      if (run.length) flush();
+    }
+  }
+}
 // 路徑場節點 → 格索引
 const cellOf = (n) => (n < NN ? n : HLC[n - NN]);
 function field(tx, ty, mode) {
@@ -699,6 +744,7 @@ function field(tx, ty, mode) {
         nc = 4;
       } else nc = kcls(nk, mode);
       if (!canEnter(nc, mode) || !linkOK(nc, cc)) continue;
+      if (!L && nn === nk && (MEDB[k] >> i) & 1) continue; // 地面層不橫越分隔島
       if (step < D[nn]) {
         D[nn] = step;
         P[nn] = n;
@@ -1126,6 +1172,7 @@ function reset(seed) {
       isBig,
       canEnter,
       linkOK,
+      medianCut: (k, d) => ((MEDB[k] >> d) & 1) === 1,
       onJamRadio: (u, _tk, jamLv) => {
         if (u.inc == null || typeof radio !== 'function') return;
         const inc = S.inc.find((x) => x.id === u.inc);

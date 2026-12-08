@@ -789,29 +789,51 @@ function roadJunction(x, y, k, ds, c) {
     }
   }
 }
-// 兩格之間是否有道路連線（世界資料層：同為地面道路且等級可連）
-function roadRaw(x, y, i) {
-  const a = x + DIR[i][0],
-    b = y + DIR[i][1];
-  if (x < 0 || y < 0 || x >= N || y >= N || a < 0 || b < 0 || a >= N || b >= N) return false;
-  const k = K(x, y),
-    nk = K(a, b);
-  return surf(k) && surf(nk) && linkOK(RD[k], RD[nk]);
-}
-// 相鄰格規定（純繪製層，不改路網與尋路）：兩格並排且都沿同一軸向延伸、又沒有橫交道路貫穿時，
-// 視為「兩條平行道路」而非路口，不畫橫向連線，改在接縫畫分隔島；避免兩格寬長條路被畫成一塊塊方形路口
-function roadParallel(x, y, i) {
-  const a = x + DIR[i][0],
-    b = y + DIR[i][1];
-  const perp = DIR[i][0] ? [2, 3] : [0, 1];
-  if (!perp.some((j) => roadRaw(x, y, j)) || !perp.some((j) => roadRaw(a, b, j))) return false;
-  return !roadRaw(x, y, i ^ 1) && !roadRaw(a, b, i);
-}
 /** 繪製用的道路連線方向（已排除平行並排的橫向連線） */
 function roadLinks(x, y) {
   const ds = /** @type {number[] & {nc?:number, cv?:number}} */ ([]);
-  for (let i = 0; i < 4; i++) if (roadRaw(x, y, i) && !roadParallel(x, y, i)) ds.push(i);
+  // 相鄰格規定（與尋路共用 world.js 的 medParallel）：並排平行的兩條路不畫橫向連線，接縫改畫分隔島
+  for (let i = 0; i < 4; i++) if (medRaw(x, y, i) && !medParallel(x, y, i)) ds.push(i);
   return ds;
+}
+// 直線路段寬窄銜接：往較窄鄰格的那半格畫成漸縮梯形（車道縮減漸變段），不再一刀切出階梯
+// 回傳每個方向的鄰格半寬（像素；無漸變則為本格半寬）
+function roadTaperHw(x, y, k, ds, c) {
+  const own = (c * sty(k).w) / 2,
+    out = [own, own, own, own];
+  if (ds.length > 2 || isTurn(ds)) return out;
+  for (const d of ds) {
+    const a = x + DIR[d][0],
+      b = y + DIR[d][1];
+    const nk = K(a, b);
+    // 鄰格若是路口或轉角，由路口格負責銜接
+    const nd = roadLinks(a, b);
+    if (nd.length > 2 || isTurn(nd)) continue;
+    const hw = (c * sty(nk).w) / 2;
+    if (hw < own - 0.5) out[d] = hw;
+  }
+  return out;
+}
+function roadStraight(x, y, ds, c, hwd, own) {
+  const cx = x * c + c / 2,
+    cy = y * c + c / 2;
+  ctx.fillStyle = ctx.strokeStyle;
+  // 路底（單向）才補中心方塊；兩向直通由兩段梯形在中心接合，避免方塊蓋掉漸變段
+  if (ds.length === 1) ctx.fillRect(cx - own, cy - own, own * 2, own * 2);
+  for (const d of ds) {
+    const dx = DIR[d][0],
+      dy = DIR[d][1],
+      h1 = hwd[d];
+    const ex = cx + (dx * c) / 2 + dx * 0.4,
+      ey = cy + (dy * c) / 2 + dy * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(cx - dy * own, cy + dx * own);
+    ctx.lineTo(ex - dy * h1, ey + dx * h1);
+    ctx.lineTo(ex + dy * h1, ey - dx * h1);
+    ctx.lineTo(cx + dy * own, cy - dx * own);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 function roadPass(c, x0, x1, y0, y1) {
   const hd = []; // 每格的高速公路連線方向
@@ -822,7 +844,7 @@ function roadPass(c, x0, x1, y0, y1) {
       const k = K(x, y);
       if (surf(k)) {
         const ds = roadLinks(x, y);
-        for (const i of [0, 2]) if (roadRaw(x, y, i) && roadParallel(x, y, i)) seams.push([x, y, i]);
+        for (const i of [0, 2]) if (medRaw(x, y, i) && medParallel(x, y, i)) seams.push([x, y, i]);
         // 轉角的對角格也是道路時（兩條平行路相鄰）不斜切
         if (ds.length === 2) {
           const a = x + DIR[ds[0]][0] + DIR[ds[1]][0],
@@ -869,33 +891,94 @@ function roadPass(c, x0, x1, y0, y1) {
       ctx.strokeStyle = s.col;
       ctx.lineWidth = Math.max(c < 6 ? 1 : 1.2, c * s.w);
       if (ds.length >= 3 && c >= 8) roadJunction(x, y, k, ds, c);
-      else roadSeg(x * c, y * c, c, ds, 1);
+      else {
+        const hwd = c >= 8 ? roadTaperHw(x, y, k, ds, c) : null;
+        const own = (c * s.w) / 2;
+        if (hwd && hwd.some((h) => h !== own)) roadStraight(x, y, ds, c, hwd, own);
+        else roadSeg(x * c, y * c, c, ds, 1);
+      }
     }
   }
-  // 平行並排道路接縫：補齊兩路之間的路面，中間畫分隔島（緣石＋植栽），兩條路讀起來是一條分隔的寬路
+  // 平行並排道路接縫：補齊兩路之間的路面；有分隔島處（MEDB）畫緣石＋植栽帶＋行道樹，
+  // 寬度足夠時在小路側畫路邊停車格（只在地面一般路段，不在橋、匝道或高架下）；開口處留白供換車道
   for (const [x, y, i] of seams) {
     const a = x + DIR[i][0],
       b = y + DIR[i][1];
     const kA = K(x, y),
       kB = K(a, b);
-    const hA = (c * sty(kA).w) / 2,
-      hB = (c * sty(kB).w) / 2;
+    const wA = sty(kA).w,
+      wB = sty(kB).w,
+      hA = (c * wA) / 2,
+      hB = (c * wB) / 2;
     const hz = i === 0; // 並排在 x 方向（道路沿 y 延伸）
     const e0 = (hz ? x : y) * c + c / 2 + hA,
       e1 = (hz ? a : b) * c + c / 2 - hB;
     const along = (hz ? y : x) * c;
-    const rect = (p0, p1, col) => {
+    const rect = (p0, p1, col, l0, l1) => {
       if (p1 <= p0) return;
+      const q0 = l0 === undefined ? 0 : l0,
+        q1 = l1 === undefined ? c + 0.4 : l1;
       ctx.fillStyle = col;
-      if (hz) ctx.fillRect(p0, along, p1 - p0, c + 0.4);
-      else ctx.fillRect(along, p0, c + 0.4, p1 - p0);
+      if (hz) ctx.fillRect(p0, along + q0, p1 - p0, q1 - q0);
+      else ctx.fillRect(along + q0, p0, q1 - q0, p1 - p0);
     };
-    rect(e0, e1, sty(sty(kA).w <= sty(kB).w ? kA : kB).col);
-    if (c < 8) continue;
-    const mid = (hz ? a : b) * c,
-      iw = Math.max(1, Math.min((e1 - e0) * 0.7, (c / 20) * 2));
-    rect(mid - iw / 2, mid + iw / 2, '#8a867a');
-    if (iw > 3) rect(mid - iw / 2 + 0.8, mid + iw / 2 - 0.8, '#3e5537');
+    rect(e0, e1, sty(wA <= wB ? kA : kB).col);
+    const shut = (MEDB[kA] >> i) & 1;
+    if (!shut || c < 8 || e1 - e0 < 1.5) continue;
+    const ppm = c / 20,
+      G = e1 - e0;
+    // 分隔島貼大路側（約 2 公尺）；剩餘空間在小路側做路邊停車
+    const bigA = wA >= wB;
+    const iw = G >= 6 * ppm ? 2 * ppm : Math.max(1, G * 0.7);
+    const i0 = G >= 6 * ppm ? (bigA ? e0 + 0.3 * ppm : e1 - 0.3 * ppm - iw) : e0 + (G - iw) / 2,
+      i1 = i0 + iw;
+    // 開口兩端收圓頭：相鄰格不是分隔島時縮短 1.5 公尺
+    const prev = hz ? K(x, y - 1) : K(x - 1, y),
+      next = hz ? K(x, y + 1) : K(x + 1, y);
+    const shutAt = (kk) => kk >= 0 && kk < N * N && (MEDB[kk] >> i) & 1;
+    const l0 = shutAt(prev) ? 0 : 1.5 * ppm,
+      l1 = shutAt(next) ? c + 0.4 : c - 1.5 * ppm;
+    rect(i0, i1, '#8a867a', l0, l1);
+    if (iw > 3) rect(i0 + 0.7, i1 - 0.7, '#3e5537', l0 + 0.7, l1 - 0.7);
+    if (c < 34) continue;
+    // 行道樹：約每 8 公尺一棵，樹冠略超出植栽帶
+    const mid = (i0 + i1) / 2,
+      tr = Math.max(1.5, Math.min(2.4 * ppm, iw * 1.2));
+    for (let t = l0 + 4 * ppm; t < l1 - 2 * ppm; t += 8 * ppm) {
+      const px = hz ? mid : along + t,
+        py = hz ? along + t : mid;
+      ctx.fillStyle = 'rgba(0,0,0,.25)';
+      ctx.beginPath();
+      ctx.arc(px + tr * 0.25, py + tr * 0.3, tr, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#2f5d34';
+      ctx.beginPath();
+      ctx.arc(px, py, tr, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(120,170,90,.45)';
+      ctx.beginPath();
+      ctx.arc(px - tr * 0.3, py - tr * 0.3, tr * 0.5, 0, TAU);
+      ctx.fill();
+    }
+    // 路邊停車格（白實線框，2 公尺深 × 6 公尺長）：只在地面一般道路，橋、匝道、高架下不畫
+    const ground = (kk) => RD[kk] !== 6 && RD[kk] !== 7 && !HWL[kk];
+    const p0 = bigA ? i1 + 0.3 * ppm : e0 + 0.2 * ppm,
+      p1 = bigA ? e1 - 0.2 * ppm : i0 - 0.3 * ppm;
+    if (G >= 6 * ppm && p1 - p0 >= 2 * ppm && ground(kA) && ground(kB)) {
+      const q0 = bigA ? p1 - 2 * ppm : p0,
+        q1 = q0 + 2 * ppm,
+        lw = Math.max(0.6, 0.12 * ppm),
+        col = 'rgba(236,234,226,.5)';
+      rect(bigA ? q0 : q1 - lw, bigA ? q0 + lw : q1, col, l0, l1);
+      for (let t = l0; t <= l1 - 6 * ppm + 0.1; t += 6 * ppm) rect(q0, q1, col, t, t + lw);
+      rect(
+        q0,
+        q1,
+        col,
+        Math.floor((l1 - l0) / (6 * ppm)) * 6 * ppm + l0,
+        Math.floor((l1 - l0) / (6 * ppm)) * 6 * ppm + l0 + lw,
+      );
+    }
   }
   // 橋：欄杆
   if (c >= 14)
@@ -1060,6 +1143,33 @@ function roadPass(c, x0, x1, y0, y1) {
             put(Math.max(t, t1), e - Math.max(t, t1));
           }
         };
+        // 寬窄漸變的半格：直線標線留白，邊線改沿漸縮斜邊畫
+        const hwd = roadTaperHw(x, y, k, ds, c);
+        for (const d of ds) {
+          if (hwd[d] >= hw - 0.5) continue;
+          if (DIR[d][0] + DIR[d][1] > 0) {
+            t0 = Math.min(t0, c / 2);
+            t1 = c;
+          } else {
+            t0 = 0;
+            t1 = Math.max(t1, c / 2);
+          }
+          if (!s.eg) continue;
+          const dx = DIR[d][0],
+            dy = DIR[d][1],
+            ccx = px0 + c / 2,
+            ccy = py0 + c / 2;
+          ctx.strokeStyle = 'rgba(236,234,226,.55)';
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          for (const sg of [-1, 1]) {
+            const o0 = sg * (hw - s.eg * ppm),
+              o1 = sg * Math.max(0.5 * ppm, hwd[d] - s.eg * ppm);
+            ctx.moveTo(ccx - dy * o0, ccy + dx * o0);
+            ctx.lineTo(ccx + (dx * c) / 2 - dy * o1, ccy + (dy * c) / 2 + dx * o1);
+          }
+          ctx.stroke();
+        }
         // 路面邊線（白實線）：區隔車道與路肩／機慢車空間
         if (s.eg) for (const sg of [-1, 1]) line(sg * (hw - s.eg * ppm), 'rgba(236,234,226,.55)', false);
         // 車道線：白虛線；近路口一格改為白實線（禁止變換車道線）

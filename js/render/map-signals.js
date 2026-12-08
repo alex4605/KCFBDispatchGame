@@ -22,17 +22,22 @@ const MAP_MARK = 'rgba(236,234,226,.8)'; // 白色標線
 
 // 路口幾何：各方向道路半寬（像素）與某方向是否有路
 function mapSigJunction(x, y, c) {
+  const k = K(x, y);
+  // 路口的一臂：地面道路、且不是被分隔島隔開的並排路
   const road = (dx, dy) => {
     const a = x + dx,
       b = y + dy;
     const kk = a >= 0 && b >= 0 && a < N && b < N ? K(a, b) : -1;
-    return kk >= 0 && RD[kk] && RD[kk] !== 4 ? kk : -1;
+    if (kk < 0 || !RD[kk] || RD[kk] === 4) return -1;
+    const d = DIR.findIndex((v) => v[0] === dx && v[1] === dy);
+    return d >= 0 && (MEDB[k] >> d) & 1 ? -1 : kk;
   };
-  const k = K(x, y);
   const kE = road(1, 0) >= 0 ? road(1, 0) : road(-1, 0),
     kS = road(0, 1) >= 0 ? road(0, 1) : road(0, -1);
   return {
     road: (dx, dy) => road(dx, dy) >= 0,
+    // 機車可行駛的臂：國道匝道（7）禁行機車，不畫機車停等區與待轉區
+    moto: (dx, dy) => road(dx, dy) >= 0 && RD[road(dx, dy)] !== 7 && RD[k] !== 7,
     hwEW: ((kE >= 0 ? sty(kE) : sty(k)).w * c) / 2,
     hwNS: ((kS >= 0 ? sty(kS) : sty(k)).w * c) / 2,
   };
@@ -174,11 +179,14 @@ function mapSignalsDraw(ctx, c, x0, x1, y0, y1) {
           l1 = hwOwn - 0.3 * ppm;
         ctx.fillStyle = MAP_MARK;
         mapSigRect(ctx, cx, cy, dx, dy, -cS - lw / 2, -cS + lw / 2, l0, l1); // 汽車停止線
-        mapSigRect(ctx, cx, cy, dx, dy, -mS - lw / 2, -mS + lw / 2, l0, l1); // 機慢車停止線
+        const moto = J.moto(-dx, -dy);
+        if (moto) mapSigRect(ctx, cx, cy, dx, dy, -mS - lw / 2, -mS + lw / 2, l0, l1); // 機慢車停止線
         const sw = Math.max(0.8, 0.15 * ppm);
-        mapSigRect(ctx, cx, cy, dx, dy, -cS, -mS, l1 - sw, l1); // 停等區兩側框線
-        mapSigRect(ctx, cx, cy, dx, dy, -cS, -mS, l0, l0 + sw);
-        if (near) {
+        if (moto) {
+          mapSigRect(ctx, cx, cy, dx, dy, -cS, -mS, l1 - sw, l1); // 停等區兩側框線
+          mapSigRect(ctx, cx, cy, dx, dy, -cS, -mS, l0, l0 + sw);
+        }
+        if (near && moto) {
           mapSigMoto(
             ctx,
             cx - dx * (mS + cS) * 0.5 - dy * hwOwn * 0.35,
@@ -203,7 +211,7 @@ function mapSignalsDraw(ctx, c, x0, x1, y0, y1) {
           a1 = hwX - 0.6 * ppm,
           l0 = hwOwn - 3.2 * ppm,
           l1 = hwOwn - 0.4 * ppm;
-        if (J.road(-dy, dx) || J.road(dy, -dx)) {
+        if (J.moto(-dx, -dy) && J.moto(dx, dy) && (J.moto(-dy, dx) || J.moto(dy, -dx))) {
           const sw = Math.max(0.8, 0.15 * ppm);
           ctx.fillStyle = MAP_MARK;
           mapSigRect(ctx, cx, cy, dx, dy, a0, a1, l0, l0 + sw);
