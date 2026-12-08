@@ -280,16 +280,16 @@ export function opinionHeadlines(): OpHeadline[] {
         quake: quakeFresh
           ? '港都剛剛發生顯著有感地震！請市民立即趴下、掩護、穩住，遠離吊掛物並防範餘震'
           : `「${st.sday.name}」發生，多處傳出晃動災情，請保持冷靜檢查瓦斯並向家人報平安`,
-        typhoon: `「${st.sday.name}」暴風圈籠罩港都，各界關注停班課訊息，請市民留在家中切勿外出`,
+        typhoon: `「${st.sday.name}」暴風圈籠罩港都，風雨持續增強，沒必要別出門`,
         rain: `「${st.sday.name}」持續強降雨，多處低窪與地下道積水警戒，經過請改道勿硬闖`,
-        resilience: `「${st.sday.name}」全面實施，手機防空警報與人員疏散演練同步啟動，請市民配合引導`,
-        outage: `「${st.sday.name}」影響市區多處號誌與電梯，消防與電力單位全力搶修戒備中`,
+        resilience: `「${st.sday.name}」登場，手機防空警報響起、市區進行疏散演練，聽到警報請靠邊停車`,
+        outage: `「${st.sday.name}」造成多處號誌熄滅、電梯傳出受困，過路口請放慢並禮讓`,
         wildfire: `「${st.sday.name}」山區火勢與濃煙擴大，請山邊住戶緊閉門窗並留意疏散通知`,
       };
       fireItems.push({
         tag: st.sday.k === 'resilience' ? '演習快訊' : quakeFresh ? '地震快訊' : '防災快訊',
         lv: 'crit',
-        text: sdayNewsMap[st.sday.k] || `「${st.sday.name}」應變中心開設，各分隊加派人力待命，沒事別往危險區域跑`,
+        text: sdayNewsMap[st.sday.k] || `「${st.sday.name}」應變中心開設，各分隊加派人手，沒事別往危險區域跑`,
       });
     } else if (st.sday.warn) {
       const near = st.sday.approach >= 0.55;
@@ -297,14 +297,14 @@ export function opinionHeadlines(): OpHeadline[] {
         st.sday.k === 'resilience'
           ? near
             ? `「${st.sday.name}」即將正式展開，屆時全區發送細胞廣播並淨空道路，請市民配合引導`
-            : `「${st.sday.name}」預告登場，屆時將發送細胞廣播警報，請市民提早留意別被手機嚇到`
+            : `「${st.sday.name}」預告登場，屆時手機會響細胞廣播警報，先跟家人說一聲免得嚇到`
           : st.sday.k === 'typhoon'
             ? near
-              ? `「${st.sday.name}」暴風圈步步逼近港都！賣場出現防颱採買潮，市民高度關注停班課與風雨動態`
-              : `「${st.sday.name}」逐漸接近港都海域，氣象單位持續更新路徑，市府提醒提早做好防颱準備`
+              ? `「${st.sday.name}」暴風圈逼近港都，賣場湧現防颱採買潮，晚間是否停班停課成焦點`
+              : `「${st.sday.name}」逐漸接近港都海域，路徑仍有變數，陽台雜物跟排水孔先整理好`
             : near
-              ? `「${st.sday.name}」迫近港都！各項防災整備進入最後階段，提醒市民減少外出注意安全`
-              : `「${st.sday.name}」即將來襲，市府提醒市民提前做好防災準備`;
+              ? `「${st.sday.name}」迫近港都，各單位人車已就定位，這幾天能不出門就別出門`
+              : `「${st.sday.name}」即將來襲，手電筒、飲水跟行動電源先備好`;
       fireItems.push({
         tag: st.sday.k === 'resilience' ? '演習預告' : near ? '逼近警戒' : '防災預警',
         lv: near ? 'crit' : 'warn',
@@ -321,16 +321,16 @@ export function opinionHeadlines(): OpHeadline[] {
     }
     if (st.sday.warn && st.sday.approach >= 0.7 && fireItems.length < 3) {
       const extraApproachMap: Record<string, string> = {
-        typhoon: `「${st.sday.name}」倒數逼近！多處傳統市場蔬菜與泡麵熱銷，交通與防汛單位進入最高戒備`,
-        rain: `「${st.sday.name}」強降雨帶壓境在即，工務與消防單位已針對地下道與低窪區加強巡查`,
-        resilience: `「${st.sday.name}」即將開始，捷運與主要幹道將依規實施人車管制，請提早規劃行程`,
-        outage: `「${st.sday.name}」預警逼近，市府呼籲大樓管委會預先檢查緊急發電機與電梯備援電力`,
-        wildfire: `「${st.sday.name}」高溫乾燥且陣風增強，山區巡護與水源整備進入高度戒備狀態`,
+        typhoon: `「${st.sday.name}」倒數逼近，市場蔬菜跟泡麵被搶購一空，抽水機與沙包陸續送往低窪區`,
+        rain: `「${st.sday.name}」雨帶即將壓境，地下道與低窪路段加強巡查，積水路段千萬別硬闖`,
+        resilience: `「${st.sday.name}」即將開始，屆時主要幹道暫停通行，要出門的請錯開時段`,
+        outage: `「${st.sday.name}」即將影響市區，大樓管委會趕著試車發電機，家中有維生器材者請備妥電源`,
+        wildfire: `「${st.sday.name}」高溫乾燥又起陣風，山區加強巡邏，上山請勿用火`,
       };
       fireItems.push({
         tag: '最新動態',
         lv: 'warn',
-        text: extraApproachMap[st.sday.k] || `「${st.sday.name}」即將影響港都，各局處已完成警戒部署請市民留意最新訊息`,
+        text: extraApproachMap[st.sday.k] || `「${st.sday.name}」即將影響港都，出門前先看一下最新消息`,
       });
     }
   }
@@ -360,7 +360,7 @@ export function opinionHeadlines(): OpHeadline[] {
       lv: 'info',
       incId: od.item.inc.id,
       overdispatch: 1,
-      text: `${adOd}通報「${nmOd}」，現場罕見集結 ${od.cnt} 輛各式救災車輛引發路人側目，周邊略微壅塞`,
+      text: `${adOd}一起「${nmOd}」出動 ${od.cnt} 輛車，整排停在路邊讓路人看傻眼，周邊車流回堵`,
     });
   }
   const maNews = opMutualAidNews(newsSlot);
@@ -373,7 +373,7 @@ export function opinionHeadlines(): OpHeadline[] {
     fireItems.push({
       tag: '災情匯整',
       lv: 'crit',
-      text: '多處災情牽動各界關心，市府提醒民眾優先報平安，物資捐助與愛心捐款請認明官方公告帳號',
+      text: '多處傳出災情，請先向家人報平安；想捐款或捐物資請認明官方帳號，小心詐騙',
     });
   }
 
@@ -397,13 +397,13 @@ export function opinionHeadlines(): OpHeadline[] {
     fireItems.push({
       tag: '媒體關注',
       lv: 'warn',
-      text: `消防局近來處置屢被媒體追問（媒體信任度 ${Math.round(st.med)}），外界要求公開說明`,
+      text: '消防局近日幾起案件處理遭媒體連番追問，外界要求說清楚',
     });
   } else if (st.lowRep && fireItems.length < 4) {
     fireItems.push({
       tag: '地方焦點',
       lv: 'warn',
-      text: `消防勤務評鑑滑落至 ${Math.round(S.rep || 0)} 分，市民抱怨出勤太慢`,
+      text: '消防勤務評鑑分數下滑，市民抱怨出勤太慢',
     });
   } else if (!fireItems.length || (st.mode === 'local' && fireItems.length < 2)) {
     const donItem = opDonationNews(st, newsSlot);
@@ -426,7 +426,7 @@ export function opinionHeadlines(): OpHeadline[] {
       fireItems.push({
         tag: '交通快報',
         lv: 'warn',
-        text: `市區車流「${tr.label}」，聽到警笛請靠邊讓一下`,
+        text: `市區${tr.label}，多處路段回堵，聽到警笛請靠邊讓一下`,
       });
     }
   }
@@ -581,7 +581,7 @@ export function opinionComments(): OpComment[] {
     const h0 = st.recentTimeout;
     const pool = [
       `${h0.addr}那件${h0.name}車很晚才到欸，人手真的不夠嗎 QQ`,
-      `新聞說${h0.addr}等很久，這種狀況真的會出人命 ><`,
+      `新聞說${h0.addr}等很久，這種狀況真的會出人命`,
       '剛才是不是案子全擠在一起？分隊車都派光了吧',
     ];
     const [src, user] = opPickUserForCat('fire', `ht|${h0.t}|${slot}`, usedUsers);
