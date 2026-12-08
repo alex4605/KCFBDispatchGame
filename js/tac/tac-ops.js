@@ -772,7 +772,13 @@ function tacCivOpen(inc, B) {
     return;
   }
   if (B.hoax) {
-    say('我只是聞到燒焦味，有人說' + tacFlr(B, B.hint >= 0 ? B.hint : B.of) + '在冒煙，我自己沒看到火。');
+    say(
+      inc.k === 'smokerep'
+        ? '停電後' +
+            tacFlr(B, B.hint >= 0 ? B.hint : B.of) +
+            '那邊一直冒白煙，還有轟轟的引擎聲，黑漆漆的不確定是不是發電機。'
+        : '我只是聞到燒焦味，有人說' + tacFlr(B, B.hint >= 0 ? B.hint : B.of) + '在冒煙，我自己沒看到火。',
+    );
     me('收到，我們會逐層查證，請先在外面等。');
     return;
   }

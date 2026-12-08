@@ -273,9 +273,16 @@ function tacAlerts(inc, B) {
     out.push({
       lv: 'crit',
       tx:
-        '高危威脅活動中（' +
+        (B.rtf.mode === 'fist'
+          ? '徒手鬥毆進行中（'
+          : B.rtf.mode === 'brawl'
+            ? '持械滋事互毆中（'
+            : '高危威脅活動中（') +
         act +
-        ' 名）：紅色熱區嚴禁進入，警力自主增援壓制中（' +
+        ' 名）：' +
+        (B.rtf.mode === 'fist'
+          ? '衝突熱區嚴禁單獨進入，快打警力壓制控場中（'
+          : '紅色熱區嚴禁進入，警力自主增援壓制中（') +
         B.rtf.pol.length +
         '/' +
         B.rtf.maxPol +
@@ -418,7 +425,17 @@ function tacCloseItems(inc, B) {
   } else {
     if (B.rtf) {
       const act = B.rtf.threats.filter((t) => t.state !== 'down').length;
-      items.push({ ok: !!B.rtf.cleared, tx: B.rtf.cleared ? '威脅排除' : '威脅 ' + act + ' 名' });
+      const isF = B.rtf.mode === 'fist';
+      items.push({
+        ok: !!B.rtf.cleared,
+        tx: B.rtf.cleared ? (isF ? '衝突已控場' : '威脅排除') : (isF ? '滋事 ' : '威脅 ') + act + ' 名',
+      });
+    }
+    if (B.treeC !== undefined) {
+      items.push({
+        ok: !!B.treeClr,
+        tx: B.treeClr ? (B.treeSign ? '招牌已移除' : '路樹已清除') : B.treeSign ? '待移除招牌' : '待清除路樹',
+      });
     }
     if (B.leak) {
       const lk = tacLeakOn(B);

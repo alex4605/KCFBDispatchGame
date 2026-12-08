@@ -31,6 +31,7 @@ Object.assign(TACK, {
   machine: { f: [1, 1], lay: 'yard', yard: 'csite', k: [2, 3], b: 0, out: 1, nofire: 1, sc: 'crane', mach: 1 },
   fall: { f: [1, 1], lay: 'yard', yard: 'csite', k: [2, 3], b: 0, out: 1, nofire: 1, sc: 'crane', fall: 1 },
   powerline: { f: [1, 1], lay: 'yard', yard: 'road', k: [2, 2], b: 0, out: 1, vic: [0, 0], sc: 'elec' },
+  tree: { f: [1, 1], lay: 'yard', yard: 'road', k: [2, 2], b: 0, out: 1, nofire: 1, sc: 'crane', tree: 1 },
   foodpois: { f: [1, 1], lay: 'yard', yard: 'plaza', k: [3, 3], b: 0, out: 1, nofire: 1, sc: 'crowd', mci: 1 },
   tentfire: { f: [1, 1], lay: 'yard', yard: 'grass', k: [3, 3], b: 0, out: 1, wild: 1, camp: 1, vic: [0, 1] },
 });
@@ -38,6 +39,8 @@ Object.assign(TAC_RK, {
   wire: { n: '掉落電線', fk: 0, sr: 0.3 },
   tent: { n: '帳篷', fk: 1.4, sr: 0.8 },
   mach: { n: '滾輪機台', fk: 0.8, sr: 0.8 },
+  ftree: { n: '倒塌路樹', fk: 0.3, sr: 0.6 },
+  fsign: { n: '倒塌招牌', fk: 0.2, sr: 0.6 },
 });
 // 開場：依案類調整現成場景（回傳受困者人數的增減）
 function tacSc5Post(inc, B, T) {
@@ -205,6 +208,51 @@ function tacSc5Post(inc, B, T) {
     B.sc.done = '電力公司已斷電、車上民眾已救出';
     return d;
   }
+  if (k === 'tree') {
+    for (const n of rooms) {
+      const x = cel(n.c);
+      x.rub = 0;
+      if (x.vic) clr(x);
+    }
+    const t = tacTxt(inc);
+    const isSign = /招牌/.test(t);
+    const hasWire = /電線/.test(t);
+    const hasInj = /流血|受傷|擦到/.test(t) || (!hasWire && R() < 0.45);
+    const cs = rooms.filter((n) => /^(car|scoot|bay)$/.test(n.kind));
+    const o = pk(cs.length ? cs : rooms);
+    o.kind = isSign ? 'fsign' : 'ftree';
+    const x = cel(o.c);
+    x.k = '';
+    x.rub = 0;
+    x.stab = 1;
+    B.of = 0;
+    B.oc = o.c;
+    B.treeC = o.c;
+    B.treeClr = 0;
+    B.treeSign = isSign ? 1 : 0;
+    if (hasWire) {
+      B.pwScn = 1;
+      B.pwOn = inc.pow !== 2;
+    }
+    if (hasInj) {
+      add(x, 1, 0.78);
+      if (isSign || R() < 0.5) {
+        x.pin = 1;
+        B.treePinInit = 1;
+      }
+    }
+    B.sc.brief =
+      (isSign ? '招牌掉落倒塌：' : '路樹倒塌阻道：') +
+      (isSign ? '招牌掉落砸在' : '大樹倒伏橫跨') +
+      tacNm(B, 0, o.c) +
+      (hasWire ? '且勾掛在路旁電線上仍可能帶電' : '阻斷車道通行') +
+      (hasInj ? '，現場有 1 名民眾受傷' + (x.pin ? '遭壓困' : '待救護評估') : '，目前無人員受困') +
+      '。' +
+      (hasWire ? '先於側欄「通知斷電」待台電斷電確認安全後，再' : '請先注意交通安全，') +
+      '派救助／幫浦組對倒塌物執行「破壞救援」（鏈鋸鋸除與支撐移除）恢復道路通行。';
+    B.sc.done = isSign ? '倒塌招牌已安全移除，現場恢復通行' : '倒塌路樹已鋸除清理，恢復道路通行';
+    return d;
+  }
   if (k === 'foodpois') {
     const pl = T.fpN || pk(['宮廟流水席', '婚宴辦桌', '運動會便當']),
       tot = B.cells.reduce((s, x) => s + (x.vic || 0), 0);
@@ -219,16 +267,31 @@ function tacSc5Post(inc, B, T) {
   }
   return d;
 }
-// 每幀：車內高溫
+// 每幀：車內高溫、倒塌路樹／招牌受困解除同步標記已清理
 function tacSc5Step(inc, B, dt) {
   for (const x of B.cells) if (x.kidc && x.vic > 0) x.vh -= dt * 0.002;
+  if (B.treeC !== undefined && !B.treeClr && B.treePinInit) {
+    const x = tacCel(B, 0, B.treeC);
+    if (x && !(x.pin > 0)) B.treeClr = 1;
+  }
 }
-// 拒絕：機台沒斷電、電線帶電
+// 能力：允許對無受困者的倒塌路樹／招牌執行「破壞救援」（鏈鋸鋸除／移除）
+function tacSc5Can(B, q, k, f, c) {
+  if (B.treeC === undefined || k !== 'extr' || f !== 0 || c !== B.treeC) return null;
+  if (B.treeClr) return B.treeSign ? '倒塌招牌已移除' : '倒塌路樹已清除';
+  if (q.ty === 'robot' || q.ty === 'ladder') return '此組無法執行';
+  if (q.sk === 'vol') return '拒絕：義消（一般）不執行破壞切割作業';
+  if (q.ty !== 'resc' && !q.usar && q.ty !== 'pump') return '清除倒塌物需要救助組、特搜或幫浦組的鏈鋸與破壞器材';
+  return '';
+}
+// 拒絕：機台沒斷電、電線帶電、倒塌招牌勾掛電線未斷電
 function tacSc5Refuse(B, q, k, f, c, rt) {
   if (B.mach && B.pwOn && k === 'extr')
     return '拒絕：機台還沒斷電上鎖（LOTO），拆解時可能再轉動；先通知廠方斷電（側欄）';
   if (B.rtcPow && B.pwOn && /^(stab|extr|care)$/.test(k))
     return '拒絕：事故車輛旁電桿高壓線垂落仍帶電（觸電危險），先於側欄「通知斷電」確認台電斷電後再穩固與破壞救援';
+  if (B.treeC !== undefined && B.pwOn && c === B.treeC && /^(extr|care|search)$/.test(k))
+    return '拒絕：倒塌招牌勾掛電線仍帶電（觸電危險），先於側欄「通知斷電」待台電斷電後再移除作業';
   if (B.wire !== undefined && B.pwOn) {
     const bad = (p) => p === B.wire || tacCel(B, 0, p).inCar;
     if (bad(c) || rt.some((p) => p[1] === B.wire))
@@ -236,8 +299,118 @@ function tacSc5Refuse(B, q, k, f, c, rt) {
   }
   return '';
 }
-// 繪製：掉落電線、帳篷
+// 任務：對無壓困者的倒塌路樹／招牌執行鏈鋸鋸除與移除（8 秒，救助／特搜較快）
+function tacSc5Task(inc, B, q, k, cl, dt) {
+  if (B.treeC === undefined || k !== 'extr' || cl.c !== B.treeC || cl.pin > 0) return false;
+  if (B.treeClr) {
+    q.task = 'idle';
+    return true;
+  }
+  q.wk += dt * (q.ty === 'resc' || q.usar ? 1.45 : 1);
+  if (q.wk >= 8) {
+    q.wk = 0;
+    B.treeClr = 1;
+    q.task = 'idle';
+    radio(
+      inc,
+      q.cs,
+      tacNm(B, 0, B.treeC) +
+        (B.treeSign ? '倒塌招牌已支撐切斷移除，解除危害！' : '倒塌路樹已鏈鋸分段清除，恢復道路通行！'),
+    );
+    tacEvt(inc, B, 'milestone', B.treeSign ? '倒塌招牌已移除' : '倒塌路樹已清除');
+  }
+  return true;
+}
+// 戰術 AI：無人壓困的路樹／招牌自動指派救助或幫浦組鋸除移除
+function tacSc5AI(inc, B, free, take) {
+  if (B.treeC === undefined || B.treeClr || B.pwOn) return;
+  const x = tacCel(B, 0, B.treeC);
+  if (!x || x.pin > 0) return;
+  if (B.sq.some((q) => q.tf === 0 && q.tc === B.treeC && q.task === 'extr' && !q.down)) return;
+  const r =
+    free.find((q) => q.usar) || free.find((q) => q.ty === 'resc') || free.find((q) => q.ty === 'pump' && !q.line);
+  if (r && tacOrder(inc, r, 'extr', 0, B.treeC, 1)) {
+    take(r);
+    radio(inc, r.cs, '前往' + tacNm(B, 0, B.treeC) + (B.treeSign ? '拆除倒塌招牌。' : '以鏈鋸清除倒塌路樹。'));
+  }
+}
+function tacSc5ReadyDone(B) {
+  if (B.treeC !== undefined && !B.treeClr) return false;
+  return true;
+}
+// 繪製：掉落電線、機台、帳篷、倒塌路樹與倒塌招牌
 function tacSc5Draw(g, G, B, n, x, r, k, dark) {
+  if (k === 'ftree' || k === 'fsign') {
+    g.fillStyle = dark ? '#161614' : '#2d2d2a';
+    g.fillRect(r[0], r[1], r[2], r[3]);
+    const cx = r[0] + r[2] / 2,
+      cy = r[1] + r[3] / 2,
+      sz = Math.min(r[2], r[3]);
+    if (k === 'ftree') {
+      if (B.treeClr) {
+        // 已鋸除：整齊堆放在路側的原木段
+        g.fillStyle = '#6b4c32';
+        for (let i = 0; i < 3; i++) g.fillRect(r[0] + r[2] * 0.14, r[1] + r[3] * (0.14 + i * 0.12), r[2] * 0.34, 4);
+      } else {
+        // 橫倒路中的粗樹幹＋綠葉樹冠
+        g.save();
+        g.translate(cx, cy);
+        g.rotate(-0.22);
+        g.fillStyle = '#5e4028';
+        g.fillRect(-r[2] * 0.42, -4, r[2] * 0.62, 8);
+        g.fillStyle = '#3f6e34';
+        for (const [ox, oy, rd] of [
+          [r[2] * 0.18, -6, sz * 0.22],
+          [r[2] * 0.28, 4, sz * 0.2],
+          [r[2] * 0.08, 7, sz * 0.18],
+          [r[2] * 0.22, -1, sz * 0.16],
+        ]) {
+          g.beginPath();
+          g.arc(ox, oy, rd, 0, TAU);
+          g.fill();
+        }
+        g.restore();
+      }
+      g.fillStyle = B.treeClr ? '#86efac' : '#bef264';
+      g.font = '600 10px ' + FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'bottom';
+      g.fillText(B.treeClr ? '✓ 路樹已清除' : '🌳 倒塌路樹', cx, r[1] + r[3] - 3);
+      return true;
+    }
+    // 倒塌招牌
+    if (B.treeClr) {
+      g.fillStyle = '#475569';
+      g.fillRect(r[0] + r[2] * 0.12, r[1] + r[3] * 0.15, r[2] * 0.32, r[3] * 0.18);
+    } else {
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(0.18);
+      g.fillStyle = '#1e3a5f';
+      g.strokeStyle = '#cbd5e1';
+      g.lineWidth = 2;
+      g.fillRect(-r[2] * 0.36, -r[3] * 0.18, r[2] * 0.72, r[3] * 0.36);
+      g.strokeRect(-r[2] * 0.36, -r[3] * 0.18, r[2] * 0.72, r[3] * 0.36);
+      g.fillStyle = '#f59e0b';
+      g.fillRect(-r[2] * 0.26, -r[3] * 0.08, r[2] * 0.52, r[3] * 0.16);
+      g.restore();
+      if (B.pwScn && B.pwOn) {
+        g.strokeStyle = '#fde047';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.moveTo(r[0] + 4, r[1] + 6);
+        g.lineTo(cx, cy);
+        g.lineTo(r[0] + r[2] - 4, r[1] + r[3] * 0.35);
+        g.stroke();
+      }
+    }
+    g.fillStyle = B.treeClr ? '#86efac' : B.pwOn ? '#fde047' : '#fdba74';
+    g.font = '600 10px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'bottom';
+    g.fillText(B.treeClr ? '✓ 招牌已移除' : B.pwOn ? '⚡ 招牌卡電線' : '🪧 倒塌招牌', cx, r[1] + r[3] - 3);
+    return true;
+  }
   if (k === 'wire') {
     g.fillStyle = dark ? '#151412' : '#2e2d2b';
     g.fillRect(r[0], r[1], r[2], r[3]);
@@ -336,6 +509,10 @@ registerTacScenario({
   priority: 50,
   post: tacSc5Post,
   step: tacSc5Step,
+  can: tacSc5Can,
   refuse: tacSc5Refuse,
+  task: tacSc5Task,
+  ai: tacSc5AI,
+  readyDone: tacSc5ReadyDone,
   draw: tacSc5Draw,
 });

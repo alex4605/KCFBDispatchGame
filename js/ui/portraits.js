@@ -791,17 +791,28 @@ function portraitRtfHTML(inc, B, opt) {
   if (R) {
     const act = R.threats.filter((t) => t.state !== 'down').length;
     if (R.cleared && R.sweepDone)
-      badge = '<span style="color:#4ade80;font-weight:600">✓ 威脅全數排除・全棟清場淨空</span>';
+      badge =
+        '<span style="color:#4ade80;font-weight:600">' +
+        (R.mode === 'fist' ? '✓ 現場衝突已控制・警力協助急救' : '✓ 威脅全數排除・全棟清場淨空') +
+        '</span>';
     else if (R.cleared) badge = '<span style="color:#93c5fd;font-weight:600">🔍 威脅已排除・特勤逐室清場中</span>';
     else
       badge =
-        '<span style="color:#fb7185;font-weight:600">🔫 ' +
-        act +
-        ' 名威脅活動中 · 現場警力 ' +
-        R.pol.length +
-        '/' +
-        R.maxPol +
-        ' 組</span>';
+        R.mode === 'fist'
+          ? '<span style="color:#fbbf24;font-weight:600">🚓 ' +
+            act +
+            ' 名徒手鬥毆滋事中 · 快打警力 ' +
+            R.pol.length +
+            '/' +
+            R.maxPol +
+            ' 組</span>'
+          : '<span style="color:#fb7185;font-weight:600">🔫 ' +
+            act +
+            ' 名威脅活動中 · 現場警力 ' +
+            R.pol.length +
+            '/' +
+            R.maxPol +
+            ' 組</span>';
   } else {
     const pol = inc ? inc.pol | 0 : 0;
     badge =
@@ -914,7 +925,9 @@ function portraitRtfHTML(inc, B, opt) {
     meta.nm,
     meta.col,
     badge,
-    '熱區交由警方攻堅壓制；消防與救護僅能由警力編組 RTF 戒護進入暖區搶救傷患。',
+    R && R.mode === 'fist'
+      ? '衝突熱區交由快打警力隔開壓制；消防與救護可由警方編組 RTF 戒護進入暖區搶救傷患，或待控場後全面接手。'
+      : '熱區交由警方攻堅壓制；消防與救護僅能由警力編組 RTF 戒護進入暖區搶救傷患。',
     meta.brd,
     'rgba(14,20,34,.8)',
   );

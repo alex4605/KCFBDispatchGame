@@ -78,6 +78,10 @@ const TAC_KINDS = [
   'drown',
   'swift',
   'hazmat',
+  'brawl',
+  'polinj',
+  'tree',
+  'smokerep',
   'armedfight',
   'mrescue',
   'search',
@@ -2055,6 +2059,9 @@ function lint() {
         'airlanding',
         'crane',
         'majorind',
+        'brawl',
+        'polinj',
+        'tree',
       ].every((k) => TAC_EMS_COND.has(k));
       const gs = hqGearStore(),
         prevEmsH = gs.ems.helmet,
@@ -2715,6 +2722,209 @@ function lint() {
           SFX.chat = prevChat;
           paused = prevPau;
 
+          // 5) 鬥毆（brawl）專屬徒手快打戰術情境、全巡邏警力控場無死鎖結案＋Canvas／UI／立繪驗證
+          const prevSelB = sel;
+          const bIc = spawn({ k: 'brawl' });
+          bIc.pm = bIc.pm || {};
+          bIc.pm.sc = ['夜市有人互毆，有一方倒在地上', '我們已經到場，還有人在叫囂'];
+          bIc.rev = 1;
+          tacInit(bIc);
+          const bB = bIc.tac,
+            bR = bB && bB.rtf;
+          let brawlCleared = false,
+            brawlDraw1 = true,
+            brawlDrawOk = false,
+            brawlNoGunSfx = true,
+            brawlEmsRefuseOk = false,
+            brawlPickPatrol = false;
+          const gWin = globalThis;
+          const prevShot = typeof gWin.sfxShot === 'function' ? gWin.sfxShot : null;
+          if (bR) {
+            tacRtfReinforce(bIc, bB, bR, 0.5);
+            const initQPatrol = bR.polQ.every((q) => q.tier === 'patrol');
+            brawlPickPatrol = tacRtfPickTier(bR, 6, 4) === 'patrol';
+            // 檢查熱區 EMS 拒入與非槍戰指引訊息
+            const hotTh = bR.threats.find((t) => t.state !== 'down');
+            if (hotTh) {
+              const cMsg = tacEmsCan(bB, { ty: 'ems' }, 'search', hotTh.f, hotTh.c);
+              brawlEmsRefuseOk = typeof cMsg === 'string' && /推打|互毆|衝突|快打|控場/.test(cMsg);
+            }
+            // 先打開戰術畫面渲染一次進行中的鬥毆與辣椒水／拳擊視覺
+            try {
+              tacOpen(bIc);
+              const th0 = bR.threats[0];
+              if (th0) {
+                const tp0 = tacRtfPos(bB, th0);
+                bR.shots.push({
+                  f: th0.f,
+                  x0: tp0[0] - 0.3,
+                  y0: tp0[1],
+                  x1: tp0[0],
+                  y1: tp0[1],
+                  fromPol: 1,
+                  tier: 'patrol',
+                  melee: 1,
+                  spray: 1,
+                  fist: 1,
+                  t: 0.3,
+                  maxT: 0.44,
+                });
+              }
+              drawTac();
+            } catch {
+              brawlDraw1 = false;
+            }
+            if (prevShot)
+              gWin.sfxShot = () => {
+                brawlNoGunSfx = false;
+              };
+            try {
+              for (let s = 0; s < 260; s++) {
+                for (const q of bR.polQ) q.eta = Math.min(q.eta, 0.15);
+                tacRtfStep(bIc, bB, 0.5);
+                if (bR.cleared) {
+                  brawlCleared = true;
+                  break;
+                }
+              }
+              drawTac();
+              const bPor = portraitRtfHTML(bIc, bB, { compact: 1 });
+              const bHtml = tacSc6HTML(bIc, bB);
+              const bSop = tacCloseItems(bIc, bB);
+              brawlDrawOk =
+                brawlDraw1 &&
+                typeof bPor === 'string' &&
+                bPor.includes('快打') &&
+                typeof bHtml === 'string' &&
+                bHtml.includes('街頭快打') &&
+                Array.isArray(bSop) &&
+                bSop.some((x) => x.tx.includes('衝突'));
+            } finally {
+              if (prevShot) gWin.sfxShot = prevShot;
+              tacClose('test');
+            }
+            brawlNoGunSfx = brawlNoGunSfx && initQPatrol;
+          }
+          sel = prevSelB;
+          const bIdx = S.inc.indexOf(bIc);
+          if (bIdx >= 0) S.inc.splice(bIdx, 1);
+          const brawlTacOk = !!(
+            bB &&
+            bB.k === 'brawl' &&
+            bB.T &&
+            bB.T.site === 'nightmkt' &&
+            bB.sc.k === 'rtf' &&
+            bR &&
+            bR.mode === 'fist' &&
+            bR.maxPol === 4 &&
+            bR.threats.length >= 3 &&
+            bR.threats.length <= 5 &&
+            bR.threats.every((t) => t.unarmed === 1 && !t.wpn && !t.knife) &&
+            bR.threats.some((t) => t.fac === 0) &&
+            bR.threats.some((t) => t.fac === 1) &&
+            bR.pol.every((p) => p.tier === 'patrol') &&
+            bR.locks.size === 0 &&
+            brawlCleared &&
+            bR.sweepDone === 1 &&
+            brawlPickPatrol &&
+            brawlEmsRefuseOk &&
+            brawlDrawOk &&
+            brawlNoGunSfx
+          );
+
+          // 6) smokerep（發電機白煙查證／真火警）、tree（路樹／招牌＋勾掛電線斷電＋鏈鋸清除）與 polinj（警方已控場戒護救護）
+          const rmInc = (x) => {
+            const j = S.inc.indexOf(x);
+            if (j >= 0) S.inc.splice(j, 1);
+          };
+          const srF = spawn({ k: 'smokerep' });
+          srF.pm = srF.pm || {};
+          srF.pm.real = 0;
+          srF.rev = 1;
+          tacInit(srF);
+          const srR = spawn({ k: 'smokerep' });
+          srR.pm = srR.pm || {};
+          srR.pm.real = 1;
+          srR.rev = 1;
+          tacInit(srR);
+          const smokerepOk = !!(
+            srF.tac &&
+            srF.tac.hoax === true &&
+            srR.tac &&
+            srR.tac.hoax === false &&
+            srR.tac.cells.some((c) => c.h > 0.1)
+          );
+          rmInc(srF);
+          rmInc(srR);
+
+          const trS = spawn({ k: 'tree' });
+          trS.pm = trS.pm || {};
+          trS.pm.sc = ['招牌掉下來卡在電線上', '下面是人行道，目前沒有人受傷'];
+          trS.rev = 1;
+          tacInit(trS);
+          const tB = trS.tac;
+          const treePwRefuse = !!(
+            tB &&
+            tB.pwScn &&
+            tB.pwOn &&
+            /帶電|斷電/.test(tacSc5Refuse(tB, { ty: 'resc' }, 'extr', 0, tB.treeC, [[0, tB.treeC]]))
+          );
+          const treeCanOk = !!(tB && tacSc5Can(tB, { ty: 'resc' }, 'extr', 0, tB.treeC) === '');
+          const treeNotReady = !!(tB && !tacSc5ReadyDone(tB));
+          let treeDrawOk = true;
+          try {
+            tacOpen(trS);
+            drawTac();
+            const qMock = { ty: 'resc', cs: '測試救助', wk: 0, task: 'extr' };
+            tB.pwOn = false;
+            const clT = tacCel(tB, 0, tB.treeC);
+            if (clT) clT.pin = 0;
+            tacSc5Task(trS, tB, qMock, 'extr', clT, 6);
+            drawTac();
+          } catch {
+            treeDrawOk = false;
+          } finally {
+            tacClose('test');
+          }
+          const treeOk = !!(
+            tB &&
+            tB.treeSign === 1 &&
+            treePwRefuse &&
+            treeCanOk &&
+            treeNotReady &&
+            tB.treeClr === 1 &&
+            tacSc5ReadyDone(tB) &&
+            treeDrawOk
+          );
+          rmInc(trS);
+
+          const pi = spawn({ k: 'polinj' });
+          pi.pm = pi.pm || {};
+          pi.pm.sc = ['店門口有人被玻璃割傷，我們已經控制場面', '手臂割得蠻深的，我們先用毛巾壓住'];
+          pi.rev = 1;
+          tacInit(pi);
+          const pB = pi.tac,
+            pR = pB && pB.rtf;
+          const pVic = pB && pB.cells.find((x) => x.vic > 0);
+          const polinjOk = !!(
+            pB &&
+            pB.T &&
+            pB.T.site === 'shop' &&
+            pR &&
+            pR.polinj &&
+            pR.cleared === 1 &&
+            pR.sweepDone === 1 &&
+            pR.maxPol === 2 &&
+            pR.pol.length === 2 &&
+            pR.pol.every((p) => p.tier === 'patrol') &&
+            pR.threats.every((t) => t.state === 'down' && t.unarmed === 1) &&
+            pVic &&
+            tacRtfZone(pB, pVic.f, pVic.c) === 'cold' &&
+            tacEmsCan(pB, { ty: 'ems', f: -1, c: 0 }, 'search', pVic.f, pVic.c) === ''
+          );
+          rmInc(pi);
+          const extraTacOk = smokerepOk && treeOk && polinjOk;
+
           return {
             initEnroute,
             multiYelp,
@@ -2735,6 +2945,8 @@ function lint() {
             ambDoorOk,
             stratChatQueued,
             sfxOk,
+            brawlTacOk,
+            extraTacOk,
           };
         })(),
         portraitsABC: (() => {
@@ -3348,6 +3560,8 @@ function lint() {
         r.rtfPolAndSfx.ambDoorOk &&
         r.rtfPolAndSfx.stratChatQueued &&
         r.rtfPolAndSfx.sfxOk &&
+        r.rtfPolAndSfx.brawlTacOk &&
+        r.rtfPolAndSfx.extraTacOk &&
         !errs.length,
       r.rtfPolAndSfx,
     );

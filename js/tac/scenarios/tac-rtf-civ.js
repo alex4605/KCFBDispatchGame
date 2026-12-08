@@ -21,11 +21,12 @@ const TAC_RTF_HIT = {
 function tacRtfCivInit(inc, B, R, mode, okRooms, t0) {
   const rnd = rng,
     pk = (a) => a[Math.floor(rnd() * a.length)];
-  const tot = inc.train === 6 ? 4 : mode === 'active' ? tacRint(6, 10) : tacRint(4, 7);
-  const hasFight = !inc.train && rnd() < (mode === 'active' ? 0.25 : 0.18) ? 1 : 0;
+  const tot =
+    inc.train === 6 ? 4 : mode === 'active' ? tacRint(6, 10) : mode === 'fist' ? tacRint(3, 6) : tacRint(4, 7);
+  const hasFight = !inc.train && mode !== 'fist' && rnd() < (mode === 'active' ? 0.25 : 0.18) ? 1 : 0;
   const rem = Math.max(0, tot - hasFight);
-  // 孤狼隨機攻擊：跑離略多於躲藏；對峙戒護：躲藏略多於跑離；兩者皆以 Run／Hide 為主、Fight 極少
-  let nRun = Math.max(1, Math.round(rem * (mode === 'active' ? 0.58 : 0.4)));
+  // 孤狼隨機攻擊：跑離略多於躲藏；對峙戒護：躲藏略多於跑離；徒手鬥毆：路人多半迅速逃離現場
+  let nRun = Math.max(1, Math.round(rem * (mode === 'fist' ? 0.72 : mode === 'active' ? 0.58 : 0.4)));
   let nHide = Math.max(0, rem - nRun);
   if (rem >= 2 && nHide === 0) {
     nHide = 1;
@@ -144,7 +145,8 @@ function tacRtfHurtPol(inc, B, R, p, ambush, t) {
         : TAC_RTF_HIT.pol.ambushSpec
       : TAC_RTF_HIT.pol[p.tier] || TAC_RTF_HIT.pol.patrol) *
     (pw ? pw.hit * Math.min(1.3, 0.45 + pw.dmg * 0.5) : 1) *
-    ((t && t.fp) || 1);
+    ((t && t.fp) || 1) *
+    (R.mode === 'fist' ? 0.25 : 1);
   if (rng() >= prob) return false;
   p.n = Math.max(1, p.n - 1);
   if (p.mem && p.mem.length > p.n) p.mem.length = p.n;
@@ -183,15 +185,22 @@ function tacRtfHurtPol(inc, B, R, p, ambush, t) {
   radio(
     inc,
     p.cs,
-    R.mode === 'brawl' || (t && t.knife)
-      ? '緊急通報！' +
+    R.mode === 'fist'
+      ? '壓制拉扯時 ' + tacNm(B, p.f, p.c) + ' 一名員警遭推擠挫傷，隊友支援隔開，請求 RTF／救護評估！'
+      : R.mode === 'brawl' || (t && t.knife)
+        ? '緊急通報！' +
           tacNm(B, p.f, p.c) +
           ' 一名警員遭' +
           (t && t.knife ? '刀械' : '器械') +
           '砍傷倒地，隊友掩護止血，請求 RTF／救護接應！'
-      : '緊急通報！交火中 ' + tacNm(B, p.f, p.c) + ' 一名警員中彈負傷倒地，隊友掩護止血，請求 RTF／救護接應！',
+        : '緊急通報！交火中 ' + tacNm(B, p.f, p.c) + ' 一名警員中彈負傷倒地，隊友掩護止血，請求 RTF／救護接應！',
   );
-  tacEvt(inc, B, 'danger', '警員交火負傷（' + tacNm(B, p.f, p.c) + '）');
+  tacEvt(
+    inc,
+    B,
+    'danger',
+    (R.mode === 'fist' ? '員警壓制衝突拉扯負傷（' : '警員交火負傷（') + tacNm(B, p.f, p.c) + '）',
+  );
   return true;
 }
 
@@ -208,6 +217,7 @@ function tacRtfHurtFire(inc, B, R, t, q) {
   } // 剛在暴力爆發瞬間受傷撤離中，不重複判定
   const tp = tacRtfPos(B, t),
     qp = tacRtfCellPt(B, q.c);
+  const isMelAtk = tacRtfIsBrawl(R.mode) || R.mode === 'psych' || t.knife ? 1 : 0;
   R.shots.push({
     f: t.f,
     x0: tp[0],
@@ -216,8 +226,9 @@ function tacRtfHurtFire(inc, B, R, t, q) {
     y1: qp[1] + (rng() - 0.5) * 0.16,
     fromPol: 0,
     tier: 'threat',
-    t: 0.28,
-    maxT: 0.28,
+    melee: isMelAtk,
+    t: isMelAtk ? 0.35 : 0.28,
+    maxT: isMelAtk ? 0.35 : 0.28,
   });
   tacRtfRevealZone(B, q.f, q.c);
   tacRtfRevealZone(B, t.f, t.c);
@@ -231,7 +242,7 @@ function tacRtfHurtFire(inc, B, R, t, q) {
   const pw =
     R.mode === 'psych' && typeof TAC_PSYCH_WPN !== 'undefined' ? TAC_PSYCH_WPN[t.pwk] || TAC_PSYCH_WPN.fists : null;
   const noPolP = R.mode === 'psych' && (!R.pol || !R.pol.length);
-  const isBlunt = (R.mode === 'brawl' || R.mode === 'psych') && !t.knife && !(pw && pw.blade);
+  const isBlunt = (tacRtfIsBrawl(R.mode) || R.mode === 'psych') && !t.knife && !(pw && pw.blade);
   const hHitM = isBlunt && typeof tacHelmetHitMult === 'function' ? tacHelmetHitMult(q, false) : 1;
   const hDmgM = isBlunt && typeof tacHelmetDmgMult === 'function' ? tacHelmetDmgMult(q, false) : 1;
   const helmOn = hDmgM < 1;
@@ -243,6 +254,7 @@ function tacRtfHurtFire(inc, B, R, t, q) {
       hHitM *
       (pw ? pw.hit : 1) *
       (noPolP ? 1.65 : 1) *
+      (R.mode === 'fist' ? 0.6 : 1) *
       (t.fp || 1),
   );
   if (rng() < prob) {
@@ -253,12 +265,18 @@ function tacRtfHurtFire(inc, B, R, t, q) {
       (stabOn ? emsG.stabDmgMult : 1) *
       hDmgM *
       (pw ? pw.dmg * (stabOn ? pw.vest : 1) : 1) *
-      (noPolP ? 1.25 : 1);
+      (noPolP ? 1.25 : 1) *
+      (R.mode === 'fist' ? 0.65 : 1);
     q.hp = Math.max(inc.train === 6 || inc.train === 7 ? 0.38 : 0.22, q.hp - dmg);
     q.inj = 1;
-    const mel = R.mode === 'brawl' || R.mode === 'psych' || t.knife,
-      who = R.mode === 'psych' ? '失控患者' : t.knife ? '持刀攻擊者' : '滋事者',
-      wp = R.mode === 'psych' ? t.wpn || '拳腳／抓扯' : t.wpn || (t.knife ? '刀' : '器械');
+    const mel = tacRtfIsBrawl(R.mode) || R.mode === 'psych' || t.knife,
+      who = R.mode === 'psych' ? '失控患者' : R.mode === 'fist' ? '鬥毆民眾' : t.knife ? '持刀攻擊者' : '滋事者',
+      wp =
+        R.mode === 'psych'
+          ? t.wpn || '拳腳／抓扯'
+          : R.mode === 'fist'
+            ? '徒手拳腳'
+            : t.wpn || (t.knife ? '刀' : '器械');
     R.marks.push({
       f: q.f,
       x: qp[0],
@@ -315,8 +333,8 @@ function tacRtfHurtFire(inc, B, R, t, q) {
   }
   if (!(q._rtfMissW > S.t)) {
     q._rtfMissW = S.t + 10;
-    const melM = R.mode === 'brawl' || R.mode === 'psych' || t.knife,
-      whoM = R.mode === 'psych' ? '失控患者' : t.knife ? '持刀攻擊者' : '滋事者';
+    const melM = tacRtfIsBrawl(R.mode) || R.mode === 'psych' || t.knife,
+      whoM = R.mode === 'psych' ? '失控患者' : R.mode === 'fist' ? '鬥毆民眾' : t.knife ? '持刀攻擊者' : '滋事者';
     radio(
       inc,
       q.cs,

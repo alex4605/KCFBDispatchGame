@@ -256,8 +256,8 @@ function tacRtfOverlay(g, G, B, vf, t) {
       x0 = mp[s.mi || 0][0];
       y0 = mp[s.mi || 0][1];
     }
-    // 持械互毆：沒有槍火——滋事者是近身揮砍弧，警方近身用警棍、稍遠用電擊槍
-    if (R.mode === 'brawl' || s.melee) {
+    // 互毆（含徒手／持械）：沒有槍火——滋事者為近身揮打弧，警方近身用警棍、辣椒水／電擊槍
+    if (tacRtfIsBrawl(R.mode) || s.melee) {
       tacRtfMeleeFx(g, s, x0, y0, x1, y1, frac, ur);
       continue;
     }
@@ -314,12 +314,29 @@ function tacRtfOverlay(g, G, B, vf, t) {
   }
 }
 
-// 近身揮砍弧（滋事者紅、警棍藍白）與電擊槍（兩條細導線＋電弧）
+// 近身揮砍弧（滋事者紅、警棍藍白）、辣椒水橘霧（s.spray）與電擊槍（兩條細導線＋電弧）
 function tacRtfMeleeFx(g, s, x0, y0, x1, y1, frac, ur) {
   const d = Math.hypot(x1 - x0, y1 - y0),
     ang = Math.atan2(y1 - y0, x1 - x0);
   g.save();
-  if (s.fromPol && d > ur * 4.5) {
+  if (s.spray) {
+    const len = Math.min(Math.max(ur * 3.2, d * 0.9), ur * 6);
+    for (let k = 0; k < 10; k++) {
+      const u = (1 - frac + k * 0.08) % 1,
+        dist = ur * 0.7 + u * len,
+        sp = (k % 2 ? 1 : -1) * (0.08 + u * 0.28) * Math.sin(k * 2.1 + frac * 8);
+      g.fillStyle = 'rgba(251,146,60,' + ((1 - u * 0.65) * frac * 0.82).toFixed(2) + ')';
+      g.beginPath();
+      g.arc(
+        x0 + Math.cos(ang) * dist - Math.sin(ang) * dist * sp,
+        y0 + Math.sin(ang) * dist + Math.cos(ang) * dist * sp,
+        ur * (0.28 + u * 0.62),
+        0,
+        TAU,
+      );
+      g.fill();
+    }
+  } else if (s.fromPol && !s.fist && d > ur * 4.5) {
     const a = frac.toFixed(2);
     g.strokeStyle = 'rgba(253,224,71,' + a + ')';
     g.lineWidth = 0.8;
@@ -536,7 +553,7 @@ function tacRtfDrawPol(g, B, R, p, px, py, ur, T) {
       radioL = i === 0 && !busy && (st === 'intel' || st === 'cordon' || st === 'clear');
     const gun = busy
       ? null
-      : R.mode === 'brawl'
+      : tacRtfIsBrawl(R.mode)
         ? (i === 0 && st !== 'clear') || (p.tier !== 'patrol' && i < 2)
           ? 'shield'
           : 'baton'
@@ -626,7 +643,12 @@ function tacRtfDrawPol(g, B, R, p, px, py, ur, T) {
   // 標籤
   let maxY = py;
   for (const q of pos) maxY = Math.max(maxY, q[1]);
-  const tag = TAC_POL_TAG[st] || '',
+  const tag =
+      R.mode === 'fist' && st === 'engage'
+        ? '壓制'
+        : R.mode === 'fist' && st === 'search'
+          ? '盤查'
+          : TAC_POL_TAG[st] || '',
     lbl = L.nm + p.n + (tag ? '・' + tag : '') + (p.blindT > 0 ? '・乾粉嗆咳' : p.supT > 0 ? '・遭突襲' : '');
   g.font = '700 9px ' + FONT;
   g.textAlign = 'center';
@@ -673,7 +695,7 @@ function tacRtfThGait(th, tx, ty, T) {
   return v.mv > 0.05 ? Math.sin(v.ph) * v.mv : 0;
 }
 function tacRtfDrawThreat(g, th, tx, ty, ur, T, spraying, fire) {
-  if (th.wpn) {
+  if (th.wpn || th.unarmed) {
     tacRtfDrawBrawler(g, th, tx, ty, ur, T);
     return;
   }
@@ -993,18 +1015,24 @@ function tacRtfDrawBrawler(g, th, tx, ty, ur, T) {
       g.arc(-ur * 0.6, ur * 0.4, ur * 0.22, 0, TAU);
       g.stroke();
     } // 手銬
-    g.save();
-    g.translate(-ur * 0.2, -ur * 1.5);
-    g.rotate(-0.5);
-    g.globalAlpha = 0.85;
-    tacRtfWeapon(g, th.wpn, ur * 0.8);
-    g.restore(); // 掉在地上的器械
+    if (th.wpn) {
+      g.save();
+      g.translate(-ur * 0.2, -ur * 1.5);
+      g.rotate(-0.5);
+      g.globalAlpha = 0.85;
+      tacRtfWeapon(g, th.wpn, ur * 0.8);
+      g.restore(); // 掉在地上的器械
+    }
     g.rotate(-(th.ang || 0));
     g.fillStyle = th.inj ? '#fca5a5' : '#94a3b8';
     g.font = '600 8px ' + FONT;
     g.textAlign = 'center';
     g.textBaseline = 'top';
-    g.fillText(th.inj ? '🩸' + F.nm + '受傷倒地' : th.surr ? F.nm + '棄械投降' : F.nm + '已上銬', 0, ur * 1.4);
+    g.fillText(
+      th.inj ? '🩸' + F.nm + '受傷倒地' : th.surr ? F.nm + (th.unarmed ? '停止反抗' : '棄械投降') : F.nm + '已上銬',
+      0,
+      ur * 1.4,
+    );
     g.restore();
     return;
   }
@@ -1022,23 +1050,53 @@ function tacRtfDrawBrawler(g, th, tx, ty, ur, T) {
   tacPShadow(g, ur);
   tacPFeet(g, ur, step, '#1c1917');
   tacPTorso(g, ur, F.body, F.edge);
-  // 持械手臂：揮砍時由後往前掃（0.35 秒）
+  // 攻擊手臂：持械為揮砍擺臂，徒手則前後出拳揮擊（0.35 秒）
   const k = fight ? 1 - th.swT / 0.35 : 0,
     swing = fight ? -1.3 + k * 2.4 : -0.35 + Math.sin(T * 3 + th.id) * 0.12;
-  g.strokeStyle = '#d6b49a';
-  g.lineWidth = ur * 0.36;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(ur * 0.1, -ur * 0.6);
-  g.lineTo(ur * 0.55, -ur * 0.95);
-  g.moveTo(ur * 0.1, ur * 0.62);
-  g.lineTo(ur * 0.6, ur * 0.45);
-  g.stroke();
-  g.save();
-  g.translate(ur * 0.55, ur * 0.45);
-  g.rotate(swing);
-  tacRtfWeapon(g, th.wpn, ur);
-  g.restore();
+  if (th.wpn) {
+    g.strokeStyle = '#d6b49a';
+    g.lineWidth = ur * 0.36;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(ur * 0.1, -ur * 0.6);
+    g.lineTo(ur * 0.55, -ur * 0.95);
+    g.moveTo(ur * 0.1, ur * 0.62);
+    g.lineTo(ur * 0.6, ur * 0.45);
+    g.stroke();
+    g.save();
+    g.translate(ur * 0.55, ur * 0.45);
+    g.rotate(swing);
+    tacRtfWeapon(g, th.wpn, ur);
+    g.restore();
+  } else {
+    const punch = fight ? Math.max(0, Math.sin(k * Math.PI)) : Math.max(0, Math.sin(T * 5.2 + th.id)) * 0.28,
+      lPunch = Math.max(0, Math.sin(T * 4.7 + th.id * 2 + 1.5)) * 0.24,
+      fx = ur * (0.62 + punch * 0.52),
+      fy = ur * (0.36 - punch * 0.18),
+      lx = ur * (0.52 + lPunch * 0.32),
+      ly = -ur * 0.58;
+    g.strokeStyle = '#d6b49a';
+    g.lineWidth = ur * 0.36;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(ur * 0.1, -ur * 0.6);
+    g.lineTo(lx, ly);
+    g.moveTo(ur * 0.1, ur * 0.62);
+    g.lineTo(fx, fy);
+    g.stroke();
+    g.fillStyle = '#e8c6ad';
+    g.strokeStyle = '#9a6b52';
+    g.lineWidth = 0.7;
+    for (const [hx, hy] of [
+      [lx, ly],
+      [fx, fy],
+    ]) {
+      g.beginPath();
+      g.arc(hx, hy, ur * 0.21, 0, TAU);
+      g.fill();
+      g.stroke();
+    }
+  }
   g.fillStyle = '#e8c6ad';
   g.beginPath();
   g.arc(ur * 0.12, 0, ur * 0.5, 0, TAU);
@@ -1081,7 +1139,9 @@ function tacRtfDrawBrawler(g, th, tx, ty, ur, T) {
       ? '⚡電擊制止'
       : th.state === 'pinned'
         ? F.nm + '·遭壓制'
-        : F.nm + '·持' + th.wpn + (fight ? '揮砍!' : ''),
+        : th.unarmed
+          ? F.nm + '·徒手互毆' + (fight ? '!' : '')
+          : F.nm + '·持' + th.wpn + (fight ? '揮砍!' : ''),
     tx,
     by - 2,
   );

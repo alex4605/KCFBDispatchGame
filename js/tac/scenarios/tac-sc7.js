@@ -6,6 +6,30 @@ Object.assign(TACK, {
   // 7 個既有案件類納入戰術指揮
   flood: { f: [1, 1], lay: 'yard', yard: 'water', k: [3, 3], b: 0, out: 1, nofire: 1, sc: 'water', wmode: 'flood' },
   hazmat: { f: [1, 1], lay: 'yard', yard: 'plaza', k: [3, 3], b: 0, out: 1, nofire: 1, sc: 'eod' },
+  brawl: {
+    f: [1, 1],
+    lay: 'open',
+    k: [3, 3],
+    b: 0,
+    nofire: 1,
+    sc: 'rtf',
+    rmode: 'fist',
+    site: 'shop',
+    kinds: ['lobby', 'shop', 'food', 'store'],
+  },
+  polinj: {
+    f: [1, 1],
+    lay: 'yard',
+    yard: 'road',
+    k: [2, 2],
+    b: 0,
+    out: 1,
+    nofire: 1,
+    sc: 'rtf',
+    rmode: 'fist',
+    polinj: 1,
+    site: 'road',
+  },
   armedfight: {
     f: [1, 1],
     lay: 'open',
@@ -29,6 +53,21 @@ Object.assign(TACK, {
 });
 
 Object.assign(TAC_SCY, { sar: 1, nightmkt: 1 });
+// 徒手鬥毆依報案地點換場景（KTV、夜市、路口街頭、公園／廣場／廟口；其餘為店面大廳）
+TAC_VAR.brawl = [
+  [/KTV|酒店|夜店|酒吧|包廂/, { lay: 'corridor', k: [3, 3], site: 'ktv', kinds: ['ktv', 'ktv', 'lobby', 'bath'] }],
+  [/夜市|熱炒|小吃|攤/, { lay: 'yard', yard: 'nightmkt', out: 1, site: 'nightmkt' }],
+  [/路口|街頭|馬路|巷口|停車場|行車/, { lay: 'yard', yard: 'road', out: 1, site: 'road' }],
+  [/公園|廣場|廟口/, { lay: 'yard', yard: 'plaza', out: 1, site: 'plaza' }],
+];
+// 警方轉報衝突受傷：預設為路口街頭，若報案提及店門／商場／廣場則切換對應場地
+TAC_VAR.polinj = [
+  [
+    /店門|商店|超商|騎樓|餐廳/,
+    { lay: 'open', out: 0, yard: undefined, k: [3, 3], site: 'shop', kinds: ['lobby', 'shop', 'food', 'store'] },
+  ],
+  [/公園|廣場|廟口/, { lay: 'yard', yard: 'plaza', out: 1, site: 'plaza' }],
+];
 // 持械互毆依報案地點換場景（site 決定雙方手上的器械）：工地、路口街頭、夜市、廟口廣場、KTV 包廂；其餘為商場店面
 TAC_VAR.armedfight = [
   [/工地/, { lay: 'yard', yard: 'csite', out: 1, site: 'csite' }],
@@ -120,10 +159,11 @@ function tacSc7Lay(T, K, L, add, room, cuts, R) {
       y2 = 1.35,
       y3 = 1.9,
       y4 = 2.75;
+    const isExp = T.sc === 'nightmkt';
     lanes(0, L.GW, 0, y1); // 北側外圍道路
-    row(y1, y2, (i, n) => (i === 1 ? 'stallr' : 'stall'), 0.78, 1.15);
+    row(y1, y2, (i) => (isExp && i === 1 ? 'stallr' : 'stall'), 0.78, 1.15);
     lanes(0, L.GW, y2, y3); // 夜市中央步行街
-    row(y3, y4, (i, n) => (i === Math.floor(n / 2) ? 'stallr' : 'stall'), 0.78, 1.15);
+    row(y3, y4, (i, n) => (isExp && i === Math.floor(n / 2) ? 'stallr' : 'stall'), 0.78, 1.15);
     lanes(0, L.GW, y4, L.GH); // 南側外圍道路
     return true;
   }

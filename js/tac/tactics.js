@@ -479,9 +479,12 @@ function tacIncident0(inc, dt, first, flow) {
         radio(
           inc,
           first ? first.cs : '現場',
-          tacFlr(B, B.hint) +
-            ' 各戶查證完畢，查無火煙與傷患，' +
-            (inc.pm.mal ? '研判為惡作劇謊報，建議轉報 110 究辦。' : '研判為善意誤報。'),
+          inc.k === 'smokerep'
+            ? tacFlr(B, B.hint) +
+                ' 各戶查證完畢，確認為停電期間備用發電機排煙，查無火光與延燒危險，已協助移至通風處並衛教說明。'
+            : tacFlr(B, B.hint) +
+                ' 各戶查證完畢，查無火煙與傷患，' +
+                (inc.pm.mal ? '研判為惡作劇謊報，建議轉報 110 究辦。' : '研判為善意誤報。'),
         );
       else
         radio(
