@@ -316,9 +316,9 @@ export function opMutualAidComment(slot: number, usedUsers?: Set<string>): OpCom
     const evtNm = (sentMr && sentMr.n) || '災害';
     if (outUsar) {
       const pool = [
-        `剛在國道看到港都特搜隊整列車隊滿載重裝備往${from}方向飛奔，新聞說是去支援${evtNm}，特搜跟搜救犬都要平安回來 (ง •̀_•́)ง`,
-        `看新聞才知道港都特種搜救隊已經出發去${from}了，希望大家都平安回來 T_T`,
-        `港都特搜隊跨縣市出征幫${from}搶救${evtNm}，全台搜救隊互相照應的精神看了真的超暖 QQ`,
+        `剛在國道看到我們特搜隊整列車隊滿載重裝備往${from}方向飛奔，新聞說是去支援${evtNm}，特搜跟搜救犬都要平安回來 (ง •̀_•́)ง`,
+        `看新聞才知道我們的特種搜救隊已經出發去${from}了，希望大家都平安回來 T_T`,
+        `我們特搜隊跨縣市出征幫${from}搶救${evtNm}，全台搜救隊互相照應的精神看了真的超暖 QQ`,
       ];
       const [src, user] = opPickUserForCat('fire', `usar_out_u|${from}|${slot}`, usedUsers);
       return {
@@ -332,8 +332,8 @@ export function opMutualAidComment(slot: number, usedUsers?: Set<string>): OpCom
       };
     }
     const pool = [
-      `剛在國道看到整排港都消防車往${from}方向飛奔，看新聞是去支援${evtNm}，大家加油、平安回來 (ง •̀_•́)ง`,
-      `聽說我們港都派隊跨縣市去幫${from}處理${evtNm}了，全台互相照應的精神看了真的好暖 QQ`,
+      `剛在國道看到整排我們的消防車往${from}方向飛奔，看新聞是去支援${evtNm}，大家加油、平安回來 (ง •̀_•́)ง`,
+      `聽說我們這邊派隊跨縣市去幫${from}處理${evtNm}了，全台互相照應的精神看了真的好暖 QQ`,
     ];
     const [src, user] = opPickUserForCat('fire', `ma_out_u|${from}|${slot}`, usedUsers);
     return {
@@ -348,9 +348,9 @@ export function opMutualAidComment(slot: number, usedUsers?: Set<string>): OpCom
   if (maUnits.length) {
     if (inUsar) {
       const pool = [
-        `剛在交流道看到${inUsarSrc}整排特搜救援車開進港都，車上還有搜救犬跟重型破壞器材，看了安心很多`,
-        `看到新聞${inUsarSrc}火速趕來支援港都了！感謝跨縣市搜救隊弟兄跟汪汪隊力挺，大家都一定要平安 ><`,
-        `在市區看到外縣市特種搜救隊跟港都特搜一起集結，各縣市互相支援真的很感謝 QQ`,
+        `剛在交流道看到${inUsarSrc}整排特搜救援車開進市區，車上還有搜救犬跟重型破壞器材，看了安心很多`,
+        `看到新聞${inUsarSrc}火速趕來支援了！感謝跨縣市搜救隊弟兄跟汪汪隊力挺，大家都一定要平安 ><`,
+        `在市區看到外縣市特種搜救隊跟我們特搜一起集結，各縣市互相支援真的很感謝 QQ`,
       ];
       const [src, user] = opPickUserForCat('fire', `usar_in_u|${slot}`, usedUsers);
       return {
@@ -364,8 +364,8 @@ export function opMutualAidComment(slot: number, usedUsers?: Set<string>): OpCom
       };
     }
     const pool = [
-      '剛在市區看到外縣市支援車隊趕來港都幫忙，瞬間眼眶有點熱，謝謝全台友軍相挺 T_T',
-      '看到外縣市支援車隊陸續進駐港都了！感謝各地救災弟兄力挺，大家都一定要平安 ><',
+      '剛在市區看到外縣市支援車隊趕來幫忙，瞬間眼眶有點熱，謝謝全台友軍相挺 T_T',
+      '看到外縣市支援車隊陸續進駐市區了！感謝各地救災弟兄力挺，大家都一定要平安 ><',
     ];
     const [src, user] = opPickUserForCat('fire', `ma_in_u|${slot}`, usedUsers);
     return {
@@ -445,7 +445,7 @@ export function opBusyCrewComment(slot: number, usedUsers?: Set<string>): OpComm
   const pool = [
     `住${stName}旁邊，剛剛看到消防員便當才扒兩口警鈴又大響，整組人筷子一放直接衝上車，辛苦了 QQ`,
     `今天${stName}的捲門開開關關沒停過，車才剛倒車入庫沒幾分鐘又鳴笛出去，弟兄姊妹保重身體 T_T`,
-    `剛去${stName}對面買飲料，短短半小時聽到好幾趟出勤警鈴，今天港都也太忙了吧 ><`,
+    `剛去${stName}對面買飲料，短短半小時聽到好幾趟出勤警鈴，今天是不是特別忙 ><`,
   ];
   const [src, user] = opPickUserForCat('fire', `bcu|${topSi}|${slot}`, usedUsers);
   return {

@@ -58,9 +58,38 @@ export interface OpHistEntry {
   goodClose: boolean;
 }
 
+export interface OpArchEntry {
+  day: number;
+  type: string;
+  name: string;
+  addr: string;
+  k: string;
+  kind: OpIncKind;
+  lv: number;
+  trap: number;
+  ohca: boolean;
+  goodClose: boolean;
+}
+
+export interface OpReply {
+  user: string;
+  text: string;
+}
+
+export interface OpFeedCard extends OpComment {
+  fid: number;
+  replies: OpReply[];
+  fresh?: boolean;
+}
+
 export interface OpOpinionStore {
   collapsed: boolean;
   hist: OpHistEntry[];
+  arch: OpArchEntry[];
+  feed: OpFeedCard[];
+  feedT: number;
+  feedN: number;
+  gates: Record<string, number>;
   newsKey: string;
   feedKey: string;
   built: boolean;
@@ -96,6 +125,11 @@ export interface OpIncidentLike {
   max?: number;
   pio?: number;
   pioAed?: number | boolean;
+  need?: Array<{ k?: string; item?: string; l?: string }>;
+  fl?: Record<string, number | boolean>;
+  ph?: number;
+  phs?: string[];
+  req?: { gate?: number; s?: string } | null;
   pm?: {
     ohca?: boolean | number;
     trap?: number;
@@ -168,6 +202,9 @@ export interface OpHeadline {
   resiliencePost?: 1;
   hospBusyPost?: 1;
   newStnPost?: 1;
+  followUp?: 1;
+  weekly?: 1;
+  dispatchIssue?: 1;
 }
 
 export interface OpComment {
@@ -197,6 +234,8 @@ export interface OpComment {
   sdayPost?: 1;
   severePost?: 1;
   sighting?: 1;
+  dispatchIssue?: 1;
+  weekly?: 1;
 }
 
 export interface OpOverdispatchInfo {

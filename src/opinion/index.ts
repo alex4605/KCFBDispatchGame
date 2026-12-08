@@ -10,6 +10,17 @@ import {
 } from './corpus-comments';
 import { OP_CIVIC_NEWS, OP_MEDIA_GOOD_NEWS, OP_SEASON_NEWS, OP_VOL_NEWS } from './corpus-news';
 import {
+  opDispatchIssue,
+  opDispatchIssueComment,
+  opDispatchIssueNews,
+  opFeedAdvance,
+  opFeedFill,
+  opFeedStep,
+  opFollowUpNews,
+  opWeeklyComment,
+  opWeeklyNews,
+} from './feed';
+import {
   OP_SEASONS,
   opHash,
   opHospBusyCount,
@@ -61,6 +72,8 @@ import {
   opRuntime,
   registerOpinionHost,
   type OpComment,
+  type OpFeedCard,
+  type OpReply,
   type OpHeadline,
   type OpIncidentLike,
   type OpKindLike,
@@ -127,6 +140,11 @@ export {
 export const OPINION: OpOpinionStore = {
   collapsed: false,
   hist: [],
+  arch: [],
+  feed: [],
+  feedT: -1,
+  feedN: 0,
+  gates: {},
   newsKey: '',
   feedKey: '',
   built: false,
@@ -135,6 +153,10 @@ export const OPINION: OpOpinionStore = {
 /** 開新局時重置輿情紀錄 */
 export function opinionReset(): void {
   OPINION.hist.length = 0;
+  OPINION.arch.length = 0;
+  OPINION.feed.length = 0;
+  OPINION.feedT = -1;
+  OPINION.gates = {};
   OPINION.newsKey = '';
   OPINION.feedKey = '';
 }
@@ -182,6 +204,24 @@ export function opinionEvent(
     goodClose,
   });
   if (OPINION.hist.length > 10) OPINION.hist.length = 10;
+  // 跨天紀錄（隔天後續報導與每週回顧用），保留最近 8 天
+  const day = S?.day || 1;
+  const h0 = OPINION.hist[0];
+  OPINION.arch.push({
+    day,
+    type: h0.type,
+    name: h0.name,
+    addr: opShortAddr(inc.addr, true),
+    k: h0.k,
+    kind: h0.kind,
+    lv: h0.lv,
+    trap: h0.trap,
+    ohca: h0.ohca,
+    goodClose: h0.goodClose,
+  });
+  if (OPINION.arch.length > 40 && OPINION.arch[0].day < day - 8) {
+    OPINION.arch = OPINION.arch.filter((a) => a.day >= day - 8);
+  }
 }
 
 /** 評估當前輿情熱度模式：crisis（重大／特殊日／出包洗版）、local（在地顯眼災情）、calm（平時約 8 成無關日常） */
@@ -363,6 +403,8 @@ export function opinionHeadlines(): OpHeadline[] {
       text: `${adOd}一起「${nmOd}」出動 ${od.cnt} 輛車，整排停在路邊讓路人看傻眼，周邊車流回堵`,
     });
   }
+  const dpIss = opDispatchIssue(OPINION, st.active);
+  if (dpIss && fireItems.length < 3) fireItems.push(opDispatchIssueNews(dpIss));
   const maNews = opMutualAidNews(newsSlot);
   if (maNews && fireItems.length < 3) fireItems.push(maNews);
   const hbNews = opHospBusyNews();
@@ -390,6 +432,15 @@ export function opinionHeadlines(): OpHeadline[] {
       lv: 'good',
       text: `${st.recentMajorClose.addr}「${st.recentMajorClose.name}」處理完畢，現場解除管制`,
     });
+  }
+
+  // 3.5 跨天延續：每週第一天的上週回顧，或前一天案件的後續報導（只在當天前段出現；不佔消防新聞配額，改占一則日常新聞位置）
+  const day = S.day || 1;
+  const dayLen = typeof rt.DAY_LEN === 'number' && rt.DAY_LEN > 0 ? rt.DAY_LEN : 360;
+  const dayFrac = ((((S.t || 0) % dayLen) + dayLen) % dayLen) / dayLen;
+  let xdayItem: OpHeadline | null = null;
+  if (dayFrac < 0.6 && opHash(`xday|${newsSlot}|${day}`) % 2 === 0) {
+    xdayItem = opWeeklyNews(OPINION, day) || opFollowUpNews(OPINION, day, newsSlot);
   }
 
   // 4. 媒體信任度／評鑑危機、民間捐車、新分隊啟用、正面專題、知名義消人物專訪或嚴重路況
@@ -439,21 +490,34 @@ export function opinionHeadlines(): OpHeadline[] {
   const civicCount = Math.max(2, totalSlots - keptFire.length);
   const civicItems = opPickCivicNews(civicCount, newsSlot, tod);
 
-  if (st.mode === 'crisis') return keptFire.concat(civicItems).slice(0, totalSlots);
-  const merged = civicItems.slice();
-  if (keptFire.length >= 1) merged.splice(Math.min(1, merged.length), 0, keptFire[0]);
-  if (keptFire.length >= 2) merged.splice(Math.min(3, merged.length), 0, keptFire[1]);
-  if (keptFire.length >= 3) merged.splice(Math.min(5, merged.length), 0, keptFire[2]);
-  return merged.slice(0, totalSlots);
+  let out: OpHeadline[];
+  if (st.mode === 'crisis') {
+    out = keptFire.concat(civicItems).slice(0, totalSlots);
+  } else {
+    out = civicItems.slice();
+    if (keptFire.length >= 1) out.splice(Math.min(1, out.length), 0, keptFire[0]);
+    if (keptFire.length >= 2) out.splice(Math.min(3, out.length), 0, keptFire[1]);
+    if (keptFire.length >= 3) out.splice(Math.min(5, out.length), 0, keptFire[2]);
+    out = out.slice(0, totalSlots);
+  }
+  if (xdayItem && !(st.severe || (st.sday && st.sday.active))) {
+    for (let i = out.length - 1; i >= 0; i--) {
+      if (out[i].civic) {
+        out[i] = xdayItem;
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 /** 產生 4 則貼近台灣社群風格的網路即時評論（平時約 8 成無關日常吐槽，穿插目擊／正面口碑，重大災情湧現報平安與捐款文） */
-export function opinionComments(): OpComment[] {
+export function opinionComments(slotOverride?: number): OpComment[] {
   const S = opRuntime().S;
   if (!S) return [];
   const st = opAnalyzeState();
   const tod = opTimeOfDay();
-  const slot = Math.floor((S.t || 0) / 16);
+  const slot = typeof slotOverride === 'number' ? slotOverride : Math.floor((S.t || 0) / 16);
   const usedUsers = new Set<string>();
   const fireCards: OpComment[] = [];
 
@@ -495,7 +559,9 @@ export function opinionComments(): OpComment[] {
   const maCard = opMutualAidComment(slot, usedUsers);
   const rareCard = opRareWorkComment(st.active, slot, usedUsers);
   const hospCard = opHospBusyComment(slot, usedUsers);
+  const dpCmtIss = opDispatchIssue(OPINION, st.active);
   if (!st.severe) {
+    if (dpCmtIss) fireCards.push(opDispatchIssueComment(dpCmtIss, slot, usedUsers));
     if (maCard && maCard.usarPost) fireCards.unshift(maCard);
     if (pioCard) fireCards.push(pioCard);
     if (od) {
@@ -545,6 +611,10 @@ export function opinionComments(): OpComment[] {
     if (st.recentGoodClose) {
       const fthx = opFamilyThanksComment(st.recentGoodClose, slot, usedUsers);
       if (fthx) fireCards.push(fthx);
+    }
+    if (!fireCards.length && slot % 3 === 0) {
+      const wkCmt = opWeeklyComment(OPINION, daySeed, slot, usedUsers);
+      if (wkCmt) fireCards.push(wkCmt);
     }
     if (!fireCards.length) {
       const donCmt = opDonationComment(st, slot, usedUsers);
@@ -613,7 +683,7 @@ export function opinionComments(): OpComment[] {
   }
 
   // 4. 依模式決定「無關日常吐槽」占比（平時 3～4 張日常卡，特殊日迫近漸進升溫，重大災害時全版關心災情與報平安）
-  const hasLiveSpecial = Boolean(od || pioCard || maCard || rareCard || hospCard || sdayPrepCards.length);
+  const hasLiveSpecial = Boolean(od || pioCard || maCard || rareCard || hospCard || dpCmtIss || sdayPrepCards.length);
   const calmSpecialCap = st.mode === 'calm' && hasLiveSpecial ? Math.min(2, fireCards.length) : 1;
   const sdayWarnCap =
     st.sday && st.sday.warn
@@ -662,17 +732,50 @@ export function opinionNewsHTML(items: readonly OpHeadline[]): string {
   );
 }
 
-export function opinionFeedHTML(comments: readonly OpComment[]): string {
+export function opinionFeedHTML(comments: ReadonlyArray<OpComment & { replies?: OpReply[]; fresh?: boolean }>): string {
   return comments
     .map((c) => {
       const attrs = c.incId ? ` data-opfocus="${c.incId}" title="點擊定位並查看該起案件"` : '';
+      // 只顯示最新一則回覆並把本文收成一行，卡片高度固定，不讓地圖跟著跳動
+      const rs = c.replies || [];
+      const last = rs.length ? rs[rs.length - 1] : null;
+      const reps = last
+        ? `<div class="op-rep"><span class="op-ruser">↳ ${opEsc(last.user)}</span>${opEsc(last.text)}` +
+          (rs.length > 1 ? `<em class="op-rcnt">${rs.length} 則回覆</em>` : '') +
+          '</div>'
+        : '';
       return (
-        `<article class="op-card op-m-${c.mood}${c.incId ? ' is-link' : ''}"${attrs}>` +
+        `<article class="op-card op-m-${c.mood}${c.incId ? ' is-link' : ''}${c.fresh ? ' op-new' : ''}${last ? ' has-rep' : ''}"${attrs}>` +
         `<div class="op-chd"><span class="op-src">${opEsc(c.src)}</span><span class="op-user">${opEsc(c.user)}</span>` +
-        `<i class="op-mdot" aria-hidden="true"></i></div><div class="op-txt">${opEsc(c.text)}</div></article>`
+        `<i class="op-mdot" aria-hidden="true"></i></div><div class="op-txt">${opEsc(c.text)}</div>${reps}</article>`
       );
     })
     .join('');
+}
+
+/** 推進滾動留言動態：依模式每 4～8 遊戲秒推入一則新留言或回覆，開局／讀檔／時間倒流時重新填滿 */
+export function opinionFeedTick(): OpFeedCard[] {
+  const S = opRuntime().S;
+  if (!S) return OPINION.feed;
+  const now = S.t || 0;
+  const st = opAnalyzeState();
+  const step = opFeedStep(st.mode);
+  if (!OPINION.feed.length || OPINION.feedT < 0 || now < OPINION.feedT) {
+    opFeedFill(OPINION, opinionComments());
+    OPINION.feedT = now;
+    return OPINION.feed;
+  }
+  // 長時間未更新（例如收合或暫停後快轉）最多補 2 步，避免一次洗掉整版
+  let n = 0;
+  while (now - OPINION.feedT >= step && n < 2) {
+    OPINION.feedT += step;
+    n++;
+    const stepIdx = Math.floor(OPINION.feedT / 4);
+    const activeIds = new Set((S.inc || []).map((i) => i.id));
+    opFeedAdvance(OPINION, stepIdx, S.day || 1, (k) => opinionComments(100000 + k), activeIds);
+  }
+  if (now - OPINION.feedT >= step) OPINION.feedT = now;
+  return OPINION.feed;
 }
 
 /** 更新指揮中心下方的輿情區 DOM（跑馬燈與網友評論分開 diff，避免跑馬燈重置跳動） */
@@ -715,9 +818,9 @@ export function opinionUpdate(): void {
     if (tr) tr.innerHTML = opinionNewsHTML(headlines);
   }
 
+  const comments = opinionFeedTick();
   if (!OPINION.collapsed) {
-    const comments = opinionComments();
-    const fk = comments.map((c) => `${c.src}:${c.user}:${c.mood}:${c.text}`).join('|');
+    const fk = comments.map((c) => `${c.fid}:${c.user}:${c.replies.length}`).join('|');
     if (fk !== OPINION.feedKey) {
       OPINION.feedKey = fk;
       const fd = document.getElementById('opFeed');
