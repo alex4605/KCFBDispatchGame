@@ -170,3 +170,115 @@ function mapSignalsDraw(ctx, c, x0, x1, y0, y1) {
   }
   ctx.restore();
 }
+
+// ===== 閃光號誌（鄉間與市區次要道路路口）=====
+// 路口中央以鋼索懸吊四面單燈：幹道方向閃黃燈（減速慢行）、支道方向閃紅燈（停車再開）；
+// 支道路面另畫停止線與「停」字。多數小路口不設號誌，由路況系統決定哪些路口設置。
+function mapFlashDraw(ctx, c, x0, x1, y0, y1) {
+  if (c < 20 || typeof trafficFlashNodes !== 'function') return;
+  const nodes = trafficFlashNodes();
+  if (!nodes.length) return;
+  const ppm = c / MAP_SIG_CELL_M;
+  const on = ((S.t * 1.6) | 0) % 2 === 0; // 約每秒閃一次
+  const near = c >= 34;
+  ctx.save();
+  for (let i = 0; i < nodes.length; i++) {
+    const k = nodes[i];
+    const x = (k / N) | 0,
+      y = k % N;
+    if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
+    const main = trafficFlashMain(k);
+    const cx = (x + 0.5) * c,
+      cy = (y + 0.5) * c;
+    if (!near) {
+      // 中距離：路口一顆小閃燈
+      if (on) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(1.4, c * 0.07), 0, TAU);
+        ctx.fill();
+      }
+      continue;
+    }
+    const road = (a, b) => a >= 0 && b >= 0 && a < N && b < N && RD[K(a, b)];
+    const hw = (sty(k).w * c) / 2;
+    // 支道停止線與「停」字
+    for (const [dx, dy, ax] of MAP_SIG_APPROACH) {
+      if (ax === main || !road(x - dx, y - dy)) continue;
+      const rx = -dy,
+        ry = dx;
+      const back = Math.max(hw + 1 * ppm, c * 0.4);
+      const sx = cx - dx * back,
+        sy = cy - dy * back;
+      ctx.fillStyle = 'rgba(236,234,226,.78)';
+      const lw = Math.max(1, 0.4 * ppm);
+      const a0x = sx + rx * 0.1 * ppm,
+        a0y = sy + ry * 0.1 * ppm,
+        a1x = sx + rx * (hw - 0.3 * ppm),
+        a1y = sy + ry * (hw - 0.3 * ppm);
+      ctx.fillRect(
+        Math.min(a0x, a1x) - (dx ? lw / 2 : 0),
+        Math.min(a0y, a1y) - (dy ? lw / 2 : 0),
+        Math.abs(a1x - a0x) + (dx ? lw : 0),
+        Math.abs(a1y - a0y) + (dy ? lw : 0),
+      );
+      if (c >= 60) {
+        const tx = sx - dx * 2.2 * ppm + rx * hw * 0.5,
+          ty = sy - dy * 2.2 * ppm + ry * hw * 0.5;
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2); // 字頭朝路口，來車讀得到
+        ctx.fillStyle = 'rgba(236,234,226,.7)';
+        ctx.font = '700 ' + Math.max(7, 1.6 * ppm) + 'px ' + FONT;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('停', 0, 0);
+        ctx.restore();
+      }
+    }
+    // 懸吊鋼索（對角兩支桿）
+    const cr = hw + 1 * ppm;
+    ctx.strokeStyle = 'rgba(30,30,30,.7)';
+    ctx.lineWidth = Math.max(0.6, 0.08 * ppm);
+    ctx.beginPath();
+    ctx.moveTo(cx - cr, cy - cr);
+    ctx.lineTo(cx + cr, cy + cr);
+    ctx.stroke();
+    ctx.fillStyle = '#6b7078';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(cx + s * cr, cy + s * cr, Math.max(1.1, 0.25 * ppm), 0, TAU);
+      ctx.fill();
+    }
+    // 四面燈箱與各方向單燈
+    const bs = Math.max(3, 0.8 * ppm);
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.fillRect(cx - bs / 2 + 0.4 * ppm, cy - bs / 2 + 0.4 * ppm, bs, bs);
+    ctx.fillStyle = '#16181b';
+    ctx.fillRect(cx - bs / 2, cy - bs / 2, bs, bs);
+    for (const [dx, dy, ax] of MAP_SIG_APPROACH) {
+      if (!road(x - dx, y - dy)) continue;
+      const yel = ax === main;
+      const col = yel ? '#facc15' : '#ff3b30';
+      const lx = cx - (dx * bs) / 2,
+        ly = cy - (dy * bs) / 2;
+      ctx.fillStyle = on ? col : 'rgba(70,70,70,.9)';
+      ctx.beginPath();
+      ctx.arc(lx, ly, Math.max(0.9, bs * 0.24), 0, TAU);
+      ctx.fill();
+      if (on) {
+        const gx = cx - dx * 1.8 * ppm,
+          gy = cy - dy * 1.8 * ppm,
+          gr = Math.max(3, 1.8 * ppm);
+        const gd = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+        gd.addColorStop(0, yel ? 'rgba(250,204,21,.34)' : 'rgba(255,59,48,.34)');
+        gd.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gd;
+        ctx.beginPath();
+        ctx.arc(gx, gy, gr, 0, TAU);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}

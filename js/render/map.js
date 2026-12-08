@@ -100,6 +100,7 @@ function draw() {
   if (mapHeatOn) drawHeatmap(c, x0, x1, y0, y1);
   if (typeof trafficDrawMap === 'function') trafficDrawMap(ctx, c, x0, x1, y0, y1);
   mapSignalsDraw(ctx, c, x0, x1, y0, y1);
+  mapFlashDraw(ctx, c, x0, x1, y0, y1);
   routeShields(c, x0, x1, y0, y1);
   if (c < 40) mapLabels(c);
   mapHydrantsDraw(ctx, c, m, x0, x1, y0, y1);

@@ -1620,6 +1620,8 @@ declare function trafficSignalLamp(
   simTime?: number,
 ): { s: 'green' | 'yellow' | 'red' | 'outage' | 'evp' | 'none'; left: number };
 declare function trafficSignalNodes(): readonly number[];
+declare function trafficFlashNodes(): readonly number[];
+declare function trafficFlashMain(k: number): 'ew' | 'ns' | null;
 declare function trafficStepSignal(u: Unit, tk: number, dt: number): number;
 declare function trafficCrashFactor(u: Unit): number;
 declare function trafficTryReroute(u: Unit): boolean;
