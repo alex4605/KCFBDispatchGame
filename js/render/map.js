@@ -76,6 +76,10 @@ function drawHeatmap(c, x0, x1, y0, y1) {
   }
   ctx.restore();
 }
+// 行駛中的勤務狀態（出勤、公務、返隊、送醫、後送、補水）：開頭燈
+const MAP_MOVING_ST = new Set(['go', 'dgo', 'back', 'hosp', 'tx', 'fill']);
+// 開警示燈的狀態：出勤、送醫、後送、補水與現場作業；返隊途中不開
+const MAP_LIGHT_ST = new Set(['go', 'dgo', 'hosp', 'tx', 'fill', 'work']);
 function draw() {
   const c = cell(),
     m = Math.min(c, 44); // m：標記尺寸上限，放大時地圖細節變多但圖示不再無限放大
@@ -95,6 +99,7 @@ function draw() {
   }
   if (mapHeatOn) drawHeatmap(c, x0, x1, y0, y1);
   if (typeof trafficDrawMap === 'function') trafficDrawMap(ctx, c, x0, x1, y0, y1);
+  mapSignalsDraw(ctx, c, x0, x1, y0, y1);
   routeShields(c, x0, x1, y0, y1);
   if (c < 40) mapLabels(c);
   ctx.fillStyle = C.hyd;
@@ -362,11 +367,19 @@ function draw() {
   for (const u of S.units) {
     if (u.st === 'idle' || u.st === 'oos' || u.st === 'away' || hospDrawnU.has(u.id) || (fa >= 1 && liveU.has(u.id)))
       continue;
-    const cx = (u.x + 0.5 + (u.ox || 0)) * c,
+    let cx = (u.x + 0.5 + (u.ox || 0)) * c,
       cy = (u.y + 0.5 + (u.oy || 0)) * c;
     const wk = K(Math.round(u.x), Math.round(u.y)),
       afloat = !RD[wk] && TR[wk] === 1;
     const useTac = !afloat && c >= 18 && typeof tacVeh === 'function';
+    // 放大後車輛改用真實比例（一格約 20 公尺）；低倍率維持原本可辨識的最小尺寸
+    const vppm = Math.max(m * 0.088, c / MAP_SIG_CELL_M);
+    // 行進中的車輛靠右側車道（右側通行，約偏離道路中心 3.5 公尺）
+    if (useTac && c >= 60 && MAP_MOVING_ST.has(u.st) && !u.ox && !u.oy) {
+      const hd = u.hd || 0;
+      cx += -Math.sin(hd) * 3.5 * vppm;
+      cy += Math.cos(hd) * 3.5 * vppm;
+    }
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(u.hd || 0);
@@ -383,10 +396,16 @@ function draw() {
       ctx.fillStyle = 'rgba(255,255,255,.5)';
       ctx.fillRect(-m * 0.46, -m * 0.03, m * 0.14, Math.max(1, m * 0.06));
       ctx.fillRect(-m * 0.62, m * 0.07, m * 0.1, Math.max(1, m * 0.05));
+      // 消防艇警示燈：航行與作業中紅藍交替
+      if (MAP_LIGHT_ST.has(u.st)) {
+        ctx.fillStyle = ((S.t * 6) | 0) % 2 ? '#ff2d26' : '#3a6fd8';
+        ctx.beginPath();
+        ctx.arc(-m * 0.02, 0, Math.max(1, m * 0.06), 0, TAU);
+        ctx.fill();
+      }
     } else if (useTac) {
-      const [vl, vw] =
-        typeof tacVehDim === 'function' ? tacVehDim(u.code, m * 0.088, m * 0.18, u) : [m * 0.72, m * 0.26];
-      tacVeh(ctx, u, S.t, vl, vw, u.st === 'go' || u.st === 'dgo' ? 0.75 : 0);
+      const [vl, vw] = typeof tacVehDim === 'function' ? tacVehDim(u.code, vppm, m * 0.18, u) : [m * 0.72, m * 0.26];
+      tacVeh(ctx, u, S.t, vl, vw, MAP_MOVING_ST.has(u.st) ? 0.75 : 0);
     } else {
       ctx.fillStyle = CODE[u.code].col;
       rr(-m * 0.3, -m * 0.17, m * 0.6, m * 0.34, Math.max(1, m * 0.06));
@@ -397,7 +416,7 @@ function draw() {
     ctx.restore();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (!useTac && (u.st === 'go' || u.st === 'dgo' || u.st === 'work') && c >= 10) {
+    if (!useTac && MAP_LIGHT_ST.has(u.st) && c >= 10) {
       ctx.fillStyle = ((S.t * 6) | 0) % 2 ? '#ffffff' : '#3a6fd8';
       ctx.beginPath();
       ctx.arc(cx, cy - m * 0.3, Math.max(1.2, m * 0.07), 0, TAU);

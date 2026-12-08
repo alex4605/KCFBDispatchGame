@@ -59,6 +59,7 @@ export interface TrafficIncidentLike {
   ax: number;
   ay: number;
   pol: number;
+  polAt?: number;
   pm?: { lvl?: number; [k: string]: unknown };
   wf?: unknown;
 }
@@ -143,6 +144,8 @@ let freightNodes: number[] = [];
 let bridgeRampNodes: number[] = [];
 let signalNodes: number[] = [];
 let jams: TrafficJam[] = [];
+// 警方交通管制：案件 id → 管制範圍與程度（0～1，到場後隨時間提高）
+let incidentCtrl = new Map<number, { x: number; y: number; r: number; ctrl: number }>();
 let incidentBuildup = new Map<number, { buildup: number; x: number; y: number; sev: number; hops: number }>();
 let evpActive = new Map<number, number>(); // junctionKey -> expiry simTime
 let nextJamId = 1;
@@ -305,6 +308,7 @@ export function trafficReset(): void {
   signalNodes = [];
   jams = [];
   incidentBuildup = new Map();
+  incidentCtrl = new Map();
   evpActive = new Map();
   nextJamId = 1;
   gridTimer = 0;
@@ -645,6 +649,8 @@ export function trafficRebuildGrid(instant = true): void {
 
   // 同步事故回堵，並將剛結案之重大回堵轉為漸進消散尾流（clearing）
   jams = jams.filter((j) => j.kind !== 'incident');
+  incidentCtrl.clear();
+  const nowT = world.getSimTime();
   const activeIncIds = new Set<number>();
   const incs = world.getIncidents();
   for (const inc of incs) {
@@ -661,17 +667,23 @@ export function trafficRebuildGrid(instant = true): void {
       inc.k === 'truckfire' ||
       inc.k === 'tanker';
     const lvl = Number(inc.pm?.lvl || 0);
-    if (!isRoadInc && lvl < 2) continue;
+    // 警方到場後逐步建立交通管制：初到場先疏導（約緩解兩成），約 90 秒後完成管制、開設緊急車道（緩解六成）
+    const ctrl = inc.pol >= 2 ? Math.min(1, 0.35 + (Math.max(0, nowT - (inc.polAt ?? nowT)) / 90) * 0.65) : 0;
+    if (!isRoadInc && lvl < 2) {
+      if (ctrl > 0) incidentCtrl.set(inc.id, { x: ax, y: ay, r: 6 + Math.round(8 * ctrl), ctrl }); // 管制範圍隨部署擴大至聯外道路
+      continue;
+    }
 
     activeIncIds.add(inc.id);
     const prevRec = incidentBuildup.get(inc.id);
     const buildup = prevRec ? Math.min(1, prevRec.buildup + (instant ? 0 : 0.08)) : 0.76;
 
-    const polFactor = inc.pol >= 2 ? 0.5 : 1.0; // 警方到場交管可緩解一半回堵
+    const polFactor = 1 - 0.6 * ctrl;
     const stagedN = onSceneCount.get(inc.id) || 0;
     const crowdAdd = inc.pol >= 2 ? 0 : Math.min(0.14, Math.max(0, stagedN - 3) * 0.035);
     const sev = Math.min(0.9, ((isRoadInc ? 0.76 : 0.48 + lvl * 0.08) + crowdAdd) * polFactor);
-    const hops = isRoadInc ? (inc.pol >= 2 ? 5 : 8) : inc.pol >= 2 ? 4 : 6;
+    const hops = isRoadInc ? 8 - Math.round(3 * ctrl) : 6 - Math.round(2 * ctrl);
+    if (ctrl > 0) incidentCtrl.set(inc.id, { x: ax, y: ay, r: hops + 2 + Math.round(6 * ctrl), ctrl });
     incidentBuildup.set(inc.id, { buildup, x: ax, y: ay, sev, hops });
 
     jams.push({
@@ -685,7 +697,7 @@ export function trafficRebuildGrid(instant = true): void {
       ttl: 99,
       maxTtl: 99,
       kind: 'incident',
-      label: inc.pol >= 2 ? '警力疏導' : '事故回堵',
+      label: ctrl >= 0.9 ? '警方交管' : ctrl > 0 ? '警力疏導' : '事故回堵',
       incId: inc.id,
     });
   }
@@ -792,6 +804,9 @@ export function trafficUnitSlow(u: TrafficUnitLike, tk: number): number {
   const st = u.vstats?.safetyTier;
   if (st === 'adas_pro') mul = mul + (1 - mul) * 0.28;
   else if (st === 'adas') mul = mul + (1 - mul) * 0.12;
+  // 警方交管：管制區內民車停靠讓出緊急車道
+  const corr = policeCorridor(u);
+  if (corr > 0) mul = mul + (1 - mul) * corr * 0.8;
 
   const prevJam = u.jam || 0;
   mul = Math.max(0.3, Math.min(1, mul));
@@ -806,6 +821,14 @@ export function trafficUnitSlow(u: TrafficUnitLike, tk: number): number {
     }
   }
   return mul;
+}
+
+/** 鳴笛車駛向警方已管制的案件、且已進入管制範圍：回傳管制程度（0 表示不適用） */
+function policeCorridor(u: TrafficUnitLike): number {
+  if (u.inc == null || !(u.st === 'go' || u.st === 'tx' || u.st === 'hosp')) return 0;
+  const rec = incidentCtrl.get(u.inc);
+  if (!rec) return 0;
+  return Math.hypot(u.x - rec.x, u.y - rec.y) <= rec.r ? rec.ctrl : 0;
 }
 
 function isOutageAtCell(k: number): boolean {
@@ -828,6 +851,30 @@ export function trafficSignalState(k: number, axis: TrafficSignalAxis, simTime?:
   const ph = (((now + offset) % SIGNAL_CYCLE) + SIGNAL_CYCLE) % SIGNAL_CYCLE;
   if (axis === 'ew') return ph < SIGNAL_GREEN ? 'green' : 'red';
   return ph >= SIGNAL_HALF && ph < SIGNAL_HALF + SIGNAL_GREEN ? 'green' : 'red';
+}
+
+/** 地圖號誌燈頭顯示用：燈色（綠燈最後 2.5 秒顯示黃燈）與倒數秒數；不影響模擬判定 */
+export function trafficSignalLamp(
+  k: number,
+  axis: TrafficSignalAxis,
+  simTime?: number,
+): { s: 'green' | 'yellow' | 'red' | 'outage' | 'evp' | 'none'; left: number } {
+  if (!world || k < 0 || k >= junctionMask.length || !junctionMask[k]) return { s: 'none', left: 0 };
+  if (isOutageAtCell(k)) return { s: 'outage', left: 0 };
+  const now = simTime !== undefined ? simTime : world.getSimTime();
+  const evpUntil = evpActive.get(k);
+  if (evpUntil !== undefined && evpUntil > now) return { s: 'evp', left: evpUntil - now };
+  const offset = signalOffsetGrid[k] || 0;
+  let ph = (((now + offset) % SIGNAL_CYCLE) + SIGNAL_CYCLE) % SIGNAL_CYCLE;
+  if (axis === 'ns') ph = (ph - SIGNAL_HALF + SIGNAL_CYCLE) % SIGNAL_CYCLE;
+  if (ph < SIGNAL_GREEN - 2.5) return { s: 'green', left: SIGNAL_GREEN - ph };
+  if (ph < SIGNAL_GREEN) return { s: 'yellow', left: SIGNAL_GREEN - ph };
+  return { s: 'red', left: SIGNAL_CYCLE - ph };
+}
+
+/** 幹道號誌路口格清單（地圖繪製號誌桿用） */
+export function trafficSignalNodes(): readonly number[] {
+  return signalNodes;
 }
 
 /** 依車輛行進向量判斷當前通過路口之方向軸 */
@@ -955,8 +1002,8 @@ export function trafficStepSignal(u: TrafficUnitLike, tk: number, dt: number): n
     return 1;
   }
 
-  // 4. 鳴笛緊急車輛（go / tx / hosp）
-  if (evpHere || rawState === 'green') {
+  // 4. 鳴笛緊急車輛（go / tx / hosp）；警方交管區內路口由員警指揮放行，視同綠燈
+  if (evpHere || rawState === 'green' || policeCorridor(u) >= 0.5) {
     // 綠燈或 V2X 優先綠波：幾乎無號誌減速，僅極高飽和度（車陣佔滿路口）有輕微讓道延滯
     if (dens >= 0.76) {
       u.sigWait = evpHere ? 0 : 1;
@@ -1306,7 +1353,8 @@ export function trafficDrawMap(
     }
 
     // 1b. 開啟「路況」且放大至中近距（c >= 11）時，於幹道交會口顯示即時號誌相位／停電警示／EVP 優先綠波
-    if (c >= 11 && signalNodes.length) {
+    // c >= 34 起改由 js/render/map-signals.js 畫實體號誌桿與燈頭
+    if (c >= 11 && c < 34 && signalNodes.length) {
       const barLen = Math.max(3, c * 0.46);
       const barThick = Math.max(1.4, c * 0.12);
       for (let i = 0; i < signalNodes.length; i++) {

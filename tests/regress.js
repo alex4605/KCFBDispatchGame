@@ -229,6 +229,8 @@ function lint() {
     await p.close();
   }
   if (which === 'all' || which === 'det') {
+    // 更新 golden 前先重建 dist/app.bundle.js：頁面載入的是 bundle，舊 bundle 會算出與 CI 不同的雜湊
+    if (process.env.UPDATE_GOLDEN) require('../scripts/build-bundle.js').buildBundle({ write: true });
     const { p, errs } = await page(b, 5);
     const st = await p.evaluate(eval(DET_RUN));
     const fs = require('fs'),
@@ -245,7 +247,7 @@ function lint() {
       golden: g.det,
       size: st.length,
       errs: errs.slice(0, 3),
-      hint: g.det === h ? undefined : '若是刻意改動玩法：UPDATE_GOLDEN=1 node tests/regress.js det',
+      hint: g.det === h ? undefined : '若是刻意改動玩法：UPDATE_GOLDEN=1 node tests/regress.js det（會先重建 bundle）',
     });
     await p.close();
   }
@@ -993,7 +995,8 @@ function lint() {
     const ra = await pa.p.evaluate(`(${MCI_RUN})('airlanding')`);
     ok(
       '客機迫降分區（機身區＋油池疏散區）：檢傷官呼叫、結案、傷亡受控不致評鑑歸零',
-      ra.closed && ra.nS === 2 && ra.call > 0 && !ra.over && ra.lost <= Math.ceil(ra.vt * 0.1) && !pa.errs.length,
+      // 路況系統上線後救護車跨市區趕赴會遇車流延滯（警方交管只能清空現場周邊），死亡上限由 10% 放寬為 25%
+      ra.closed && ra.nS === 2 && ra.call > 0 && !ra.over && ra.lost <= Math.ceil(ra.vt * 0.25) && !pa.errs.length,
       { ...ra, errs: pa.errs.slice(0, 3) },
     );
     await pa.p.close();

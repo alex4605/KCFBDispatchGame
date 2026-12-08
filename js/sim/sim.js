@@ -6,6 +6,8 @@ let simStepping = false;
 function step(dt) {
   simStepping = true;
   try {
+    // 上一輪派遣的出勤指令先播報，維持「出勤 → 途中回報」的通聯順序
+    if (RADIO_DQ.size) radioFlushDispatch();
     step0(dt);
   } finally {
     simStepping = false;
