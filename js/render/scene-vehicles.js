@@ -9,7 +9,7 @@ function scVehicles(inc, g, d, crew, nf, c, X, Y, cx, cy) {
       uy = Y(u.y + (u.oy || 0)) + c / 2;
     const working = u.st === 'work',
       since = S.t - (u.at || 0),
-      mvg = u.st === 'go' || u.st === 'dgo';
+      mvg = MAP_MOVING_ST.has(u.st);
     const [L, W2] =
       typeof tacVehDim === 'function'
         ? tacVehDim(u.code, c * 0.09, c * 0.18, u)

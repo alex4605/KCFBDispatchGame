@@ -4,7 +4,17 @@
 const CC_CALLSIGN = '安民';
 const RADIO_AGENCIES = new Set(['110', '電力公司', '急救先鋒', '毒化隊', '空勤', '林務署', '氣象署']);
 
-/** 戰略模式無線電通聯格式統一：以「安民」作為指揮中心呼號 */
+// 字串雜湊（選擇通聯句型用，不消耗模擬亂數，不影響決定性）
+function radioHash(t) {
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+// 請求類（直接以「安民 OO91 ……」開頭）與重要回報類（先呼叫、待安民回答再報告）
+const RADIO_REQ_RE = /請求|需要|請安民|請.{0,6}(?:協助|支援|到場|增派|預告|轉報)|要求/;
+const RADIO_KEY_RE = /到達|抵達|到場|控制|撲滅|殘火|受困|傷患|失蹤|倒塌|爆炸|MAYDAY|撤退|二次|延燒|危險/;
+
+/** 戰略模式無線電通聯格式：以「安民」作為指揮中心呼號，句型依內容區分（出勤／請求／呼叫回答／例行回報） */
 function radioFormatStrat(cs, s) {
   let body = String(s || '')
     .replace(/指揮中心/g, CC_CALLSIGN)
@@ -15,31 +25,60 @@ function radioFormatStrat(cs, s) {
     if (tagM) return tagM[1] + CC_CALLSIGN + '通報，' + tagM[2];
     return CC_CALLSIGN + '通報，' + body;
   }
-  if (body.startsWith(CC_CALLSIGN + '，') || body.startsWith(CC_CALLSIGN + ',')) return body;
+  if (body.startsWith(CC_CALLSIGN + '，') || body.startsWith(CC_CALLSIGN + ',') || body.startsWith(CC_CALLSIGN + ' '))
+    return body;
   if (RADIO_AGENCIES.has(cs) || cs.includes('T-CERT')) {
     if (body.startsWith(cs)) body = body.slice(cs.length).replace(/^[，,、\s]+/, '');
     return CC_CALLSIGN + '，' + cs + '通報，' + body;
   }
   if (body.startsWith(cs + ' ')) body = body.slice(cs.length + 1);
-  return CC_CALLSIGN + '，' + cs + '呼叫，' + body;
+  // 請求：「安民 OO91 現場需要警方到場協助」
+  if (RADIO_REQ_RE.test(body)) return CC_CALLSIGN + ' ' + cs + ' ' + body.replace(/^[，,\s]+/, '');
+  // 例行回報：三種常見句型輪替
+  const v = radioHash(cs + body) % 3;
+  if (v === 0) return CC_CALLSIGN + '，' + cs + '呼叫，' + body;
+  if (v === 1) return cs + ' 回報安民，' + body;
+  return CC_CALLSIGN + ' ' + cs + '，' + body;
 }
 
-function radio(inc, cs, s) {
+// opt.raw：不套格式直接記錄（安民出勤指令、單位複誦）
+function radio(inc, cs, s, opt) {
   const isCC = cs === '受理' || cs === CC_CALLSIGN;
   const inTac = typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id;
-  const text = inTac ? s : radioFormatStrat(cs, s);
+  const raw = !!(opt && opt.raw);
+  // 重要回報：「安民 OO91 呼叫」→「安民回答」→「OO91，……」（同案 40 秒內不重複，避免洗版）
+  const body0 = String(s || '');
+  const callAns =
+    !inTac &&
+    !raw &&
+    !isCC &&
+    !RADIO_AGENCIES.has(cs) &&
+    !cs.includes('T-CERT') &&
+    !body0.startsWith(CC_CALLSIGN) &&
+    RADIO_KEY_RE.test(body0) &&
+    !RADIO_REQ_RE.test(body0) &&
+    !(inc._callAnsT !== undefined && S.t - inc._callAnsT < 40);
+  let text;
+  if (callAns) {
+    inc._callAnsT = S.t;
+    const b = body0.startsWith(cs + ' ') ? body0.slice(cs.length + 1) : body0;
+    inc.log.push({ w: '場', s: '（' + cs + '）' + CC_CALLSIGN + ' ' + cs + '呼叫', t: S.t - inc.t0 });
+    inc.log.push({ w: '台', r: 1, s: CC_CALLSIGN + '回答', t: S.t - inc.t0 });
+    text = cs + '，' + b;
+  } else text = inTac || raw ? body0 : radioFormatStrat(cs, body0);
   inc.log.push(
     isCC ? { w: '台', r: 1, s: text, t: S.t - inc.t0 } : { w: '場', s: '（' + cs + '）' + text, t: S.t - inc.t0 },
   );
   if (inc.log.length > 70) inc.log.splice(0, inc.log.length - 50);
   // 背景無線電通聯聲：戰術畫面播本案通聯；戰略模式播安民勤務頻道通聯（選取案件為主，其餘案件較輕）
   if (typeof chatSay === 'function' && !inc.train) {
+    const said = callAns ? CC_CALLSIGN + ' ' + cs + '呼叫。安民回答。' + text : text;
     const anyTac = typeof TAC !== 'undefined' && TAC.open;
     if (anyTac) {
-      if (TAC.id === inc.id) chatSay(isCC ? CC_CALLSIGN : cs, text);
+      if (TAC.id === inc.id) chatSay(isCC ? CC_CALLSIGN : cs, said);
     } else {
       const isSel = typeof sel !== 'undefined' && sel === inc.id;
-      chatSay(isCC ? CC_CALLSIGN : cs, text, { strat: 1, bg: !isSel });
+      chatSay(isCC ? CC_CALLSIGN : cs, said, { strat: 1, bg: !isSel });
     }
   }
   if (typeof sfxRadio === 'function' && (cs === '指揮官' || cs === '安全官' || isCC)) {
@@ -47,6 +86,99 @@ function radio(inc, cs, s) {
     if (cur) sfxRadio(0);
   }
 }
+
+// ===== 出勤指令：同一分隊同批派遣合併成一句 =====
+// 「安民 左屯91 救護出勤」／「安民 左屯 出動 11、31、61、91 共 4 車，由陳小隊長帶隊出勤」
+const RADIO_SURN = ['陳', '林', '黃', '張', '李', '王', '吳', '劉', '蔡', '楊', '許', '鄭', '謝', '郭', '洪', '曾'];
+const RADIO_DQ = new Map(); // 案件 id → 本批派遣 [[unit, eta], ...]
+let radioDqPending = false;
+function radioQueueDispatch(inc, u, eta) {
+  if (!RADIO_DQ.has(inc.id)) RADIO_DQ.set(inc.id, []);
+  RADIO_DQ.get(inc.id).push([u, eta]);
+  if (!radioDqPending) {
+    radioDqPending = true;
+    // 同一次派遣（一級編組、手動多選）結束後才合併播報
+    // 測試用的 Node vm 環境沒有 queueMicrotask，則留給下一次 step() 開頭播報
+    if (typeof queueMicrotask === 'function') queueMicrotask(radioFlushDispatch);
+  }
+}
+// 分隊帶隊幹部姓氏（依分隊固定，不消耗亂數）
+function radioLeader(si, chief) {
+  const i = chief ? si * 7 + 3 : si * 11 + 5;
+  return RADIO_SURN[i % RADIO_SURN.length] + (chief ? '分隊長' : '小隊長');
+}
+function radioDutyWord(inc, u) {
+  const cls = (KIND[inc.k] && KIND[inc.k].cls) || '';
+  if (u.code === '91' || u.code === '95' || /救護/.test(cls)) return '救護出勤';
+  if (/火/.test(cls)) return '火警出勤';
+  if (/救助|搜救|水域|山域/.test(cls)) return '救助出勤';
+  return '出勤';
+}
+function radioFlushDispatch() {
+  radioDqPending = false;
+  for (const [id, list] of RADIO_DQ) {
+    const inc = S.inc.find((i) => i.id === id);
+    if (!inc) continue;
+    // 依分隊分組
+    const bySi = new Map();
+    for (const it of list) {
+      const k = it[0].si;
+      if (!bySi.has(k)) bySi.set(k, []);
+      bySi.get(k).push(it);
+    }
+    let groups = 0;
+    for (const [si, g] of bySi) {
+      if (++groups > 4) break; // 大量增派時只播前四個分隊，其餘由「已陸續增派」彙報
+      const u0 = g[0][0];
+      const eta = Math.min(...g.map((x) => x[1]));
+      const stn = u0.cs.endsWith(u0.code) ? u0.cs.slice(0, -u0.code.length) : SPOT[si] ? SPOT[si].n : '';
+      if (g.length === 1) {
+        radio(
+          inc,
+          CC_CALLSIGN,
+          CC_CALLSIGN + ' ' + u0.cs + ' ' + radioDutyWord(inc, u0) + '，' + KIND[inc.k].n + '。',
+          {
+            raw: 1,
+          },
+        );
+        radio(
+          inc,
+          u0.cs,
+          u0.cs +
+            ' 收到' +
+            (u0.volEms ? '，鳳凰義消第三人隨車協勤，升級 ALS 三人編組' : '') +
+            '，預計 ' +
+            eta +
+            ' 秒到達。',
+          { raw: 1 },
+        );
+      } else {
+        const chief = g.length >= 4 || (inc.al | 0) >= 2 || g.some((x) => x[0].code === '41');
+        const codes = g.map((x) => x[0].code).join('、');
+        radio(
+          inc,
+          CC_CALLSIGN,
+          CC_CALLSIGN +
+            ' ' +
+            stn +
+            ' 出動 ' +
+            codes +
+            ' 共 ' +
+            g.length +
+            ' 車，由' +
+            radioLeader(si, chief) +
+            '帶隊出勤，' +
+            KIND[inc.k].n +
+            '。',
+          { raw: 1 },
+        );
+        radio(inc, u0.cs, u0.cs + ' 收到，' + g.length + ' 車出動，預計 ' + eta + ' 秒到達。', { raw: 1 });
+      }
+    }
+  }
+  RADIO_DQ.clear();
+}
+
 const SC = {
   情資蒐集: [
     '{u} 到達，現場為三層樓透天，一二樓有明顯火煙。',

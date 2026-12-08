@@ -1614,6 +1614,12 @@ declare function trafficSignalState(
   axis: 'ew' | 'ns',
   simTime?: number,
 ): 'green' | 'red' | 'outage' | 'none';
+declare function trafficSignalLamp(
+  k: number,
+  axis: 'ew' | 'ns',
+  simTime?: number,
+): { s: 'green' | 'yellow' | 'red' | 'outage' | 'evp' | 'none'; left: number };
+declare function trafficSignalNodes(): readonly number[];
 declare function trafficStepSignal(u: Unit, tk: number, dt: number): number;
 declare function trafficCrashFactor(u: Unit): number;
 declare function trafficTryReroute(u: Unit): boolean;

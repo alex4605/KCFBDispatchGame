@@ -830,6 +830,30 @@ export function trafficSignalState(k: number, axis: TrafficSignalAxis, simTime?:
   return ph >= SIGNAL_HALF && ph < SIGNAL_HALF + SIGNAL_GREEN ? 'green' : 'red';
 }
 
+/** 地圖號誌燈頭顯示用：燈色（綠燈最後 2.5 秒顯示黃燈）與倒數秒數；不影響模擬判定 */
+export function trafficSignalLamp(
+  k: number,
+  axis: TrafficSignalAxis,
+  simTime?: number,
+): { s: 'green' | 'yellow' | 'red' | 'outage' | 'evp' | 'none'; left: number } {
+  if (!world || k < 0 || k >= junctionMask.length || !junctionMask[k]) return { s: 'none', left: 0 };
+  if (isOutageAtCell(k)) return { s: 'outage', left: 0 };
+  const now = simTime !== undefined ? simTime : world.getSimTime();
+  const evpUntil = evpActive.get(k);
+  if (evpUntil !== undefined && evpUntil > now) return { s: 'evp', left: evpUntil - now };
+  const offset = signalOffsetGrid[k] || 0;
+  let ph = (((now + offset) % SIGNAL_CYCLE) + SIGNAL_CYCLE) % SIGNAL_CYCLE;
+  if (axis === 'ns') ph = (ph - SIGNAL_HALF + SIGNAL_CYCLE) % SIGNAL_CYCLE;
+  if (ph < SIGNAL_GREEN - 2.5) return { s: 'green', left: SIGNAL_GREEN - ph };
+  if (ph < SIGNAL_GREEN) return { s: 'yellow', left: SIGNAL_GREEN - ph };
+  return { s: 'red', left: SIGNAL_CYCLE - ph };
+}
+
+/** 幹道號誌路口格清單（地圖繪製號誌桿用） */
+export function trafficSignalNodes(): readonly number[] {
+  return signalNodes;
+}
+
 /** 依車輛行進向量判斷當前通過路口之方向軸 */
 function travelAxis(u: TrafficUnitLike): TrafficSignalAxis {
   const t = u.path[0];
@@ -1306,7 +1330,8 @@ export function trafficDrawMap(
     }
 
     // 1b. 開啟「路況」且放大至中近距（c >= 11）時，於幹道交會口顯示即時號誌相位／停電警示／EVP 優先綠波
-    if (c >= 11 && signalNodes.length) {
+    // c >= 34 起改由 js/render/map-signals.js 畫實體號誌桿與燈頭
+    if (c >= 11 && c < 34 && signalNodes.length) {
       const barLen = Math.max(3, c * 0.46);
       const barThick = Math.max(1.4, c * 0.12);
       for (let i = 0; i < signalNodes.length; i++) {

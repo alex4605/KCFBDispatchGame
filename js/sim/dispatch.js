@@ -527,16 +527,7 @@ function send(inc, u, mode) {
   let cnt = 0;
   for (const v of S.units) if (v.inc === inc.id) cnt++;
   u.off = cnt - 1;
-  if (cnt <= 3)
-    radio(
-      inc,
-      u.cs,
-      '受命出動' +
-        (u.volEms ? '（鳳凰義消第三人隨車協勤，升級 ALS 三人編組）' : '') +
-        '，預計 ' +
-        (etaTo(u, inc) + Math.round(u.turn)) +
-        ' 秒到達。',
-    );
+  if (cnt <= 8) radioQueueDispatch(inc, u, etaTo(u, inc) + Math.round(u.turn));
   else if (cnt % 4 === 0) radio(inc, CC_CALLSIGN, '安民通報，已陸續增派，目前編組 ' + cnt + ' 車。');
   if (typeof statsOnDispatch === 'function') statsOnDispatch(u);
   return true;
