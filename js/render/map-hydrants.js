@@ -32,9 +32,38 @@ function mapHydCurb(x, y) {
   return { nx: side, ny: 0, ax: 0, ay: 1, hw, along };
 }
 
+// 案件正在使用這支消防栓（接管中或已接管）
+const mapHydInUse = (inc) => !!(inc.hy && !inc.tender && !inc.shuttle && (inc.hooked || inc.hook > 0));
+// 地下式立管頭半長（像素）：立管頂部 T 形分水頭兩端各一個 65 mm 出水口
+const mapHydPipeHL = (s) => Math.max(2.4, 0.55 * s);
+// 出水口位置（像素）：地上式為栓體兩側；地下式使用中為立管兩端出水口，未使用時為鑄鐵蓋中心
+function mapHydOuts(ty, ox, oy, ang, s, use) {
+  const ca = Math.cos(ang),
+    sa = Math.sin(ang);
+  if (ty === 'a') {
+    const d = Math.max(1.8, 0.4 * s) * 1.95;
+    return [
+      [ox + ca * d, oy + sa * d],
+      [ox - ca * d, oy - sa * d],
+    ];
+  }
+  const cx = ox - ca * Math.max(5, 1.8 * s) * 0.18, // 蓋（栓口）中心
+    cy = oy - sa * Math.max(5, 1.8 * s) * 0.18;
+  if (!use) return [[cx, cy]];
+  const d = mapHydPipeHL(s);
+  return [
+    [cx + ca * d, cy + sa * d],
+    [cx - ca * d, cy - sa * d],
+  ];
+}
+// 最靠近目標點的出水口（水帶由這裡接出）
+function mapHydPickOut(outs, tx, ty) {
+  let best = outs[0];
+  for (const o of outs) if (Math.hypot(o[0] - tx, o[1] - ty) < Math.hypot(best[0] - tx, best[1] - ty)) best = o;
+  return best;
+}
 // 消防栓俯視幾何（像素，相對於所在格左上角）：栓體中心、朝向、繪製比例與可接水帶的出水口
-// 地上式：兩側 65 mm 出水口（沿路方向）；地下式：鑄鐵蓋下的栓口（蓋中心）
-function mapHydGeom(x, y, c) {
+function mapHydGeom(x, y, c, use) {
   const ty = mapHydType(x, y);
   const ppm = c / MAP_HYD_CELL_M;
   const ex = Math.max(1, Math.min(2.4, 60 / c)) * 1.6; // 實物太小，放大倍數隨縮放遞減
@@ -54,30 +83,36 @@ function mapHydGeom(x, y, c) {
     ox += cb.nx * off;
     oy += cb.ny * off;
   }
-  const ca = Math.cos(ang),
-    sa = Math.sin(ang);
-  let outs;
-  if (ty === 'a') {
-    const d = Math.max(1.8, 0.4 * s) * 1.95;
-    outs = [
-      [ox + ca * d, oy + sa * d],
-      [ox - ca * d, oy - sa * d],
-    ];
-  } else {
-    const d = -Math.max(5, 1.8 * s) * 0.18;
-    outs = [[ox + ca * d, oy + sa * d]];
-  }
-  return { ty, cb, ox, oy, ang, s, ppm, curb, outs };
+  return { ty, cb, ox, oy, ang, s, ppm, curb, use: !!use, outs: mapHydOuts(ty, ox, oy, ang, s, use) };
+}
+// 水帶由消防栓接出的起點折線（絕對像素）：選最靠近下一點 (tx,ty) 的出水口；
+// 地上式在人行道上，水帶先下到路緣外約 1 公尺的車道
+function mapHydHoseStart(G, bx, by, tx, ty) {
+  const o = mapHydPickOut(
+    G.outs.map((q) => [bx + q[0], by + q[1]]),
+    tx,
+    ty,
+  );
+  const pts = [o];
+  if (G.ty === 'a' && G.cb)
+    pts.push([
+      bx + G.curb[0] + (o[0] - bx - G.ox) - G.cb.nx * G.ppm,
+      by + G.curb[1] + (o[1] - by - G.oy) - G.cb.ny * G.ppm,
+    ]);
+  return pts;
 }
 // 畫一支消防栓（位置以 mapHydGeom 算好的像素座標，bx、by 為所在格左上角）
 function mapHydDrawAt(ctx, G, bx, by) {
   if (G.curb) mapHydCurbLine(ctx, bx + G.curb[0], by + G.curb[1], G.cb, G.ppm, G.ty === 'a' ? '#dc2626' : '#facc15');
   if (G.ty === 'a') mapHydAbove(ctx, bx + G.ox, by + G.oy, G.s, G.ang);
-  else mapHydUnder(ctx, bx + G.ox, by + G.oy, G.s, G.ang);
+  else mapHydUnder(ctx, bx + G.ox, by + G.oy, G.s, G.ang, G.use);
 }
 
 function mapHydrantsDraw(ctx, c, m, x0, x1, y0, y1) {
   const detail = c >= 34;
+  // 案件佔用中的消防栓（地下式改畫開蓋＋立管）
+  const used = new Set();
+  if (detail) for (const inc of S.inc) if (mapHydInUse(inc)) used.add(K(inc.hy[0], inc.hy[1]));
   ctx.save();
   for (const h of S.hyd) {
     const x = h[0],
@@ -101,7 +136,7 @@ function mapHydrantsDraw(ctx, c, m, x0, x1, y0, y1) {
       continue;
     }
     // 不在道路上（訓練中心、場站內）時 mapHydGeom 回傳格中央
-    mapHydDrawAt(ctx, mapHydGeom(x, y, c), x * c, y * c);
+    mapHydDrawAt(ctx, mapHydGeom(x, y, c, used.has(K(x, y))), x * c, y * c);
   }
   ctx.restore();
 }
@@ -152,8 +187,9 @@ function mapHydAbove(ctx, x, y, s, ang) {
   ctx.fill();
   ctx.restore();
 }
-// 地下式：黃色標線框（約 1.6 × 1.0 m，框內「消防栓」字樣）＋鑄鐵圓蓋（Ø0.6 m，格紋）
-function mapHydUnder(ctx, x, y, s, ang) {
+// 地下式：黃色標線框（約 1.6 × 1.0 m，框內「栓」字樣）＋鑄鐵圓蓋（Ø0.6 m，格紋）
+// use（使用中）：圓蓋掀開擱在框外，栓口插上立管——立管頂部 T 形分水頭（兩端 65 mm 出水口＋黃銅接頭）與開關手輪
+function mapHydUnder(ctx, x, y, s, ang, use) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
@@ -162,30 +198,40 @@ function mapHydUnder(ctx, x, y, s, ang) {
   ctx.strokeStyle = '#facc15';
   ctx.lineWidth = Math.max(1, 0.12 * s);
   ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
-  const r = Math.max(1.5, 0.3 * s);
-  ctx.fillStyle = '#3f3f46';
-  ctx.beginPath();
-  ctx.arc(-bw * 0.18, 0, r, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = '#71717a';
-  ctx.lineWidth = Math.max(0.6, r * 0.14);
-  ctx.beginPath();
-  ctx.arc(-bw * 0.18, 0, r * 0.82, 0, TAU);
-  ctx.stroke();
-  // 蓋面格紋
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(-bw * 0.18, 0, r * 0.72, 0, TAU);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(161,161,170,.6)';
-  ctx.lineWidth = Math.max(0.4, r * 0.08);
-  for (let i = -3; i <= 3; i++) {
+  const r = Math.max(1.5, 0.3 * s),
+    hx = -bw * 0.18; // 栓口中心
+  if (use) {
+    // 掀開的圓蓋擱在框外（沿路方向另一端）
+    mapHydLid(ctx, bw / 2 + r * 1.2, 0, r);
+    // 栓室開口
+    ctx.fillStyle = '#0b0b0c';
     ctx.beginPath();
-    ctx.moveTo(-bw * 0.18 + i * r * 0.28, -r);
-    ctx.lineTo(-bw * 0.18 + i * r * 0.28, r);
+    ctx.arc(hx, 0, r * 0.9, 0, TAU);
+    ctx.fill();
+    // 立管頭：T 形分水管（沿路方向）
+    const hl = mapHydPipeHL(s),
+      pw = Math.max(0.9, 0.16 * s);
+    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    ctx.fillRect(hx - hl + pw * 0.6, -pw / 2 + pw * 0.6, hl * 2, pw);
+    ctx.fillStyle = '#b8bcc2';
+    ctx.fillRect(hx - hl, -pw / 2, hl * 2, pw);
+    ctx.fillStyle = '#d6ae4a'; // 兩端黃銅快速接頭
+    for (const e of [-1, 1]) ctx.fillRect(hx + e * hl - (e > 0 ? pw * 0.9 : 0), -pw * 0.75, pw * 0.9, pw * 1.5);
+    // 立管本體（俯視為圓）與頂部開關手輪
+    ctx.fillStyle = '#8f949b';
+    ctx.beginPath();
+    ctx.arc(hx, 0, pw * 1.1, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = Math.max(0.6, pw * 0.35);
+    ctx.beginPath();
+    ctx.arc(hx, 0, pw * 1.7, 0, TAU);
+    ctx.moveTo(hx - pw * 1.7, 0);
+    ctx.lineTo(hx + pw * 1.7, 0);
+    ctx.moveTo(hx, -pw * 1.7);
+    ctx.lineTo(hx, pw * 1.7);
     ctx.stroke();
-  }
-  ctx.restore();
+  } else mapHydLid(ctx, hx, 0, r);
   // 字樣（夠大才寫）
   if (bh >= 9) {
     ctx.fillStyle = '#facc15';
@@ -197,6 +243,31 @@ function mapHydUnder(ctx, x, y, s, ang) {
     ctx.rotate(-ang); // 字樣保持正向
     ctx.fillText('栓', 0, 0);
     ctx.restore();
+  }
+  ctx.restore();
+}
+// 鑄鐵圓蓋（格紋）
+function mapHydLid(ctx, x, y, r) {
+  ctx.fillStyle = '#3f3f46';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#71717a';
+  ctx.lineWidth = Math.max(0.6, r * 0.14);
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.82, 0, TAU);
+  ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.72, 0, TAU);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(161,161,170,.6)';
+  ctx.lineWidth = Math.max(0.4, r * 0.08);
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + i * r * 0.28, y - r);
+    ctx.lineTo(x + i * r * 0.28, y + r);
+    ctx.stroke();
   }
   ctx.restore();
 }

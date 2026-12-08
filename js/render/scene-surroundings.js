@@ -166,16 +166,18 @@ function scParkingBays(inc, g, crew, wOK, x0, x1, y0, y1, showHyd, c, X, Y, cx, 
   }
   // 佔水接管與供水期間，消防栓旁有一名操作人員
   if (showHyd && (inc.hooked || inc.hook > 0) && c >= 14) {
-    // 站在栓旁操作扳手：地上式站人行道外側，地下式站在蓋旁車道上
-    const HG = mapHydGeom(inc.hy[0], inc.hy[1], c),
-      sg = HG.ty === 'a' ? 1 : -1,
+    // 站在栓旁操作扳手（不擋住栓體與立管）：地上式站在人行道上栓體旁，地下式站在框線外、蓋子的另一端
+    const HG = mapHydGeom(inc.hy[0], inc.hy[1], c, true),
+      fr = Math.max(1.4, c * 0.09),
+      sg = HG.ty === 'a' ? 1 : 0,
       nx = HG.cb ? HG.cb.nx : 0,
-      ny = HG.cb ? HG.cb.ny : 0;
+      ny = HG.cb ? HG.cb.ny : 0,
+      off = (HG.ty === 'a' ? Math.max(1.8, 0.4 * HG.s) * 2.2 : Math.max(5, 1.8 * HG.s) * 0.5) + fr * 1.6;
     figure(
       g,
-      X(inc.hy[0]) + HG.ox + nx * sg * c * 0.1 + Math.cos(HG.ang) * c * 0.08,
-      Y(inc.hy[1]) + HG.oy + ny * sg * c * 0.1 + Math.sin(HG.ang) * c * 0.08,
-      Math.max(1.4, c * 0.09),
+      X(inc.hy[0]) + HG.ox + nx * sg * fr - Math.cos(HG.ang) * off,
+      Y(inc.hy[1]) + HG.oy + ny * sg * fr - Math.sin(HG.ang) * off,
+      fr,
       'fire',
       { ph: 2 },
     );

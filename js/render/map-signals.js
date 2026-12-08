@@ -328,7 +328,7 @@ function mapFlashDraw(ctx, c, x0, x1, y0, y1) {
     }
     const J = mapSigJunction(x, y, c);
     // 有行人穿越道（市區、鄉鎮路口）時停止線與路面字退到穿越道外側
-    const xw = inCity(x, y) || RTOWN.some((t) => Math.hypot(x - t.c[0], y - t.c[1]) <= t.r + 1);
+    const xw = mapUrban(x, y);
     for (const [dx, dy, ax] of MAP_SIG_APPROACH) {
       if (!J.road(-dx, -dy)) continue;
       const yel = ax === main;

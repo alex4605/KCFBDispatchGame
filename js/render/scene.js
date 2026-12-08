@@ -169,7 +169,7 @@ function sceneLayers(inc, g, c, X, Y, x0, x1, y0, y1, nf, onMap) {
   const wr = waterRoles(inc, pumpsV),
     eff = effNow;
   scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, wr.sup, wr.atk);
-  scHydrant(inc, g, showHyd, c, X, Y, onMap);
+  scHydrant(inc, g, showHyd, c, X, Y);
   if (d.w) scWaterJets(inc, g, wOK, c, X, Y, cx, cy, wr.atk, effLines(inc));
   // 射水衝擊處的水花與蒸汽
   scSplash(inc, g, d, effNow, wOK, c, cx, cy);

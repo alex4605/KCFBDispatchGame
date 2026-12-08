@@ -9,18 +9,6 @@ function tacDrawSurroundings(g, G, B, T) {
     if (d.road) {
       g.fillStyle = d.big ? '#2a2a27' : '#232320';
       g.fillRect(b[0], b[1], b[2], b[3]);
-      g.strokeStyle = 'rgba(233,231,224,.16)';
-      g.setLineDash([12, 10]);
-      g.beginPath();
-      if (s === 'n' || s === 's') {
-        g.moveTo(b[0], b[1] + b[3] / 2);
-        g.lineTo(b[0] + b[2], b[1] + b[3] / 2);
-      } else {
-        g.moveTo(b[0] + b[2] / 2, b[1]);
-        g.lineTo(b[0] + b[2] / 2, b[1] + b[3]);
-      }
-      g.stroke();
-      g.setLineDash([]);
       tacRoadDeco(g, b, d, s);
       TAC.hits.push({ t: 'side', s, x: b[0], y: b[1], w: b[2], h: b[3] });
     } else {
@@ -51,6 +39,8 @@ function tacDrawSurroundings(g, G, B, T) {
       }
     }
   }
+  // 標線畫在所有路面之後（路口轉角由兩條路共用）
+  tacRoadMarks(g, G, B);
   for (const s of TAC_SIDES) {
     const b = G.band[s],
       d = B.sd[s];
@@ -182,71 +172,76 @@ function tacDrawVehicles(g, inc, B, G, T) {
     // 遠離建物的外側路緣與往路內的法向量
     const edge = s === 'n' ? b[1] : s === 's' ? b[1] + b[3] : s === 'w' ? b[0] : b[0] + b[2];
     const inN = s === 'n' || s === 'w' ? 1 : -1;
-    const al = hz ? Math.min(b[0] + b[2] - 20, G.bx + G.bw + 40) : Math.min(b[1] + b[3] - 20, G.by + G.bh + 40);
     const dep = ty === 'u' ? 1.5 * VS : ty === 'a' ? 0.7 * VS : b[hz ? 3 : 2] / 2;
+    // 沿路位置：建物轉角外約 40 px；地下式在車道上，若被停妥的車輛壓住就沿路緣挪到車間空檔
+    const a0 = hz ? b[0] + 20 : b[1] + 20,
+      a1 = hz ? b[0] + b[2] - 20 : b[1] + b[3] - 20;
+    let al = Math.min(a1, hz ? G.bx + G.bw + 40 : G.by + G.bh + 40);
+    if (ty === 'u') {
+      const lat = edge + inN * dep,
+        rr = 1.4 * VS;
+      const hit = (a) =>
+        Object.values(TAC.tv || {}).some((v) => {
+          const hx = hz ? a : lat,
+            hy = hz ? lat : a;
+          const hw = (v.vert ? v.wid : v.len) / 2 + rr,
+            hh = (v.vert ? v.len : v.wid) / 2 + rr;
+          return Math.abs(hx - v.x) < hw && Math.abs(hy - v.y) < hh;
+        });
+      for (let k = 0, base = al; k < 80 && hit(al); k++) {
+        const t = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6;
+        if (t >= a0 && t <= a1) al = t;
+      }
+    }
     const hp = hz ? [al, edge + inN * dep] : [edge + inN * dep, al];
     const ang = hz ? 0 : Math.PI / 2,
-      ca = Math.cos(ang),
-      sa = Math.sin(ang),
       hs = VS * 1.25;
-    // 出水口
-    let outs = [hp];
-    if (ty === 'a') {
-      const d = Math.max(1.8, 0.4 * hs) * 1.95;
-      outs = [
-        [hp[0] + ca * d, hp[1] + sa * d],
-        [hp[0] - ca * d, hp[1] - sa * d],
-      ];
-    } else if (ty === 'u') {
-      const d = -Math.max(5, 1.8 * hs) * 0.18;
-      outs = [[hp[0] + ca * d, hp[1] + sa * d]];
-    }
+    const sup = B.sq.find((q) => q.ty === 'pump' && q.tside === s && !q.tmv);
+    const tv = sup && TAC.tv && TAC.tv[sup.u];
+    // 佔水車就位後，地下式栓掀蓋插上立管，水帶改接立管出水口
+    const use = !!(sup && TP[sup.u]);
+    const outs = ty === 'd' ? [hp] : mapHydOuts(ty, hp[0], hp[1], ang, hs, use);
     if (ty !== 'd') {
       const cp = hz ? [al, edge] : [edge, al];
       mapHydCurbLine(g, cp[0], cp[1], { ax: hz ? 1 : 0 }, VS, ty === 'a' ? '#dc2626' : '#facc15');
       if (ty === 'a') mapHydAbove(g, hp[0], hp[1], hs, ang);
-      else mapHydUnder(g, hp[0], hp[1], hs, ang);
+      else mapHydUnder(g, hp[0], hp[1], hs, ang, use);
     }
-    const sup = B.sq.find((q) => q.ty === 'pump' && q.tside === s && !q.tmv);
-    const tv = sup && TAC.tv && TAC.tv[sup.u];
-    if (sup && TP[sup.u]) {
+    if (use) {
+      // 佔水車接在靠消防栓一側的側後方進水口
       const r0 = tacVehRear(sup.u, TP[sup.u], 0, 10);
       const rx = r0.out[0] - r0.p[0],
         ry = r0.out[1] - r0.p[1];
       const sd = (hp[0] - r0.p[0]) * -ry + (hp[1] - r0.p[1]) * rx >= 0 ? 1 : -1;
       const rr = tacVehRear(sup.u, TP[sup.u], tv ? sd * tv.wid * 0.36 : -3, 10);
-      let ob = outs[0];
-      for (const o of outs)
-        if (Math.hypot(o[0] - rr.out[0], o[1] - rr.out[1]) < Math.hypot(ob[0] - rr.out[0], ob[1] - rr.out[1])) ob = o;
+      const ob = mapHydPickOut(outs, rr.out[0], rr.out[1]);
       g.strokeStyle = 'rgba(125,179,232,.85)';
       g.lineWidth = 4;
       g.lineCap = 'round';
       g.lineJoin = 'round';
       g.beginPath();
       g.moveTo(ob[0], ob[1]);
-      if (ty === 'a') g.lineTo(hz ? ob[0] : ob[0] + inN * 1.4 * VS, hz ? ob[1] + inN * 1.4 * VS : ob[1]);
+      // 水帶沿兩排停車之間的路中央鋪設，到車尾後方再轉進進水口，不壓過停妥的車輛
+      const lats = Object.values(TAC.tv || {})
+        .filter((v) => v.s === s)
+        .map((v) => (hz ? v.y : v.x));
+      const midL = lats.length ? (Math.min(...lats) + Math.max(...lats)) / 2 : hz ? b[1] + b[3] / 2 : b[0] + b[2] / 2;
+      const P = (a, l) => (hz ? g.lineTo(a, l) : g.lineTo(l, a));
+      const oa = hz ? ob[0] : ob[1],
+        ra = hz ? rr.out[0] : rr.out[1];
+      P(oa, midL);
+      P(ra, midL);
       g.lineTo(rr.out[0], rr.out[1]);
       g.lineTo(rr.p[0], rr.p[1]);
       g.stroke();
       g.lineCap = 'butt';
       g.lineJoin = 'miter';
       // 出水口接頭、車尾進水口座與黃銅快速接頭
-      g.fillStyle = '#d6ae4a';
+      g.fillStyle = WCOL.coupling;
       g.beginPath();
       g.arc(ob[0], ob[1], 2.2, 0, TAU);
       g.fill();
-      g.fillStyle = '#2b2d31';
-      g.beginPath();
-      g.arc(rr.p[0], rr.p[1], 3.6, 0, TAU);
-      g.fill();
-      g.fillStyle = '#d6ae4a';
-      g.beginPath();
-      g.arc(rr.p[0], rr.p[1], 2.4, 0, TAU);
-      g.fill();
-      g.fillStyle = '#3a3a3a';
-      g.beginPath();
-      g.arc(rr.p[0], rr.p[1], 1, 0, TAU);
-      g.fill();
+      hoseIntake(g, rr.p[0], rr.p[1], 2.7);
     }
     if (ty === 'd') {
       g.fillStyle = '#2563eb';

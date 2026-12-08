@@ -686,6 +686,8 @@ RSTY[RGK.RAMP] = { w: 0.46, col: '#676050', cl: '', ed: '' };
 RSTY[RGK.TWY] = { w: 0.66, col: '#2f3034', cl: 't', ed: '' }; // 滑行道：深色道面、黃色中線、藍色邊燈
 RSTY[RGK.AIRS] = { w: 0.4, col: '#4a4a46', cl: '', ed: '' }; // 機場聯絡道
 const CITY_MAIN = { w: 0.78, col: '#4a4943', cl: 'yy', ed: '', ln: [3.4], eg: 1 };
+// 市區或鄉鎮聚落（路口畫行人穿越道、停止線退到穿越道外）
+const mapUrban = (x, y) => inCity(x, y) || RTOWN.some((t) => Math.hypot(x - t.c[0], y - t.c[1]) <= t.r + 1);
 const isHW = (k) => RD[k] === 4 || HWL[k] || (RD[k] === 7 && HG[k]);
 const surf = (k) => RD[k] && RD[k] !== 4;
 function sty(k) {
@@ -969,7 +971,7 @@ function roadPass(c, x0, x1, y0, y1) {
       for (const [x, y, k, ds] of L) {
         if (ds.length < 3) continue;
         const city = inCity(x, y);
-        if (!(city || RTOWN.some((t) => Math.hypot(x - t.c[0], y - t.c[1]) <= t.r + 1))) continue;
+        if (!mapUrban(x, y)) continue;
         // 兩條路並排（相鄰兩向之間的對角格也是路）不是真正的路口
         let wide = false;
         for (const d1 of ds)
@@ -997,16 +999,7 @@ function roadPass(c, x0, x1, y0, y1) {
           if (!hwX) hwX = hwAt(d);
           const a0 = hwX + 0.8 * ppm,
             a1 = a0 + 3 * ppm;
-          const rect = (b0, b1, l0, l1) => {
-            const xs = [cx + dx * b0 - dy * l0, cx + dx * b1 - dy * l1],
-              ys = [cy + dy * b0 + dx * l0, cy + dy * b1 + dx * l1];
-            ctx.fillRect(
-              Math.min(xs[0], xs[1]),
-              Math.min(ys[0], ys[1]),
-              Math.abs(xs[1] - xs[0]),
-              Math.abs(ys[1] - ys[0]),
-            );
-          };
+          const rect = (b0, b1, l0, l1) => mapSigRect(ctx, cx, cy, dx, dy, b0, b1, l0, l1);
           // 先蓋掉穿越道範圍內延伸過來的中線／車道線
           ctx.fillStyle = sty(k).col;
           rect(a0, a1, -hwO + 0.2 * ppm, hwO - 0.2 * ppm);

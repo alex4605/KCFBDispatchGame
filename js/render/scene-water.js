@@ -130,29 +130,26 @@ function scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, sup, atk) {
   // 路徑：消防栓出水口→路緣→道路→車尾延伸點→佔水車側後方進水口（水帶來的那一側）
   const hx = X(inc.hy[0]),
     hyy = Y(inc.hy[1]);
-  const HG = mapHydGeom(inc.hy[0], inc.hy[1], c);
+  const HG = mapHydGeom(inc.hy[0], inc.hy[1], c, mapHydInUse(inc));
   const mid = (inc.hp || []).map((q) => [X(q[0]) + c / 2, Y(q[1]) + c / 2]);
   const R0 = scVehRear(sup[0], c, X, Y, 0.34, 0);
   const prev = mid.length ? mid[mid.length - 1] : [hx + HG.ox, hyy + HG.oy];
   const side = (prev[0] - R0.p[0]) * -R0.ry + (prev[1] - R0.p[1]) * R0.rx >= 0 ? 1 : -1;
   const supR = scVehRear(sup[0], c, X, Y, 0.34, 0.3 * side);
   const nxt = mid.length ? mid[0] : supR.out;
-  let ob = HG.outs[0];
-  for (const o of HG.outs)
-    if (Math.hypot(hx + o[0] - nxt[0], hyy + o[1] - nxt[1]) < Math.hypot(hx + ob[0] - nxt[0], hyy + ob[1] - nxt[1]))
-      ob = o;
-  const pts = [[hx + ob[0], hyy + ob[1]]];
-  if (HG.ty === 'a' && HG.cb) {
-    // 地上式在人行道上：水帶先下到路緣外約 1 公尺的車道
-    const k1 = 1 * HG.ppm;
-    pts.push([hx + HG.curb[0] + (ob[0] - HG.ox) - HG.cb.nx * k1, hyy + HG.curb[1] + (ob[1] - HG.oy) - HG.cb.ny * k1]);
-  }
+  const pts = mapHydHoseStart(HG, hx, hyy, nxt[0], nxt[1]);
   for (const q of mid) pts.push(q);
   pts.push(supR.out, supR.p);
   const laid = polyCut(pts, prog);
   hoseLine(g, laid, c, wet, 26);
-  if (prog > 0) coupling(g, pts[0], c);
-  if (prog >= 1) scIntake(g, supR, c);
+  if (prog > 0) {
+    // 栓端接頭依消防栓實際比例，不蓋住立管
+    g.fillStyle = WCOL.coupling;
+    g.beginPath();
+    g.arc(pts[0][0], pts[0][1], Math.max(1.2, 0.14 * HG.s), 0, TAU);
+    g.fill();
+  }
+  if (prog >= 1) hoseIntake(g, supR.p[0], supR.p[1], Math.max(1.8, c * 0.07));
   // 水壓脈衝：充水後由消防栓流向現場
   if (wet && laid.length > 1) {
     let tot = 0;
@@ -191,27 +188,30 @@ function scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, sup, atk) {
   }
 }
 
-// 佔水車進水口：車尾角落的進水口座（深灰）＋黃銅快速接頭
-function scIntake(g, R, c) {
-  const r = Math.max(1.8, c * 0.07);
+// 佔水車進水口：車尾角落的進水口座（深灰）＋黃銅快速接頭（現場面板、大地圖與戰術模式共用）
+function hoseIntake(g, x, y, r) {
   g.fillStyle = '#2b2d31';
   g.beginPath();
-  g.arc(R.p[0], R.p[1], r * 1.35, 0, TAU);
+  g.arc(x, y, r * 1.35, 0, TAU);
   g.fill();
-  coupling(g, R.p, c);
+  g.fillStyle = WCOL.coupling;
+  g.beginPath();
+  g.arc(x, y, r * 0.85, 0, TAU);
+  g.fill();
   g.fillStyle = '#3a3a3a';
   g.beginPath();
-  g.arc(R.p[0], R.p[1], r * 0.4, 0, TAU);
+  g.arc(x, y, r * 0.4, 0, TAU);
   g.fill();
 }
 
-function scHydrant(inc, g, showHyd, c, X, Y, onMap) {
-  // 消防栓：現場面板畫出地上式／地下式本體（大地圖已由 mapHydrantsDraw 畫好），接管完成時外圈脈動並標出供水量
+function scHydrant(inc, g, showHyd, c, X, Y) {
+  // 消防栓：畫出地上式／地下式本體（地下式使用中為開蓋＋立管），接管完成時外圈脈動並標出供水量
   if (!showHyd) return;
-  const HG = mapHydGeom(inc.hy[0], inc.hy[1], c),
+  const HG = mapHydGeom(inc.hy[0], inc.hy[1], c, mapHydInUse(inc)),
     bx = X(inc.hy[0]),
     by = Y(inc.hy[1]);
-  if (!onMap) mapHydDrawAt(g, HG, bx, by);
+  // 畫在水帶之上，水帶看起來由出水口接出（大地圖上 mapHydrantsDraw 已畫過底圖，這裡再疊一次栓體）
+  mapHydDrawAt(g, HG, bx, by);
   const hx = bx + HG.ox,
     hy = by + HG.oy;
   if (inc.hooked) {
