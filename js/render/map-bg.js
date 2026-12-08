@@ -789,21 +789,40 @@ function roadJunction(x, y, k, ds, c) {
     }
   }
 }
+// 兩格之間是否有道路連線（世界資料層：同為地面道路且等級可連）
+function roadRaw(x, y, i) {
+  const a = x + DIR[i][0],
+    b = y + DIR[i][1];
+  if (x < 0 || y < 0 || x >= N || y >= N || a < 0 || b < 0 || a >= N || b >= N) return false;
+  const k = K(x, y),
+    nk = K(a, b);
+  return surf(k) && surf(nk) && linkOK(RD[k], RD[nk]);
+}
+// 相鄰格規定（純繪製層，不改路網與尋路）：兩格並排且都沿同一軸向延伸、又沒有橫交道路貫穿時，
+// 視為「兩條平行道路」而非路口，不畫橫向連線，改在接縫畫分隔島；避免兩格寬長條路被畫成一塊塊方形路口
+function roadParallel(x, y, i) {
+  const a = x + DIR[i][0],
+    b = y + DIR[i][1];
+  const perp = DIR[i][0] ? [2, 3] : [0, 1];
+  if (!perp.some((j) => roadRaw(x, y, j)) || !perp.some((j) => roadRaw(a, b, j))) return false;
+  return !roadRaw(x, y, i ^ 1) && !roadRaw(a, b, i);
+}
+/** 繪製用的道路連線方向（已排除平行並排的橫向連線） */
+function roadLinks(x, y) {
+  const ds = /** @type {number[] & {nc?:number, cv?:number}} */ ([]);
+  for (let i = 0; i < 4; i++) if (roadRaw(x, y, i) && !roadParallel(x, y, i)) ds.push(i);
+  return ds;
+}
 function roadPass(c, x0, x1, y0, y1) {
   const hd = []; // 每格的高速公路連線方向
   const buck = {};
+  const seams = []; // 平行並排道路的接縫（只記 +x、+y 方向，避免重複）
   for (let x = x0; x <= x1; x++)
     for (let y = y0; y <= y1; y++) {
       const k = K(x, y);
       if (surf(k)) {
-        const ds = /** @type {number[] & {nc?:number, cv?:number}} */ ([]);
-        for (let i = 0; i < 4; i++) {
-          const a = x + DIR[i][0],
-            b = y + DIR[i][1];
-          if (a < 0 || b < 0 || a >= N || b >= N) continue;
-          const nk = K(a, b);
-          if (surf(nk) && linkOK(RD[k], RD[nk])) ds.push(i);
-        }
+        const ds = roadLinks(x, y);
+        for (const i of [0, 2]) if (roadRaw(x, y, i) && roadParallel(x, y, i)) seams.push([x, y, i]);
         // 轉角的對角格也是道路時（兩條平行路相鄰）不斜切
         if (ds.length === 2) {
           const a = x + DIR[ds[0]][0] + DIR[ds[1]][0],
@@ -817,20 +836,8 @@ function roadPass(c, x0, x1, y0, y1) {
             const a = x + DIR[d][0],
               b = y + DIR[d][1];
             if (a < 0 || b < 0 || a >= N || b >= N) continue;
-            const nk = K(a, b);
-            let n = 0,
-              hz = 0;
-            for (let i = 0; i < 4; i++) {
-              const a2 = a + DIR[i][0],
-                b2 = b + DIR[i][1];
-              if (a2 < 0 || b2 < 0 || a2 >= N || b2 >= N) continue;
-              const k2 = K(a2, b2);
-              if (surf(k2) && linkOK(RD[nk], RD[k2])) {
-                n++;
-                if (DIR[i][0]) hz++;
-              }
-            }
-            if (n === 2 && hz === 1) stair = true;
+            const nd = roadLinks(a, b);
+            if (nd.length === 2 && nd.filter((i) => DIR[i][0]).length === 1) stair = true;
           }
           if (!stair) ds.cv = 1;
         }
@@ -865,6 +872,31 @@ function roadPass(c, x0, x1, y0, y1) {
       else roadSeg(x * c, y * c, c, ds, 1);
     }
   }
+  // 平行並排道路接縫：補齊兩路之間的路面，中間畫分隔島（緣石＋植栽），兩條路讀起來是一條分隔的寬路
+  for (const [x, y, i] of seams) {
+    const a = x + DIR[i][0],
+      b = y + DIR[i][1];
+    const kA = K(x, y),
+      kB = K(a, b);
+    const hA = (c * sty(kA).w) / 2,
+      hB = (c * sty(kB).w) / 2;
+    const hz = i === 0; // 並排在 x 方向（道路沿 y 延伸）
+    const e0 = (hz ? x : y) * c + c / 2 + hA,
+      e1 = (hz ? a : b) * c + c / 2 - hB;
+    const along = (hz ? y : x) * c;
+    const rect = (p0, p1, col) => {
+      if (p1 <= p0) return;
+      ctx.fillStyle = col;
+      if (hz) ctx.fillRect(p0, along, p1 - p0, c + 0.4);
+      else ctx.fillRect(along, p0, c + 0.4, p1 - p0);
+    };
+    rect(e0, e1, sty(sty(kA).w <= sty(kB).w ? kA : kB).col);
+    if (c < 8) continue;
+    const mid = (hz ? a : b) * c,
+      iw = Math.max(1, Math.min((e1 - e0) * 0.7, (c / 20) * 2));
+    rect(mid - iw / 2, mid + iw / 2, '#8a867a');
+    if (iw > 3) rect(mid - iw / 2 + 0.8, mid + iw / 2 - 0.8, '#3e5537');
+  }
   // 橋：欄杆
   if (c >= 14)
     for (const g of order) {
@@ -890,17 +922,8 @@ function roadPass(c, x0, x1, y0, y1) {
     ctx.lineCap = 'butt';
     const ppm = c / 20;
     const sigSet = new Set(c >= 34 && typeof trafficSignalNodes === 'function' ? trafficSignalNodes() : []);
-    const nbr = (x, y) => {
-      // 一格的道路連線數（判斷路口）
-      if (x < 0 || y < 0 || x >= N || y >= N || !surf(K(x, y))) return 0;
-      let n = 0;
-      for (let i = 0; i < 4; i++) {
-        const a = x + DIR[i][0],
-          b = y + DIR[i][1];
-        if (a >= 0 && b >= 0 && a < N && b < N && surf(K(a, b)) && linkOK(RD[K(x, y)], RD[K(a, b)])) n++;
-      }
-      return n;
-    };
+    // 一格的道路連線數（判斷路口；與路面同一套相鄰格規定）
+    const nbr = (x, y) => (x < 0 || y < 0 || x >= N || y >= N || !surf(K(x, y)) ? 0 : roadLinks(x, y).length);
     for (const g of [RGK.TWN, RGK.CITY, RGK.CNTY, RGK.PROV, RGK.TWY]) {
       const L = buck[g];
       if (!L) continue;

@@ -173,6 +173,12 @@ function figure(g, x, y, r, kit, opt) {
   // 2. 行進腳步（僅移動時由軀幹前後探出俯視靴尖）
   if (mv) {
     const sx = step * r * 0.52;
+    // 跨步時從軀幹下緣露出的褲管（各裝備套組的褲色），再接靴尖
+    g.fillStyle = k.leg || '#33363b';
+    g.beginPath();
+    g.ellipse(sx * 0.55, -r * 0.42, r * 0.36, r * 0.22, 0, 0, TAU);
+    g.ellipse(-sx * 0.55, r * 0.42, r * 0.36, r * 0.22, 0, 0, TAU);
+    g.fill();
     g.fillStyle = bootCol;
     g.beginPath();
     g.ellipse(sx, -r * 0.44, r * 0.34, r * 0.2, 0, 0, TAU);
