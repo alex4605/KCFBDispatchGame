@@ -157,17 +157,17 @@ export function opFamilyThanksComment(h0: OpHistEntry | null, slot: number, used
   let pool: string[];
   if (h0.ohca) {
     pool = [
-      `我是剛剛${ad}倒地長輩的家屬，謝謝 119 電話一步步指導壓胸、還有救護員飛速趕到把家人從鬼門關拉回來，全家感激不盡 T_T`,
-      `代家人向剛才出勤${ad}的救護弟兄姊妹致謝！一路專業急救送到醫院已經恢復心跳了，真的謝謝你們救了我們一家 QQ`,
+      `我是剛剛${ad}倒地長輩的家屬，謝謝 119 在電話裡一步步教我壓胸，救護員也很快就到，家人救回來了，真的很謝謝你們 T_T`,
+      `謝謝剛才到${ad}的救護員，一路急救送到醫院，醫生說已經恢復心跳了 QQ`,
     ];
   } else if (h0.kind === 'fire' || h0.trap > 0) {
     pool = [
-      `我們是剛剛${ad}那戶住戶家屬，非常謝謝消防員這麼快趕到滅火還把家人都平安帶出來，你們真的辛苦了 T_T`,
-      `剛才${ad}家裡出狀況嚇到腿軟，幸好消防隊迅速控制現場全家平安無事，在此深深感謝所有出勤人員 (´▽｀)`,
+      `我們是剛剛${ad}那戶的家屬，謝謝消防員這麼快趕到，把家人都平安帶出來，辛苦了 T_T`,
+      `剛才${ad}家裡出狀況嚇到腿軟，還好消防隊很快就控制住，全家都沒事，謝謝你們 (´▽｀)`,
     ];
   } else {
     pool = [
-      `謝謝剛剛幫忙處理${ad}那起「${h0.name}」的救護與消防人員，家屬非常感謝你們迅速又溫柔的協助，好人一生平安 (´▽｀)`,
+      `謝謝剛剛到${ad}處理「${h0.name}」的消防跟救護人員，動作快又很有耐心，家人現在沒事了 (´▽｀)`,
       `剛剛家人突發狀況在${ad}叫了 119，出勤人員態度超專業還一直安撫我們別緊張，現在已經平安了，真心感謝！`,
     ];
   }
@@ -185,8 +185,8 @@ export function opDonationNews(st: OpStateAnalysis, newsSlot: number): OpHeadlin
   if (!d || (S.day || 1) - (d.day || 1) > 2) return null;
   const vName = rt.CODE && rt.CODE[d.code] ? rt.CODE[d.code].n : opUnitLabel({ code: d.code }).name;
   const pool = [
-    `「${d.donor}」熱心捐贈${vName}（${d.cs}）撥交${d.st}正式執勤，為港都再添救災戰力`,
-    `地方善舉再添一樁！${d.donor}捐贈全新${vName}入列${d.st}，市民讚嘆取之社會用之社會`,
+    `${d.donor}捐贈的${vName}（${d.cs}）今天起在${d.st}執勤`,
+    `${d.donor}捐了一輛全新${vName}給${d.st}，車身掛上受贈銘牌正式上線`,
   ];
   const text = pool[opHash(`don_n|${d.cs}|${newsSlot}`) % pool.length];
   return { tag: '暖心捐贈', lv: 'good', text, donPost: 1 };
@@ -259,8 +259,8 @@ export function opMutualAidNews(newsSlot: number): OpHeadline | null {
     const evtNm = (sentMr && sentMr.n) || '重大災害';
     if (outUsar) {
       const pool = [
-        `港都特搜隊出動！鄰近${from}發生${evtNm}，我市特種搜救隊攜帶重型破拆器材與搜救犬跨縣市馳援`,
-        `跨縣市聯防啟動！因應${from}「${evtNm}」災情，港都特種搜救隊火速集結開拔馳援搶救`,
+        `${from}發生${evtNm}，港都特種搜救隊帶著重型破拆器材與搜救犬出發支援`,
+        `港都特種搜救隊集結完畢，前往${from}支援「${evtNm}」搶救`,
       ];
       return {
         tag: '特搜馳援',
@@ -274,14 +274,14 @@ export function opMutualAidNews(newsSlot: number): OpHeadline | null {
       tag: '跨縣馳援',
       lv: 'good',
       mutualPost: 1,
-      text: `鄰近${from}發生${evtNm}，港都消防局已派出支援車隊跨縣市馳援，展現區域聯防默契`,
+      text: `${from}發生${evtNm}，港都消防局派出車隊跨縣市支援`,
     };
   }
   if (maUnits.length) {
     if (inUsar) {
       const pool = [
-        `跨縣市特搜隊馳援港都！${inUsarSrc}攜帶生命探測與重型搜救裝備進駐災區，與港都弟兄併肩搜救`,
-        `國家級救援戰力集結！${inUsarSrc}已火速抵港支援大型災害現場，全力搶救受困民眾`,
+        `${inUsarSrc}帶著生命探測與重型搜救裝備抵達港都，與在地特搜一起搜救`,
+        `${inUsarSrc}已抵達港都災區，投入受困民眾搜救`,
       ];
       return {
         tag: '特搜支援',
@@ -292,8 +292,8 @@ export function opMutualAidNews(newsSlot: number): OpHeadline | null {
       };
     }
     const pool = [
-      '港都大型災害持續搶救中，跨縣市友軍支援車隊已抵達投入協勤，感謝全台弟兄力挺',
-      '跨縣市聯防啟動！外縣市支援車隊進駐港都救災現場，與在地消防人員併肩作戰',
+      '港都災區持續搶救，外縣市支援車隊已抵達並投入救災',
+      '外縣市消防支援車隊陸續進駐港都，與在地分隊輪替上陣',
     ];
     return {
       tag: '友軍馳援',
@@ -316,9 +316,9 @@ export function opMutualAidComment(slot: number, usedUsers?: Set<string>): OpCom
     const evtNm = (sentMr && sentMr.n) || '災害';
     if (outUsar) {
       const pool = [
-        `剛在國道看到港都特搜隊整列車隊滿載重裝備往${from}方向飛奔，新聞說是去支援${evtNm}，特搜英雄跟搜救犬都要平安歸來 (ง •̀_•́)ง`,
-        `看到新聞我們港都特種搜救隊已經火速出發馳援${from}了！紅衣特搜加搜救犬這陣仗讓人眼眶紅紅的，全員平安 T_T`,
-        `港都特搜隊跨縣市出征幫${from}搶救${evtNm}，全台搜救隊互相照應的精神看了真的超暖 QQ`,
+        `剛在國道看到我們特搜隊整列車隊滿載重裝備往${from}方向飛奔，新聞說是去支援${evtNm}，特搜跟搜救犬都要平安回來 (ง •̀_•́)ง`,
+        `看新聞才知道我們的特種搜救隊已經出發去${from}了，希望大家都平安回來 T_T`,
+        `我們特搜隊跨縣市出征幫${from}搶救${evtNm}，全台搜救隊互相照應的精神看了真的超暖 QQ`,
       ];
       const [src, user] = opPickUserForCat('fire', `usar_out_u|${from}|${slot}`, usedUsers);
       return {
@@ -332,8 +332,8 @@ export function opMutualAidComment(slot: number, usedUsers?: Set<string>): OpCom
       };
     }
     const pool = [
-      `剛在國道看到整排港都消防車往${from}方向飛奔，看新聞是去支援${evtNm}，港都英雄加油平安歸來 (ง •̀_•́)ง`,
-      `聽說我們港都派隊跨縣市去幫${from}處理${evtNm}了，全台互相照應的精神看了真的好暖 QQ`,
+      `剛在國道看到整排我們的消防車往${from}方向飛奔，看新聞是去支援${evtNm}，大家加油、平安回來 (ง •̀_•́)ง`,
+      `聽說我們這邊派隊跨縣市去幫${from}處理${evtNm}了，全台互相照應的精神看了真的好暖 QQ`,
     ];
     const [src, user] = opPickUserForCat('fire', `ma_out_u|${from}|${slot}`, usedUsers);
     return {
@@ -348,9 +348,9 @@ export function opMutualAidComment(slot: number, usedUsers?: Set<string>): OpCom
   if (maUnits.length) {
     if (inUsar) {
       const pool = [
-        `剛在交流道看到${inUsarSrc}整排特搜救援車開進港都，車上還有搜救犬跟重型破壞器材，瞬間安心感爆棚 T_T`,
-        `看到新聞${inUsarSrc}火速趕來支援港都了！感謝跨縣市搜救隊弟兄跟汪汪隊力挺，大家都一定要平安 ><`,
-        `在市區看到外縣市特種搜救隊跟我們港都特搜併肩集結，那一幕真的超催淚，台灣救災團結力滿分 QQ`,
+        `剛在交流道看到${inUsarSrc}整排特搜救援車開進市區，車上還有搜救犬跟重型破壞器材，看了安心很多`,
+        `看到新聞${inUsarSrc}火速趕來支援了！感謝跨縣市搜救隊弟兄跟汪汪隊力挺，大家都一定要平安 ><`,
+        `在市區看到外縣市特種搜救隊跟我們特搜一起集結，各縣市互相支援真的很感謝 QQ`,
       ];
       const [src, user] = opPickUserForCat('fire', `usar_in_u|${slot}`, usedUsers);
       return {
@@ -364,8 +364,8 @@ export function opMutualAidComment(slot: number, usedUsers?: Set<string>): OpCom
       };
     }
     const pool = [
-      '剛在市區看到外縣市支援車隊趕來港都幫忙，瞬間眼眶有點熱，謝謝全台友軍相挺 T_T',
-      '看到外縣市支援車隊陸續進駐港都了！感謝各地救災弟兄力挺，大家都一定要平安 ><',
+      '剛在市區看到外縣市支援車隊趕來幫忙，瞬間眼眶有點熱，謝謝全台友軍相挺 T_T',
+      '看到外縣市支援車隊陸續進駐市區了！感謝各地救災弟兄力挺，大家都一定要平安 ><',
     ];
     const [src, user] = opPickUserForCat('fire', `ma_in_u|${slot}`, usedUsers);
     return {
@@ -388,7 +388,7 @@ export function opHospBusyNews(): OpHeadline | null {
     tag: '醫療動態',
     lv: 'warn',
     hospBusyPost: 1,
-    text: `市區多間醫院急診室同時湧入 ${cnt} 輛救護車後送病患，呼籲輕症民眾善用分級醫療禮讓急重症`,
+    text: `市區急診同時湧入 ${cnt} 輛救護車，候診大排長龍，輕症建議先到診所就醫`,
   };
 }
 
@@ -445,7 +445,7 @@ export function opBusyCrewComment(slot: number, usedUsers?: Set<string>): OpComm
   const pool = [
     `住${stName}旁邊，剛剛看到消防員便當才扒兩口警鈴又大響，整組人筷子一放直接衝上車，辛苦了 QQ`,
     `今天${stName}的捲門開開關關沒停過，車才剛倒車入庫沒幾分鐘又鳴笛出去，弟兄姊妹保重身體 T_T`,
-    `剛去${stName}對面買飲料，短短半小時聽到好幾趟出勤警鈴，今天港都也太忙了吧 ><`,
+    `剛去${stName}對面買飲料，短短半小時聽到好幾趟出勤警鈴，今天是不是特別忙 ><`,
   ];
   const [src, user] = opPickUserForCat('fire', `bcu|${topSi}|${slot}`, usedUsers);
   return {
@@ -474,7 +474,7 @@ export function opNewStationNews(st: OpStateAnalysis, newsSlot: number): OpHeadl
     tag: '市政建設',
     lv: 'good',
     newStnPost: 1,
-    text: `港都消防局「${stName}」進駐啟用，有效縮短周邊救災救護反應時間，在地居民讚聲不斷`,
+    text: `「${stName}」正式啟用，周邊救災救護到場時間可望縮短`,
   };
 }
 

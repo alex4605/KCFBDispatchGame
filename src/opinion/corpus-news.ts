@@ -186,7 +186,7 @@ export const OP_CIVIC_NEWS: readonly OpCivicNewsItem[] = [
     tag: '民調',
     cat: 'debate',
     tod: 'all',
-    text: '「買東西要不要加購一塊錢塑膠袋」調查：八成民眾嘴上說環保、手裡卻有八百個購物袋忘在家',
+    text: '「買東西要不要加購一塊錢塑膠袋」調查：八成民眾嘴上說環保，家裡囤了八百個購物袋卻一個都沒帶出門',
   },
   {
     tag: '飲食論戰',
@@ -1143,12 +1143,12 @@ export const OP_MEDIA_GOOD_NEWS: readonly OpSpecialNewsItem[] = [
   {
     tag: '暖心專題',
     lv: 'good',
-    text: '港都消防局「消防形象月曆」結合公益義賣反應熱烈，民眾讚嘆「防災宣導也能這麼有溫度」',
+    text: '港都消防局「消防形象月曆」公益義賣反應熱烈，不少人買來送家人順便提醒防火',
   },
   {
     tag: '防災專題',
     lv: 'good',
-    text: '媒體直擊港都 119 線上指導 CPR 成功挽回寶貴生命，家屬親自到分隊致謝場面感人',
+    text: '119 派遣員電話指導家屬壓胸救回一命，患者康復後全家到分隊當面道謝',
   },
   {
     tag: '暖心新聞',
@@ -1163,7 +1163,7 @@ export const OP_MEDIA_GOOD_NEWS: readonly OpSpecialNewsItem[] = [
   {
     tag: '人物專訪',
     lv: 'good',
-    text: '媒體專訪消防員夜間備勤日常：警鈴一響三十秒著裝出動，默默守護港都每一盞燈火',
+    text: '媒體跟拍消防員夜間備勤：警鈴一響三十秒內著裝上車，一晚出勤六趟',
   },
   {
     tag: '防災宣導',
@@ -1182,7 +1182,7 @@ export const OP_VOL_NEWS: readonly OpSpecialNewsItem[] = [
   {
     tag: '暖心專題',
     lv: 'good',
-    text: '鳳凰救護義消累計百趟隨車協勤獲表揚，下班換上制服化身救護車第三人守護黃金救援',
+    text: '鳳凰志工下班後隨救護車協勤滿百趟獲表揚，常是車上的第三位救護人手',
   },
   {
     tag: '在地人物',
@@ -1192,7 +1192,7 @@ export const OP_VOL_NEWS: readonly OpSpecialNewsItem[] = [
   {
     tag: '防災焦點',
     lv: 'good',
-    text: '港都山域與水域搜救義消假日自費進修繩索與潛水技術，成警消背後最強民間後盾',
+    text: '山域與水域搜救義消假日自費進修繩索與潛水，山難水難現場常見他們身影',
   },
   {
     tag: '人物專訪',
@@ -1202,7 +1202,7 @@ export const OP_VOL_NEWS: readonly OpSpecialNewsItem[] = [
   {
     tag: '在地好消息',
     lv: 'good',
-    text: '港都義消青壯年新血加入創新高，跨世代「老帶新」演練展現滿滿熱血與專業默契',
+    text: '港都義消新血報名人數創新高，週末演練由老義消一對一帶新人',
   },
 ];
 

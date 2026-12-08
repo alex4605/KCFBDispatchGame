@@ -1765,6 +1765,77 @@ const opinionCheck = (() => {
       sevCm.some((c) => /報平安|確認平安|還好嗎|安全嗎/.test(c.text)) &&
       sevCm.some((c) => /捐款|物資|災情回報/.test(c.text));
 
+    // 7.5) 滾動留言、跨天後續／每週回顧、派遣缺口、組合留言與嚴肅案件去顏文字
+    const KAO = /(QQ|QAQ|T_T|><|= =|XD|orz|ˊ_>ˋ|Σ\\(|ヽ\\(|\\(´|\\(ง|\\(・|\\(ﾟ)\\s*$/;
+    opinionReset();
+    S.inc = [];
+    if (S.sday) { S.sday.cur = null; S.sday.sched = null; }
+    S.day = 3;
+    S.t = DAY_LEN * 2 + 20;
+    const feed0 = opinionFeedTick().map((c) => c.fid);
+    let pushedNew = false, replied = false, feedUniqOk = true;
+    for (let i = 0; i < 24; i++) {
+      S.t += 8;
+      const f = opinionFeedTick();
+      if (f.length !== 4 || new Set(f.map((c) => c.user)).size !== 4) feedUniqOk = false;
+      if (f[0].fid > Math.max(...feed0) && f[0].fid === Math.max(...f.map((c) => c.fid))) pushedNew = true;
+      if (f.some((c) => c.replies.length > 0)) replied = true;
+    }
+    const feedOk = feed0.length === 4 && pushedNew && replied && feedUniqOk;
+
+    opinionReset();
+    S.day = 5;
+    S.t = DAY_LEN * 4 + 100;
+    opinionEvent('close', { id: 88101, k: 'mfire', nm: '住宅火警', addr: '自由路18號', al: 1, pm: {}, left: 30, max: 200 }, { rg: 1 });
+    opinionEvent('timeout', { id: 88102, k: 'ems', nm: '路倒', addr: '博愛路99號', pm: {}, left: 0, max: 120 }, { pen: 4 });
+    S.day = 6;
+    let followFire = false, followTimeout = false;
+    for (let i = 0; i < 6; i++) {
+      S.t = DAY_LEN * 5 + 4 + i * 32;
+      for (const h of opinionHeadlines()) {
+        if (h.followUp && /昨天/.test(h.text) && /初步研判/.test(h.text)) followFire = true;
+        if (h.followUp && /延誤/.test(h.text)) followTimeout = true;
+      }
+    }
+    const followOk = (followFire || followTimeout);
+    opinionReset();
+    for (let d = 1; d <= 7; d++) {
+      S.day = d;
+      S.t = DAY_LEN * (d - 1) + 50;
+      opinionEvent('close', { id: 88200 + d, k: 'mfire', nm: '住宅火警', addr: '中華路' + d + '號', al: 1, pm: {}, left: 30, max: 200 }, { rg: 1 });
+    }
+    S.day = 8;
+    let weeklyNews = false;
+    for (let i = 0; i < 6; i++) {
+      S.t = DAY_LEN * 7 + 4 + i * 32;
+      if (opinionHeadlines().some((h) => h.weekly && /上週/.test(h.text) && /火警 7 起/.test(h.text))) weeklyNews = true;
+    }
+    const crossDayOk = followOk && weeklyNews;
+
+    opinionReset();
+    S.day = 9;
+    S.t = DAY_LEN * 8 + 30;
+    S.inc = [{ id: 88301, k: 'mfire', nm: '住宅火警', addr: '七賢路5號', al: 1, pm: {}, left: 120, max: 200, log: [], ph: 1, phs: ['佈線', '攻擊'], fl: { g1: 1 }, need: [{ k: 'stage', item: '雲梯', l: '雲梯' }] }];
+    const gapHl = opinionHeadlines();
+    const gapCm = opinionComments();
+    const gapNow = gapHl.some((h) => h.dispatchIssue && h.text.includes('雲梯')) && gapCm.some((c) => c.dispatchIssue && c.text.includes('雲梯'));
+    S.t += 60;
+    const gapExpired = !opinionHeadlines().some((h) => h.dispatchIssue);
+    const dispatchGapOk = gapNow && gapExpired;
+
+    let seriousKaoOk = true;
+    const composed = new Set();
+    for (let sl = 0; sl < 30; sl++) {
+      for (const [k, nm, kind] of [['dv', '家暴／親密關係衝突', 'ems'], ['odor', '異味破門', 'rescue'], ['ohca', 'OHCA 倒地', 'ohca'], ['hazmat', '爆裂物查處', 'eod']]) {
+        const c = opIncidentComment({ inc: { id: 88400 + sl, k, nm, addr: '中山路12號', al: 0, pm: {} }, Kd: { n: nm, cls: '救護', lv: 0 }, kind, urg: 0, major: false }, sl, 0, new Set());
+        if (KAO.test(c.text)) seriousKaoOk = false;
+      }
+      const fc = opIncidentComment({ inc: { id: 88500 + sl, k: 'mfire', nm: '雜物火警', addr: '民權路30號', al: 0, pm: {} }, Kd: { n: '雜物火警', cls: '火警', lv: 0, w: 1 }, kind: 'fire', urg: 0, major: false }, sl, 0, new Set());
+      if (/^(早上出門|上班路上|送小孩上學|買早餐的時候|中午買便當|午休出來|下午跑外務|剛去郵局辦事|下班路上|去接小孩|出來買晚餐|傍晚騎車|半夜買宵夜|剛下小夜班|深夜騎車回家|睡前下樓倒垃圾)經過/.test(fc.text)) composed.add(fc.text);
+    }
+    const composeOk = composed.size >= 3;
+    S.inc = [];
+
     // 8) DOM 更新與收合展開正常無錯
     opinionUpdate();
     opinionToggle();
@@ -1802,6 +1873,11 @@ const opinionCheck = (() => {
         quakeFloodOk &&
         memeOk &&
         severeOk &&
+        feedOk &&
+        crossDayOk &&
+        dispatchGapOk &&
+        seriousKaoOk &&
+        composeOk &&
         toggledOff &&
         toggledOn,
       newsPool: OP_CIVIC_NEWS.length,
@@ -1844,6 +1920,12 @@ const opinionCheck = (() => {
       quakeFloodOk,
       memeOk,
       severeOk,
+      feedOk,
+      followOk,
+      weeklyNews,
+      dispatchGapOk,
+      seriousKaoOk,
+      composeOk,
       toggledOff,
       toggledOn,
     };

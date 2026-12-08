@@ -280,7 +280,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'debate',
     mood: 'neu',
     tod: 'all',
-    text: '港都冬天二十度街上同時出現無袖背心跟羽絨外套，這就是我們神奇的體感多元文化 XD',
+    text: '冬天二十度街上同時出現無袖背心跟羽絨外套，這就是我們神奇的體感多元文化 XD',
   },
   {
     cat: 'debate',
@@ -538,7 +538,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'livelihood',
     mood: 'pos',
     tod: 'morning',
-    text: '港都人的早晨就是要來一碗熱呼呼鍋燒意麵，加沙茶才是正統信仰！',
+    text: '早上就是要來一碗熱呼呼鍋燒意麵，加沙茶才是正統信仰！',
   },
   {
     cat: 'livelihood',
@@ -574,7 +574,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'livelihood',
     mood: 'pos',
     tod: 'day',
-    text: '夏天吃一盤現切芒果冰配煉乳，港都再熱我都可以再多忍耐一個禮拜 ヽ(✿ﾟ▽ﾟ)ノ',
+    text: '夏天吃一盤現切芒果冰配煉乳，外面再熱我都可以再多忍耐一個禮拜 ヽ(✿ﾟ▽ﾟ)ノ',
   },
   {
     cat: 'livelihood',
@@ -624,7 +624,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'traffic',
     mood: 'neu',
     tod: 'all',
-    text: '港都只要天空飄下三滴雨，整條馬路就會自動切換成 0.5 倍速慢動作重播 ˊ_>ˋ',
+    text: '我們這邊只要天空飄下三滴雨，整條馬路就會自動切換成 0.5 倍速慢動作重播 ˊ_>ˋ',
   },
   {
     cat: 'traffic',
@@ -668,7 +668,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'traffic',
     mood: 'pos',
     tod: 'night',
-    text: '半夜騎車吹海風一路綠燈超順，這才是港都最迷人的隱藏時段 ヽ(✿ﾟ▽ﾟ)ノ',
+    text: '半夜騎車吹海風一路綠燈超順，這才是這城市最迷人的隱藏時段 ヽ(✿ﾟ▽ﾟ)ノ',
   },
   {
     cat: 'traffic',
@@ -717,7 +717,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     text: '半夜去自助洗衣店烘完被子，抱著熱騰騰的衣服回家莫名超有安全感 (´∀`)',
   },
   { cat: 'life', mood: 'neu', tod: 'day', text: '路過公園看到兩個阿伯下棋，旁邊圍了十幾個軍師比當事人還緊張 XD' },
-  { cat: 'life', mood: 'neu', tod: 'morning', text: '早上七點太陽溫柔到差點騙我穿長袖，還好港都人的肌肉記憶救了我 ><' },
+  { cat: 'life', mood: 'neu', tod: 'morning', text: '早上七點太陽溫柔到差點騙我穿長袖，還好南部人的肌肉記憶救了我 ><' },
   {
     cat: 'life',
     mood: 'pos',
@@ -741,7 +741,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'life',
     mood: 'neu',
     tod: 'all',
-    text: '港都的蚊子是不是有在做體能訓練，噴完防蚊液牠還敢在我眼前挑釁盤旋 = =',
+    text: '河堤的蚊子是不是有在做體能訓練，噴完防蚊液牠還敢在我眼前挑釁盤旋 = =',
   },
   {
     cat: 'life',
@@ -809,7 +809,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'culture',
     mood: 'pos',
     tod: 'all',
-    text: '港都馬拉松補給站端出海鮮粥跟烤香腸，這到底是要我破紀錄還是要我吃回本 (ﾟ∀。)',
+    text: '今天馬拉松補給站端出海鮮粥跟烤香腸，這到底是要我破紀錄還是要我吃回本 (ﾟ∀。)',
   },
   {
     cat: 'culture',
@@ -876,7 +876,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'culture',
     mood: 'pos',
     tod: 'all',
-    text: '剛剛在獨立書店聽老港都街景講座，看到五十年前的車站照片整個雞皮疙瘩！',
+    text: '剛剛在獨立書店聽老街景講座，看到五十年前的車站照片整個雞皮疙瘩！',
   },
   {
     cat: 'culture',
@@ -888,7 +888,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'culture',
     mood: 'pos',
     tod: 'all',
-    text: '朋友帶我去聽巷弄裡的小型爵士演出，港都夜晚其實藏了好多寶藏角落 (´∀`)',
+    text: '朋友帶我去聽巷弄裡的小型爵士演出，這邊的夜晚其實藏了好多寶藏角落 (´∀`)',
   },
   {
     cat: 'culture',
@@ -1068,7 +1068,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'life',
     mood: 'neu',
     tod: 'day',
-    text: '港都這濕度加上安全帽根本空氣瀏海殺手，脫下帽子那一秒我額頭上整齊貼著五條條碼 = =',
+    text: '這濕度加上安全帽根本空氣瀏海殺手，脫下帽子那一秒我額頭上整齊貼著五條條碼 = =',
   },
   {
     cat: 'life',
@@ -1228,7 +1228,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'life',
     mood: 'neu',
     tod: 'morning',
-    text: '早安港都，現在我有大冰奶，我很喜歡大冰奶，但是十分鐘後我的腸胃比大冰奶更刺激 Σ( ° △ °|||)',
+    text: '早安，現在我有大冰奶，我很喜歡大冰奶，但是十分鐘後我的腸胃比大冰奶更刺激 Σ( ° △ °|||)',
   },
   {
     cat: 'life',
@@ -1342,7 +1342,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'traffic',
     mood: 'neu',
     tod: 'evening',
-    text: '剛在路口看到一台機車掛了三袋菜、兩杯飲料還載一隻戴墨鏡的柴犬，港都日常永遠在大氣層 XD',
+    text: '剛在路口看到一台機車掛了三袋菜、兩杯飲料還載一隻戴墨鏡的柴犬，巷口日常永遠在大氣層 XD',
   },
   {
     cat: 'tech',
@@ -1452,7 +1452,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     cat: 'livelihood',
     mood: 'pos',
     tod: 'evening',
-    text: '剛剛吃到一家隱藏版麻醬麵，老闆娘還多送兩塊滷豆干跟一碗免費清湯，太神啦這價格在港都簡直奇蹟 ヽ(✿ﾟ▽ﾟ)ノ',
+    text: '剛剛吃到一家隱藏版麻醬麵，老闆娘還多送兩塊滷豆干跟一碗免費清湯，太神啦這價格在市區簡直奇蹟 ヽ(✿ﾟ▽ﾟ)ノ',
   },
   {
     cat: 'life',
@@ -1542,12 +1542,12 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
 
 /** 媒體關係良好時偶爾出現的網友正面口碑留言 */
 export const OP_MEDIA_GOOD_COMMENTS: readonly string[] = [
-  '剛看新聞報導港都消防局電話指導 CPR 救回人命，看完眼眶有點熱，消防弟兄姊妹辛苦了 (´▽｀)',
+  '剛看新聞報導消防局電話指導 CPR 救回人命，看完眼眶有點熱，消防弟兄姊妹辛苦了 (´▽｀)',
   '週末帶小孩去分隊開放日體驗射水跟看搜救犬，小朋友回家一路喊長大也要當消防員 ヽ(✿ﾟ▽ﾟ)ノ',
-  '看到新聞專訪消防隊半夜出勤的紀錄片，每次聽到警笛真的要乖乖讓道，感謝你們守護港都！',
+  '看到新聞專訪消防隊半夜出勤的紀錄片，每次聽到警笛真的要乖乖讓道，感謝你們！',
   '我們社區上週剛裝完消防局宣導的住警器，昨天隔壁忘記關火立刻逼逼叫救了一家子，超實用 (・ω・)ノ',
   '今年消防局拍的防災短片也太有梗了吧 XD 笑完竟然真的把滅火器口訣背起來了',
-  '剛看到媒體介紹港都特搜隊裝備跟訓練，感覺裝備越來越齊全，住在這裡安心很多！',
+  '剛看到媒體介紹我們的特搜隊裝備跟訓練，感覺裝備越來越齊全，住在這裡安心很多！',
 ];
 
 /** 義消規模與活躍度提升後，社群中偶爾出現的義消日常分享貼文 */
@@ -1570,17 +1570,17 @@ export const OP_SEASON_COMMENTS: Readonly<Record<OpSeasonKey, readonly OpSeasonC
     { mood: 'pos', text: '連假去市集逛一圈吃了五攤小吃，體重計明天先暫時放假一天 ヽ(✿ﾟ▽ﾟ)ノ' },
   ],
   summer: [
-    { mood: 'neu', text: '港都夏天的柏油路感覺可以把荷包蛋煎到邊緣酥脆，中午出門買飯根本勇者試煉 QQ' },
+    { mood: 'neu', text: '夏天中午的柏油路感覺可以把荷包蛋煎到邊緣酥脆，中午出門買飯根本勇者試煉 QQ' },
     { mood: 'pos', text: '夏天回家推開門按下冷氣開關聽到「逼」那一聲，簡直是世界上最動聽的交響樂 (´∀`)' },
     { mood: 'neu', text: '午後雷陣雨來得超準時，剛買好雨傘放包包結果這週天天大太陽 XD' },
   ],
   autumn: [
     { mood: 'pos', text: '中秋烤肉一定要配吐司夾肉片再來杯冰茶，烤完一整週衣服都還有炭香味 XD' },
     { mood: 'neu', text: '社區普渡拜完滿桌零食餅乾，接下來半個月辦公室抽屜完全不會餓到 (´・ω・`)' },
-    { mood: 'pos', text: '秋天傍晚在港邊吹風散步真的太舒服，這才是港都年度最頂級氣候 ヽ(✿ﾟ▽ﾟ)ノ' },
+    { mood: 'pos', text: '秋天傍晚在港邊吹風散步真的太舒服，這才是一年裡最頂級的天氣 ヽ(✿ﾟ▽ﾟ)ノ' },
   ],
   winter: [
-    { mood: 'pos', text: '港都難得降到十六度，衣櫃深處封印三年的厚羽絨衣今天終於獲得出場機會 XD' },
+    { mood: 'pos', text: '難得降到十六度，衣櫃深處封印三年的厚羽絨衣今天終於獲得出場機會 XD' },
     { mood: 'neu', text: '寒流來跑去吃薑母鴨排了四十組，但喝下第一口熱湯那瞬間覺得一切都值得了 (´▽｀)' },
     { mood: 'neu', text: '天冷洗熱水澡前特地去確認陽台窗戶有開，安全第一大家冬天也要記得通風喔 ><' },
   ],

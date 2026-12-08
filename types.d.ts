@@ -1707,7 +1707,8 @@ declare function opinionEvent(
   extra?: { pen?: number; rg?: number; [key: string]: any } | null,
 ): void;
 declare function opinionHeadlines(): Array<Record<string, any>>;
-declare function opinionComments(): Array<Record<string, any>>;
+declare function opinionComments(slotOverride?: number): Array<Record<string, any>>;
+declare function opinionFeedTick(): Array<Record<string, any>>;
 declare function opinionStatusLevel(): 'ok' | 'warn' | 'crit';
 declare function opinionNewsHTML(items: ReadonlyArray<Record<string, any>>): string;
 declare function opinionFeedHTML(comments: ReadonlyArray<Record<string, any>>): string;
