@@ -142,6 +142,7 @@ function refillRun(u, inc) {
   if (!p) return false;
   unpark(u);
   u.path = p;
+  orientUnitToPath(u, p);
   u.st = 'fill';
   u.back = inc.id;
   u.dmpM = 0;
@@ -509,6 +510,7 @@ function send(inc, u, mode) {
   }
   if (!crewUp(u, mode)) return false;
   u.path = p;
+  orientUnitToPath(u, p);
   u.st = 'go';
   u.tsec = undefined;
   u.tsecT = 0;
@@ -839,8 +841,20 @@ function home(u) {
     return;
   }
   u.path = p;
+  orientUnitToPath(u, p);
   u.st = 'back';
   u.turn = 0;
+}
+function orientUnitToPath(u, p) {
+  if (!u || !p || !p.length) return;
+  for (let i = 0; i < p.length; i++) {
+    const dx = p[i][0] - u.x,
+      dy = p[i][1] - u.y;
+    if (Math.hypot(dx, dy) > 1e-4) {
+      u.hd = Math.atan2(dy, dx);
+      return;
+    }
+  }
 }
 function release(inc, ok) {
   onScene(inc)
@@ -856,6 +870,7 @@ function release(inc, ok) {
         const tp = toHosp(u).p;
         if (tp && tp.length) {
           u.path = tp;
+          orientUnitToPath(u, tp);
           u.st = 'hosp';
           u.turn = 0;
         } else {
@@ -953,7 +968,8 @@ function stagePark(u) {
   u.ox = perp[0] * sd2 * 0.26 + best.dir[0] * al;
   u.oy = perp[1] * sd2 * 0.26 + best.dir[1] * al;
   const face = Math.sign(best.dir[0] * (inc.x - best.x) + best.dir[1] * (inc.y - best.y)) || 1;
-  u.hd = Math.atan2(best.dir[1] * face, best.dir[0] * face);
+  u.parkHd = Math.atan2(best.dir[1] * face, best.dir[0] * face);
+  u.hd = u.parkHd;
   // 由停車點沿 BFS 父節點回溯到進場口，再反轉成行進路徑
   const chain = [];
   let kk = K(best.x, best.y);
@@ -969,22 +985,26 @@ function stagePark(u) {
       p2 = chase(f2, u);
     if (!p2 || !p2.length) return false;
     u.path = p2;
+    orientUnitToPath(u, p2);
     return true;
   }
   chain.reverse();
   if (!chain.length) return false;
   u.path = chain;
+  orientUnitToPath(u, chain);
   return true;
 }
 function unpark(u) {
   u.slot = null;
   u.arm = null;
   u.parked = 0;
+  u.parkHd = undefined;
   u.ox = 0;
   u.oy = 0;
 }
 function arrive(u) {
   u.st = 'work';
+  if (u.parkHd != null) u.hd = u.parkHd;
   u.jam = 0;
   u.sigWait = 0;
   u.evp = 0;

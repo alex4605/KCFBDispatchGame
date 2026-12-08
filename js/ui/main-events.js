@@ -603,6 +603,7 @@ function handleRosterUnitClick(D, b) {
       const p = chase(getF(d, modeOf(u.code)), u);
       if (p) {
         u.path = p;
+        if (typeof orientUnitToPath === 'function') orientUnitToPath(u, p);
         u.st = 'dgo';
         u.turn = 5 + rng() * 4;
         u.duty = d.id;

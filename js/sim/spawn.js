@@ -477,8 +477,10 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
       ['路過民眾', '我在對面，剛剛聽到很大的聲音，你們快一點'],
     ];
     const m = Math.min(extra.length, inc.calls >= 6 ? 3 : inc.calls >= 4 ? 2 : 1);
-    for (let i2 = 0; i2 < m; i2++)
-      inc.log.push({ w: '民', s: '（' + extra[i2][0] + '）' + extra[i2][1], t: tBase + i2 * 5.5 });
+    for (let i2 = 0; i2 < m; i2++) {
+      const msg = typeof radioNormText === 'function' ? radioNormText(extra[i2][1]) : extra[i2][1];
+      inc.log.push({ w: '民', s: '（' + extra[i2][0] + '）' + msg, t: tBase + i2 * 5.5 });
+    }
     inc.log.sort((a2, b2) => a2.t - b2.t);
   }
   // 社區防災士（T-CERT）：部分鄰里災情在消防到場前即已就近展開輕搜救與疏導

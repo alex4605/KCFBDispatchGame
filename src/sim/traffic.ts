@@ -1127,8 +1127,10 @@ export function trafficCrashFactor(u: TrafficUnitLike): number {
 
   const emergency = u.st === 'go' || u.st === 'tx' || u.st === 'hosp';
   if (!emergency) {
-    // 未鳴笛車輛乖乖停等紅燈，路口風險略降（除非停電號誌全暗）
-    return isOutageAtCell(tk) ? 1.25 : 0.9;
+    // 未鳴笛車輛於紅燈前完全靜止停等時不擲行駛車禍（停電全暗路口仍具警戒風險）
+    if (isOutageAtCell(tk)) return 1.25;
+    if (u.sigWait === 2) return 0;
+    return 0.9;
   }
   const st = u.vstats?.safetyTier || 'std';
   if (isOutageAtCell(tk)) {
@@ -1415,7 +1417,6 @@ export function trafficDrawMap(
 ): void {
   if (!world || !densityGrid.length) return;
   const { N, RD, HWL } = world;
-  const now = world.getSimTime();
   ctx.save();
 
   // 1. 開啟「路況」圖層時，依道路等級與即時負荷繪製清晰的交通壅塞色帶
@@ -1439,60 +1440,7 @@ export function trafficDrawMap(
         ctx.fillRect(x * c + pad, y * c + pad, sz, sz);
       }
     }
-
-    // 1b. 開啟「路況」且放大至中近距（c >= 11）時，於幹道交會口顯示即時號誌相位／停電警示／EVP 優先綠波
-    // c >= 34 起改由 js/render/map-signals.js 畫實體號誌桿與燈頭
-    if (c >= 11 && c < 34 && signalNodes.length) {
-      const barLen = Math.max(3, c * 0.46);
-      const barThick = Math.max(1.4, c * 0.12);
-      for (let i = 0; i < signalNodes.length; i++) {
-        const k = signalNodes[i];
-        const sx = (k / N) | 0;
-        const sy = k % N;
-        if (sx < x0 || sx > x1 || sy < y0 || sy > y1) continue;
-        const cx = (sx + 0.5) * c;
-        const cy = (sy + 0.5) * c;
-
-        if (isOutageAtCell(k)) {
-          // 停電號誌全暗：繪製閃爍琥珀色 X 警告標記
-          const pulse = ((now * 3) | 0) % 2 === 0;
-          ctx.strokeStyle = pulse ? 'rgba(245, 158, 11, 0.92)' : 'rgba(240, 90, 84, 0.78)';
-          ctx.lineWidth = Math.max(1.3, c * 0.09);
-          const arm = Math.max(2.5, c * 0.24);
-          ctx.beginPath();
-          ctx.moveTo(cx - arm, cy - arm);
-          ctx.lineTo(cx + arm, cy + arm);
-          ctx.moveTo(cx + arm, cy - arm);
-          ctx.lineTo(cx - arm, cy + arm);
-          ctx.stroke();
-          continue;
-        }
-
-        const evpExp = evpActive.get(k);
-        if (evpExp !== undefined && evpExp > now) {
-          // V2X 緊急優先綠波啟動中：青翠光環
-          ctx.strokeStyle = 'rgba(56, 211, 159, 0.95)';
-          ctx.lineWidth = Math.max(1.6, c * 0.11);
-          ctx.beginPath();
-          ctx.arc(cx, cy, Math.max(3.6, c * 0.34), 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = 'rgba(56, 211, 159, 0.45)';
-          ctx.beginPath();
-          ctx.arc(cx, cy, Math.max(2.0, c * 0.17), 0, Math.PI * 2);
-          ctx.fill();
-          continue;
-        }
-
-        const ewGreen = trafficSignalState(k, 'ew', now) === 'green';
-        const nsGreen = trafficSignalState(k, 'ns', now) === 'green';
-        // 東西向燈條
-        ctx.fillStyle = ewGreen ? 'rgba(56, 211, 159, 0.88)' : 'rgba(240, 90, 84, 0.65)';
-        ctx.fillRect(cx - barLen / 2, cy - barThick / 2, barLen, barThick);
-        // 南北向燈條
-        ctx.fillStyle = nsGreen ? 'rgba(56, 211, 159, 0.88)' : 'rgba(240, 90, 84, 0.65)';
-        ctx.fillRect(cx - barThick / 2, cy - barLen / 2, barThick, barLen);
-      }
-    }
+    // 路口紅綠燈僅於最放大圖層由 js/render/map-signals.js 繪製，中低倍率僅顯示車流色帶與回堵熱點
   }
 
   // 2. 壅塞熱點標示（開啟路況圖層時顯示全部熱點與嚴重度；未開時只顯示重大事故回堵警示環）

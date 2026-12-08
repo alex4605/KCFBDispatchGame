@@ -83,7 +83,7 @@ export function chatHash(str: string): number {
 /** 呼號 → 說話者聲線（基頻、語速、共振峰偏移），同一呼號固定同一個聲音 */
 export function chatVoice(cs?: string): ChatVoice {
   const h = chatHash(cs || '台');
-  const disp = cs === '受理';
+  const disp = cs === '受理' || cs === '安民';
   return {
     f0: disp ? 205 + (h % 30) : 98 + (h % 70),
     rate: 0.9 + ((h >>> 8) % 25) / 100,

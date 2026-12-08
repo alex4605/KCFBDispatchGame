@@ -261,7 +261,10 @@ function calmPass(L, d, inc) {
     if (canCalm && !d.hoax) out.push({ w: '民', s: pick(CALM.ack) });
     out.push({ w: '台', s: pick(dedup) });
   }
-  for (let i = 0; i < out.length; i++) out[i].t = i * 2.4;
+  for (let i = 0; i < out.length; i++) {
+    out[i].t = i * 2.4;
+    if (typeof radioNormText === 'function') out[i].s = radioNormText(out[i].s);
+  }
   const ai = out.findIndex((x) => x.addrLine);
   inc.addrAt = d.police || d.gps || inc.train || ai < 0 ? 0 : out[ai].t;
   return out;

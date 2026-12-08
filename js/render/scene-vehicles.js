@@ -1,22 +1,30 @@
 // 現場畫面：車輛、警示燈光暈、雲梯、救護車裝載
 // 由 drawScene() 依序呼叫；參數皆為 drawScene 內算好的區域變數
 'use strict';
-function scVehicles(inc, g, d, crew, nf, c, X, Y, cx, cy) {
-  // 車輛（同步戰術模式俯視車體藍本 tacVeh）
+function scVehicles(inc, g, d, crew, nf, c, X, Y, cx, cy, onMap) {
+  // 車輛（同步戰術模式俯視車體藍本 tacVeh；大地圖模式嚴格對齊 20m/格 道路標線比例並共用平滑姿態）
+  const mapPpm = onMap && typeof MAP_SIG_CELL_M !== 'undefined' ? c / MAP_SIG_CELL_M : 0;
   for (const u of crew) {
     if (u.st === 'idle' || u.st === 'oos' || u.st === 'back') continue;
-    const ux = X(u.x + (u.ox || 0)) + c / 2,
-      uy = Y(u.y + (u.oy || 0)) + c / 2;
+    let ux = X(u.x + (u.ox || 0)) + c / 2,
+      uy = Y(u.y + (u.oy || 0)) + c / 2,
+      uhd = u.hd || 0;
     const working = u.st === 'work',
       since = S.t - (u.at || 0),
       mvg = MAP_MOVING_ST.has(u.st);
+    if (onMap && typeof mapUnitVisual === 'function') {
+      const vis = mapUnitVisual(u, c);
+      ux = vis.cx;
+      uy = vis.cy;
+      uhd = vis.hd;
+    }
     const [L, W2] =
       typeof tacVehDim === 'function'
-        ? tacVehDim(u.code, c * 0.09, c * 0.18, u)
+        ? tacVehDim(u.code, onMap && mapPpm > 0 ? mapPpm : c * 0.09, onMap ? 0 : c * 0.18, u, !!onMap)
         : [c * (u.code === '95' ? 0.82 : 0.66), c * (u.code === '95' ? 0.38 : 0.34)];
     g.save();
     g.translate(ux, uy);
-    g.rotate(u.hd || 0);
+    g.rotate(uhd);
     if (typeof tacVeh === 'function') tacVeh(g, u, S.t, L, W2, mvg ? 0.85 : 0);
     // 夜間行進頭燈長光束與現場作業細節（雲梯支撐腳、救助器材布、救護車後門、幫浦出水指示）
     if (!working && nf > 0.15) {
@@ -198,14 +206,19 @@ function scVehicles(inc, g, d, crew, nf, c, X, Y, cx, cy) {
     g.arc(ux, uy, c * 0.5, 0, TAU);
     g.fill();
     if (c >= 17) {
-      g.font = '500 ' + Math.max(8, c * 0.28) + 'px ' + FONT;
-      const tw = g.measureText(u.cs).width + 5;
-      g.fillStyle = 'rgba(0,0,0,.78)';
-      scRR(g, ux - tw / 2, uy + c * 0.2, tw, c * 0.3, 2);
+      const lb = u.cs + (onMap && u.mode ? ' ' + u.mode : '');
+      const fsz = onMap ? 10.5 : Math.max(8, c * 0.28);
+      g.font = '600 ' + fsz + 'px ' + FONT;
+      const tw = g.measureText(lb).width + 6;
+      const th = onMap ? 14 : c * 0.3;
+      const ty = onMap ? uy + Math.max(W2 * 0.72 + 4, 10) : uy + c * 0.2;
+      g.fillStyle = 'rgba(0,0,0,.8)';
+      scRR(g, ux - tw / 2, ty, tw, th, 2.5);
       g.fill();
-      g.fillStyle = '#e6e3db';
+      g.fillStyle = '#ece9e1';
+      g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(u.cs, ux, uy + c * 0.36);
+      g.fillText(lb, ux, ty + th / 2);
     }
   }
 }

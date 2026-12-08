@@ -449,7 +449,10 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
         if (tx) {
           const inTac = typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id;
           const raw = say(tx, first, inc);
-          const formatted = inTac ? raw : '（' + first.cs + '）' + radioFormatStrat(first.cs, raw);
+          const cleanRaw = inTac && raw.startsWith(first.cs + ' ') ? raw.slice(first.cs.length + 1) : raw;
+          const formatted = inTac
+            ? '（' + first.cs + '）' + radioNormText(cleanRaw)
+            : '（' + first.cs + '）' + radioFormatStrat(first.cs, raw);
           inc.log.push({ w: '場', s: formatted, t: S.t - inc.t0 });
         }
       }

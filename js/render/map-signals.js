@@ -143,11 +143,12 @@ function mapSigMoto(ctx, x, y, ang, s, col) {
 }
 
 function mapSignalsDraw(ctx, c, x0, x1, y0, y1) {
-  if (c < 34 || typeof trafficSignalNodes !== 'function') return;
+  const minC = typeof SC_MAP !== 'undefined' ? SC_MAP : 56;
+  if (c < minC || typeof trafficSignalNodes !== 'function') return;
   const nodes = trafficSignalNodes();
   if (!nodes.length) return;
   const ppm = c / MAP_SIG_CELL_M;
-  const near = c >= 60;
+  const near = c >= minC;
   ctx.save();
   for (let i = 0; i < nodes.length; i++) {
     const k = nodes[i];
@@ -301,12 +302,13 @@ function mapSignalsDraw(ctx, c, x0, x1, y0, y1) {
 // 幹道方向閃光黃燈（路面「慢」字，減速慢行）、支道方向閃光紅燈（停止線與「停」字，停車再開）。
 // 多數小路口不設號誌，由路況系統決定哪些路口設置。
 function mapFlashDraw(ctx, c, x0, x1, y0, y1) {
-  if (c < 20 || typeof trafficFlashNodes !== 'function') return;
+  const minC = typeof SC_MAP !== 'undefined' ? SC_MAP : 56;
+  if (c < minC || typeof trafficFlashNodes !== 'function') return;
   const nodes = trafficFlashNodes();
   if (!nodes.length) return;
   const ppm = c / MAP_SIG_CELL_M;
   const on = ((S.t * 1.6) | 0) % 2 === 0; // 約每秒閃一次
-  const near = c >= 34;
+  const near = true;
   ctx.save();
   for (let i = 0; i < nodes.length; i++) {
     const k = nodes[i];

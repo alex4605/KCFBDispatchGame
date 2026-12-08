@@ -15,32 +15,62 @@ const RADIO_NOREQ_RE = /不需要|無需|免/;
 const RADIO_REQ_RE = /請求|需要|請安民|請.{0,6}(?:協助|支援|到場|增派|預告|轉報)|要求/;
 const RADIO_KEY_RE = /到達|抵達|到場|控制|撲滅|殘火|受困|傷患|失蹤|倒塌|爆炸|MAYDAY|撤退|二次|延燒|危險/;
 
+/** 統一無線電與通聯文本標點：清除多餘空白與半形標點、修整重複標點，並補齊一致的句尾全形標點 */
+function radioNormText(s) {
+  let t = String(s || '').trim();
+  if (!t) return '';
+  // 將緊鄰中文的半形標點（含連續重複）轉為全形（保留時間如 12:30 與英數縮寫）
+  const toFull = (ch) => ({ ',': '，', ';': '；', '!': '！', '?': '？' })[ch] || ch;
+  t = t
+    .replace(/([\u4e00-\u9fff「」『』（）])([,;!?]+)/g, (_, a, b) => a + b.replace(/./g, toFull))
+    .replace(/([,;!?]+)([\u4e00-\u9fff「」『』（）])/g, (_, a, b) => a.replace(/./g, toFull) + b)
+    .replace(/([\u4e00-\u9fff]):/g, '$1：');
+  // 統一呼號「安民」後方空格改為全形逗號（不含「安民通報」「安民收到」「安民回答」等無空格詞組）
+  t = t.replace(/(^|）)安民\s+/g, '$1安民，');
+  // 清除重複或相衝標點
+  t = t
+    .replace(/[，、]{2,}/g, '，')
+    .replace(/。{2,}/g, '。')
+    .replace(/[，、；：]+([。！？])/g, '$1')
+    .replace(/([！？])。+/g, '$1')
+    .replace(/([。！？])[，、]+/g, '$1');
+  // 補齊一致的句尾標點（句號／驚嘆號／問號／刪節號）
+  if (!/(?:[。！？…]|[。！？…][」』”’])$/.test(t)) {
+    t = t.replace(/[，、；：]+$/, '');
+    if (/(?:嗎|呢|在哪裡|什麼情況|幾個人受困|幾號|哪裡)$/.test(t)) t += '？';
+    else t += '。';
+  }
+  return t;
+}
+
 /** 戰略模式無線電通聯格式：以「安民」作為指揮中心呼號，句型依內容區分（出勤／請求／呼叫回答／例行回報） */
 function radioFormatStrat(cs, s) {
   let body = String(s || '')
+    .trim()
     .replace(/指揮中心/g, CC_CALLSIGN)
     .replace(/受理台/g, CC_CALLSIGN);
   if (cs === '受理' || cs === CC_CALLSIGN) {
-    if (body.includes(CC_CALLSIGN)) return body;
+    if (body.includes(CC_CALLSIGN)) return radioNormText(body);
     const tagM = body.match(/^(（(?:AI 代理|增聘派遣員)）)(.*)$/);
-    if (tagM) return tagM[1] + CC_CALLSIGN + '通報，' + tagM[2];
-    return CC_CALLSIGN + '通報，' + body;
+    if (tagM) return radioNormText(tagM[1] + CC_CALLSIGN + '通報，' + tagM[2]);
+    return radioNormText(CC_CALLSIGN + '通報，' + body);
   }
   if (body.startsWith(CC_CALLSIGN + '，') || body.startsWith(CC_CALLSIGN + ',') || body.startsWith(CC_CALLSIGN + ' '))
-    return body;
+    return radioNormText(CC_CALLSIGN + '，' + body.slice(CC_CALLSIGN.length).replace(/^[，,\s]+/, ''));
   if (RADIO_AGENCIES.has(cs) || cs.includes('T-CERT')) {
     if (body.startsWith(cs)) body = body.slice(cs.length).replace(/^[，,、\s]+/, '');
-    return CC_CALLSIGN + '，' + cs + '通報，' + body;
+    return radioNormText(CC_CALLSIGN + '，' + cs + '通報，' + body);
   }
   if (body.startsWith(cs + ' ')) body = body.slice(cs.length + 1);
-  // 請求：「安民 OO91 現場需要警方到場協助」
+  body = body.replace(/^[，,\s]+/, '');
+  // 請求：「安民，OO91，現場需要警方到場協助。」
   if (RADIO_REQ_RE.test(body) && !RADIO_NOREQ_RE.test(body))
-    return CC_CALLSIGN + ' ' + cs + ' ' + body.replace(/^[，,\s]+/, '');
-  // 例行回報：三種常見句型輪替
+    return radioNormText(CC_CALLSIGN + '，' + cs + '，' + body);
+  // 例行回報：三種常見句型輪替（統一全形逗號分隔）
   const v = radioHash(cs + body) % 3;
-  if (v === 0) return CC_CALLSIGN + '，' + cs + '呼叫，' + body;
-  if (v === 1) return cs + ' 回報安民，' + body;
-  return CC_CALLSIGN + ' ' + cs + '，' + body;
+  if (v === 0) return radioNormText(CC_CALLSIGN + '，' + cs + '呼叫，' + body);
+  if (v === 1) return radioNormText(cs + '回報' + CC_CALLSIGN + '，' + body);
+  return radioNormText(CC_CALLSIGN + '，' + cs + '，' + body);
 }
 
 // opt.raw：不套格式直接記錄（安民出勤指令、單位複誦）
@@ -48,8 +78,8 @@ function radio(inc, cs, s, opt) {
   const isCC = cs === '受理' || cs === CC_CALLSIGN;
   const inTac = typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id;
   const raw = !!(opt && opt.raw);
-  // 重要回報：「安民 OO91 呼叫」→「安民回答」→「OO91，……」（同案 40 秒內不重複，避免洗版）
-  const body0 = String(s || '');
+  // 重要回報：「安民，OO91呼叫。」→「安民回答。」→「OO91，……。」（同案 40 秒內不重複，避免洗版）
+  const body0 = String(s || '').trim();
   const callAns =
     !inTac &&
     !raw &&
@@ -63,18 +93,23 @@ function radio(inc, cs, s, opt) {
   let text;
   if (callAns) {
     inc._callAnsT = S.t;
-    const b = body0.startsWith(cs + ' ') ? body0.slice(cs.length + 1) : body0;
-    inc.log.push({ w: '場', s: '（' + cs + '）' + CC_CALLSIGN + ' ' + cs + '呼叫', t: S.t - inc.t0 });
-    inc.log.push({ w: '台', r: 1, s: CC_CALLSIGN + '回答', t: S.t - inc.t0 });
-    text = cs + '，' + b;
-  } else text = inTac || raw ? body0 : radioFormatStrat(cs, body0);
+    const b = (body0.startsWith(cs + ' ') ? body0.slice(cs.length + 1) : body0).replace(/^[，,\s]+/, '');
+    inc.log.push({ w: '場', s: '（' + cs + '）' + CC_CALLSIGN + '，' + cs + '呼叫。', t: S.t - inc.t0 });
+    inc.log.push({ w: '台', r: 1, s: CC_CALLSIGN + '回答。', t: S.t - inc.t0 });
+    text = radioNormText(cs + '，' + b);
+  } else if (inTac || raw) {
+    const b = inTac && !raw && !isCC && body0.startsWith(cs + ' ') ? body0.slice(cs.length + 1) : body0;
+    text = radioNormText(b);
+  } else {
+    text = radioFormatStrat(cs, body0);
+  }
   inc.log.push(
     isCC ? { w: '台', r: 1, s: text, t: S.t - inc.t0 } : { w: '場', s: '（' + cs + '）' + text, t: S.t - inc.t0 },
   );
   if (inc.log.length > 70) inc.log.splice(0, inc.log.length - 50);
   // 背景無線電通聯聲：戰術畫面播本案通聯；戰略模式播安民勤務頻道通聯（選取案件為主，其餘案件較輕）
   if (typeof chatSay === 'function' && !inc.train) {
-    const said = callAns ? CC_CALLSIGN + ' ' + cs + '呼叫。安民回答。' + text : text;
+    const said = callAns ? CC_CALLSIGN + '，' + cs + '呼叫。' + CC_CALLSIGN + '回答。' + text : text;
     const anyTac = typeof TAC !== 'undefined' && TAC.open;
     if (anyTac) {
       if (TAC.id === inc.id) chatSay(isCC ? CC_CALLSIGN : cs, said);
@@ -90,7 +125,7 @@ function radio(inc, cs, s, opt) {
 }
 
 // ===== 出勤指令：同一分隊同批派遣合併成一句 =====
-// 分隊端：「安民 左屯91 救護出勤 2 人」／「安民 左屯 出動 11、31、61、91 共 4 車 13 人，由陳小隊長帶隊出勤」；安民：「左屯，安民收到」
+// 分隊端：「安民，左屯91，救護出勤 2 人。」／「安民，左屯，出動 11、31、61、91 共 4 車 13 人，由陳小隊長帶隊出勤。」；安民：「左屯，安民收到。」
 const RADIO_SURN = ['陳', '林', '黃', '張', '李', '王', '吳', '劉', '蔡', '楊', '許', '鄭', '謝', '郭', '洪', '曾'];
 const RADIO_DQ = new Map(); // 案件 id → 本批派遣 [[unit, eta], ...]
 let radioDqPending = false;
@@ -153,9 +188,9 @@ function radioFlushDispatch() {
           inc,
           u0.cs,
           CC_CALLSIGN +
-            ' ' +
+            '，' +
             u0.cs +
-            ' ' +
+            '，' +
             radioDutyWord(inc, u0) +
             ' ' +
             crew +
@@ -172,9 +207,9 @@ function radioFlushDispatch() {
           inc,
           stn,
           CC_CALLSIGN +
-            ' ' +
+            '，' +
             stn +
-            ' 出動 ' +
+            '，出動 ' +
             codes +
             ' 共 ' +
             g.length +

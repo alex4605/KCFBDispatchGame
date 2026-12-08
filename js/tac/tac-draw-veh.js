@@ -24,12 +24,13 @@ const TAC_VSTYLE = {
   警: 'util',
   43: 'util4',
 };
-// 依真實車長寬比例換算俯視繪製尺寸，供戰略現場與地圖同步使用（支援 21/31 雲梯高度動態車長）
-function tacVehDim(code, scale, minW, u) {
+// 依真實車長寬比例換算俯視繪製尺寸，供戰略現場與地圖同步使用（支援 21/31 雲梯高度動態車長；exact=true 時嚴格等比例對齊道路標線）
+function tacVehDim(code, scale, minW, u, exact) {
   const pv = code === '警' && typeof PV_T !== 'undefined' ? PV_T[pvOf(u)] : null;
   const vl =
     (pv && pv.len) || (u && u.vstats && u.vstats.ladLen) || (typeof TAC_VLEN !== 'undefined' && TAC_VLEN[code]) || 8;
   const vw = (pv && pv.wid) || (typeof TAC_VWID !== 'undefined' && TAC_VWID[code]) || 2.5;
+  if (exact) return [vl * scale, vw * scale];
   return [vl * scale, Math.max(vw * scale * 1.12, minW || 0)];
 }
 // 車輛底盤世代（Lv.0 訓練中心舊車～Lv.3）

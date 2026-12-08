@@ -264,23 +264,37 @@ function stepUnit(u, dt) {
     return;
   }
   if (u.path.length) {
-    if (typeof econStepCrash === 'function' && econStepCrash(u, dt)) return;
     const t = u.path[0],
       tk = K(t[0], t[1]),
       tc = t[2] ? 4 : kcls(tk, modeOf(u.code)) || (HWL[tk] ? 4 : 2);
     const sdMul = typeof sdayUnitSlow === 'function' ? sdayUnitSlow(u, tk) : SDS && modeOf(u.code) !== 2 ? SDS[tk] : 1;
     const trfMul = typeof trafficUnitSlow === 'function' ? trafficUnitSlow(u, tk) : 1;
     const sigMul = typeof trafficStepSignal === 'function' ? trafficStepSignal(u, tk, dt) : 1;
+    if (sigMul > 0 && typeof econStepCrash === 'function' && econStepCrash(u, dt)) return;
     if (u.jam === 2 && typeof trafficTryReroute === 'function') trafficTryReroute(u);
     const sp = CODE[u.code].s * MULT[tc] * (u.vstats ? u.vstats.speedMult : 1) * sdMul * trfMul * sigMul * dt;
     const dx = t[0] - u.x,
       dy = t[1] - u.y,
       d = Math.hypot(dx, dy);
+    if (d > 1e-4) {
+      u.hd = Math.atan2(dy, dx);
+    } else if (u.path.length > 1) {
+      const nt = u.path[1],
+        ndx = nt[0] - u.x,
+        ndy = nt[1] - u.y;
+      if (Math.hypot(ndx, ndy) > 1e-4) u.hd = Math.atan2(ndy, ndx);
+    }
     if (sp > 0) {
       if (d <= sp) {
         u.x = t[0];
         u.y = t[1];
         u.path.shift();
+        if (u.path.length) {
+          const nt = u.path[0],
+            ndx = nt[0] - u.x,
+            ndy = nt[1] - u.y;
+          if (Math.hypot(ndx, ndy) > 1e-4) u.hd = Math.atan2(ndy, ndx);
+        }
       } else {
         u.x += (dx / d) * sp;
         u.y += (dy / d) * sp;
@@ -300,9 +314,14 @@ function stepUnit(u, dt) {
         }
       } else if (u.st === 'fill') u.st = 'filling';
       else if (u.st === 'dgo') {
-        u.st = 'duty';
         const d2 = S.duties.find((x) => x.id === u.duty);
-        if (d2) d2.run = d2.dur;
+        if (d2) {
+          u.st = 'duty';
+          d2.run = d2.dur;
+        } else {
+          u.duty = null;
+          home(u);
+        }
       } else if (u.st === 'hosp') {
         u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
         u.st = 'give';
@@ -327,13 +346,41 @@ function stepUnit(u, dt) {
         }
       }
     }
-  } else if (u.st === 'back') {
-    u.st = 'idle';
-    crewDown(u);
-    u.tank = CODE[u.code].cap || 0;
-  } else if (u.st === 'hosp') {
-    u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
-    u.st = 'give';
+  } else {
+    u.jam = 0;
+    u.sigWait = 0;
+    u.evp = 0;
+    u._sigStopT = 0;
+    u._sigKey = undefined;
+    if (u.st === 'go') {
+      if (!u.parked && stagePark(u)) u.parked = 1;
+      else {
+        u.parked = 1;
+        arrive(u);
+      }
+    } else if (u.st === 'dgo') {
+      const d2 = S.duties.find((x) => x.id === u.duty);
+      if (d2) {
+        u.st = 'duty';
+        d2.run = d2.dur;
+      } else {
+        u.duty = null;
+        home(u);
+      }
+    } else if (u.st === 'fill') {
+      u.st = 'filling';
+    } else if (u.st === 'back') {
+      u.st = 'idle';
+      crewDown(u);
+      u.tank = CODE[u.code].cap || 0;
+    } else if (u.st === 'hosp') {
+      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      u.st = 'give';
+    } else if (u.st === 'tx') {
+      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      u.st = 'give';
+      u.clean = 1;
+    }
   }
 }
 // 公務勤務：逾時未派遣扣評鑑
