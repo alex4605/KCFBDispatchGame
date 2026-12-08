@@ -87,6 +87,7 @@ export interface TrafficWorldAdapter {
   getStations?: () => readonly TrafficFacilityLike[];
   getUnits?: () => readonly TrafficUnitLike[];
   getSdayKind: () => string | null;
+  getSdayLevel?: () => number;
   isOutageAt?: (x: number, y: number) => boolean;
   getSimTime: () => number;
   getSeed: () => number;
@@ -588,18 +589,147 @@ function applyRoadSpillback(grid: Float32Array, jam: TrafficJam): void {
   }
 }
 
+interface SdayTrafficProfile {
+  demandMul: number;
+  capMul: number;
+  baseAdd: number;
+  minFloor: number;
+  maxJams: number;
+  clearRate: number;
+  hudLabel: string;
+  hudColor: string;
+}
+
+/** 依目前啟用中之特殊日類型與規模回傳背景車流調整曲線（平時回傳 null，確保正常日運算完全不變） */
+function sdayTrafficProfile(sdayK: string | null, sdayLv: number): SdayTrafficProfile | null {
+  if (!sdayK) return null;
+  const sev = sdayLv >= 1;
+  if (sdayK === 'typhoon') {
+    // 颱風天：重大／強烈颱風多停班課避風雨、車流極為稀少；輕度颱風車流略減
+    return sev
+      ? {
+          demandMul: 0.2,
+          capMul: 0.82,
+          baseAdd: 0,
+          minFloor: 0.02,
+          maxJams: 0,
+          clearRate: 2.5,
+          hudLabel: '強颱稀少',
+          hudColor: '#38d39f',
+        }
+      : {
+          demandMul: 0.62,
+          capMul: 0.86,
+          baseAdd: 0.03,
+          minFloor: 0.04,
+          maxJams: 1,
+          clearRate: 1.5,
+          hudLabel: '颱風減量',
+          hudColor: '#60a8ff',
+        };
+  }
+  if (sdayK === 'resilience') {
+    // 城鎮韌性防空演習：街道管制淨空、車流大幅稀少
+    return {
+      demandMul: sev ? 0.22 : 0.36,
+      capMul: 1.0,
+      baseAdd: 0,
+      minFloor: 0.02,
+      maxJams: 0,
+      clearRate: 3.0,
+      hudLabel: sev ? '演習淨空' : '演習管制',
+      hudColor: '#60a8ff',
+    };
+  }
+  if (sdayK === 'rain') {
+    // 超大豪雨民眾減少外出但低窪積水降速；一般大雨通勤壅塞緩行
+    return sev
+      ? {
+          demandMul: 0.64,
+          capMul: 0.78,
+          baseAdd: 0.06,
+          minFloor: 0.04,
+          maxJams: 2,
+          clearRate: 1.2,
+          hudLabel: '豪雨減量',
+          hudColor: '#f2b138',
+        }
+      : {
+          demandMul: 1.08,
+          capMul: 0.84,
+          baseAdd: 0.08,
+          minFloor: 0.05,
+          maxJams: 3,
+          clearRate: 1.0,
+          hudLabel: '雨天緩行',
+          hudColor: '#f2b138',
+        };
+  }
+  if (sdayK === 'quake') {
+    // 強震後多數市民離路避災，但橋梁／匝道與災點周邊仍易壅塞
+    return sev
+      ? {
+          demandMul: 0.5,
+          capMul: 0.76,
+          baseAdd: 0.04,
+          minFloor: 0.03,
+          maxJams: 3,
+          clearRate: 1.3,
+          hudLabel: '震後避災',
+          hudColor: '#f2b138',
+        }
+      : {
+          demandMul: 0.84,
+          capMul: 0.84,
+          baseAdd: 0.08,
+          minFloor: 0.05,
+          maxJams: 3,
+          clearRate: 1.0,
+          hudLabel: '震後警戒',
+          hudColor: '#f2b138',
+        };
+  }
+  if (sdayK === 'outage') {
+    return {
+      demandMul: sev ? 1.05 : 1.0,
+      capMul: sev ? 0.88 : 0.94,
+      baseAdd: sev ? 0.18 : 0.14,
+      minFloor: 0.05,
+      maxJams: 4,
+      clearRate: 1.0,
+      hudLabel: '號誌停電',
+      hudColor: '#f05a54',
+    };
+  }
+  if (sdayK === 'wildfire') {
+    return {
+      demandMul: sev ? 0.86 : 0.94,
+      capMul: sev ? 0.96 : 1.0,
+      baseAdd: sev ? 0.02 : 0,
+      minFloor: 0.04,
+      maxJams: 2,
+      clearRate: 1.0,
+      hudLabel: sev ? '山火警戒' : '',
+      hudColor: sev ? '#f2b138' : '',
+    };
+  }
+  return null;
+}
+
 function spawnDynamicJam(): void {
   if (!world || !busyNodes.length) return;
   const phase = trafficPhase();
   const sdayK = world.getSdayKind();
-  const maxJams =
-    sdayK === 'outage' || sdayK === 'quake'
-      ? 4
-      : phase.id === 'evening_rush'
-        ? 3
-        : phase.id === 'morning_rush' || phase.id === 'midday'
-          ? 2
-          : 1;
+  const sdayLv = world.getSdayLevel ? world.getSdayLevel() : 0;
+  const prof = sdayTrafficProfile(sdayK, sdayLv);
+  if (prof && prof.maxJams <= 0) return;
+  const maxJams = prof
+    ? prof.maxJams
+    : phase.id === 'evening_rush'
+      ? 3
+      : phase.id === 'morning_rush' || phase.id === 'midday'
+        ? 2
+        : 1;
   const nonIncJams = jams.filter((j) => j.kind !== 'incident' && j.kind !== 'clearing');
   if (nonIncJams.length >= maxJams) return;
 
@@ -680,11 +810,13 @@ export function trafficRebuildGrid(instant = true): void {
   const { N, RD } = world;
   const phase = trafficPhase();
   const sdayK = world.getSdayKind();
+  const sdayLv = world.getSdayLevel ? world.getSdayLevel() : 0;
+  const prof = sdayTrafficProfile(sdayK, sdayLv);
 
-  // 天候／特殊日對道路有效容量與基礎干擾之影響
-  const capWeatherMul = sdayK === 'typhoon' ? 0.72 : sdayK === 'rain' ? 0.84 : sdayK === 'quake' ? 0.82 : 1.0;
-  const baseWeatherAdd =
-    sdayK === 'outage' ? 0.16 : sdayK === 'typhoon' ? 0.15 : sdayK === 'rain' ? 0.1 : sdayK === 'quake' ? 0.12 : 0;
+  // 天候／特殊日對道路有效容量、車流需求倍率與基礎干擾之影響（平時 prof 為 null，與既有運算完全一致）
+  const capWeatherMul = prof ? prof.capMul : 1.0;
+  const baseWeatherAdd = prof ? prof.baseAdd : 0;
+  const minFloor = prof ? prof.minFloor : 0.05;
 
   const isDaytime = phase.id === 'morning_rush' || phase.id === 'midday' || phase.id === 'evening_rush';
 
@@ -700,6 +832,10 @@ export function trafficRebuildGrid(instant = true): void {
       demand += facilityGrid[k] * 0.5;
     }
 
+    if (prof) {
+      demand *= prof.demandMul;
+    }
+
     // 特殊日結構性瓶頸：停電重創號誌交會口、地震影響橋梁與匝道
     if (sdayK === 'outage' && junctionMask[k]) demand += 0.3;
     if (sdayK === 'quake' && (RD[k] === 6 || RD[k] === 7)) demand += 0.26;
@@ -708,7 +844,7 @@ export function trafficRebuildGrid(instant = true): void {
     const vc = demand / effCap;
     // 非線性飽和映射（低負荷接近線性，接近容量 0.7+ 時加速爬升）
     const nonlinear = vc <= 0.55 ? vc : 0.55 + Math.pow(vc - 0.55, 0.88) * 0.92;
-    targetGrid[k] = Math.min(0.95, Math.max(0.05, nonlinear + baseWeatherAdd));
+    targetGrid[k] = Math.min(0.95, Math.max(minFloor, nonlinear + baseWeatherAdd));
   }
 
   // 統計各案件現場集結車輛數（無警力交管時，過多救災車會微幅擠壓路權）
@@ -1318,11 +1454,13 @@ export function trafficTryReroute(u: TrafficUnitLike): boolean {
 export function trafficStep(dt: number): void {
   if (!world || !densityGrid.length) return;
 
-  // 1. 動態壅塞與消散尾流計時更新
+  // 1. 動態壅塞與消散尾流計時更新（強颱／演習淨空時，既有日常瓶頸加速消散）
+  const stepProf = sdayTrafficProfile(world.getSdayKind(), world.getSdayLevel ? world.getSdayLevel() : 0);
+  const jamClearMul = stepProf ? stepProf.clearRate : 1;
   for (let i = jams.length - 1; i >= 0; i--) {
     const j = jams[i];
     if (j.kind === 'incident') continue;
-    j.ttl -= dt;
+    j.ttl -= j.kind === 'clearing' ? dt : dt * jamClearMul;
     if (j.kind === 'clearing') {
       j.buildup = Math.max(0, j.ttl / Math.max(1, j.maxTtl));
     } else {
@@ -1372,20 +1510,23 @@ export function trafficHudSummary(): {
   const jamCount = activeJams.length;
   const congestedPct = Math.round(congestedRatio * 100);
   const sdayK = world ? world.getSdayKind() : null;
+  const sdayLv = world && world.getSdayLevel ? world.getSdayLevel() : 0;
+  const prof = sdayTrafficProfile(sdayK, sdayLv);
   const now = world ? world.getSimTime() : 0;
   let evpCount = 0;
   for (const [, exp] of evpActive) if (exp > now) evpCount++;
 
   const heavy = cityAvgDensity >= 0.54 || congestedPct >= 36 || jamCount >= 3 || sdayK === 'outage';
+  const baseLabel = prof && prof.hudLabel ? prof.hudLabel : phase.label;
   const label =
     sdayK === 'outage'
       ? `號誌停電·塞${jamCount}`
       : heavy
-        ? `${phase.label}·塞${jamCount}`
+        ? `${baseLabel}·塞${jamCount}`
         : jamCount > 0
-          ? `${phase.label}·${jamCount}處回堵`
-          : phase.label;
-  const color = heavy ? '#f05a54' : phase.color;
+          ? `${baseLabel}·${jamCount}處回堵`
+          : baseLabel;
+  const color = heavy ? '#f05a54' : prof && prof.hudColor ? prof.hudColor : phase.color;
   const avgPct = Math.round(cityAvgDensity * 100);
   const sigNote =
     sdayK === 'outage'
@@ -1393,7 +1534,7 @@ export function trafficHudSummary(): {
       : evpCount > 0
         ? ` · V2X 優先綠波 ${evpCount} 處啟動中`
         : ` · 幹道號誌 ${signalNodes.length} 處`;
-  const tooltip = `即時路況與號誌（點擊切換地圖路況圖層）｜${phase.label}（${phase.tideLabel}）· 平均負荷 ${avgPct}% · 壅塞路段 ${congestedPct}% · 活躍瓶頸 ${jamCount} 處${sigNote}`;
+  const tooltip = `即時路況與號誌（點擊切換地圖路況圖層）｜${baseLabel}（${phase.tideLabel}）· 平均負荷 ${avgPct}% · 壅塞路段 ${congestedPct}% · 活躍瓶頸 ${jamCount} 處${sigNote}`;
   return { label, color, jamCount, avg: cityAvgDensity, tide: phase.tideLabel, congestedPct, evpCount, tooltip };
 }
 

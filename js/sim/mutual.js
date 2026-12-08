@@ -507,7 +507,7 @@ function mrStep(dt) {
       if (r.left <= 0) {
         S.mr.splice(i, 1);
         if (sel === r.id) sel = null;
-        msg = r.from + '的支援請求已由其他縣市承接。';
+        msg = r.from + '的支援請求已由其他縣市承接';
       }
       continue;
     }
@@ -558,8 +558,7 @@ function mrSend(r) {
   }
   r.sent = 1;
   r.us = us.map((u) => u.id);
-  msg =
-    '已派 ' + us.map((u) => u.cs).join('、') + ' 支援' + r.from + '，約 ' + Math.round(r.dur / 60) + ' 分鐘後返隊。';
+  msg = '已派 ' + us.map((u) => u.cs).join('、') + ' 支援' + r.from + '，約 ' + Math.round(r.dur / 60) + ' 分鐘後返隊';
   return true;
 }
 function mrHTML(r, mm) {

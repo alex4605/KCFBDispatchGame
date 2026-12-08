@@ -1681,3 +1681,36 @@ declare const ACCT_KEEP: number;
 declare function registerAcctState(getter: () => { day: number; acct?: GameState['acct'] } | null): void;
 declare function acctLog(cat: string, amt: number): void;
 declare function acctSum(c: Record<string, number> | null | undefined): { inc: number; out: number; net: number };
+
+// opinion/*
+declare const OPINION: {
+  collapsed: boolean;
+  hist: Array<Record<string, any>>;
+  newsKey: string;
+  feedKey: string;
+  built: boolean;
+};
+declare const OP_USERS: ReadonlyArray<readonly [string, string]>;
+declare const OP_USERS_BY_CAT: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>>;
+declare const OP_CIVIC_NEWS: ReadonlyArray<{ tag: string; cat: string; tod: string; text: string }>;
+declare const OP_CIVIC_COMMENTS: ReadonlyArray<{ cat: string; mood: string; tod: string; text: string }>;
+declare const OP_MEDIA_GOOD_NEWS: ReadonlyArray<{ tag: string; lv: string; text: string }>;
+declare const OP_MEDIA_GOOD_COMMENTS: readonly string[];
+declare const OP_VOL_NEWS: ReadonlyArray<{ tag: string; lv: string; text: string }>;
+declare const OP_VOL_COMMENTS: readonly string[];
+declare const OP_SEASON_NEWS: Readonly<Record<string, ReadonlyArray<{ tag: string; text: string }>>>;
+declare const OP_SEASON_COMMENTS: Readonly<Record<string, ReadonlyArray<{ mood: string; text: string }>>>;
+declare function opinionReset(): void;
+declare function opinionEvent(
+  type: string,
+  inc: Incident | Record<string, any> | null | undefined,
+  extra?: { pen?: number; rg?: number; [key: string]: any } | null,
+): void;
+declare function opinionHeadlines(): Array<Record<string, any>>;
+declare function opinionComments(): Array<Record<string, any>>;
+declare function opinionStatusLevel(): 'ok' | 'warn' | 'crit';
+declare function opinionNewsHTML(items: ReadonlyArray<Record<string, any>>): string;
+declare function opinionFeedHTML(comments: ReadonlyArray<Record<string, any>>): string;
+declare function opinionUpdate(): void;
+declare function opinionToggle(): void;
+declare function registerOpinionHost(host: Record<string, any>): void;

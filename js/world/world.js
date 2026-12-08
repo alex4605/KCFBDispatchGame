@@ -1142,6 +1142,26 @@ function reset(seed) {
   cam = { x: (SPOT[0].p[0] + 0.5) * cell() - cw / 2, y: (SPOT[0].p[1] + 0.5) * cell() - ch / 2 };
   clamp();
   if (typeof registerAcctState === 'function') registerAcctState(() => S);
+  if (typeof registerOpinionHost === 'function') {
+    registerOpinionHost({
+      getS: () => S,
+      getKIND: () => (typeof KIND !== 'undefined' ? KIND : undefined),
+      getSPOT: () => (typeof SPOT !== 'undefined' ? SPOT : undefined),
+      getST_FULL: () => (typeof ST_FULL !== 'undefined' ? ST_FULL : undefined),
+      getCODE: () => (typeof CODE !== 'undefined' ? CODE : undefined),
+      getSDAY: () => (typeof SDAY !== 'undefined' ? SDAY : undefined),
+      getDAY_LEN: () => (typeof DAY_LEN === 'number' ? DAY_LEN : 360),
+      esc: (v) => (typeof esc === 'function' ? esc(v) : String(v ?? '')),
+      onScene: (inc) => (typeof onScene === 'function' ? onScene(inc) : []),
+      radioUrgency: (inc) => (typeof radioUrgency === 'function' ? radioUrgency(inc) : 0),
+      sdayName: (k, lv) => (typeof sdayName === 'function' ? sdayName(k, lv) : k),
+      roadNameAt: (x, y, onHw) => (typeof roadNameAt === 'function' ? roadNameAt(x, y, onHw) : ''),
+      trafficHudSummary: () => (typeof trafficHudSummary === 'function' ? trafficHudSummary() : null),
+      size: () => {
+        if (typeof size === 'function') size();
+      },
+    });
+  }
   if (typeof registerTrafficWorld === 'function') {
     registerTrafficWorld({
       N,
@@ -1161,6 +1181,7 @@ function reset(seed) {
       getStations: () => SPOT,
       getUnits: () => S.units,
       getSdayKind: () => (S.sday && S.sday.cur ? S.sday.cur.k : null),
+      getSdayLevel: () => (S.sday && S.sday.cur ? S.sday.cur.lv || 0 : 0),
       isOutageAt: (x, y) => {
         const cur = S.sday && S.sday.cur;
         if (!cur || cur.k !== 'outage') return false;
