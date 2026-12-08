@@ -53,7 +53,7 @@ const SIREN_TYPE = {
     cut: 2600,
     q: 1.1,
   },
-  // 分隊救護／救助出勤：「燈鄧登鄧」類日本救護車 Pi-Po（960 Hz / 770 Hz 交替，週期 0.65s）
+  // 分隊救護／救助出勤：Pi-Po-Pi-Po 四聲即停（960 Hz / 770 Hz 交替，每聲 0.55 秒，共 2.2 秒）
   st_ems: {
     wave: 'sine',
     wave2: 'triangle',
@@ -61,17 +61,19 @@ const SIREN_TYPE = {
     f: 865,
     spread: 3,
     lfo: 'pulse',
-    hiDur: 0.325,
-    loDur: 0.325,
+    hiDur: 0.55,
+    loDur: 0.55,
     lf: 1,
-    lfSpread: 0.01,
+    lfSpread: 0,
+    dur: 2.2,
     dev: 95,
     cut: 1950,
     q: 0.8,
   },
-  // 分隊火警出勤：類台鐵關門非常急促的高頻金屬電鈴（1980 Hz + 2640 Hz 雙金屬泛音、每秒 12.5 次急響）
+  // 分隊火警出勤：類台鐵關門急促的高頻金屬電鈴（1980 Hz + 2640 Hz 雙金屬泛音、每秒 12.5 次急響），響 1.6 秒即停
   st_fire: {
     bell: true,
+    dur: 1.6,
     wave: 'triangle',
     wave2: 'square',
     mix: [0.62, 0.38],
@@ -219,11 +221,22 @@ function sirenVoice(ty, seed, initPan) {
     dev.connect(osc2.frequency);
     lp.connect(g);
   }
+  // 固定長度的出勤警鈴：閘門在 dur 秒後收掉，聲部留著（不重響）直到分隊出發
+  let out = g;
+  if (P.dur) {
+    const gate = ac.createGain(),
+      t0 = ac.currentTime;
+    gate.gain.setValueAtTime(1, t0);
+    gate.gain.setValueAtTime(1, t0 + P.dur - 0.04);
+    gate.gain.linearRampToValueAtTime(0, t0 + P.dur);
+    g.connect(gate);
+    out = gate;
+  }
   if (pan) {
     pan.pan.value = typeof initPan === 'number' ? initPan : ((seed % 9) - 4) / 6;
-    g.connect(pan);
+    out.connect(pan);
     pan.connect(SIREN.master);
-  } else g.connect(SIREN.master);
+  } else out.connect(SIREN.master);
   osc.start();
   osc2.start();
   lfo.start();
@@ -247,7 +260,7 @@ function sirenKill(k, o) {
 function sirenStopAll() {
   for (const [k, o] of [...SIREN.v]) sirenKill(k, o);
 }
-/** 試聽分隊出勤警鈴（st_fire 台鐵急促電鈴／st_ems 類日本救護車燈鄧登鄧，持續約 1.5 秒） */
+/** 試聽分隊出勤警鈴（st_fire 台鐵急促電鈴 1.6 秒／st_ems Pi-Po-Pi-Po 四聲 2.2 秒） */
 function sfxStationBell(kind) {
   if (typeof SFX !== 'undefined' && (!SFX.on || !SFX.unlocked)) return;
   const ty = kind === 'st_fire' ? 'st_fire' : 'st_ems';
@@ -259,10 +272,13 @@ function sfxStationBell(kind) {
   const o = sirenVoice(ty, 3, 0);
   if (!o) return;
   SIREN.v.set(k, o);
-  o.g.gain.setTargetAtTime(0.95, ac.currentTime, 0.04);
-  setTimeout(() => {
-    if (SIREN.v.get(k) === o) sirenKill(k, o);
-  }, 1500);
+  o.g.gain.setTargetAtTime(0.95, ac.currentTime, 0.01);
+  setTimeout(
+    () => {
+      if (SIREN.v.get(k) === o) sirenKill(k, o);
+    },
+    (SIREN_TYPE[ty].dur || 1.5) * 1000 + 150,
+  );
 }
 // 戰術畫面需要發聲的車輛：[key, 型式, 音量 0～1, 種子]
 function sirenWanted(inc) {
@@ -364,7 +380,8 @@ function sirenTick() {
       SIREN.v.set(k, o);
     }
     keep.add(k);
-    o.g.gain.setTargetAtTime(0.08 + v * 0.92, ac.currentTime, 0.2);
+    // 出勤警鈴要第一聲就清楚：起音時間常數縮短
+    o.g.gain.setTargetAtTime(0.08 + v * 0.92, ac.currentTime, SIREN_TYPE[ty].dur ? 0.01 : 0.2);
     if (o.pan && typeof pan === 'number') o.pan.pan.setTargetAtTime(pan, ac.currentTime, 0.14);
   }
   for (const [k, o] of [...SIREN.v]) if (!keep.has(k) && !k.startsWith('preview-')) sirenKill(k, o);

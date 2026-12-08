@@ -94,6 +94,8 @@ export interface TrafficWorldAdapter {
   isBig: (code: string) => boolean;
   canEnter: (c: number, mode: number) => boolean;
   linkOK: (a: number, b: number) => boolean;
+  /** 該格往 DIRS[d] 方向是否被分隔島擋住（地面平行並排道路） */
+  medianCut?: (k: number, d: number) => boolean;
   onJamRadio?: (u: TrafficUnitLike, tk: number, jamLv: number, dens: number) => void;
   onRerouteRadio?: (u: TrafficUnitLike, savedPct: number) => void;
   onSignalRadio?: (u: TrafficUnitLike, tk: number, kind: 'outage' | 'queue') => void;
@@ -396,7 +398,20 @@ export function trafficReset(): void {
       }
 
       const onArterial = rcSet.has(x) || rrSet.has(y);
-      const isJunction = rcSet.has(x) && rrSet.has(y);
+      // 號誌只設在真正的路口：幹道格線交會處，且實際有三向以上道路相接（分隔島擋住的並排路不算），
+      // 避免幹道格線偏移或斷開時號誌落在半路直線、轉角或路底
+      let deg = 0;
+      if (r && r !== 4)
+        for (let d = 0; d < 4; d++) {
+          const nx = x + DIRS[d][0];
+          const ny = y + DIRS[d][1];
+          if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+          const nc = RD[nx * N + ny];
+          if (!nc || nc === 4 || !world.linkOK(r, nc)) continue;
+          if (world.medianCut && world.medianCut(k, d)) continue;
+          deg++;
+        }
+      const isJunction = rcSet.has(x) && rrSet.has(y) && deg >= 3;
       if (isJunction && (r === 3 || r === 2 || r === 7)) {
         junctionMask[k] = 1;
         // 幹線綠波相位遞進（依座標決定性錯開相位，形成真實市區幹道連鎖號誌）
@@ -653,6 +668,7 @@ function runOverflowDiffusion(grid: Float32Array): void {
       const nc = RD[nk];
       if (!nc && !HWL[nk]) continue;
       if (cc && nc && !world.linkOK(cc, nc)) continue;
+      if (world.medianCut && world.medianCut(k, dir)) continue;
       const nextVal = Math.min(0.96, grid[nk] + spill);
       if (nextVal > grid[nk]) grid[nk] = nextVal;
     }
@@ -1261,6 +1277,7 @@ export function trafficTryReroute(u: TrafficUnitLike): boolean {
       if (closed.has(nk)) continue;
       const nc = RD[nk];
       if (!world.canEnter(nc, mode) || !world.linkOK(cc, nc)) continue;
+      if (world.medianCut && world.medianCut(cur.k, d)) continue;
 
       const dens = densityGrid[nk] || 0;
       const effSpd = Math.max(0.22, (MULT[nc] || 1) * (1 - Math.max(0, dens - 0.35) * 0.92));

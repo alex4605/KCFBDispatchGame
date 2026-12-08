@@ -42,9 +42,28 @@ function scVehicles(inc, g, d, crew, nf, c, X, Y, cx, cy, onMap) {
     }
     if (working) {
       if (u.code !== '艇' && u.code !== '履') {
-        g.fillStyle = ((S.t * 3) | 0) % 2 ? '#ffb02e' : 'rgba(120,80,20,.6)';
-        g.fillRect(-L / 2 - c * 0.03, -W2 * 0.46, c * 0.05, c * 0.05);
-        g.fillRect(-L / 2 - c * 0.03, W2 * 0.41, c * 0.05, c * 0.05);
+        // 停車作業：雙黃燈（四角方向燈同步閃，約每秒 1.5 次），燈具嵌在車身四角、尺寸隨車寬
+        const hzOn = ((typeof tacLightClock === 'function' ? tacLightClock() : S.t) * 1.5 + u.id * 0.13) % 1 < 0.5,
+          lw = Math.max(1, W2 * 0.1),
+          lh = Math.max(1.2, W2 * 0.16);
+        for (const fx of [-1, 1])
+          for (const sy of [-1, 1]) {
+            const x0 = fx > 0 ? L / 2 - lw : -L / 2,
+              y0 = sy > 0 ? W2 / 2 - lh : -W2 / 2;
+            if (hzOn) {
+              const gx = x0 + lw / 2,
+                gy = y0 + lh / 2,
+                gr = g.createRadialGradient(gx, gy, 0, gx, gy, W2 * 0.45);
+              gr.addColorStop(0, 'rgba(255,176,46,.45)');
+              gr.addColorStop(1, 'rgba(255,176,46,0)');
+              g.fillStyle = gr;
+              g.beginPath();
+              g.arc(gx, gy, W2 * 0.45, 0, TAU);
+              g.fill();
+            }
+            g.fillStyle = hzOn ? '#ffb02e' : '#6b4a12';
+            g.fillRect(x0, y0, lw, lh);
+          }
       }
       if (CODE[u.code].cap && u.code !== '61' && since < 4.5) {
         const ra = since * 8;
