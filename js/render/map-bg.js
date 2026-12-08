@@ -705,8 +705,15 @@ function roadSeg(px, py, c, ds, fill) {
   if (ds.length === 2 && !ds.nc && DIR[ds[0]][0] !== -DIR[ds[1]][0] && DIR[ds[0]][1] !== -DIR[ds[1]][1]) {
     // 斜切：從一邊中點直接連到另一邊中點，略為延伸到格外，與相鄰格的直段接合不留縫
     const a = em(ds[0]),
-      b = em(ds[1]),
-      ex = (b[0] - a[0]) * 0.08,
+      b = em(ds[1]);
+    if (ds.cv) {
+      // 單一轉角：以格中心為控制點的二次曲線，兩端切線與直段一致，路面與標線都平順銜接
+      ctx.moveTo(a[0], a[1]);
+      ctx.quadraticCurveTo(cx, cy, b[0], b[1]);
+      ctx.stroke();
+      return;
+    }
+    const ex = (b[0] - a[0]) * 0.08,
       ey = (b[1] - a[1]) * 0.08;
     ctx.moveTo(a[0] - ex, a[1] - ey);
     ctx.lineTo(b[0] + ex, b[1] + ey);
@@ -725,6 +732,63 @@ function roadSeg(px, py, c, ds, fill) {
     ctx.fillRect(cx - w / 2, cy - w / 2, w, w);
   }
 }
+const isTurn = (ds) =>
+  ds.length === 2 && !ds.nc && DIR[ds[0]][0] !== -DIR[ds[1]][0] && DIR[ds[0]][1] !== -DIR[ds[1]][1];
+// 路口格路面：各臂依所屬道路寬度繪製（不再整格套用路口本身寬度造成寬窄跳階），
+// 中央方塊取兩向最寬者，相鄰兩臂之間補路緣轉角圓弧（約 6 公尺半徑，受格內空間限制）
+function roadJunction(x, y, k, ds, c) {
+  const cx = x * c + c / 2,
+    cy = y * c + c / 2,
+    own = (c * sty(k).w) / 2;
+  const hwOf = (d) => {
+    const a = x + DIR[d][0],
+      b = y + DIR[d][1];
+    const nk = a >= 0 && b >= 0 && a < N && b < N ? K(a, b) : -1;
+    return nk >= 0 && surf(nk) ? Math.min(own, (c * sty(nk).w) / 2) : own;
+  };
+  const hw = [0, 0, 0, 0];
+  for (const d of ds) hw[d] = Math.max(0.6, hwOf(d));
+  let hV = 0,
+    hH = 0;
+  for (const d of ds) {
+    if (DIR[d][0]) hH = Math.max(hH, hw[d]);
+    else hV = Math.max(hV, hw[d]);
+  }
+  if (!hV) hV = hH;
+  if (!hH) hH = hV;
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.fillRect(cx - hV, cy - hH, hV * 2, hH * 2);
+  for (const d of ds) {
+    const dx = DIR[d][0],
+      dy = DIR[d][1],
+      h = hw[d];
+    if (dx) ctx.fillRect(dx > 0 ? cx : x * c, cy - h, c / 2 + 0.4, h * 2);
+    else ctx.fillRect(cx - h, dy > 0 ? cy : y * c, h * 2, c / 2 + 0.4);
+  }
+  if (c < 14) return;
+  for (const dh of ds) {
+    if (!DIR[dh][0]) continue;
+    for (const dv of ds) {
+      if (DIR[dv][0]) continue;
+      // 兩臂之間的對角格也是路（兩路並排）時不做圓角
+      const a = x + DIR[dh][0] + DIR[dv][0],
+        b = y + DIR[dh][1] + DIR[dv][1];
+      if (a >= 0 && b >= 0 && a < N && b < N && surf(K(a, b))) continue;
+      const sx = DIR[dh][0],
+        sy = DIR[dv][1];
+      const ix = cx + sx * hw[dv],
+        iy = cy + sy * hw[dh];
+      const r = Math.min(0.3 * c, c / 2 - Math.max(hw[dv], hw[dh]) - 0.5);
+      if (r < 1.5) continue;
+      ctx.beginPath();
+      ctx.moveTo(ix + sx * r, iy);
+      ctx.arcTo(ix, iy, ix, iy + sy * r, r);
+      ctx.lineTo(ix, iy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
 function roadPass(c, x0, x1, y0, y1) {
   const hd = []; // 每格的高速公路連線方向
   const buck = {};
@@ -732,7 +796,7 @@ function roadPass(c, x0, x1, y0, y1) {
     for (let y = y0; y <= y1; y++) {
       const k = K(x, y);
       if (surf(k)) {
-        const ds = /** @type {number[] & {nc?:number}} */ ([]);
+        const ds = /** @type {number[] & {nc?:number, cv?:number}} */ ([]);
         for (let i = 0; i < 4; i++) {
           const a = x + DIR[i][0],
             b = y + DIR[i][1];
@@ -745,6 +809,30 @@ function roadPass(c, x0, x1, y0, y1) {
           const a = x + DIR[ds[0]][0] + DIR[ds[1]][0],
             b = y + DIR[ds[0]][1] + DIR[ds[1]][1];
           if (a >= 0 && b >= 0 && a < N && b < N && surf(K(a, b))) ds.nc = 1;
+        }
+        // 單一轉角（前後都不是斜切轉角，即非樓梯狀斜路）改畫平順曲線
+        if (isTurn(ds)) {
+          let stair = false;
+          for (const d of ds) {
+            const a = x + DIR[d][0],
+              b = y + DIR[d][1];
+            if (a < 0 || b < 0 || a >= N || b >= N) continue;
+            const nk = K(a, b);
+            let n = 0,
+              hz = 0;
+            for (let i = 0; i < 4; i++) {
+              const a2 = a + DIR[i][0],
+                b2 = b + DIR[i][1];
+              if (a2 < 0 || b2 < 0 || a2 >= N || b2 >= N) continue;
+              const k2 = K(a2, b2);
+              if (surf(k2) && linkOK(RD[nk], RD[k2])) {
+                n++;
+                if (DIR[i][0]) hz++;
+              }
+            }
+            if (n === 2 && hz === 1) stair = true;
+          }
+          if (!stair) ds.cv = 1;
         }
         const g = RD[k] === 7 ? RGK.RAMP : RG[k] || RGK.CITY;
         (buck[g] = buck[g] || []).push([x, y, k, ds]);
@@ -773,7 +861,8 @@ function roadPass(c, x0, x1, y0, y1) {
       const s = sty(k);
       ctx.strokeStyle = s.col;
       ctx.lineWidth = Math.max(c < 6 ? 1 : 1.2, c * s.w);
-      roadSeg(x * c, y * c, c, ds, 1);
+      if (ds.length >= 3 && c >= 8) roadJunction(x, y, k, ds, c);
+      else roadSeg(x * c, y * c, c, ds, 1);
     }
   }
   // 橋：欄杆
@@ -872,6 +961,35 @@ function roadPass(c, x0, x1, y0, y1) {
           roadSeg(x * c, y * c, c, ds);
         }
         ctx.setLineDash([]);
+        if (c >= 34 && ds.cv) {
+          // 平順轉角：邊線與車道線沿曲線偏移（兩端各自沿直段法線偏移，控制點取兩法線偏移和）
+          const hw2 = (c * s.w) / 2,
+            cx = x * c + c / 2,
+            cy = y * c + c / 2,
+            A = DIR[ds[0]],
+            B = DIR[ds[1]];
+          const curve = (o, dash) => {
+            const nax = A[1],
+              nay = -A[0],
+              nbx = -B[1],
+              nby = B[0];
+            ctx.setLineDash(dash ? [4 * ppm, 6 * ppm] : []);
+            ctx.beginPath();
+            ctx.moveTo(cx + (A[0] * c) / 2 + nax * o, cy + (A[1] * c) / 2 + nay * o);
+            ctx.quadraticCurveTo(
+              cx + (nax + nbx) * o,
+              cy + (nay + nby) * o,
+              cx + (B[0] * c) / 2 + nbx * o,
+              cy + (B[1] * c) / 2 + nby * o,
+            );
+            ctx.stroke();
+          };
+          ctx.strokeStyle = 'rgba(236,234,226,.55)';
+          ctx.lineWidth = Math.max(0.8, 0.15 * ppm);
+          if (s.eg) for (const sg of [-1, 1]) curve(sg * (hw2 - s.eg * ppm), false);
+          if (s.ln) for (const m of s.ln) for (const sg of [-1, 1]) curve(sg * m * ppm, true);
+          ctx.setLineDash([]);
+        }
         if (c < 34 || !straight) continue;
         const hw = (c * s.w) / 2,
           px0 = x * c,

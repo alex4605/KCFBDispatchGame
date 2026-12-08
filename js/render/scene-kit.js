@@ -78,9 +78,9 @@ function scPpm(c, onMap) {
   const om = onMap !== undefined ? onMap : _scOnMap;
   return om && typeof MAP_SIG_CELL_M !== 'undefined' ? c / MAP_SIG_CELL_M : c * 0.09;
 }
-/** 俯視人員基準半徑（肩寬約 2.2*r ≈ 1.05m 視覺等比例，隨縮放與車輛嚴格同比例縮放） */
+/** 俯視人員基準半徑：肩寬約 2.2*r ≈ 0.58m（著消防衣與氣瓶的實際肩寬），與車輛、道路標線同一真實比例 */
 function scPersonR(c, mul) {
-  return Math.max(1.15, scPpm(c) * 0.48 * (mul || 1));
+  return Math.max(1.1, scPpm(c) * 0.265 * (mul || 1));
 }
 /** 戰略近鏡頭俯視人員繪製（純俯視圖，+x 為面朝方向，肩寬約 2.2r、頭盔 r*0.58，已移除舊側視圖） */
 function figure(g, x, y, r, kit, opt) {

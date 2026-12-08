@@ -3543,7 +3543,8 @@ function lint() {
           } catch {
             topDownDrawOk = false;
           }
-          const topDownPersonOk = pR72 >= 1.15 && pR72 <= 2.4 && pR72 * 2.2 < polW72 && topDownDrawOk;
+          const topDownPersonOk =
+            pR72 >= 1 && pR72 <= Math.max(1.1, scPpm(72) * 0.35) && pR72 * 2.2 < polW72 && topDownDrawOk;
           _scOnMap = prevScOnMap;
           const arcTest = { p1: [20, 20], d1: [1, 0], d2: [0, 1], R: 0.44, off1: 0.085, off2: 0.085 };
           const a0 = mapEvalCornerArc(arcTest, 0, true),
