@@ -3576,8 +3576,15 @@ function lint() {
             stFireBell,
             stEmsBell,
             bellSynthOk,
-            stEmsSpec: SIREN_TYPE.st_ems.hiDur === 0.325 && SIREN_TYPE.st_ems.loDur === 0.325,
-            stFireSpec: !!SIREN_TYPE.st_fire.bell && SIREN_TYPE.st_fire.rateHz >= 10,
+            stEmsSpec:
+              SIREN_TYPE.st_ems.hiDur === 0.55 &&
+              SIREN_TYPE.st_ems.loDur === 0.55 &&
+              SIREN_TYPE.st_ems.dur === 2 * (SIREN_TYPE.st_ems.hiDur + SIREN_TYPE.st_ems.loDur),
+            stFireSpec:
+              !!SIREN_TYPE.st_fire.bell &&
+              SIREN_TYPE.st_fire.rateHz >= 10 &&
+              SIREN_TYPE.st_fire.dur >= 1 &&
+              SIREN_TYPE.st_fire.dur <= 2,
             urgOk: urg0 === 0 && urg1 === 1 && urg2 === 2,
             phaseDiffOk: ph0 !== ph1 && ph1 !== ph2 && ph0 !== ph2,
             fmtDiffOk: fmt0 !== fmt2 && fmt2.includes('緊急') && fmt2.endsWith('！'),

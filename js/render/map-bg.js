@@ -960,7 +960,7 @@ function roadPass(c, x0, x1, y0, y1) {
       ctx.arc(px - tr * 0.3, py - tr * 0.3, tr * 0.5, 0, TAU);
       ctx.fill();
     }
-    // 路邊停車格（白實線框，2 公尺深 × 6 公尺長）：只在地面一般道路，橋、匝道、高架下不畫
+    // 路邊停車格：每格完整白實線長方形框（2 公尺深 × 5.5 公尺長、格間 0.5 公尺），只在地面一般道路，橋、匝道、高架下不畫
     const ground = (kk) => RD[kk] !== 6 && RD[kk] !== 7 && !HWL[kk];
     const p0 = bigA ? i1 + 0.3 * ppm : e0 + 0.2 * ppm,
       p1 = bigA ? e1 - 0.2 * ppm : i0 - 0.3 * ppm;
@@ -968,16 +968,19 @@ function roadPass(c, x0, x1, y0, y1) {
       const q0 = bigA ? p1 - 2 * ppm : p0,
         q1 = q0 + 2 * ppm,
         lw = Math.max(0.6, 0.12 * ppm),
-        col = 'rgba(236,234,226,.5)';
-      rect(bigA ? q0 : q1 - lw, bigA ? q0 + lw : q1, col, l0, l1);
-      for (let t = l0; t <= l1 - 6 * ppm + 0.1; t += 6 * ppm) rect(q0, q1, col, t, t + lw);
-      rect(
-        q0,
-        q1,
-        col,
-        Math.floor((l1 - l0) / (6 * ppm)) * 6 * ppm + l0,
-        Math.floor((l1 - l0) / (6 * ppm)) * 6 * ppm + l0 + lw,
-      );
+        col = 'rgba(236,234,226,.55)',
+        sl = 5.5 * ppm,
+        pitch = 6 * ppm;
+      const n = Math.floor((l1 - l0 - 0.4 * ppm + 0.5 * ppm) / pitch);
+      const s0 = l0 + (l1 - l0 - (n * pitch - 0.5 * ppm)) / 2;
+      for (let j = 0; j < n; j++) {
+        const t0 = s0 + j * pitch,
+          t1 = t0 + sl;
+        rect(q0, q1, col, t0, t0 + lw);
+        rect(q0, q1, col, t1 - lw, t1);
+        rect(q0, q0 + lw, col, t0, t1);
+        rect(q1 - lw, q1, col, t0, t1);
+      }
     }
   }
   // 橋：欄杆
@@ -1223,16 +1226,6 @@ function roadPass(c, x0, x1, y0, y1) {
         if (ds.length < 3) continue;
         const city = inCity(x, y);
         if (!mapUrban(x, y)) continue;
-        // 兩條路並排（相鄰兩向之間的對角格也是路）不是真正的路口
-        let wide = false;
-        for (const d1 of ds)
-          for (const d2 of ds) {
-            if (d1 >= d2 || (DIR[d1][0] === -DIR[d2][0] && DIR[d1][1] === -DIR[d2][1])) continue;
-            const a = x + DIR[d1][0] + DIR[d2][0],
-              b = y + DIR[d1][1] + DIR[d2][1];
-            if (a >= 0 && b >= 0 && a < N && b < N && surf(K(a, b))) wide = true;
-          }
-        if (wide) continue;
         const cx = x * c + c / 2,
           cy = y * c + c / 2;
         const hwAt = (d) => {
@@ -1243,6 +1236,8 @@ function roadPass(c, x0, x1, y0, y1) {
         for (const d of ds) {
           const dx = DIR[d][0],
             dy = DIR[d][1];
+          // 該臂緊鄰另一個路口（兩路口相距不到一格）時，這一臂不畫穿越道與紅線，避免夾在兩路口之間
+          if (roadLinks(x + dx, y + dy).length >= 3) continue;
           const hwO = hwAt(d);
           // 橫交道路半寬：垂直方向兩臂取較寬者
           let hwX = 0;
