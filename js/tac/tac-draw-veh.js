@@ -93,6 +93,8 @@ function tacAmbClosedDoors(g, L, W, lv, AG, kind) {
   g.fillStyle = '#334155';
   g.fillRect(AG.sdX0 + AG.sdL * 0.12, hw - W * 0.05, Math.max(1, AG.sdL * 0.1), W * 0.04);
 }
+// 不開警示燈的勤務狀態（與路況系統的不鳴笛車一致）
+const TAC_LIGHT_OFF_ST = new Set(['idle', 'oos', 'back', 'dgo', 'duty', 'fill', 'filling']);
 function tacVeh(g, u, T, L, W, mv) {
   if (u.code === '警') {
     tacPvCar(g, u, T, L, W, mv);
@@ -1106,7 +1108,7 @@ function tacVeh(g, u, T, L, W, mv) {
   const bx = lbX,
     bw = lbW,
     bc = bx + bw / 2,
-    lOff = u.st === 'idle' || u.st === 'oos' || u.st === 'back'; // 在隊待命、報停或返隊途中：警示燈不亮
+    lOff = TAC_LIGHT_OFF_ST.has(u.st); // 在隊待命、報停、返隊、公務與補水途中：警示燈不亮
   const emsL = amb || st === 'bus',
     LT = tacLightClock(); // 警示燈以現實時間閃爍，不受戰術慢放倍率影響
   if (!strobe && lv === 0) {
@@ -1445,7 +1447,7 @@ function tacPvCar(g, u, T, L, W, mv) {
   R(mx - W * 0.06, -hw - W * 0.12, W * 0.12, W * 0.12, body);
   R(mx - W * 0.06, hw, W * 0.12, W * 0.12, body);
   // 車頂紅色警示燈條（前擋後方）；公務檢查途中不開
-  const quiet = u.st === 'dgo' || u.st === 'duty' || u.st === 'back' || (u.st === 'idle' && !mv),
+  const quiet = (TAC_LIGHT_OFF_ST.has(u.st) && u.st !== 'idle') || (u.st === 'idle' && !mv),
     bw = Math.max(1.6, L * 0.07),
     bx = x - bw - L * 0.02,
     on = (tacLightClock() * 2.6 + u.id * 0.37) % 1 < 0.5;

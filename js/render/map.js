@@ -78,8 +78,8 @@ function drawHeatmap(c, x0, x1, y0, y1) {
 }
 // 行駛中的勤務狀態（出勤、公務、返隊、送醫、後送、補水）：開頭燈
 const MAP_MOVING_ST = new Set(['go', 'dgo', 'back', 'hosp', 'tx', 'fill']);
-// 開警示燈的狀態：出勤、送醫、後送、補水與現場作業；返隊途中不開
-const MAP_LIGHT_ST = new Set(['go', 'dgo', 'hosp', 'tx', 'fill', 'work']);
+// 開警示燈的狀態：與路況系統的鳴笛車一致（出勤、送醫、後送）加上現場作業；返隊、公務、補水途中不開
+const MAP_LIGHT_ST = new Set(['go', 'hosp', 'tx', 'work']);
 function draw() {
   const c = cell(),
     m = Math.min(c, 44); // m：標記尺寸上限，放大時地圖細節變多但圖示不再無限放大
@@ -102,13 +102,7 @@ function draw() {
   mapSignalsDraw(ctx, c, x0, x1, y0, y1);
   routeShields(c, x0, x1, y0, y1);
   if (c < 40) mapLabels(c);
-  ctx.fillStyle = C.hyd;
-  for (const h of S.hyd) {
-    if (h[0] < x0 - 1 || h[0] > x1 + 1 || h[1] < y0 - 1 || h[1] > y1 + 1) continue;
-    ctx.beginPath();
-    ctx.arc((h[0] + 0.5) * c, (h[1] + 0.5) * c, Math.max(1.2, m * 0.11), 0, TAU);
-    ctx.fill();
-  }
+  mapHydrantsDraw(ctx, c, m, x0, x1, y0, y1);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const box = (x0, y0, w, h, col, t, sub, subOut) => {

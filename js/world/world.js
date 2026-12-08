@@ -962,6 +962,7 @@ const onDuty = (u) => u.st === 'work' || u.st === 'tx' || u.st === 'give' || u.s
 // 第一次呼叫沿用網址或載入時的種子；之後「重新開始」未指定種子時另取新種子
 let RESET_N = 0;
 function reset(seed) {
+  if (typeof radioResetDispatch === 'function') radioResetDispatch();
   const first = !RESET_N++,
     sd = rngSeed(seed !== undefined ? seed : first ? RNG_SEED : rngFresh());
   build();
