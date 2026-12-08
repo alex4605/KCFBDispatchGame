@@ -94,6 +94,7 @@ function stepIncident(i, dt) {
   if (inc.left <= 0) {
     S.rep -= inc.pen;
     msg = '逾時：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 -' + inc.pen + '）';
+    if (typeof opinionEvent === 'function') opinionEvent('timeout', inc, { pen: inc.pen });
     if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 0);
     if (typeof statsRecord === 'function') statsRecord(inc, 0, -inc.pen);
     release(inc, 0);
@@ -443,7 +444,12 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
     if (np > inc.ph) {
       inc.ph = np;
       const nm = inc.phs[np];
-      radio(inc, first ? first.cs : '現場', '進入「' + nm + '」階段。');
+      const urg = typeof radioUrgency === 'function' ? radioUrgency(inc) : 0;
+      radio(
+        inc,
+        first ? first.cs : '現場',
+        typeof radioPhaseLine === 'function' ? radioPhaseLine(inc, nm) : '進入「' + nm + '」階段。',
+      );
       if (first && SC[nm]) {
         const tx = pickFit(SC[nm], inc);
         if (tx) {
@@ -452,8 +458,10 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
           const cleanRaw = inTac && raw.startsWith(first.cs + ' ') ? raw.slice(first.cs.length + 1) : raw;
           const formatted = inTac
             ? '（' + first.cs + '）' + radioNormText(cleanRaw)
-            : '（' + first.cs + '）' + radioFormatStrat(first.cs, raw);
-          inc.log.push({ w: '場', s: formatted, t: S.t - inc.t0 });
+            : '（' + first.cs + '）' + radioFormatStrat(first.cs, raw, urg);
+          const e = { w: '場', s: formatted, t: S.t - inc.t0 };
+          if (urg > 0) e.u = urg;
+          inc.log.push(e);
         }
       }
       medReports(inc, nm, first);
@@ -531,7 +539,7 @@ function medReports(inc, nm, first) {
     }
   }
 }
-// 現場與指揮官的例行無線電回報
+// 現場與指揮官的例行無線電回報（依案件緊急度切換語氣與文本池）
 function stepChatter(inc, Kd, dt, first) {
   if (first) {
     inc.ambT = (inc.ambT || 20) - dt;
@@ -539,14 +547,20 @@ function stepChatter(inc, Kd, dt, first) {
       inc.ambT = 18 + rng() * 16;
       const crew = onScene(inc).filter((u) => u.st === 'work' || u.st === 'tx');
       if (crew.length && rng() < 0.82) {
+        const urg = typeof radioUrgency === 'function' ? radioUrgency(inc) : 0;
         const boss = crew.filter((u) => u.code === '41');
         if (boss.length && rng() < 0.4) {
           const u2 = pick(boss),
-            tx = pickFit(CMD, inc);
+            pool = urg && typeof CMD_URG !== 'undefined' && CMD_URG[urg] ? CMD_URG[urg] : CMD,
+            tx = pickFit(pool, inc);
           if (tx) radio(inc, u2.cs, say(tx, u2, inc));
         } else {
           const u2 = pick(crew),
-            tx = pickFit(AMB[Kd.cls] || AMB['其他'], inc);
+            uPool =
+              urg && typeof AMB_URG !== 'undefined'
+                ? (AMB_URG[Kd.cls] && AMB_URG[Kd.cls][urg]) || AMB_URG['其他'][urg]
+                : null,
+            tx = pickFit(uPool || AMB[Kd.cls] || AMB['其他'], inc);
           if (tx) radio(inc, u2.cs, say(tx, u2, inc));
         }
       }
@@ -602,6 +616,7 @@ function closeIncident(inc, i) {
   S.solved++;
   rg += repGain(1.2 + (KIND[inc.k].lv || 0) * 0.55);
   msg = '結案：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 +' + rg.toFixed(1) + '）' + tail;
+  if (typeof opinionEvent === 'function') opinionEvent('close', inc, { rg, tail });
   if (!inc.train && typeof sfxClear === 'function') sfxClear();
   if (typeof fiOnClose === 'function') fiOnClose(inc);
   if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 1);

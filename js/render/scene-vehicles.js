@@ -264,7 +264,7 @@ function scLadder(g, crew, c, X, Y, cx, cy) {
       g.stroke();
     }
     if (ext > 0.9 && c >= 14)
-      figure(g, vx + Math.cos(ang) * len, vy + Math.sin(ang) * len, Math.max(1.5, c * 0.1), 'fire', {});
+      figure(g, vx + Math.cos(ang) * len, vy + Math.sin(ang) * len, scPersonR(c, 0.92), 'fire', { ang });
   }
 }
 function scAmbLoading(inc, g, crew, c, X, Y) {

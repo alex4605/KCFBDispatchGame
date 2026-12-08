@@ -43,41 +43,130 @@ function radioNormText(s) {
   return t;
 }
 
-/** 戰略模式無線電通聯格式：以「安民」作為指揮中心呼號，句型依內容區分（出勤／請求／呼叫回答／例行回報） */
-function radioFormatStrat(cs, s) {
+/** 評估案件當下緊急度（0 平穩例行／1 緊張加壓／2 危急高壓；不消耗模擬 rng） */
+function radioUrgency(inc) {
+  if (!inc) return 0;
+  const Kd = typeof KIND !== 'undefined' ? KIND[inc.k] : null;
+  const lim = Math.max(1, inc.max || 120);
+  const leftR = typeof inc.left === 'number' ? inc.left / lim : 1;
+  let urg = 0;
+  // 戰術層高危狀態優先判讀（MAYDAY、倒地、低氣壓、閃燃高熱、命危傷患、RTF 交火或員警負傷）
+  const boards = Array.isArray(inc.tacS) && inc.tacS.length ? inc.tacS : inc.tac ? [inc.tac] : [];
+  for (const B of boards) {
+    if (!B) continue;
+    if (Array.isArray(B.sq)) {
+      for (const q of B.sq) {
+        if (q.mayday || q.down || (typeof q.air === 'number' && q.air < 0.22)) return 2;
+        if (typeof q.air === 'number' && q.air < 0.45) urg = Math.max(urg, 1);
+      }
+    }
+    if (Array.isArray(B.rm)) {
+      for (const r of B.rm) {
+        if (r.heat > 0.85 || r.fire > 0.88) return 2;
+        if (r.heat > 0.55 || r.fire > 0.55) urg = Math.max(urg, 1);
+      }
+    }
+    if (Array.isArray(B.vic)) {
+      for (const v of B.vic) {
+        if (!v.out && !v.dead && typeof v.hp === 'number' && v.hp < 0.35) return 2;
+        if (!v.out && !v.dead && typeof v.hp === 'number' && v.hp < 0.65) urg = Math.max(urg, 1);
+      }
+    }
+    if (B.rtf && !B.rtf.cleared) {
+      if (B.rtf.shot || (Array.isArray(B.rtf.pol) && B.rtf.pol.some((p) => p.down || p.hp < 0.45))) return 2;
+      urg = Math.max(urg, 1);
+    }
+  }
+  // 戰略層危急指標：OHCA、剩餘時限告急、火場缺水、三級以上火警、重大案件有人受困
+  if (inc.pm && inc.pm.ohca && !inc.pm.dead) return 2;
+  if (leftR < 0.24) return 2;
+  if (inc.dry && Kd && Kd.w) return 2;
+  if ((inc.al | 0) >= 3) return 2;
+  if (Kd && Kd.lv >= 2 && inc.pm && inc.pm.trap > 0) return 2;
+  // 戰略層緊張指標：時限過半、二級以上、中大型案件、有人受困或危急傷病患
+  if (leftR < 0.52 || (inc.al | 0) >= 2 || (Kd && Kd.lv >= 1)) urg = Math.max(urg, 1);
+  if (inc.pm && inc.pm.trap > 0) urg = Math.max(urg, 1);
+  if (inc.pm && inc.pm.cc !== undefined && typeof MED !== 'undefined' && MED[inc.pm.cc] && MED[inc.pm.cc].lv >= 1)
+    urg = Math.max(urg, 1);
+  return urg;
+}
+
+/** 依緊急度產生階段切換通聯句（0 平穩／1 緊張／2 危急，確定性雜湊不消耗 rng） */
+function radioPhaseLine(inc, nm) {
+  const urg = radioUrgency(inc);
+  const h = radioHash((inc ? inc.id : 0) + '|' + nm);
+  if (urg >= 2) {
+    const lines = [
+      '現場狀況危急，火速切入「' + nm + '」階段，請各組全力推進！',
+      '時間緊迫，緊急進入「' + nm + '」階段，全線加壓處置！',
+      '情勢嚴峻，立刻轉入「' + nm + '」階段，各組加速處置！',
+    ];
+    return lines[h % lines.length];
+  }
+  if (urg === 1) {
+    const lines = [
+      '現場節奏緊迫，即刻進入「' + nm + '」階段，請各組保持警戒。',
+      '加速轉入「' + nm + '」階段，持續盯緊現場變化。',
+    ];
+    return lines[h % lines.length];
+  }
+  return '進入「' + nm + '」階段。';
+}
+
+/** 戰略模式無線電通聯格式：以「安民」作為指揮中心呼號，句型依內容與緊急度區分（出勤／請求／緊急急報／例行回報） */
+function radioFormatStrat(cs, s, urg) {
   let body = String(s || '')
     .trim()
     .replace(/指揮中心/g, CC_CALLSIGN)
     .replace(/受理台/g, CC_CALLSIGN);
+  const uLv = urg | 0;
   if (cs === '受理' || cs === CC_CALLSIGN) {
     if (body.includes(CC_CALLSIGN)) return radioNormText(body);
     const tagM = body.match(/^(（(?:AI 代理|增聘派遣員)）)(.*)$/);
     if (tagM) return radioNormText(tagM[1] + CC_CALLSIGN + '通報，' + tagM[2]);
-    return radioNormText(CC_CALLSIGN + '通報，' + body);
+    return radioNormText(CC_CALLSIGN + (uLv >= 2 ? '緊急通報，' : '通報，') + body);
   }
   if (body.startsWith(CC_CALLSIGN + '，') || body.startsWith(CC_CALLSIGN + ',') || body.startsWith(CC_CALLSIGN + ' '))
     return radioNormText(CC_CALLSIGN + '，' + body.slice(CC_CALLSIGN.length).replace(/^[，,\s]+/, ''));
   if (RADIO_AGENCIES.has(cs) || cs.includes('T-CERT')) {
     if (body.startsWith(cs)) body = body.slice(cs.length).replace(/^[，,、\s]+/, '');
-    return radioNormText(CC_CALLSIGN + '，' + cs + '通報，' + body);
+    return radioNormText(CC_CALLSIGN + '，' + cs + (uLv >= 2 ? '緊急通報，' : '通報，') + body);
   }
   if (body.startsWith(cs + ' ')) body = body.slice(cs.length + 1);
   body = body.replace(/^[，,\s]+/, '');
-  // 請求：「安民，OO91，現場需要警方到場協助。」
-  if (RADIO_REQ_RE.test(body) && !RADIO_NOREQ_RE.test(body))
-    return radioNormText(CC_CALLSIGN + '，' + cs + '，' + body);
-  // 例行回報：三種常見句型輪替（統一全形逗號分隔）
+  // 請求：「安民，OO91，現場需要警方到場協助。」（危急時加註緊急提示）
+  if (RADIO_REQ_RE.test(body) && !RADIO_NOREQ_RE.test(body)) {
+    const out = radioNormText(CC_CALLSIGN + '，' + (uLv >= 2 ? '緊急！' : '') + cs + '，' + body);
+    return uLv >= 2 ? out.replace(/。$/, '！') : out;
+  }
+  // 危急回報：語氣短促、直奔重點
   const v = radioHash(cs + body) % 3;
+  if (uLv >= 2) {
+    const out =
+      v === 0
+        ? radioNormText(CC_CALLSIGN + '，' + cs + '緊急回報，' + body)
+        : v === 1
+          ? radioNormText(cs + '緊急呼叫' + CC_CALLSIGN + '，' + body)
+          : radioNormText(CC_CALLSIGN + '！' + cs + '，' + body);
+    return out.replace(/。$/, '！');
+  }
+  if (uLv === 1) {
+    if (v === 0) return radioNormText(CC_CALLSIGN + '，' + cs + '急報，' + body);
+    if (v === 1) return radioNormText(cs + '急回' + CC_CALLSIGN + '，' + body);
+    return radioNormText(CC_CALLSIGN + '，' + cs + '，' + body);
+  }
+  // 例行回報：三種常見句型輪替（統一全形逗號分隔）
   if (v === 0) return radioNormText(CC_CALLSIGN + '，' + cs + '呼叫，' + body);
   if (v === 1) return radioNormText(cs + '回報' + CC_CALLSIGN + '，' + body);
   return radioNormText(CC_CALLSIGN + '，' + cs + '，' + body);
 }
 
-// opt.raw：不套格式直接記錄（安民出勤指令、單位複誦）
+// opt.raw：不套格式直接記錄（安民出勤指令、單位複誦）；opt.urg：額外指定緊急度
 function radio(inc, cs, s, opt) {
   const isCC = cs === '受理' || cs === CC_CALLSIGN;
   const inTac = typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id;
   const raw = !!(opt && opt.raw);
+  const urg = Math.max(radioUrgency(inc), opt && opt.urg ? opt.urg : 0);
   // 重要回報：「安民，OO91呼叫。」→「安民回答。」→「OO91，……。」（同案 40 秒內不重複，避免洗版）
   const body0 = String(s || '').trim();
   const callAns =
@@ -94,28 +183,37 @@ function radio(inc, cs, s, opt) {
   if (callAns) {
     inc._callAnsT = S.t;
     const b = (body0.startsWith(cs + ' ') ? body0.slice(cs.length + 1) : body0).replace(/^[，,\s]+/, '');
-    inc.log.push({ w: '場', s: '（' + cs + '）' + CC_CALLSIGN + '，' + cs + '呼叫。', t: S.t - inc.t0 });
-    inc.log.push({ w: '台', r: 1, s: CC_CALLSIGN + '回答。', t: S.t - inc.t0 });
+    inc.log.push({
+      w: '場',
+      s: '（' + cs + '）' + CC_CALLSIGN + '，' + cs + (urg >= 2 ? '緊急呼叫！' : '呼叫。'),
+      t: S.t - inc.t0,
+      ...(urg ? { u: urg } : {}),
+    });
+    inc.log.push({ w: '台', r: 1, s: CC_CALLSIGN + (urg >= 2 ? '收到，請講！' : '回答。'), t: S.t - inc.t0 });
     text = radioNormText(cs + '，' + b);
+    if (urg >= 2) text = text.replace(/。$/, '！');
   } else if (inTac || raw) {
     const b = inTac && !raw && !isCC && body0.startsWith(cs + ' ') ? body0.slice(cs.length + 1) : body0;
     text = radioNormText(b);
   } else {
-    text = radioFormatStrat(cs, body0);
+    text = radioFormatStrat(cs, body0, urg);
   }
-  inc.log.push(
-    isCC ? { w: '台', r: 1, s: text, t: S.t - inc.t0 } : { w: '場', s: '（' + cs + '）' + text, t: S.t - inc.t0 },
-  );
+  const entry = isCC
+    ? { w: '台', r: 1, s: text, t: S.t - inc.t0 }
+    : { w: '場', s: '（' + cs + '）' + text, t: S.t - inc.t0 };
+  if (urg > 0) entry.u = urg;
+  inc.log.push(entry);
   if (inc.log.length > 70) inc.log.splice(0, inc.log.length - 50);
-  // 背景無線電通聯聲：戰術畫面播本案通聯；戰略模式播安民勤務頻道通聯（選取案件為主，其餘案件較輕）
+  // 背景無線電通聯聲：戰術畫面播本案通聯；戰略模式播安民勤務頻道通聯（依緊張度調整語速／音高／靜噪）
   if (typeof chatSay === 'function' && !inc.train) {
     const said = callAns ? CC_CALLSIGN + '，' + cs + '呼叫。' + CC_CALLSIGN + '回答。' + text : text;
+    const stress = typeof chatStress === 'function' ? Math.max(urg, chatStress(said, opt)) : urg;
     const anyTac = typeof TAC !== 'undefined' && TAC.open;
     if (anyTac) {
-      if (TAC.id === inc.id) chatSay(isCC ? CC_CALLSIGN : cs, said);
+      if (TAC.id === inc.id) chatSay(isCC ? CC_CALLSIGN : cs, said, { stress });
     } else {
       const isSel = typeof sel !== 'undefined' && sel === inc.id;
-      chatSay(isCC ? CC_CALLSIGN : cs, said, { strat: 1, bg: !isSel });
+      chatSay(isCC ? CC_CALLSIGN : cs, said, { strat: 1, bg: !isSel, stress });
     }
   }
   if (typeof sfxRadio === 'function' && (cs === '指揮官' || cs === '安全官' || isCC)) {
@@ -182,7 +280,8 @@ function radioFlushDispatch() {
       const u0 = g[0][0];
       const stn = u0.cs.endsWith(u0.code) ? u0.cs.slice(0, -u0.code.length) : SPOT[si] ? SPOT[si].n : '';
       const crew = g.reduce((a, x) => a + radioCrew(x[0]), 0);
-      // 分隊端出動報告（讓安民壓出勤時間），安民複誦收到
+      const urg = radioUrgency(inc);
+      // 分隊端出動報告（讓安民壓出勤時間），安民複誦收到；高危案件加註緊急出勤與行車安全提示
       if (g.length === 1) {
         radio(
           inc,
@@ -191,15 +290,18 @@ function radioFlushDispatch() {
             '，' +
             u0.cs +
             '，' +
+            (urg >= 2 ? '緊急' : '') +
             radioDutyWord(inc, u0) +
             ' ' +
             crew +
             ' 人' +
             (u0.volEms ? '（鳳凰義消第三人隨車協勤，ALS 三人編組）' : '') +
-            '。',
+            (urg >= 2 ? '！' : '。'),
           { raw: 1 },
         );
-        radio(inc, CC_CALLSIGN, u0.cs + '，' + CC_CALLSIGN + '收到。', { raw: 1 });
+        radio(inc, CC_CALLSIGN, u0.cs + '，' + CC_CALLSIGN + (urg >= 2 ? '收到，現場危急、注意行車安全！' : '收到。'), {
+          raw: 1,
+        });
       } else {
         const chief = g.length >= 4 || (inc.al | 0) >= 2 || g.some((x) => x[0].code === '41');
         const codes = g.map((x) => x[0].code).join('、');
@@ -209,7 +311,8 @@ function radioFlushDispatch() {
           CC_CALLSIGN +
             '，' +
             stn +
-            '，出動 ' +
+            '，' +
+            (urg >= 2 ? '緊急出動 ' : '出動 ') +
             codes +
             ' 共 ' +
             g.length +
@@ -219,10 +322,15 @@ function radioFlushDispatch() {
             radioLeader(si, chief) +
             '帶隊出勤，' +
             KIND[inc.k].n +
-            '。',
+            (urg >= 2 ? '！' : '。'),
           { raw: 1 },
         );
-        radio(inc, CC_CALLSIGN, stn + '，' + CC_CALLSIGN + '收到。', { raw: 1 });
+        radio(
+          inc,
+          CC_CALLSIGN,
+          stn + '，' + CC_CALLSIGN + (urg >= 2 ? '收到，現場狀況緊急，各車注意安全！' : '收到。'),
+          { raw: 1 },
+        );
       }
     }
   }
@@ -542,6 +650,78 @@ const AMB = {
     '已通知相關單位到場處理。',
     '人員清點完成，無人失聯。',
   ],
+};
+// 依緊急度分化的指揮官通聯（1 緊張／2 危急；每組皆含多條不受 FITS 條件排除的通用句，確保不影響 rng 次數）
+const CMD_URG = {
+  1: [
+    '{u} 各組注意，現場壓力升高，請縮短輪替週期並即時回報進度。',
+    '{u} 指揮站重整任務分工，請各分隊確實掌控周邊警戒與撤離路線。',
+    '{u} 現場情勢緊繃，各組保持通訊暢通，必要時立即請求支援。',
+    '{u} 人員清點改為十分鐘一次，安全官盯緊各組體力與裝備狀態。',
+  ],
+  2: [
+    '{u} 全體注意，現場狀況危急！各組即刻收緊編隊、嚴守撤離訊號！',
+    '{u} 緊急指令：現場風險飆升，安全官全程監控，異常立即通報撤出！',
+    '{u} 各分隊全力推進，所有非必要通話暫停，保持本頻道暢通！',
+    '{u} 現場時間緊迫，請各組長三十秒內回報目前位置與人員安全！',
+  ],
+};
+// 依緊急度分化的各類現場無線電通聯（1 緊張／2 危急；每組皆含多條通用句，確保 pickFit 永不回傳空值）
+const AMB_URG = {
+  火警: {
+    1: [
+      '火煙轉濃、熱輻射升高，水線持續加壓壓制中。',
+      '現場溫度攀升，請後方備妥備用水源與輪替人員。',
+      '煙流變向加快，警戒區向外擴大，人員注意安全。',
+      '火勢仍具延燒風險，各組緊盯周邊動態。',
+    ],
+    2: [
+      '現場高溫劇烈、濃煙翻湧！水線全力壓制，請注意閃燃徵兆！',
+      '火勢猛烈擴大，能見度極差，各組務必緊握水帶保持聯繫！',
+      '熱氣逼人、火場壓力急升，全力搶控防線，安全官持續戒備！',
+      '現場狀況危急，火點尚未完全壓住，持續全力出水降溫！',
+    ],
+  },
+  救護: {
+    1: [
+      '患者狀況偏不穩定，正加快處置節奏並密集重測生命徵象。',
+      '現場處置緊迫，請準備快速搬運動線以利即刻轉移。',
+      '患者症狀加劇，已持續監測並同步更新評估紀錄。',
+      '傷病患反應轉弱，正全力穩住呼吸與循環狀態。',
+    ],
+    2: [
+      '患者命危！生命徵象急轉直下，全力搶救分秒必爭！',
+      '狀況危急，正全力維持呼吸道與循環，請求動線全面淨空！',
+      '患者意識急劇惡化，即刻強化急救處置，每一秒都不能浪費！',
+      '危急個案搶救中，全員高壓處置、同步預備最高優先處置！',
+    ],
+  },
+  救助: {
+    1: [
+      '現場環境不穩，已加派觀察哨並加快搶救作業節奏。',
+      '脫困作業阻力偏高，正切換重型器材加速推進。',
+      '現場風險升高，各組重新確認確保點後持續推進。',
+      '時間緊迫，正與各組協同搶縮作業時程。',
+    ],
+    2: [
+      '現場結構與環境極不穩定，全力搶時間突圍，各組嚴防二次危害！',
+      '狀況危急！作業空間受限且時間逼近極限，全員加緊搶救！',
+      '現場情勢嚴峻，觀察哨緊盯異音與位移，搶救組全力加速！',
+      '情勢緊迫到頂點，各組全力配合、務必在黃金時間內完成脫困！',
+    ],
+  },
+  其他: {
+    1: [
+      '現場狀況趨於緊繃，已擴大警戒並加速處置進度。',
+      '異常指標持續浮動，人員全程保持高度戒備。',
+      '現場壓力升高，持續回報安民並加緊排除風險。',
+    ],
+    2: [
+      '現場狀況急轉危急！人員嚴守防護距離、全力搶控風險！',
+      '情勢惡化快速，警戒線緊急後退並持續加壓處置！',
+      '現場高壓應變中，請安民持續掌握最新回報！',
+    ],
+  },
 };
 const say = (t, u, inc) =>
   t

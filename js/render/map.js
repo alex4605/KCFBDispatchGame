@@ -132,12 +132,48 @@ function mapLaneOffsetM(x, y, u, hdOverride) {
 }
 // 僅供畫面繪製用的平滑姿態快取（不修改 S.units 模擬狀態，完全不影響確定性與存檔）
 const _MAP_VEH_VIS = new Map();
+function mapLaneOffsetAt(gx, gy, u, hd, useLane) {
+  if (!useLane || !MAP_MOVING_ST.has(u.st) || u.ox || u.oy) return 0;
+  return mapLaneOffsetM(gx, gy, u, hd) / MAP_SIG_CELL_M;
+}
+/** 計算雙車道轉角二次貝茲過彎圓角（右轉緊貼內側、左轉平滑大弧，車頭嚴格貼合切線方向） */
+function mapEvalCornerArc(arc, t, useLane) {
+  const { p1, d1, d2, R } = arc;
+  const off1 = useLane ? arc.off1 : 0;
+  const off2 = useLane ? arc.off2 : 0;
+  // 台灣靠右行駛：行進方向右側法向量為 (-dy, dx)
+  const n1x = -d1[1],
+    n1y = d1[0];
+  const n2x = -d2[1],
+    n2y = d2[0];
+  const ax = p1[0] - d1[0] * R + n1x * off1;
+  const ay = p1[1] - d1[1] * R + n1y * off1;
+  const bx = p1[0] + d2[0] * R + n2x * off2;
+  const by = p1[1] + d2[1] * R + n2y * off2;
+  // 控制點 C 為入彎車道中心線與出彎車道中心線的交點（夾過大偏移防銳角外衝）
+  const det = d1[0] * d2[1] - d1[1] * d2[0];
+  let cx = p1[0] + (n1x * off1 + n2x * off2) * 0.5;
+  let cy = p1[1] + (n1y * off1 + n2y * off2) * 0.5;
+  if (Math.abs(det) > 0.15) {
+    const s = ((bx - ax) * d2[1] - (by - ay) * d2[0]) / det;
+    const sc = Math.max(0.05, Math.min(R * 1.9, s));
+    cx = ax + d1[0] * sc;
+    cy = ay + d1[1] * sc;
+  }
+  const omt = 1 - t;
+  const wx = omt * omt * ax + 2 * omt * t * cx + t * t * bx;
+  const wy = omt * omt * ay + 2 * omt * t * cy + t * t * by;
+  const tx = 2 * omt * (cx - ax) + 2 * t * (bx - cx);
+  const ty = 2 * omt * (cy - ay) + 2 * t * (by - cy);
+  const hd = Math.hypot(tx, ty) > 1e-4 ? Math.atan2(ty, tx) : Math.atan2(d2[1], d2[0]);
+  return { wx, wy, hd };
+}
 function mapLookaheadHd(u) {
   const baseHd = u.hd || 0;
   if (!MAP_MOVING_ST.has(u.st) || !u.path || !u.path.length) return baseHd;
   let px = u.x,
     py = u.y,
-    rem = 1.15;
+    rem = 0.72;
   for (let i = 0; i < u.path.length && rem > 0; i++) {
     const pt = u.path[i];
     const dx = pt[0] - px,
@@ -159,30 +195,116 @@ function mapLookaheadHd(u) {
     tdy = py - u.y;
   return Math.hypot(tdx, tdy) > 1e-4 ? Math.atan2(tdy, tdx) : baseHd;
 }
-// 計算車輛平滑繪製座標與車頭角（消除轉角、斜路與路口切換車道時的瞬間彈跳）
+// 計算車輛平滑繪製座標與車頭角（轉角採車道對齊貝茲圓弧過彎，直線精準貼合車道，無瞬間彈跳與側滑）
 function mapUnitVisual(u, c) {
   const now = S.t;
-  const thd = mapLookaheadHd(u);
+  const moving = MAP_MOVING_ST.has(u.st) && !u.ox && !u.oy;
+  const useLane = c >= MAP_LOD_ALIGN || Boolean(u.ox || u.oy);
+  let vis = _MAP_VEH_VIS.get(u.id);
+  const reset = !vis || now < vis.t || now - vis.t > 1.5 || Math.hypot(u.x - vis.x, u.y - vis.y) > 2.5;
+  if (reset) {
+    vis = {
+      ox: u.ox || 0,
+      oy: u.oy || 0,
+      hd: u.hd || 0,
+      t: now,
+      x: u.x,
+      y: u.y,
+      lastP0: u.path && u.path[0] ? [u.path[0][0], u.path[0][1]] : null,
+      arc: null,
+    };
+    _MAP_VEH_VIS.set(u.id, vis);
+  }
+
+  // 偵測即將進入或剛通過的轉角並維護過彎貝茲弧
+  const p0 = u.path && u.path.length >= 1 ? u.path[0] : null;
+  const p1 = u.path && u.path.length >= 2 ? u.path[1] : null;
+  if (moving && p0 && p1) {
+    const d1x0 = p0[0] - u.x,
+      d1y0 = p0[1] - u.y,
+      l1 = Math.hypot(d1x0, d1y0);
+    const d2x0 = p1[0] - p0[0],
+      d2y0 = p1[1] - p0[1],
+      l2 = Math.hypot(d2x0, d2y0);
+    if (l1 > 0.02 && l2 > 0.02) {
+      const d1x = d1x0 / l1,
+        d1y = d1y0 / l1;
+      const d2x = d2x0 / l2,
+        d2y = d2y0 / l2;
+      const cross = d1x * d2y - d1y * d2x;
+      if (Math.abs(cross) > 0.15) {
+        const hd1 = Math.atan2(d1y, d1x),
+          hd2 = Math.atan2(d2y, d2x);
+        const R = Math.min(0.44, Math.max(0.24, Math.min(l2, 1) * 0.44));
+        if (!vis.arc || vis.arc.p1[0] !== p0[0] || vis.arc.p1[1] !== p0[1]) {
+          vis.arc = {
+            p1: [p0[0], p0[1]],
+            d1: [d1x, d1y],
+            d2: [d2x, d2y],
+            R,
+            off1: mapLaneOffsetAt(p0[0] - d1x, p0[1] - d1y, u, hd1, true),
+            off2: mapLaneOffsetAt(p0[0] + d2x, p0[1] + d2y, u, hd2, true),
+          };
+        }
+      }
+    }
+  } else if (!moving) {
+    vis.arc = null;
+  }
+
+  let thd = u.hd || 0;
   let tox = u.ox || 0,
     toy = u.oy || 0;
-  if (MAP_MOVING_ST.has(u.st) && !u.ox && !u.oy) {
-    const offM = mapLaneOffsetM(u.x, u.y, u, thd);
-    if (offM > 0) {
-      const offC = offM / MAP_SIG_CELL_M;
-      tox = -Math.sin(thd) * offC;
-      toy = Math.cos(thd) * offC;
+  let inTurn = false;
+
+  if (moving && vis.arc) {
+    const { p1: cp, d2, R } = vis.arc;
+    const vx = u.x - cp[0],
+      vy = u.y - cp[1];
+    const distC = Math.hypot(vx, vy);
+    const onEnter = p0 && p0[0] === cp[0] && p0[1] === cp[1];
+    const alongExit = vx * d2[0] + vy * d2[1];
+    const perpExit = Math.abs(vx * -d2[1] + vy * d2[0]);
+    if (onEnter && distC <= R) {
+      const t = 0.5 * (1 - distC / R);
+      const ev = mapEvalCornerArc(vis.arc, t, useLane);
+      tox = ev.wx - u.x;
+      toy = ev.wy - u.y;
+      thd = ev.hd;
+      inTurn = true;
+    } else if (!onEnter && alongExit >= -0.05 && alongExit <= R && perpExit <= 0.35) {
+      const t = Math.min(1, 0.5 * (1 + Math.max(0, alongExit) / R));
+      const ev = mapEvalCornerArc(vis.arc, t, useLane);
+      tox = ev.wx - u.x;
+      toy = ev.wy - u.y;
+      thd = ev.hd;
+      inTurn = true;
+    } else if (!onEnter && (alongExit > R || distC > R + 0.5)) {
+      vis.arc = null;
     }
   }
-  let vis = _MAP_VEH_VIS.get(u.id);
-  if (!vis || now < vis.t || now - vis.t > 1.5 || Math.hypot(u.x - vis.x, u.y - vis.y) > 2.5) {
-    vis = { ox: tox, oy: toy, hd: thd, t: now, x: u.x, y: u.y };
-    _MAP_VEH_VIS.set(u.id, vis);
+
+  if (!inTurn) {
+    thd = moving ? (u.hd !== undefined ? u.hd : mapLookaheadHd(u)) : u.hd || 0;
+    if (moving) {
+      const offC = mapLaneOffsetAt(u.x, u.y, u, thd, useLane);
+      if (offC > 0) {
+        tox = -Math.sin(thd) * offC;
+        toy = Math.cos(thd) * offC;
+      }
+    }
+  }
+
+  if (reset) {
+    vis.ox = tox;
+    vis.oy = toy;
+    vis.hd = thd;
   } else {
     const dt = now - vis.t;
     if (dt > 0) {
       const da = Math.atan2(Math.sin(thd - vis.hd), Math.cos(thd - vis.hd));
-      vis.hd += da * (1 - Math.exp(-dt * 9));
-      const aOff = 1 - Math.exp(-dt * 5.5);
+      vis.hd += da * (1 - Math.exp(-dt * (inTurn ? 15 : 10)));
+      const aOff = 1 - Math.exp(-dt * (inTurn ? 13 : 6));
       vis.ox += (tox - vis.ox) * aOff;
       vis.oy += (toy - vis.oy) * aOff;
       vis.t = now;
@@ -190,9 +312,9 @@ function mapUnitVisual(u, c) {
       vis.y = u.y;
     }
   }
-  const useLane = c >= MAP_LOD_ALIGN || Boolean(u.ox || u.oy);
-  const fx = useLane ? vis.ox : 0,
-    fy = useLane ? vis.oy : 0;
+  vis.lastP0 = p0 ? [p0[0], p0[1]] : null;
+  const fx = useLane || inTurn ? vis.ox : 0,
+    fy = useLane || inTurn ? vis.oy : 0;
   return { cx: (u.x + 0.5 + fx) * c, cy: (u.y + 0.5 + fy) * c, hd: vis.hd };
 }
 // 計算車輛於戰略地圖畫布的實際中心座標（含停車偏移或右側車道對齊）

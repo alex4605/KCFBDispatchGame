@@ -179,17 +179,25 @@ function logHTML(inc) {
   ];
   for (const l of vis) {
     const isAnmin = l.w === '台' && l.r;
+    const isUrg2 = l.w === '場' && l.u >= 2;
+    const isUrg1 = l.w === '場' && l.u === 1;
     const col = isAnmin
       ? 'var(--grn)'
       : l.w === '台'
         ? 'var(--fg3)'
-        : l.w === '場'
-          ? 'var(--amb)'
-          : l.w === '警'
-            ? 'var(--blu)'
-            : 'var(--fg)';
+        : isUrg2
+          ? '#ff8a80'
+          : isUrg1
+            ? '#fbbf24'
+            : l.w === '場'
+              ? 'var(--amb)'
+              : l.w === '警'
+                ? 'var(--blu)'
+                : 'var(--fg)';
     out.push(
-      '<div class="ln"><span class="who" style="color:' +
+      '<div class="ln' +
+        (isUrg2 ? ' ln-crit' : isUrg1 ? ' ln-urg' : '') +
+        '"><span class="who" style="color:' +
         col +
         '">' +
         (isAnmin
@@ -199,12 +207,15 @@ function logHTML(inc) {
           : l.w === '台'
             ? '受理'
             : l.w === '場'
-              ? '現場'
+              ? isUrg2
+                ? '危急'
+                : '現場'
               : l.w === '警'
                 ? '警方'
                 : '報案') +
         '</span><span style="color:' +
         col +
+        (isUrg2 ? ';font-weight:600' : '') +
         '">' +
         esc(l.s) +
         '</span></div>',

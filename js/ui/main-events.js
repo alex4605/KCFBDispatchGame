@@ -86,6 +86,8 @@ const MAIN_CLICK = [
   'stloc',
   'mapheat',
   'mobtab',
+  'optog',
+  'opfocus',
 ];
 const MAIN_CLICK_SEL = MAIN_CLICK.map((k) => '[data-' + k + ']').join(',') + ',#rs';
 
@@ -95,6 +97,19 @@ const MAIN_CLICK_SEL = MAIN_CLICK.map((k) => '[data-' + k + ']').join(',') + ',#
  * @returns {boolean} 是否已消費該點擊事件
  */
 function handleHqClick(D) {
+  if (D.optog) {
+    if (typeof opinionToggle === 'function') opinionToggle();
+    return true;
+  }
+  if (D.opfocus) {
+    const id = +D.opfocus;
+    const inc = S.inc.find((x) => x.id === id);
+    if (inc) {
+      selInc(inc.id);
+      if (isMob()) setMobTab('detail');
+    }
+    return true;
+  }
   if (D.mobtab) {
     setMobTab(D.mobtab);
     return true;
