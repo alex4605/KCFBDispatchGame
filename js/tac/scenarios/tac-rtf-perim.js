@@ -173,9 +173,9 @@ function tacRtfDrawPerimeter(g, G, B, R, T) {
     g.rotate(ga);
     tacRtfOfficer(g, van ? p.tier : 'patrol', ur, {
       kneel: !van || isMil ? 1 : 0,
-      gun: van ? (R.mode === 'brawl' ? 'baton' : 'rifle') : 'pistol',
+      gun: R.mode === 'fist' ? 'baton' : van ? (R.mode === 'brawl' ? 'baton' : 'rifle') : 'pistol',
       light: false,
-      bv: van && R.mode === 'brawl',
+      bv: van && tacRtfIsBrawl(R.mode),
       cbrn: !!R.terror,
     });
     g.restore();

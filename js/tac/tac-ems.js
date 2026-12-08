@@ -11,6 +11,9 @@ const TAC_EMS_COND = new Set([
   'pileup',
   'buscrash',
   'fall',
+  'brawl',
+  'polinj',
+  'tree',
   'armedfight',
   'lonewolf',
   'terror',
@@ -52,8 +55,14 @@ function tacEmsCan(B, q, k, f, c) {
   if (f === undefined || f < 0) return '';
   if (B.rtf) {
     const z = tacRtfKnownZone(B, f, c);
-    if (z === 'hot') return '拒絕：紅色熱區仍在交火，救護編組不得進入（待警方排除威脅）';
-    if (z === 'warm' && k !== 'rtf' && !q.rtfLock) return '拒絕：黃色暖區要先「編成 RTF」由警方護衛才能進入';
+    if (z === 'hot')
+      return B.rtf.mode === 'fist'
+        ? '拒絕：紅色熱區雙方仍在推打互毆，救護編組不得進入（待快打警力隔開壓制）'
+        : '拒絕：紅色熱區仍在交火，救護編組不得進入（待警方排除威脅）';
+    if (z === 'warm' && k !== 'rtf' && !q.rtfLock)
+      return B.rtf.mode === 'fist'
+        ? '拒絕：黃色警戒暖區仍有滋事波及風險，請先「編成 RTF」由警方戒護進入，或待警力完全控場'
+        : '拒絕：黃色暖區要先「編成 RTF」由警方護衛才能進入';
   }
   const x = tacCel(B, f, c);
   if (!tacEmsSafe(x)) {

@@ -30,6 +30,8 @@ const TACK = {
   cookodor: { f: [3, 7], lay: 'corridor', k: [3, 3], b: 0, cook: 1, away: 1, unit: 1 },
   // 住警器響：多半誤報；依報案內容可能是小火悶燒或獨居長者倒地
   alarm: { f: [3, 7], lay: 'corridor', k: [3, 3], b: 0, hoax: 1, unit: 1 },
+  // 停電疑似火警：多數為備用發電機白煙（查證無火），少數為蠟燭／延長線／復電真火警
+  smokerep: { f: [2, 4], lay: 'house', k: [1, 1], b: 0, hoax: 1 },
   // 電動車／儲能：鋰電池熱失控，撲滅後容易復燃
   evfire: { f: [4, 7], lay: 'corridor', k: [3, 3], b: 1, bfN: 1, ofB: 0, unit: 1, li: 1, vic: [0, 1] },
   // 冷氣室外機：火在外牆，經窗戶燒進室內並往上層延燒
@@ -101,6 +103,7 @@ const TAC_VAR = {
     [/沒看到煙/, { hoax: 0, nofire: 1, elder: 1 }],
     [/煎魚/, { smk: 1 }],
   ],
+  smokerep: [[/騎樓|店家|頂樓|樓下|隔壁/, { f: [3, 5], lay: 'corridor', k: [2, 2], unit: 1 }]],
   gasblast: [
     [/公寓/, { ok: 1 }],
     [
@@ -185,6 +188,16 @@ function tacVar(inc) {
   T.txt = t;
   for (const v of TAC_VAR[inc.k] || []) if (v[0].test(t)) Object.assign(T, v[1]);
   if (inc.k === 'forest' && inc.wf) T.fdir = inc.wf.trainDir || wfFireDir(inc); // 建物防護：林地朝向作戰圖上火的來向
+  if (inc.k === 'smokerep') {
+    if (inc.pm && inc.pm.real) {
+      T.hoax = 0;
+      T.smk = 0;
+      T.vic = [0, 1];
+    } else {
+      T.hoax = 1;
+      T.smk = 1;
+    }
+  }
   if (inc.tfl) T.f = inc.tfl; // 地標超高層（88 天際大樓、50 層大樓）
   if (inc.pm && inc.pm.secs) T.secs = inc.pm.secs;
   if (inc.train && typeof TRAIN_LV !== 'undefined' && TRAIN_LV[inc.train - 1] && TRAIN_LV[inc.train - 1].secs) {

@@ -498,7 +498,12 @@ function tacSc6Prog(B) {
 
 function tacSc6Done(B) {
   if (B.water) return '水域搜救完成，所有落水／受困人員均已救出並交由救護處置';
-  if (B.rtf) return '警方已排除現場威脅，RTF 與消防搜救完成，所有傷患皆已後送';
+  if (B.rtf)
+    return B.rtf.polinj
+      ? '警方已控場戒護，衝突傷患均已完成救護處置並後送就醫'
+      : B.rtf.mode === 'fist'
+        ? '警方已控場排除衝突，RTF 與消防完成救護，所有傷患皆已後送'
+        : '警方已排除現場威脅，RTF 與消防搜救完成，所有傷患皆已後送';
   return '';
 }
 
@@ -526,8 +531,10 @@ function tacSc6Hints(inc, B, add) {
         0,
         '現場尚有 ' +
           act +
-          (B.rtf.mode === 'brawl' ? ' 名持械滋事者互毆中' : ' 名武裝威脅活動中') +
-          '（紅色熱區嚴禁消防進入）；警力自主壓制中（' +
+          (B.rtf.mode === 'fist'
+            ? ' 名徒手鬥毆滋事者衝突中（衝突熱區嚴禁消防單獨進入）；快打警力壓制中（'
+            : (B.rtf.mode === 'brawl' ? ' 名持械滋事者互毆中' : ' 名武裝威脅活動中') +
+              '（紅色熱區嚴禁消防進入）；警力自主壓制中（') +
           B.rtf.pol.length +
           '/' +
           B.rtf.maxPol +
@@ -536,8 +543,19 @@ function tacSc6Hints(inc, B, add) {
           '）。',
       );
       if (B.cells.some((x) => x.vic > 0 && tacRtfZone(B, x.f, x.c) === 'warm') && B.rtf.pol.some((p) => !p.rtfQ))
-        add(1, '暖區有待救傷患，可對消防組下達「編成 RTF」由警方武裝護衛進入急救後送。');
-    } else if (B.cells.some((x) => x.vic > 0)) add(2, '警方已排除所有威脅，請派員全面入室搜救剩餘傷患。');
+        add(
+          1,
+          B.rtf.mode === 'fist'
+            ? '警戒區有待救傷患，可對消防組下達「編成 RTF」由警戒護進入，或待快打警力控場後接手。'
+            : '暖區有待救傷患，可對消防組下達「編成 RTF」由警方武裝護衛進入急救後送。',
+        );
+    } else if (B.cells.some((x) => x.vic > 0))
+      add(
+        2,
+        B.rtf.mode === 'fist'
+          ? '警方已控制現場衝突，請派員協助急救搬運剩餘傷患。'
+          : '警方已排除所有威脅，請派員全面入室搜救剩餘傷患。',
+      );
   }
 }
 
@@ -575,22 +593,37 @@ function tacSc6Civ(inc, B, k) {
   }
   if (B.rtf) {
     if (k === 'open')
-      return B.rtf.mode === 'active'
-        ? ['裡面有人持械隨機攻擊，大家都在往外逃！', '好幾個人流血倒在裡面，不敢再進去！']
-        : ['裡面有人拿武器跟警察對峙，還有人受傷在裡面！', '警察已經封鎖入口了。'];
+      return B.rtf.polinj
+        ? ['警方已經把動手的人隔開上銬控制住了，這邊有人受傷流血！', '現場安全了，請救護人員先幫他止血送醫。']
+        : B.rtf.mode === 'fist'
+          ? ['兩邊人在裡面大打出手，還有人被推倒受傷！', '沒看到帶槍帶刀，已經有人報警叫快打部隊了！']
+          : B.rtf.mode === 'brawl'
+            ? ['兩邊拿武器在裡面追打互砍，好幾個人倒地流血！', '快打警力跟霹靂小組已經進場壓制了！']
+            : B.rtf.mode === 'active'
+              ? ['裡面有人持械隨機攻擊，大家都在往外逃！', '好幾個人流血倒在裡面，不敢再進去！']
+              : ['裡面有人拿武器跟警察對峙，還有人受傷在裡面！', '警察已經封鎖入口了。'];
     if (k === 'who') return '裡面大概還有 ' + B.cells.reduce((a, x) => a + x.vic, 0) + ' 個人受傷沒出來！';
     if (k === 'fire') {
       B.ocKnown = 1;
       const t = B.rtf.threats.find((x) => x.state !== 'down');
       return !t
-        ? '警察說威脅已經制伏了。'
+        ? B.rtf.mode === 'fist'
+          ? '警察說雙方已經被隔開壓制住了。'
+          : '警察說威脅已經制伏了。'
         : t.hide
           ? '剛才在' +
             tacNm(B, t.lkpF !== undefined ? t.lkpF : t.f, t.lkpC !== undefined ? t.lkpC : t.c) +
             '附近看到他，後來就不見了，可能躲起來了！'
-          : '剛才看到嫌犯在' + tacNm(B, t.f, t.c) + '一帶！';
+          : B.rtf.mode === 'fist'
+            ? '剛才看到雙方在' + tacNm(B, t.f, t.c) + '徒手扭打成一團！'
+            : '剛才看到嫌犯在' + tacNm(B, t.f, t.c) + '一帶！';
     }
-    if (k === 'gas') return '沒有聽說有火或氣體外洩，主要是嫌犯持有武器。';
+    if (k === 'gas')
+      return B.rtf.mode === 'fist'
+        ? '沒有火警或氣體外洩，現場主要是多人徒手鬥毆推擠危險。'
+        : B.rtf.mode === 'brawl'
+          ? '沒有聽說有火或氣體外洩，主要是雙方持械追打危險。'
+          : '沒有聽說有火或氣體外洩，主要是嫌犯持有武器。';
     if (k === 'lock') return '入口由警方封鎖管制，沒有上鎖。';
     if (k === 'layout') return '這棟共 ' + (B.F - B.bf) + ' 層樓，入口與樓梯可直接通行。';
     return '';
@@ -647,12 +680,15 @@ function tacSc6HTML(inc, B) {
       (R.cleared ? '#2e7d57' : '#c94b6b') +
       '"><div class="tac-bh" style="color:' +
       (R.cleared ? '#86efac' : '#fda4af') +
-      '">🛡️ 高危 RTF 聯合戒護</div>';
+      '">🛡️ ' +
+      (R.mode === 'fist' ? '街頭快打控場＋RTF 聯合救護' : '高危 RTF 聯合戒護') +
+      '</div>';
     if (typeof portraitRtfHTML === 'function') h += portraitRtfHTML(inc, B, { compact: 1 });
     h +=
-      '<div class="sub">威脅狀態：' +
+      '<div class="sub">' +
+      (R.mode === 'fist' ? '現場衝突：' : '威脅狀態：') +
       (R.cleared
-        ? '<b style="color:#86efac">全數排除（冷區開放）</b>'
+        ? '<b style="color:#86efac">' + (R.mode === 'fist' ? '已控場平息（全區開放）' : '全數排除（冷區開放）') + '</b>'
         : '<b style="color:#fb7185">' +
           act.length +
           ' 名活動中</b>（' +
@@ -667,7 +703,7 @@ function tacSc6HTML(inc, B) {
             .join('、') +
           '）') +
       '</div>';
-    if (R.cleared && swT)
+    if (R.cleared && swT && R.mode !== 'fist')
       h +=
         '<div class="sub" style="color:' +
         (R.sweepDone ? '#86efac' : '#93c5fd') +
@@ -677,7 +713,7 @@ function tacSc6HTML(inc, B) {
     const hasMil = cnt.infantry[0] || cnt.reserve[0] || cnt.marine[0];
     h +=
       '<div class="sub" style="margin-top:3px">' +
-      (hasMil ? '自主警軍聯防' : '自主警力') +
+      (hasMil ? '自主警軍聯防' : R.mode === 'fist' ? '自主快打警力' : '自主警力') +
       '（' +
       R.pol.length +
       '/' +
@@ -686,21 +722,27 @@ function tacSc6HTML(inc, B) {
       (hasMil ? '警政與國軍自主調度' : '警方自動調度') +
       '）：</div>';
     h +=
-      '<div class="sub" style="color:#93c5fd">・員警：' +
-      cnt.patrol[0] +
-      ' 組（' +
-      cnt.patrol[1] +
-      '人）　霹靂：' +
-      cnt.swat[0] +
-      ' 組（' +
-      cnt.swat[1] +
-      '人）　NPASOG：' +
-      cnt.npasog[0] +
-      ' 組（' +
-      cnt.npasog[1] +
-      '人）' +
-      (cnt.marine[0] ? '　陸戰隊特勤：' + cnt.marine[0] + ' 組（' + cnt.marine[1] + '人）' : '') +
-      '</div>';
+      R.mode === 'fist'
+        ? '<div class="sub" style="color:#93c5fd">・轄區快打員警：' +
+          cnt.patrol[0] +
+          ' 組（' +
+          cnt.patrol[1] +
+          '人，盾牌・警棍・辣椒水）</div>'
+        : '<div class="sub" style="color:#93c5fd">・員警：' +
+          cnt.patrol[0] +
+          ' 組（' +
+          cnt.patrol[1] +
+          '人）　霹靂：' +
+          cnt.swat[0] +
+          ' 組（' +
+          cnt.swat[1] +
+          '人）　NPASOG：' +
+          cnt.npasog[0] +
+          ' 組（' +
+          cnt.npasog[1] +
+          '人）' +
+          (cnt.marine[0] ? '　陸戰隊特勤：' + cnt.marine[0] + ' 組（' + cnt.marine[1] + '人）' : '') +
+          '</div>';
     if (cnt.infantry[0] || cnt.reserve[0]) {
       const mBits = [];
       if (cnt.infantry[0]) mBits.push('步兵班：' + cnt.infantry[0] + ' 班（' + cnt.infantry[1] + '人・悍馬車）');
@@ -708,7 +750,7 @@ function tacSc6HTML(inc, B) {
       h += '<div class="sub" style="color:#bef264">・🪖 ' + mBits.join('　') + '</div>';
     }
     const actBits = [];
-    if (nEng) actBits.push('交火 ' + nEng);
+    if (nEng) actBits.push((R.mode === 'fist' ? '隔開壓制 ' : '交火 ') + nEng);
     if (nSt) actBits.push('對峙 ' + nSt);
     if (nSw) actBits.push('清場 ' + nSw);
     if (nAid) actBits.push('急救搬運 ' + nAid);
@@ -782,7 +824,9 @@ function tacSc6Rows(B, x) {
     out.push([
       '安全區域　' +
         (z === 'hot'
-          ? '🔴 熱區（威脅活動・禁入）'
+          ? B.rtf.mode === 'fist'
+            ? '🔴 衝突熱區（徒手互毆・禁入）'
+            : '🔴 熱區（威脅活動・禁入）'
           : z === 'warm'
             ? '🟡 暖區（須編成 RTF 隨警進入）'
             : '🟢 冷區（可一般搜救）'),

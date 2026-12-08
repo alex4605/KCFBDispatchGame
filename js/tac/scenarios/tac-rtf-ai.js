@@ -211,7 +211,7 @@ function tacRtfSight(inc, B, R, activeT, hasSpec) {
     let by = '';
     if (!t.hide && !tacRtfObscured(R, t.f, t.c)) {
       if (R.pol.some((p) => tacRtfNear(B, p, t.f, t.c))) by = 'contact';
-      else if (hasSpec && R.mode !== 'brawl' && R.mode !== 'psych' && B.L.N[t.c] && B.L.N[t.c].win) by = 'sniper';
+      else if (hasSpec && !tacRtfIsBrawl(R.mode) && R.mode !== 'psych' && B.L.N[t.c] && B.L.N[t.c].win) by = 'sniper';
     }
     const was = !!t.seen;
     if (by) {
@@ -245,10 +245,19 @@ function tacRtfSight(inc, B, R, activeT, hasSpec) {
 // 警方戰術階段：圍堵封鎖 → 情資蒐集 → 搜索推進 →（特勤到場）破門攻堅
 function tacRtfPhase(inc, B, R, activeT, hasSpec, dt) {
   if (R.intel < 100) {
-    R.intel = Math.min(100, R.intel + dt * (R.mode === 'active' ? 14 : 9) * (1 + R.pol.length * 0.12));
+    R.intel = Math.min(
+      100,
+      R.intel + dt * (R.mode === 'active' ? 14 : R.mode === 'fist' ? 16 : 9) * (1 + R.pol.length * 0.12),
+    );
     if (R.intel >= 25 && R.phase === 'cordon') {
       R.phase = 'intel';
-      radio(inc, '警方指揮', '外圍封鎖線建立完成，警組正詢問目擊者並調閱監控蒐集嫌犯情資！');
+      radio(
+        inc,
+        '警方指揮',
+        R.mode === 'fist'
+          ? '外圍警戒區建立完成，快打警組正釐清雙方衝突人數與周邊民眾安全！'
+          : '外圍封鎖線建立完成，警組正詢問目擊者並調閱監控蒐集嫌犯情資！',
+      );
     }
     if (R.intel >= 100) {
       R.phase = hasSpec ? 'assault' : 'search';
@@ -257,21 +266,27 @@ function tacRtfPhase(inc, B, R, activeT, hasSpec, dt) {
         inc,
         '警方指揮',
         '情報確認：最後目擊（LKP）研判' +
-          (R.mode === 'brawl' ? '持械滋事者' : '武裝威脅') +
+          (R.mode === 'fist' ? '徒手鬥毆滋事者' : R.mode === 'brawl' ? '持械滋事者' : '武裝威脅') +
           '共 ' +
           activeT.length +
           ' 名（約位於 ' +
           fls +
-          '），接觸小組展開搜索！',
+          '），接觸小組展開' +
+          (R.mode === 'fist' ? '隔開壓制！' : '搜索！'),
       );
-      tacEvt(inc, B, 'milestone', '警方完成情資蒐集，展開戰術搜索');
+      tacEvt(
+        inc,
+        B,
+        'milestone',
+        R.mode === 'fist' ? '快打警組掌握衝突位置，展開隔開壓制' : '警方完成情資蒐集，展開戰術搜索',
+      );
     }
   } else if (hasSpec && R.phase !== 'assault') {
     R.phase = 'assault';
     radio(
       inc,
       '警方指揮',
-      R.mode === 'brawl' || R.mode === 'psych'
+      tacRtfIsBrawl(R.mode) || R.mode === 'psych'
         ? '霹靂小組就位，切換為強制壓制階段！'
         : '特勤編組與屋外狙擊觀測組就位，切換為破門攻堅階段！',
     );
@@ -281,6 +296,7 @@ function tacRtfPhase(inc, B, R, activeT, hasSpec, dt) {
 // 依情境與波次決定下一個增援警力層級（巡邏警網先行，霹靂小組／維安特勤／陸戰隊特勤逐階接續）
 // 城鎮韌性演習（R.drill || R.opfor）期間，一定比例的員警／霹靂／NPASOG 會替換為陸軍步兵班與後備步兵班（乘悍馬車）
 function tacRtfPickTier(R, w, k) {
+  if (R.mode === 'fist') return 'patrol';
   let base;
   if (R.mode === 'brawl') base = w <= 5 ? 'patrol' : 'swat';
   else if (R.mode === 'psych') base = 'patrol';
@@ -391,7 +407,7 @@ function tacRtfThreatAI(inc, B, R, activeT, dt) {
       continue;
     }
     if (tacRtfThreatMove(inc, B, R, t, dt)) dirty = true;
-    if (R.mode === 'brawl') {
+    if (tacRtfIsBrawl(R.mode)) {
       if (tacRtfBrawlFight(inc, B, R, t, activeT, dt)) dirty = true;
     } else if (R.mode !== 'psych') tacRtfThreatDisrupt(inc, B, R, t, dt);
     if (R.mode === 'psych' && B.psych) {
@@ -454,7 +470,7 @@ function tacRtfThreatAI(inc, B, R, activeT, dt) {
         p.f === t.f &&
         (p.state === 'engage' || p.state === 'standoff') &&
         p.tgtC === t.c &&
-        ((R.mode !== 'brawl' && R.mode !== 'psych' && !t.knife) || p.c === t.c || B.L.N[t.c].nb.includes(p.c)),
+        ((!tacRtfIsBrawl(R.mode) && R.mode !== 'psych' && !t.knife) || p.c === t.c || B.L.N[t.c].nb.includes(p.c)),
     );
     if (opp) {
       t.fireT = (t.fireT || 1.2) - dt;
@@ -462,7 +478,7 @@ function tacRtfThreatAI(inc, B, R, activeT, dt) {
         t.fireT = (t.state === 'pinned' ? 1.05 + rng() * 1.15 : 0.65 + rng() * 0.75) / (t.fp || 1);
         const tp = tacRtfPos(B, t),
           pp = tacRtfPos(B, opp);
-        const isMel = R.mode === 'psych' || R.mode === 'brawl' || t.knife ? 1 : 0;
+        const isMel = R.mode === 'psych' || tacRtfIsBrawl(R.mode) || t.knife ? 1 : 0;
         R.shots.push({
           f: t.f,
           x0: tp[0],
@@ -475,7 +491,7 @@ function tacRtfThreatAI(inc, B, R, activeT, dt) {
           t: isMel ? 0.35 : 0.28,
           maxT: isMel ? 0.35 : 0.28,
         });
-        if (t.knife || R.mode === 'psych') {
+        if (t.knife || R.mode === 'psych' || tacRtfIsBrawl(R.mode)) {
           t.ang = Math.atan2(pp[1] - tp[1], pp[0] - tp[0]);
           t.swT = 0.35;
         }
@@ -493,8 +509,8 @@ function tacRtfThreatMove(inc, B, R, t, dt) {
   const N = B.L.N,
     lowHp = t.hp < 0.55,
     polF = R.pol.filter((p) => p.f === t.f);
-  // 未被目視且身在房間：躲進桌下／櫃內等死角（低血量或警力逼近時更傾向躲藏）
-  if (!t.seen && N[t.c].ty === 'room' && R.pol.length) {
+  // 未被目視且身在房間：躲進桌下／櫃內等死角（低血量或警力逼近時更傾向躲藏；街頭徒手鬥毆不躲藏避免卡關）
+  if (!t.seen && N[t.c].ty === 'room' && R.pol.length && R.mode !== 'fist') {
     const pH =
       ((t.mobile ? 0.2 : 0.38) + (lowHp ? 0.25 : 0) + (polF.length ? 0.12 : 0)) * (R.mode === 'brawl' ? 0.3 : 1); // 互毆的人很少躲
     if (rng() < pH) {
@@ -510,7 +526,7 @@ function tacRtfThreatMove(inc, B, R, t, dt) {
   let pick = null,
     mode = 'move';
   // 互毆：沒有警力貼身時，往最近的敵對一方逼近
-  if (R.mode === 'brawl' && !lowHp && !polF.some((p) => p.c === t.c) && rng() < 0.65) {
+  if (tacRtfIsBrawl(R.mode) && !lowHp && !polF.some((p) => p.c === t.c) && rng() < 0.65) {
     const riv = R.threats.filter((o) => o.fac !== t.fac && o.state !== 'down' && !o.hide && o.f === t.f);
     if (riv.length) {
       let bd = 1e9;
@@ -555,8 +571,8 @@ function tacRtfThreatMove(inc, B, R, t, dt) {
   // 若嫌犯移入後正好貼近已入室的消防人員，加快其發現開火反應（形成熱區突變風險）
   if (B.sq.some((q) => tacIn(q) && !q.down && q.ty !== 'robot' && tacRtfNear(B, q, t.f, t.c)))
     t.atkSqT = Math.min(t.atkSqT || 1.2, 1.1);
-  // 退入房間時可能反鎖房門，逼迫警方破門攻堅
-  if (N[t.c].ty === 'room' && (mode === 'retreat' || rng() < 0.35)) {
+  // 退入房間時可能反鎖房門，逼迫警方破門攻堅（徒手鬥毆無特勤破門故不反鎖）
+  if (N[t.c].ty === 'room' && R.mode !== 'fist' && (mode === 'retreat' || rng() < 0.35)) {
     const ek = tacRtfEdge(t.f, oldC, t.c);
     if (!R.locks.has(ek)) {
       R.locks.add(ek);
@@ -570,8 +586,10 @@ function tacRtfThreatMove(inc, B, R, t, dt) {
       mode === 'flank'
         ? '警戒！' + t.nm + '利用側門繞道移動至' + tacNm(B, t.f, t.c) + '，注意側翼與熱區變化！'
         : mode === 'retreat'
-          ? t.nm + '遭火力壓制，正退守' + tacNm(B, t.f, t.c) + '！'
-          : '通報指揮中心：' + t.nm + '移動至' + tacNm(B, t.f, t.c) + '，注意熱區變動！',
+          ? t.nm + (R.mode === 'fist' ? '遭快打警力壓制，正退往' : '遭火力壓制，正退守') + tacNm(B, t.f, t.c) + '！'
+          : R.mode === 'fist'
+            ? '通報：' + t.nm + '移動至' + tacNm(B, t.f, t.c) + '，注意現場人員安全！'
+            : '通報指揮中心：' + t.nm + '移動至' + tacNm(B, t.f, t.c) + '，注意熱區變動！',
     );
   return true;
 }
@@ -697,6 +715,7 @@ function tacRtfEscort(inc, B, R, p, activeT) {
     nearT.state = 'pinned';
     const pp = tacRtfPos(B, p),
       tp = tacRtfPos(B, nearT);
+    const melE = tacRtfIsBrawl(R.mode) || R.mode === 'psych' ? 1 : 0;
     R.shots.push({
       f: p.f,
       pid: p.id,
@@ -707,10 +726,19 @@ function tacRtfEscort(inc, B, R, p, activeT) {
       y1: tp[1],
       fromPol: 1,
       tier: p.tier,
-      t: 0.24,
-      maxT: 0.24,
+      melee: melE,
+      t: melE ? 0.35 : 0.24,
+      maxT: melE ? 0.35 : 0.24,
     });
-    radio(inc, p.cs, '威脅突入迫近暖區！火力掩護 ' + q.cs + ' 緊急撤回冷區！');
+    radio(
+      inc,
+      p.cs,
+      R.mode === 'fist'
+        ? '衝突波及警戒區！以盾牌警棍擋護 ' + q.cs + ' 緊急撤回冷區！'
+        : R.mode === 'brawl'
+          ? '持械滋事者逼近暖區！警示壓制掩護 ' + q.cs + ' 緊急撤回冷區！'
+          : '威脅突入迫近暖區！火力掩護 ' + q.cs + ' 緊急撤回冷區！',
+    );
   }
 }
 
@@ -809,7 +837,8 @@ function tacRtfHunt(inc, B, R, p, cfg, activeT, hasSpec, dmg, dt) {
         tp = tacRtfPos(B, bestT),
         bursts = p.tier === 'patrol' ? 1 : 2;
       let mi = Math.floor(rng() * Math.min(p.n, p.tier === 'swat' ? 3 : 2));
-      if (p.tier === 'swat' && mi === 0 && p.n > 1) mi = 1; // 霹靂盾牌手不開槍
+      if ((p.tier === 'swat' || tacRtfIsBrawl(R.mode)) && mi === 0 && p.n > 1) mi = 1; // 盾牌手不揮射
+      const useSpray = R.mode === 'fist' && rng() < 0.42 ? 1 : 0;
       for (let bi = 0; bi < bursts; bi++)
         R.shots.push({
           f: p.f,
@@ -821,13 +850,15 @@ function tacRtfHunt(inc, B, R, p, cfg, activeT, hasSpec, dmg, dt) {
           y1: tp[1] + (rng() - 0.5) * 0.14,
           fromPol: 1,
           tier: p.tier,
-          melee: R.mode === 'psych' ? 1 : 0,
-          t: 0.24 + bi * 0.08,
-          maxT: 0.24 + bi * 0.08,
+          melee: R.mode === 'psych' || tacRtfIsBrawl(R.mode) ? 1 : 0,
+          spray: useSpray,
+          fist: R.mode === 'fist' ? 1 : 0,
+          t: (useSpray ? 0.44 : 0.24) + bi * 0.08,
+          maxT: (useSpray ? 0.44 : 0.24) + bi * 0.08,
         });
       if (
         R.mode !== 'psych' &&
-        R.mode !== 'brawl' &&
+        !tacRtfIsBrawl(R.mode) &&
         typeof TAC !== 'undefined' &&
         TAC.open &&
         TAC.id === inc.id &&
@@ -847,9 +878,11 @@ function tacRtfHunt(inc, B, R, p, cfg, activeT, hasSpec, dmg, dt) {
               ? '與' + bestT.nm + '於' + tacNm(B, bestT.f, bestT.c) + '外持槍對峙警戒中，已封鎖通道待特勤到場！'
               : bestT.knife
                 ? '於' + tacNm(B, bestT.f, bestT.c) + '持槍喝令' + bestT.nm + '放下刀械，保持安全距離，必要時開槍制止！'
-                : R.mode === 'brawl'
-                  ? '於' + tacNm(B, bestT.f, bestT.c) + '以盾牌隔開雙方，警棍、電擊槍壓制' + bestT.nm + '中！'
-                  : '於' + tacNm(B, bestT.f, bestT.c) + '與' + bestT.nm + '駁火壓制中，持續火力牽制！',
+                : R.mode === 'fist'
+                  ? '於' + tacNm(B, bestT.f, bestT.c) + '以盾牌隔開雙方，警棍與辣椒水壓制' + bestT.nm + '中！'
+                  : R.mode === 'brawl'
+                    ? '於' + tacNm(B, bestT.f, bestT.c) + '以盾牌隔開雙方，警棍、電擊槍壓制' + bestT.nm + '中！'
+                    : '於' + tacNm(B, bestT.f, bestT.c) + '與' + bestT.nm + '駁火壓制中，持續火力牽制！',
         );
       }
     }
@@ -917,16 +950,16 @@ function tacRtfBrawlFight(inc, B, R, t, activeT, dt) {
     x.rep = 1;
     x.srch = Math.max(x.srch || 0, 1);
   }
-  R.marks.push({ f: riv.f, x: rp[0], y: rp[1], txt: '🩸遭砍傷倒地', t: 7, maxT: 7 });
+  R.marks.push({ f: riv.f, x: rp[0], y: rp[1], txt: R.mode === 'fist' ? '🩸互毆倒地' : '🩸遭砍傷倒地', t: 7, maxT: 7 });
   radio(
     inc,
     '警方指揮',
     riv.nm +
       '在' +
       tacNm(B, riv.f, riv.c) +
-      '遭對方' +
-      t.wpn +
-      '擊傷倒地，已無反抗能力，請 RTF 待警方控制現場後接手救護！',
+      (R.mode === 'fist'
+        ? '互毆推擠倒地受傷，已無反抗能力，請 RTF 待快打警力控場後接手救護！'
+        : '遭對方' + t.wpn + '擊傷倒地，已無反抗能力，請 RTF 待警方控制現場後接手救護！'),
   );
   tacEvt(inc, B, 'danger', '互毆一方遭擊傷倒地（' + tacNm(B, riv.f, riv.c) + '）');
   tacRtfZones(B, true);
@@ -947,7 +980,7 @@ function tacRtfFound(inc, B, R, p, t) {
   if (rng() < (p.tier === 'patrol' ? 0.45 : 0.22)) {
     p.supT = 2.5;
     const pp = tacRtfPos(B, p);
-    const mel = R.mode === 'brawl' || t.knife;
+    const mel = tacRtfIsBrawl(R.mode) || t.knife;
     for (let i = 0; i < (mel ? 1 : 3); i++)
       R.shots.push({
         f: t.f,
@@ -969,11 +1002,13 @@ function tacRtfFound(inc, B, R, p, t) {
         '躲在' +
         tacNm(B, t.f, t.c) +
         (t.hideSpot || '') +
-        (R.mode === 'brawl'
-          ? '突然衝出揮砍，組員舉盾格擋！'
-          : t.knife
-            ? '突然持刀衝出，組員後退拉開距離持槍喝令！'
-            : '突然開火，組員就掩蔽回擊！'),
+        (R.mode === 'fist'
+          ? '突然衝出揮拳，組員舉盾擋護！'
+          : R.mode === 'brawl'
+            ? '突然衝出揮砍，組員舉盾格擋！'
+            : t.knife
+              ? '突然持刀衝出，組員後退拉開距離持槍喝令！'
+              : '突然開火，組員就掩蔽回擊！'),
     );
     tacRtfHurtPol(inc, B, R, p, true, t);
   } else
@@ -985,11 +1020,13 @@ function tacRtfFound(inc, B, R, p, t) {
         '躲藏於' +
         tacNm(B, t.f, t.c) +
         (t.hideSpot || '') +
-        (R.mode === 'brawl'
-          ? '！喝令放下器械、上銬壓制中！'
-          : t.knife
-            ? '！持槍喝令放下刀械壓制中！'
-            : '！持槍喝令壓制中！'),
+        (R.mode === 'fist'
+          ? '！喝令停止反抗、壓制上銬中！'
+          : R.mode === 'brawl'
+            ? '！喝令放下器械、上銬壓制中！'
+            : t.knife
+              ? '！持槍喝令放下刀械壓制中！'
+              : '！持槍喝令壓制中！'),
     );
   tacEvt(inc, B, 'milestone', '警方搜出躲藏的嫌犯');
 }
@@ -1002,8 +1039,8 @@ function tacRtfResolve(inc, B, R, activeT, dmg, dt) {
     if (d > 0) {
       t.state = 'pinned';
       t.hp = Math.max(0, t.hp - dt * d);
-      // 互毆：被警力圍住、體力下降時常會棄械投降
-      const surr = R.mode === 'brawl' && t.hp < 0.45 && rng() < dt * 0.12;
+      // 互毆：被警力圍住、體力下降時常會棄械投降／放棄反抗
+      const surr = tacRtfIsBrawl(R.mode) && t.hp < 0.45 && rng() < dt * (R.mode === 'fist' ? 0.18 : 0.12);
       if (t.hp <= 0 || surr) {
         t.state = 'down';
         t.hide = 0;
@@ -1066,11 +1103,15 @@ function tacRtfResolve(inc, B, R, activeT, dmg, dt) {
               '（' +
               tacNm(B, t.f, t.c) +
               '）' +
-              (R.mode !== 'brawl'
+              (!tacRtfIsBrawl(R.mode)
                 ? '已遭警方開火壓制制伏！'
-                : surr
-                  ? '棄械投降，已上銬控制！'
-                  : '已遭警方以警棍、電擊槍壓制上銬！'),
+                : R.mode === 'fist'
+                  ? surr
+                    ? '停止反抗配合蹲伏，已上銬控制！'
+                    : '已遭快打警力壓制上銬！'
+                  : surr
+                    ? '棄械投降，已上銬控制！'
+                    : '已遭警方以警棍、電擊槍壓制上銬！'),
           );
           tacEvt(inc, B, 'milestone', t.nm + '已遭制伏');
         }
@@ -1084,7 +1125,7 @@ function tacRtfResolve(inc, B, R, activeT, dmg, dt) {
 function tacRtfClearPhase(inc, B, R, ex, dt) {
   if (!R.cleared) {
     R.cleared = 1;
-    if (R.mode === 'psych') R.sweepDone = 1;
+    if (R.mode === 'psych' || R.mode === 'fist') R.sweepDone = 1;
     tacRtfZones(B, true);
     if (R.mode === 'psych') {
       if (B.psych && B.psych.rtfTarget === 'perp') {
@@ -1098,11 +1139,18 @@ function tacRtfClearPhase(inc, B, R, ex, dt) {
       radio(
         inc,
         '警方指揮',
-        R.mode === 'brawl'
-          ? '互毆雙方已全數控制、器械已扣押！員警協助現場傷患急救與搬運，消防救護全面進場！'
-          : '所有武裝威脅已排除！霹靂／NPASOG 持續逐室清場排除殘餘威脅，員警協助現場傷患急救與搬運，消防救護全面進場！',
+        R.mode === 'fist'
+          ? '鬥毆雙方已全數隔開壓制上銬！快打員警協助傷患急救與搬運，消防救護可全面接手！'
+          : R.mode === 'brawl'
+            ? '互毆雙方已全數控制、器械已扣押！員警協助現場傷患急救與搬運，消防救護全面進場！'
+            : '所有武裝威脅已排除！霹靂／NPASOG 持續逐室清場排除殘餘威脅，員警協助現場傷患急救與搬運，消防救護全面進場！',
       );
-      tacEvt(inc, B, 'milestone', '警方排除威脅，進入逐室清場與救援階段');
+      tacEvt(
+        inc,
+        B,
+        'milestone',
+        R.mode === 'fist' ? '快打警力完成控場，開放救護接手與協助搬運' : '警方排除威脅，進入逐室清場與救援階段',
+      );
     }
     for (const q of B.sq)
       if (q.rtfLock) tacRtfUnlock(inc, B, q, '威脅已排除，解除 RTF 隨警鎖控，恢復由消防指揮。', false);

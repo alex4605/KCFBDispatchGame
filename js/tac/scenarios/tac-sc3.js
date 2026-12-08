@@ -446,6 +446,7 @@ function tacSc3Init(inc, B, T, put, seed) {
             s: { road: 0, big: false, nm: '工區圍籬' },
           },
     );
+    if (T.tree) return true;
     const db = rooms.filter(
       (n) => n.kind === 'debris' || n.kind === 'crane' || n.kind === 'scaf' || (rdv && n.kind === 'car'),
     );
