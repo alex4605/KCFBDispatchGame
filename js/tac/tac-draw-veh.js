@@ -1106,7 +1106,7 @@ function tacVeh(g, u, T, L, W, mv) {
   const bx = lbX,
     bw = lbW,
     bc = bx + bw / 2,
-    lOff = u.st === 'idle' || u.st === 'oos'; // 在隊待命或報停：警示燈不亮
+    lOff = u.st === 'idle' || u.st === 'oos' || u.st === 'back'; // 在隊待命、報停或返隊途中：警示燈不亮
   const emsL = amb || st === 'bus',
     LT = tacLightClock(); // 警示燈以現實時間閃爍，不受戰術慢放倍率影響
   if (!strobe && lv === 0) {
@@ -1445,7 +1445,7 @@ function tacPvCar(g, u, T, L, W, mv) {
   R(mx - W * 0.06, -hw - W * 0.12, W * 0.12, W * 0.12, body);
   R(mx - W * 0.06, hw, W * 0.12, W * 0.12, body);
   // 車頂紅色警示燈條（前擋後方）；公務檢查途中不開
-  const quiet = u.st === 'dgo' || u.st === 'duty' || (u.st === 'idle' && !mv),
+  const quiet = u.st === 'dgo' || u.st === 'duty' || u.st === 'back' || (u.st === 'idle' && !mv),
     bw = Math.max(1.6, L * 0.07),
     bx = x - bw - L * 0.02,
     on = (tacLightClock() * 2.6 + u.id * 0.37) % 1 < 0.5;

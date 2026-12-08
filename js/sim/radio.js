@@ -88,7 +88,7 @@ function radio(inc, cs, s, opt) {
 }
 
 // ===== 出勤指令：同一分隊同批派遣合併成一句 =====
-// 「安民 左屯91 救護出勤」／「安民 左屯 出動 11、31、61、91 共 4 車，由陳小隊長帶隊出勤」
+// 分隊端：「安民 左屯91 救護出勤 2 人」／「安民 左屯 出動 11、31、61、91 共 4 車 13 人，由陳小隊長帶隊出勤」；安民：「左屯，安民收到」
 const RADIO_SURN = ['陳', '林', '黃', '張', '李', '王', '吳', '劉', '蔡', '楊', '許', '鄭', '謝', '郭', '洪', '曾'];
 const RADIO_DQ = new Map(); // 案件 id → 本批派遣 [[unit, eta], ...]
 let radioDqPending = false;
@@ -130,34 +130,32 @@ function radioFlushDispatch() {
     for (const [si, g] of bySi) {
       if (++groups > 4) break; // 大量增派時只播前四個分隊，其餘由「已陸續增派」彙報
       const u0 = g[0][0];
-      const eta = Math.min(...g.map((x) => x[1]));
       const stn = u0.cs.endsWith(u0.code) ? u0.cs.slice(0, -u0.code.length) : SPOT[si] ? SPOT[si].n : '';
+      const crew = g.reduce((a, x) => a + radioCrew(x[0]), 0);
+      // 分隊端出動報告（讓安民壓出勤時間），安民複誦收到
       if (g.length === 1) {
         radio(
           inc,
-          CC_CALLSIGN,
-          CC_CALLSIGN + ' ' + u0.cs + ' ' + radioDutyWord(inc, u0) + '，' + KIND[inc.k].n + '。',
-          {
-            raw: 1,
-          },
-        );
-        radio(
-          inc,
           u0.cs,
-          u0.cs +
-            ' 收到' +
-            (u0.volEms ? '，鳳凰義消第三人隨車協勤，升級 ALS 三人編組' : '') +
-            '，預計 ' +
-            eta +
-            ' 秒到達。',
+          CC_CALLSIGN +
+            ' ' +
+            u0.cs +
+            ' ' +
+            radioDutyWord(inc, u0) +
+            ' ' +
+            crew +
+            ' 人' +
+            (u0.volEms ? '（鳳凰義消第三人隨車協勤，ALS 三人編組）' : '') +
+            '。',
           { raw: 1 },
         );
+        radio(inc, CC_CALLSIGN, u0.cs + '，' + CC_CALLSIGN + '收到。', { raw: 1 });
       } else {
         const chief = g.length >= 4 || (inc.al | 0) >= 2 || g.some((x) => x[0].code === '41');
         const codes = g.map((x) => x[0].code).join('、');
         radio(
           inc,
-          CC_CALLSIGN,
+          stn,
           CC_CALLSIGN +
             ' ' +
             stn +
@@ -165,18 +163,25 @@ function radioFlushDispatch() {
             codes +
             ' 共 ' +
             g.length +
-            ' 車，由' +
+            ' 車 ' +
+            crew +
+            ' 人，由' +
             radioLeader(si, chief) +
             '帶隊出勤，' +
             KIND[inc.k].n +
             '。',
           { raw: 1 },
         );
-        radio(inc, u0.cs, u0.cs + ' 收到，' + g.length + ' 車出動，預計 ' + eta + ' 秒到達。', { raw: 1 });
+        radio(inc, CC_CALLSIGN, stn + '，' + CC_CALLSIGN + '收到。', { raw: 1 });
       }
     }
   }
   RADIO_DQ.clear();
+}
+// 出勤人數：救護車依實際編組（2～4 人），其餘依車種常態編制
+function radioCrew(u) {
+  if (u.code === '91' || u.code === '95') return u.crew || 2;
+  return typeof crewOf === 'function' ? crewOf(u) : 3;
 }
 
 const SC = {
