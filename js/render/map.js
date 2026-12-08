@@ -410,6 +410,20 @@ function draw() {
       ctx.fillStyle = '#fff';
       ctx.font = '700 8.5px ' + FONT;
       ctx.fillText('塞', cx + m * 0.16 + 6.5, cy - m * 0.44 + 6);
+    } else if (u.evp && (c >= 14 || (typeof mapTrafficOn !== 'undefined' && mapTrafficOn && c >= 10))) {
+      ctx.fillStyle = 'rgba(56,211,159,.92)';
+      rr(cx + m * 0.16, cy - m * 0.44, 13, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = '#072219';
+      ctx.font = '700 8.5px ' + FONT;
+      ctx.fillText('綠', cx + m * 0.16 + 6.5, cy - m * 0.44 + 6);
+    } else if (u.sigWait === 2 && u.st !== 'go' && u.st !== 'tx' && u.st !== 'hosp' && c >= 14) {
+      ctx.fillStyle = 'rgba(226,86,79,.88)';
+      rr(cx + m * 0.16, cy - m * 0.44, 13, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 8.5px ' + FONT;
+      ctx.fillText('燈', cx + m * 0.16 + 6.5, cy - m * 0.44 + 6);
     }
     if (selU === u.id) {
       ctx.strokeStyle = '#fff';

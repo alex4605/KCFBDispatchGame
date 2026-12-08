@@ -15,14 +15,14 @@ function collectBridgedGlobals(add) {
   const bridgePath = path.join(ROOT, 'src/bridge.ts');
   if (!fs.existsSync(bridgePath)) return;
   const code = fs.readFileSync(bridgePath, 'utf8');
-  const roMatch = code.match(/const READONLY_EXPORTS:[\s\S]*?=\s*\{\n([\s\S]*?)\n\};/);
+  const roMatch = code.match(/const READONLY_EXPORTS:[\s\S]*?=\s*\{\r?\n([\s\S]*?)\r?\n\};/);
   if (roMatch) {
     const body = roMatch[1].replace(/\/\/[^\n]*/g, '');
     for (const m of body.matchAll(/(?:^|\s)([A-Za-z_$][A-Za-z0-9_$]*)\s*,/gm)) {
       add(m[1], 'src/bridge.ts', 'const');
     }
   }
-  const wrMatch = code.match(/const WRITABLE_ACCESSORS:[\s\S]*?=\s*\{\n([\s\S]*?)\n\};/);
+  const wrMatch = code.match(/const WRITABLE_ACCESSORS:[\s\S]*?=\s*\{\r?\n([\s\S]*?)\r?\n\};/);
   if (wrMatch) {
     for (const m of wrMatch[1].matchAll(/^ {2}([A-Za-z_$][A-Za-z0-9_$]*)\s*:/gm)) {
       add(m[1], 'src/bridge.ts', 'let');

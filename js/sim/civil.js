@@ -311,8 +311,8 @@ function civSectorOfInc(inc) {
 
 /** 取得目前遊戲小時（0–23） */
 function civHourNow() {
-  const frac = ((S.t % 200) + 200) % 200;
-  return Math.floor((frac / 200) * 24);
+  const frac = ((S.t % DAY_LEN) + DAY_LEN) % DAY_LEN;
+  return Math.floor((frac / DAY_LEN) * 24);
 }
 
 /** 計算指定板塊的所有衍生戰術與治理指標 */

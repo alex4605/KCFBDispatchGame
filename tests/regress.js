@@ -412,7 +412,7 @@ function lint() {
       reset(sd);
       localStorage.removeItem(SAVE_KEY);
       S.day = 2;
-      S.t = 200;
+      S.t = DAY_LEN;
       for (let i = 0; i < 9000; i++) {
         step(0.05);
         if (i % 50 === 0) {

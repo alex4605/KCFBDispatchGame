@@ -11,6 +11,7 @@ const N = 200,
   CITY = 104,
   SHX = 10,
   SHY = 50,
+  DAY_LEN = 360,
   INF = Infinity,
   TAU = Math.PI * 2,
   MF = 104 / 63;

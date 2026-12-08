@@ -1,4 +1,4 @@
-# 部署到 GitHub Pages：每次推送到 main（或手動執行）就把整個網站原樣上傳，不需要建置
+# 部署到 GitHub Pages：每次推送到 main（或手動執行）建置最小化 dist/app.bundle.js 並部署靜態網站
 # 使用前：Settings → Pages → Build and deployment → Source 選「GitHub Actions」
 name: Deploy to GitHub Pages
 
@@ -26,12 +26,20 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      - name: Build production bundle
+        run: npm run bundle:prod
       - name: Prepare site
-        # 只上傳網站需要的檔案（不含測試與 .github）
+        # 只上傳網站實際載入的靜態檔案（index.html、css/、dist/app.bundle.js）
         run: |
           mkdir -p _site
           cp index.html _site/
-          cp -r css js _site/
+          cp -r css dist _site/
           touch _site/.nojekyll
       - name: Configure Pages
         uses: actions/configure-pages@v5

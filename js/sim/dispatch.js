@@ -515,7 +515,13 @@ function send(inc, u, mode) {
   u.turn = u.code === '搜' ? Math.round((26 + rng() * 18) * (u.vstats ? u.vstats.k9Turn || 1 : 1)) : 5 + rng() * 4;
   u.inc = inc.id;
   u.duty = null;
+  u.jam = 0;
+  u.sigWait = 0;
+  u.evp = 0;
   u._jamRepAt = undefined;
+  u._sigStopT = 0;
+  u._sigKey = undefined;
+  u._sigRepAt = undefined;
   u.lead = LEADC[u.code] && rng() < 0.22;
   if (u.code === '搜') radio(inc, u.cs, '特搜人員與搜救犬集結中，預計 ' + Math.round(u.turn) + ' 秒後出發。');
   let cnt = 0;
@@ -799,7 +805,12 @@ function home(u) {
   unpark(u);
   u.lead = false;
   u.jam = 0;
+  u.sigWait = 0;
+  u.evp = 0;
   u._jamRepAt = undefined;
+  u._sigStopT = 0;
+  u._sigKey = undefined;
+  u._sigRepAt = undefined;
   u.tsec = undefined;
   u.tsecT = 0;
   // 跨縣市支援車隊：任務結束直接返回原縣市（離開轄區）
@@ -984,6 +995,10 @@ function unpark(u) {
 function arrive(u) {
   u.st = 'work';
   u.jam = 0;
+  u.sigWait = 0;
+  u.evp = 0;
+  u._sigStopT = 0;
+  u._sigKey = undefined;
   u.at = S.t;
   u.rtn = 0;
   if (u.lead) {

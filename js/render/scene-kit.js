@@ -809,8 +809,8 @@ function sceneFx2(g, inc, d, crew, c, X, Y, cx, cy) {
   }
 }
 // 地圖與現場畫面交換位置：選取案件且未開採購面板時才生效
-// 晝夜：0 白天、1 深夜（遊戲時間每 200 秒一輪），現場面板與地圖現場模式共用
+// 晝夜：0 白天、1 深夜（遊戲時間每 DAY_LEN 秒一輪），現場面板與地圖現場模式共用
 function dayNF() {
-  const dayT = (S.t % 200) / 200;
+  const dayT = (((S.t % DAY_LEN) + DAY_LEN) % DAY_LEN) / DAY_LEN;
   return Math.max(0, Math.min(1, (dayT - 0.55) / 0.15) - Math.min(1, Math.max(0, (dayT - 0.9) / 0.08)));
 }

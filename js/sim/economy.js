@@ -427,7 +427,8 @@ function econStepCrash(u, dt) {
   if (!hot && !warm) return false;
   const cm =
     (u.vstats && u.vstats.crashMult != null ? u.vstats.crashMult : 1) *
-    (typeof sdayCrashFactor === 'function' ? sdayCrashFactor(u) : 1);
+    (typeof sdayCrashFactor === 'function' ? sdayCrashFactor(u) : 1) *
+    (typeof trafficCrashFactor === 'function' ? trafficCrashFactor(u) : 1);
   const baseRate = hot ? 0.000072 : 0.000034;
   if (rng() < baseRate * cm * dt) {
     econTriggerCrash(u);

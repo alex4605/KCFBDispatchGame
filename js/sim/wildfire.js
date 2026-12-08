@@ -31,7 +31,7 @@ const wfUrban = (x, y) =>
   x >= 0 && y >= 0 && x < N && y < N && !RD[K(x, y)] && (TR[K(x, y)] === 0 || TR[K(x, y)] === 3);
 // 夜間：直升機停飛；濕度升高，延燒趨緩（與現場畫面的晝夜循環一致）
 const wfNight = () => {
-  const d = (S.t % 200) / 200;
+  const d = (((S.t % DAY_LEN) + DAY_LEN) % DAY_LEN) / DAY_LEN;
   return d > 0.62 && d < 0.95;
 };
 const wfPump = (u) => !!CODE[u.code].cap && u.code !== '61';

@@ -1582,8 +1582,15 @@ declare function cmdPaletteToggle(): void;
 interface Unit {
   /** 戰略路況壅塞等級（0 順暢、1 車多緩行、2 嚴重塞車） */
   jam?: number;
+  /** 路口號誌狀態（0 順行、1 鳴笛路口減速確認／停電警示、2 車陣卡線受阻／未鳴笛停等紅燈） */
+  sigWait?: number;
+  /** 是否正觸發 V2X 緊急優先綠波（EVP） */
+  evp?: number;
   _rerouteAt?: number;
   _jamRepAt?: number;
+  _sigStopT?: number;
+  _sigKey?: number;
+  _sigRepAt?: number;
 }
 declare function roadNameAt(x: number, y: number, onHw?: boolean): string;
 declare var mapTrafficOn: boolean;
@@ -1602,6 +1609,13 @@ declare function trafficPhase(simTime?: number): {
 declare function trafficDensityAt(k: number): number;
 declare function trafficDensityXY(x: number, y: number): number;
 declare function trafficUnitSlow(u: Unit, tk: number): number;
+declare function trafficSignalState(
+  k: number,
+  axis: 'ew' | 'ns',
+  simTime?: number,
+): 'green' | 'red' | 'outage' | 'none';
+declare function trafficStepSignal(u: Unit, tk: number, dt: number): number;
+declare function trafficCrashFactor(u: Unit): number;
 declare function trafficTryReroute(u: Unit): boolean;
 declare function trafficHudSummary(): {
   label: string;
@@ -1610,6 +1624,7 @@ declare function trafficHudSummary(): {
   avg: number;
   tide: string;
   congestedPct: number;
+  evpCount: number;
   tooltip: string;
 };
 declare function trafficSnapshot(): {
@@ -1619,6 +1634,8 @@ declare function trafficSnapshot(): {
   congestedRatio: number;
   tideLabel: string;
   overlayOn: boolean;
+  signalCount: number;
+  evpCount: number;
 };
 declare function trafficDrawMap(
   ctx: CanvasRenderingContext2D,

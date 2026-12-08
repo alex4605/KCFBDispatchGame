@@ -16,7 +16,7 @@ function step0(dt) {
   if (S.over) return;
   reindex();
   S.t += dt;
-  if (S.t > 200 * S.day) {
+  if (S.t > DAY_LEN * S.day) {
     S.day++;
     if (typeof econDailyTick === 'function') econDailyTick();
     if (typeof sdayDaily === 'function') sdayDaily();
@@ -268,21 +268,28 @@ function stepUnit(u, dt) {
       tc = t[2] ? 4 : kcls(tk, modeOf(u.code)) || (HWL[tk] ? 4 : 2);
     const sdMul = typeof sdayUnitSlow === 'function' ? sdayUnitSlow(u, tk) : SDS && modeOf(u.code) !== 2 ? SDS[tk] : 1;
     const trfMul = typeof trafficUnitSlow === 'function' ? trafficUnitSlow(u, tk) : 1;
+    const sigMul = typeof trafficStepSignal === 'function' ? trafficStepSignal(u, tk, dt) : 1;
     if (u.jam === 2 && typeof trafficTryReroute === 'function') trafficTryReroute(u);
-    const sp = CODE[u.code].s * MULT[tc] * (u.vstats ? u.vstats.speedMult : 1) * sdMul * trfMul * dt;
+    const sp = CODE[u.code].s * MULT[tc] * (u.vstats ? u.vstats.speedMult : 1) * sdMul * trfMul * sigMul * dt;
     const dx = t[0] - u.x,
       dy = t[1] - u.y,
       d = Math.hypot(dx, dy);
-    if (d <= sp) {
-      u.x = t[0];
-      u.y = t[1];
-      u.path.shift();
-    } else {
-      u.x += (dx / d) * sp;
-      u.y += (dy / d) * sp;
+    if (sp > 0) {
+      if (d <= sp) {
+        u.x = t[0];
+        u.y = t[1];
+        u.path.shift();
+      } else {
+        u.x += (dx / d) * sp;
+        u.y += (dy / d) * sp;
+      }
     }
     if (!u.path.length) {
       u.jam = 0;
+      u.sigWait = 0;
+      u.evp = 0;
+      u._sigStopT = 0;
+      u._sigKey = undefined;
       if (u.st === 'go') {
         if (!u.parked && stagePark(u)) u.parked = 1;
         else {

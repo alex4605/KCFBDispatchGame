@@ -205,7 +205,7 @@ function pickKindW(pool, z) {
   return ks[ks.length - 1];
 }
 // 進線頻率倍率：隨玩家目前成立分隊數（S.nst）相對於開局 14 個分隊成比例上升（S.nst / 14）
-// 開局 14 分隊 ×1.00（約 5.3 件／日）、28 分隊 ×2.00（約 10.5 件／日）、全 51 分隊 ×3.64（約 19.2 件／日）
+// 開局 14 分隊 ×1.00（一天 360 秒約 9.5 件）、28 分隊 ×2.00（約 19 件）、全 51 分隊 ×3.64
 // 特殊日期間不適用：背景進線維持基準頻率，由 sday.js 控制災害進線。
 const SPAWN_BASE_ST = 14;
 function spawnFreq() {
@@ -213,7 +213,7 @@ function spawnFreq() {
   const nst = Math.max(SPAWN_BASE_ST, (typeof S !== 'undefined' && S && S.nst) || SPAWN_BASE_ST);
   return nst / SPAWN_BASE_ST;
 }
-// 下一件一般進線的間隔（秒；基準平均約 38 秒，一天 200 秒約 5 件）
+// 下一件一般進線的間隔（秒；基準平均約 38 秒，一天 DAY_LEN=360 秒約 9.5 件）
 function spawnGap() {
   return (30 + rng() * 16) / spawnFreq();
 }

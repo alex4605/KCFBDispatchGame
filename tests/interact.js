@@ -590,10 +590,11 @@ check(
 // 測試 2：戰略背景路況模擬（潮汐波浪、路網回堵與消散尾流、警力疏導、BPR 降速、避塞改道與路況疊層）
 // ============================================================
 const trfCheck = sb.run(`(() => {
-  const pNight = trafficPhase(140); // dayT=0.70 夜間順暢
-  const pMorn = trafficPhase(25);   // dayT=0.125 早尖峰（進城潮汐）
-  const pMid = trafficPhase(60);    // dayT=0.30 日間（商務貨運）
-  const pEven = trafficPhase(98);   // dayT=0.49 晚尖峰（出城潮汐）
+  const dayLenOk = DAY_LEN === 360;
+  const pNight = trafficPhase(DAY_LEN * 0.7); // dayT=0.70 夜間順暢
+  const pMorn = trafficPhase(DAY_LEN * 0.125); // dayT=0.125 早尖峰（進城潮汐）
+  const pMid = trafficPhase(DAY_LEN * 0.3); // dayT=0.30 日間（商務貨運）
+  const pEven = trafficPhase(DAY_LEN * 0.49); // dayT=0.49 晚尖峰（出城潮汐）
   const tideOk =
     pMorn.tide === 'inbound' &&
     pEven.tide === 'outbound' &&
@@ -694,7 +695,90 @@ const trfCheck = sb.run(`(() => {
   S.inc = S.inc.filter(x => x.id !== 99901);
   trafficRebuildGrid();
 
-  // 開關路況疊層並繪製地圖驗證無錯誤
+  // 驗證中觀幹道路口號誌、未鳴笛停等紅燈、鳴笛闖紅燈減速確認／車陣卡線、V2X EVP 優先綠波與停電全暗路口連動
+  let jx = -1, jy = -1;
+  for (const x of RC) {
+    for (const y of RR) {
+      if (RD[K(x, y)] === 3) { jx = x; jy = y; break; }
+    }
+    if (jx >= 0) break;
+  }
+  const jk = K(jx, jy);
+  const prevT = S.t;
+  let redTime = -1, greenTime = -1;
+  for (let dtTry = 0; dtTry < 24; dtTry += 0.5) {
+    const st = trafficSignalState(jk, 'ew', dtTry);
+    if (st === 'red' && redTime < 0) redTime = dtTry;
+    if (st === 'green' && greenTime < 0) greenTime = dtTry;
+  }
+  S.t = redTime;
+  // 1) 未鳴笛返隊車從上一格（dist=1.0）接近紅燈時不提前放行，抵達停止線應正常停等（sigMul === 0, sigWait === 2），轉綠燈後放行
+  const uBack = { id: 901, cs: '測試返隊', code: '11', x: jx - 1, y: jy, st: 'back', inc: null, path: [[jx, jy]], vstats: null };
+  const backApproachMul = trafficStepSignal(uBack, jk, 0.2);
+  uBack.x = jx - 0.5;
+  const backRedMul = trafficStepSignal(uBack, jk, 0.2);
+  const backRedWait = uBack.sigWait;
+  S.t = greenTime;
+  const backGreenMul = trafficStepSignal(uBack, jk, 0.2);
+
+  // 2) 鳴笛一般車遇紅燈：空路減速確認（sigWait=1）；高壅塞車陣卡線再降速（sigWait=2）
+  S.t = redTime;
+  const uEmerg = { id: 902, cs: '測試出勤', code: '11', x: jx - 0.5, y: jy, st: 'go', inc: null, path: [[jx, jy]], vstats: null };
+  const emergRedMulLow = trafficStepSignal(uEmerg, jk, 0.2);
+  const emergWaitLow = uEmerg.sigWait;
+  const emergCrashRed = trafficCrashFactor(uEmerg);
+  const queueInc = { id: 99904, k: 'pileup', x: jx, y: jy, ax: jx, ay: jy, pol: 0, pm: { lvl: 3 } };
+  S.inc.push(queueInc);
+  trafficRebuildGrid(true);
+  const emergRedMulQueue = trafficStepSignal(uEmerg, jk, 0.2);
+  const emergWaitQueue = uEmerg.sigWait;
+  S.inc = S.inc.filter(x => x.id !== 99904);
+  trafficRebuildGrid(true);
+
+  // 3) V2X（adas_pro）鳴笛車於紅燈前觸發 EVP 優先綠波，直接放行且降低路口風險
+  const uEvp = { id: 903, cs: '測試V2X', code: '11', x: jx - 0.5, y: jy, st: 'go', inc: null, path: [[jx, jy]], vstats: { safetyTier: 'adas_pro' } };
+  const evpRedMul = trafficStepSignal(uEvp, jk, 0.2);
+  const evpEngaged = uEvp.evp === 1 && trafficSnapshot().evpCount >= 1;
+  const evpCrashMul = trafficCrashFactor(uEvp);
+
+  // 4) 停電特殊日（outage）：該區號誌轉為全暗（outage），EVP 失效、車速受限且觸發安民停電號誌無線電回報
+  const prevSdayCur = S.sday ? S.sday.cur : null;
+  S.sday = S.sday || {};
+  S.sday.cur = { k: 'outage', lv: 1, area: [0, 0, N, N] };
+  const outageState = trafficSignalState(jk, 'ew', S.t);
+  const outInc = { id: 99905, k: 'mfire', x: jx, y: jy, ax: jx, ay: jy, pol: 0, log: [], t0: S.t, pm: { lvl: 1 } };
+  S.inc.push(outInc);
+  const uOut = { id: 904, cs: '停電11', code: '11', x: jx - 0.5, y: jy, st: 'go', inc: outInc.id, path: [[jx, jy]], vstats: { safetyTier: 'adas_pro' } };
+  const outageMul = trafficStepSignal(uOut, jk, 0.2);
+  const outageEvpDisabled = uOut.evp === 0;
+  const outageRadioOk = outInc.log.some(l => l.s.includes('安民，停電11呼叫') && l.s.includes('停電號誌不亮'));
+  S.inc = S.inc.filter(x => x.id !== 99905);
+  S.sday.cur = prevSdayCur;
+  S.t = prevT;
+  trafficStep(10); // 清除剛才測試殘留的 EVP 過期鎖定
+
+  const signalOk =
+    snap1.signalCount > 10 &&
+    redTime >= 0 &&
+    greenTime >= 0 &&
+    backApproachMul === 1 &&
+    backRedMul === 0 &&
+    backRedWait === 2 &&
+    backGreenMul === 1 &&
+    emergRedMulLow > 0.3 &&
+    emergRedMulLow < 0.65 &&
+    emergWaitLow >= 1 &&
+    emergRedMulQueue < emergRedMulLow &&
+    emergWaitQueue === 2 &&
+    evpRedMul >= 0.85 &&
+    evpEngaged &&
+    evpCrashMul < emergCrashRed &&
+    outageState === 'outage' &&
+    outageMul < 0.7 &&
+    outageEvpDisabled &&
+    outageRadioOk;
+
+  // 開關路況疊層並繪製地圖（含放大 c>=14 繪製路口號誌）驗證無錯誤
   $('zTraf').click();
   const overlayOn = mapTrafficOn;
   draw();
@@ -702,23 +786,27 @@ const trfCheck = sb.run(`(() => {
   const overlayOff = mapTrafficOn;
 
   return {
+    dayLenOk,
     phaseOrder: pNight.base < pMorn.base && pMorn.base < pEven.base,
     tideOk,
     telemetryOk: snap1.avgDensity > 0.05 && snap1.congestedRatio >= 0 && hudSum.tooltip.includes('負荷'),
     spillbackOk: densCrash > densBefore + 0.25 && densPol < densCrash && clearingTailOk,
     slowOk: mulSmall < 0.78 && mulBig < mulSmall && mulV2x > mulSmall && mulBoat === 1 && uSmall.jam >= 1,
     rerouteOk: rerouted && detourDiff && validDetour && overpassGuardOk,
+    signalOk,
     toggleOk: overlayOn === true && overlayOff === false,
   };
 })()`);
 check(
-  '2. 戰略背景路況模擬（潮汐通勤波、路網回堵與消散尾流、警力疏導、BPR 降速／V2X、避塞改道與路況疊層）',
-  trfCheck.phaseOrder &&
+  '2. 戰略路況與中觀號誌系統（360秒日週期、潮汐回堵、BPR降速、改道、未鳴笛等紅燈、V2X優先綠波與停電連動）',
+  trfCheck.dayLenOk &&
+    trfCheck.phaseOrder &&
     trfCheck.tideOk &&
     trfCheck.telemetryOk &&
     trfCheck.spillbackOk &&
     trfCheck.slowOk &&
     trfCheck.rerouteOk &&
+    trfCheck.signalOk &&
     trfCheck.toggleOk,
   trfCheck,
 );

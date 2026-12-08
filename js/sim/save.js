@@ -57,8 +57,13 @@ const SAVE_U_SKIP = new Set([
   'say',
   'sayT',
   'jam',
+  'sigWait',
+  'evp',
   '_rerouteAt',
   '_jamRepAt',
+  '_sigStopT',
+  '_sigKey',
+  '_sigRepAt',
 ]);
 // 不屬於本市常備車隊的車輛：跨縣市支援、訓練車、已報廢
 const saveKeepUnit = (u) => !u.ma && !u.trainee && !u.gone && !u.temp;
@@ -109,14 +114,19 @@ function saveApply(snap) {
     const u = addU(su.si, su.code);
     Object.assign(u, su);
     u.jam = 0;
+    u.sigWait = 0;
+    u.evp = 0;
     delete u._rerouteAt;
     delete u._jamRepAt;
+    delete u._sigStopT;
+    delete u._sigKey;
+    delete u._sigRepAt;
     if (typeof vehSupports === 'function' && vehSupports(u.code) && u.cfg) vehApplyToUnit(u, u.cfg);
     maxId = Math.max(maxId, u.id);
   }
   for (const k in snap.s) if (!SAVE_S_SKIP.has(k)) S[k] = snap.s[k];
   // 時間接在該日開頭；新的一日結算在本日結束時
-  S.t = 200 * (S.day - 1);
+  S.t = DAY_LEN * (S.day - 1);
   S.over = S.rep <= 0;
   uid = Math.max(uid, snap.uid || 0, maxId + 1);
   S.ix = null;

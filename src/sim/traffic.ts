@@ -1,8 +1,11 @@
-// 戰略模式宏觀／中觀背景路況模擬引擎：
+// 戰略模式宏觀／中觀背景路況與路口號誌模擬引擎：
 // 包含潮汐通勤波（進城／出城／商務貨運）、土地利用與設施負荷（港區／工業區／醫院／交流道／橋梁）、
-// 沿路網 BFS 蔓延之事故回堵衝擊波、塞車遲滯消散、BPR 體積延滯降速曲線與受限 A* 避塞改道。
+// 沿路網 BFS 蔓延之事故回堵衝擊波、塞車遲滯消散、BPR 體積延滯降速曲線、受限 A* 避塞改道，
+// 以及中觀幹道路口號誌週期、V2X 緊急優先綠波（EVP）、鳴笛闖紅燈減速確認／車陣卡線與停電全暗路口風險。
 
 export type TrafficTide = 'inbound' | 'outbound' | 'freight' | 'balanced';
+export type TrafficSignalAxis = 'ew' | 'ns';
+export type TrafficSignalState = 'green' | 'red' | 'outage' | 'none';
 
 export interface TrafficPhaseInfo {
   id: 'dawn' | 'morning_rush' | 'midday' | 'evening_rush' | 'night' | 'pre_dawn';
@@ -39,8 +42,15 @@ export interface TrafficUnitLike {
   path: Array<[number, number] | [number, number, number]>;
   vstats?: { safetyTier?: string; speedMult?: number } | null;
   jam?: number;
+  /** 路口號誌狀態（0 順行、1 鳴笛路口減速確認／停電警示、2 車陣卡線受阻／未鳴笛停等紅燈） */
+  sigWait?: number;
+  /** 是否正觸發 V2X 緊急優先綠波（EVP） */
+  evp?: number;
   _rerouteAt?: number;
   _jamRepAt?: number;
+  _sigStopT?: number;
+  _sigKey?: number;
+  _sigRepAt?: number;
 }
 
 export interface TrafficIncidentLike {
@@ -61,6 +71,7 @@ export interface TrafficFacilityLike {
 export interface TrafficWorldAdapter {
   N: number;
   CITY: number;
+  dayLen?: number;
   getOX: () => number;
   getOY: () => number;
   RD: Uint8Array;
@@ -75,6 +86,7 @@ export interface TrafficWorldAdapter {
   getStations?: () => readonly TrafficFacilityLike[];
   getUnits?: () => readonly TrafficUnitLike[];
   getSdayKind: () => string | null;
+  isOutageAt?: (x: number, y: number) => boolean;
   getSimTime: () => number;
   getSeed: () => number;
   modeOf: (code: string) => number;
@@ -83,7 +95,13 @@ export interface TrafficWorldAdapter {
   linkOK: (a: number, b: number) => boolean;
   onJamRadio?: (u: TrafficUnitLike, tk: number, jamLv: number, dens: number) => void;
   onRerouteRadio?: (u: TrafficUnitLike, savedPct: number) => void;
+  onSignalRadio?: (u: TrafficUnitLike, tk: number, kind: 'outage' | 'queue') => void;
 }
+
+const DEFAULT_DAY_LEN = 360;
+const SIGNAL_CYCLE = 24; // 幹道號誌週期（秒）：0~10.5 東西綠、10.5~12 清道、12~22.5 南北綠、22.5~24 清道
+const SIGNAL_GREEN = 10.5;
+const SIGNAL_HALF = 12;
 
 const DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
@@ -116,14 +134,17 @@ let tideOutGrid = new Float32Array(0);
 let freightGrid = new Float32Array(0);
 let facilityGrid = new Float32Array(0);
 let junctionMask = new Uint8Array(0);
+let signalOffsetGrid = new Uint8Array(0);
 let stationNearMask = new Uint8Array(0);
 
 let roadCells: number[] = [];
 let busyNodes: number[] = [];
 let freightNodes: number[] = [];
 let bridgeRampNodes: number[] = [];
+let signalNodes: number[] = [];
 let jams: TrafficJam[] = [];
 let incidentBuildup = new Map<number, { buildup: number; x: number; y: number; sev: number; hops: number }>();
+let evpActive = new Map<number, number>(); // junctionKey -> expiry simTime
 let nextJamId = 1;
 let gridTimer = 0;
 let jamSpawnTimer = 14;
@@ -152,10 +173,11 @@ export function toggleMapTrafficOn(): boolean {
   return mapTrafficOnState;
 }
 
-/** 依遊戲時鐘（每 200 秒為一日，與 dayNF 同步）回傳當前交通時段、基礎負荷與潮汐方向 */
+/** 依遊戲時鐘（每 DAY_LEN=360 秒為一日，與 dayNF 同步）回傳當前交通時段、基礎負荷與潮汐方向 */
 export function trafficPhase(simTime?: number): TrafficPhaseInfo {
   const t = simTime !== undefined ? simTime : world ? world.getSimTime() : 0;
-  const dayT = (((t % 200) + 200) % 200) / 200;
+  const dayLen = world && world.dayLen && world.dayLen > 0 ? world.dayLen : DEFAULT_DAY_LEN;
+  const dayT = (((t % dayLen) + dayLen) % dayLen) / dayLen;
   if (dayT < 0.05) {
     return {
       id: 'dawn',
@@ -273,14 +295,17 @@ export function trafficReset(): void {
   freightGrid = new Float32Array(NN);
   facilityGrid = new Float32Array(NN);
   junctionMask = new Uint8Array(NN);
+  signalOffsetGrid = new Uint8Array(NN);
   stationNearMask = new Uint8Array(NN);
 
   roadCells = [];
   busyNodes = [];
   freightNodes = [];
   bridgeRampNodes = [];
+  signalNodes = [];
   jams = [];
   incidentBuildup = new Map();
+  evpActive = new Map();
   nextJamId = 1;
   gridTimer = 0;
   jamSpawnTimer = 14;
@@ -365,6 +390,9 @@ export function trafficReset(): void {
       const isJunction = rcSet.has(x) && rrSet.has(y);
       if (isJunction && (r === 3 || r === 2 || r === 7)) {
         junctionMask[k] = 1;
+        // 幹線綠波相位遞進（依座標決定性錯開相位，形成真實市區幹道連鎖號誌）
+        signalOffsetGrid[k] = (x * 3 + y * 5) % SIGNAL_CYCLE;
+        signalNodes.push(k);
         cap *= 0.9; // 號誌交會路口為結構性瓶頸
       }
       const jMul = isJunction ? 1.22 : onArterial ? 1.08 : 1;
@@ -780,7 +808,205 @@ export function trafficUnitSlow(u: TrafficUnitLike, tk: number): number {
   return mul;
 }
 
-/** 遇嚴重塞車時，以二元最小堆積受限 A* 尋找低壅塞繞道；若有效時間縮短 ≥14% 則即時改道 */
+function isOutageAtCell(k: number): boolean {
+  if (!world) return false;
+  if (world.getSdayKind() !== 'outage') return false;
+  if (!world.isOutageAt) return true;
+  const x = (k / world.N) | 0;
+  const y = k % world.N;
+  return world.isOutageAt(x, y);
+}
+
+/** 查詢指定幹道路口格於特定方向軸（東西 ew／南北 ns）的號誌燈態 */
+export function trafficSignalState(k: number, axis: TrafficSignalAxis, simTime?: number): TrafficSignalState {
+  if (!world || k < 0 || k >= junctionMask.length || !junctionMask[k]) return 'none';
+  if (isOutageAtCell(k)) return 'outage';
+  const now = simTime !== undefined ? simTime : world.getSimTime();
+  const evpUntil = evpActive.get(k);
+  if (evpUntil !== undefined && evpUntil > now) return 'green';
+  const offset = signalOffsetGrid[k] || 0;
+  const ph = (((now + offset) % SIGNAL_CYCLE) + SIGNAL_CYCLE) % SIGNAL_CYCLE;
+  if (axis === 'ew') return ph < SIGNAL_GREEN ? 'green' : 'red';
+  return ph >= SIGNAL_HALF && ph < SIGNAL_HALF + SIGNAL_GREEN ? 'green' : 'red';
+}
+
+/** 依車輛行進向量判斷當前通過路口之方向軸 */
+function travelAxis(u: TrafficUnitLike): TrafficSignalAxis {
+  const t = u.path[0];
+  if (!t) return 'ew';
+  const dx = Math.abs(t[0] - u.x);
+  const dy = Math.abs(t[1] - u.y);
+  if (dx + dy > 0.04) return dx >= dy ? 'ew' : 'ns';
+  const next = u.path[1];
+  if (next) return Math.abs(next[0] - t[0]) >= Math.abs(next[1] - t[1]) ? 'ew' : 'ns';
+  return 'ew';
+}
+
+/**
+ * 中觀路口號誌與緊急優先綠波（EVP）速度係數：
+ * - 非鳴笛車輛（返隊 back、公務 dgo、補水 fill）：遇紅燈於停止線停等至綠燈（含防卡死逾時保護）。
+ * - 鳴笛車輛（出勤 go、送醫 hosp、後送 tx）：
+ *   - 裝備 V2X（adas_pro）且非停電區：提前觸發前方最多 2 個幹道路口 EVP 優先綠波，幾乎無號誌減速。
+ *   - 未具 EVP 且遇紅燈：執行「路口減速確認」，若該路口車流偏高則再疊加「車陣卡線」受阻降速。
+ *   - 停電特殊日（outage）停電區內號誌全暗：EVP 失效，全車須於無號誌交織路口高度警戒減速，並向安民無線電回報。
+ */
+export function trafficStepSignal(u: TrafficUnitLike, tk: number, dt: number): number {
+  if (!world || !junctionMask.length || !u.path || !u.path.length) {
+    u.sigWait = 0;
+    u.evp = 0;
+    return 1;
+  }
+  const mode = world.modeOf(u.code);
+  if (mode === 2) {
+    u.sigWait = 0;
+    u.evp = 0;
+    return 1;
+  }
+  const t = u.path[0];
+  const emergency = u.st === 'go' || u.st === 'tx' || u.st === 'hosp';
+  const safetyTier = u.vstats?.safetyTier || 'std';
+  const now = world.getSimTime();
+
+  // 1. V2X（adas_pro）鳴笛車輛提前掃描前方 6 格路徑，對最多 2 個未停電幹道路口發出 EVP 綠波請求
+  let evpEngaged = 0;
+  if (emergency && safetyTier === 'adas_pro') {
+    let locked = 0;
+    const lookMax = Math.min(6, u.path.length);
+    for (let i = 0; i < lookMax && locked < 2; i++) {
+      const p = u.path[i];
+      if (p[2]) continue; // 高架層無平面紅綠燈
+      const pk = p[0] * world.N + p[1];
+      if (!junctionMask[pk] || isOutageAtCell(pk)) continue;
+      const prevExp = evpActive.get(pk) || 0;
+      evpActive.set(pk, Math.max(prevExp, now + 5.5));
+      locked++;
+      evpEngaged = 1;
+    }
+  }
+  u.evp = evpEngaged;
+
+  // 高架道路或非號誌交會格：清除號誌等待狀態
+  if (t[2] || tk < 0 || tk >= junctionMask.length || !junctionMask[tk]) {
+    u.sigWait = 0;
+    if (u._sigStopT) u._sigStopT = 0;
+    if (u._sigKey !== undefined && u._sigKey !== tk) u._sigKey = undefined;
+    return 1;
+  }
+
+  const axis = travelAxis(u);
+  const dens = densityGrid[tk] || 0;
+  const big = world.isBig(u.code);
+  const outage = isOutageAtCell(tk);
+
+  // 2. 停電區號誌全暗（outage）：EVP 無法控制停電控制器，無論是否鳴笛皆須大幅警戒減速
+  if (outage) {
+    let mul: number;
+    if (emergency) {
+      mul = safetyTier === 'adas_pro' ? 0.54 : safetyTier === 'adas' ? 0.44 : 0.34;
+      if (dens >= 0.52) {
+        mul *= big ? 0.68 : 0.76;
+        u.sigWait = 2;
+      } else {
+        u.sigWait = 1;
+      }
+      if (u.inc != null && world.onSignalRadio && (u._sigRepAt === undefined || now - u._sigRepAt >= 65)) {
+        u._sigRepAt = now;
+        world.onSignalRadio(u, tk, 'outage');
+      }
+    } else {
+      mul = dens >= 0.52 ? 0.32 : 0.44;
+      u.sigWait = 1;
+    }
+    return Math.max(0.22, mul);
+  }
+
+  // 3. 正常供電號誌路口
+  const evpUntil = evpActive.get(tk);
+  const evpHere = (evpUntil !== undefined && evpUntil > now) || Boolean(emergency && stationNearMask[tk]);
+  const rawState = trafficSignalState(tk, axis, now);
+
+  if (!emergency) {
+    // 返隊與公務車（未鳴笛）：依真實燈號於停止線停等紅燈
+    if (u._sigKey === tk) {
+      u.sigWait = 0;
+      u._sigStopT = 0;
+      return 1;
+    }
+    const dist = Math.hypot(t[0] - u.x, t[1] - u.y);
+    if (rawState === 'red') {
+      if (dist > 0.78) {
+        // 尚在接近停止線途中，待靠近停止線時再決定停等或放行
+        u.sigWait = 0;
+        return 1;
+      }
+      if (dist >= 0.08) {
+        const waited = (u._sigStopT || 0) + dt;
+        if (waited < SIGNAL_HALF + 1.5) {
+          u._sigStopT = waited;
+          u.sigWait = 2;
+          return 0; // 正常停等紅燈
+        }
+      }
+    }
+    // 綠燈、已越過停止線或逾時保護：放行並記錄已通過此路口
+    u._sigKey = tk;
+    u._sigStopT = 0;
+    u.sigWait = 0;
+    return 1;
+  }
+
+  // 4. 鳴笛緊急車輛（go / tx / hosp）
+  if (evpHere || rawState === 'green') {
+    // 綠燈或 V2X 優先綠波：幾乎無號誌減速，僅極高飽和度（車陣佔滿路口）有輕微讓道延滯
+    if (dens >= 0.76) {
+      u.sigWait = evpHere ? 0 : 1;
+      return evpHere ? 0.86 : 0.74;
+    }
+    u.sigWait = 0;
+    u._sigKey = tk;
+    return 1;
+  }
+
+  // 鳴笛闖紅燈：路口減速確認（AEB 環景具更佳橫向偵測）＋ 車陣卡線（紅燈停等車列佔住車道）
+  let mul = safetyTier === 'adas' ? 0.58 : 0.48;
+  if (dens >= 0.44) {
+    const qNorm = Math.min(1, (dens - 0.44) / 0.48);
+    const queueFactor = 1 - qNorm * (big ? 0.52 : 0.4);
+    mul *= queueFactor;
+    u.sigWait = 2; // 車陣卡線受阻
+  } else {
+    u.sigWait = 1; // 路口減速確認橫向來車
+  }
+  return Math.max(0.24, mul);
+}
+
+/** 路口號誌風險倍率（串接至 econStepCrash）：鳴笛闖紅燈與停電全暗路口風險上升，V2X EVP 綠波可完全抵消紅燈衝突 */
+export function trafficCrashFactor(u: TrafficUnitLike): number {
+  if (!world || !u || !u.path || !u.path.length) return 1;
+  const mode = world.modeOf(u.code);
+  if (mode === 2) return 1;
+  const t = u.path[0];
+  if (t[2]) return 1;
+  const tk = t[0] * world.N + t[1];
+  if (tk < 0 || tk >= junctionMask.length || !junctionMask[tk]) return 1;
+
+  const emergency = u.st === 'go' || u.st === 'tx' || u.st === 'hosp';
+  if (!emergency) {
+    // 未鳴笛車輛乖乖停等紅燈，路口風險略降（除非停電號誌全暗）
+    return isOutageAtCell(tk) ? 1.25 : 0.9;
+  }
+  const st = u.vstats?.safetyTier || 'std';
+  if (isOutageAtCell(tk)) {
+    return st === 'adas_pro' ? 1.05 : st === 'adas' ? 1.25 : 1.45;
+  }
+  if (u.evp) return 0.92; // V2X 優先綠波淨空橫向車流，降低路口側撞風險
+  if (u.sigWait && u.sigWait >= 1) {
+    return st === 'adas' ? 1.12 : 1.25; // 鳴笛闖紅燈具額外橫向衝突風險
+  }
+  return 1;
+}
+
+/** 遇嚴重塞車時，以二元最小堆積受限 A* 尋找低壅塞繞道；若有效時間縮短 ≥9% 則即時改道 */
 export function trafficTryReroute(u: TrafficUnitLike): boolean {
   if (!world || !densityGrid.length) return false;
   if (u.st !== 'go' && u.st !== 'tx' && u.st !== 'hosp') return false;
@@ -797,8 +1023,15 @@ export function trafficTryReroute(u: TrafficUnitLike): boolean {
   if (u._rerouteAt !== undefined && now - u._rerouteAt < 18) return false;
   u._rerouteAt = now;
 
-  // 評估現行剩餘路徑的壅塞加權成本
+  // 評估現行剩餘路徑的壅塞與號誌瓶頸加權成本
   const { N, RD, HWL, MULT } = world;
+  const hasEvp = u.vstats?.safetyTier === 'adas_pro';
+  const cellDelayPen = (k: number): number => {
+    if (!junctionMask[k]) return 0;
+    if (isOutageAtCell(k)) return 0.55;
+    if (hasEvp) return 0.04;
+    return (densityGrid[k] || 0) >= 0.45 ? 0.34 : 0.14;
+  };
   const evalPathCost = (pts: ReadonlyArray<readonly number[]>): number => {
     let cost = 0;
     for (let i = 0; i < pts.length; i++) {
@@ -806,7 +1039,7 @@ export function trafficTryReroute(u: TrafficUnitLike): boolean {
       const k = p[0] * N + p[1];
       const c = p[2] ? 4 : RD[k] || (HWL[k] ? 4 : 2);
       const spd = Math.max(0.25, (MULT[c] || 1) * (1 - Math.max(0, (densityGrid[k] || 0) - 0.35) * 0.88));
-      cost += 1 / spd;
+      cost += 1 / spd + (p[2] ? 0 : cellDelayPen(k));
     }
     return cost;
   };
@@ -822,7 +1055,7 @@ export function trafficTryReroute(u: TrafficUnitLike): boolean {
   const goalK = gx * N + gy;
   if (startK === goalK || !RD[startK] || !RD[goalK]) return false;
 
-  // 以二元最小堆積加速局部視窗 A* 搜尋（最多擴展 1600 節點）
+  // 以二元最小堆積加速局部視窗 A* 搜尋（最多擴展 2400 節點）
   const gScore = new Map<number, number>();
   const cameFrom = new Map<number, number>();
   const heap: Array<{ k: number; f: number; g: number }> = [];
@@ -868,7 +1101,7 @@ export function trafficTryReroute(u: TrafficUnitLike): boolean {
   let expanded = 0;
   let found = false;
 
-  while (heap.length && expanded < 1600) {
+  while (heap.length && expanded < 2400) {
     const cur = popHeap();
 
     if (cur.k === goalK) {
@@ -894,7 +1127,7 @@ export function trafficTryReroute(u: TrafficUnitLike): boolean {
 
       const dens = densityGrid[nk] || 0;
       const effSpd = Math.max(0.22, (MULT[nc] || 1) * (1 - Math.max(0, dens - 0.35) * 0.92));
-      const ng = cur.g + 1 / effSpd;
+      const ng = cur.g + 1 / effSpd + cellDelayPen(nk);
       const prev = gScore.get(nk);
       if (prev === undefined || ng < prev) {
         gScore.set(nk, ng);
@@ -918,7 +1151,8 @@ export function trafficTryReroute(u: TrafficUnitLike): boolean {
   if (!newPath.length) return false;
 
   const newCost = evalPathCost(newPath);
-  if (newCost >= curCost * 0.86) return false;
+  // 有效成本縮短 ≥9% 即執行避塞改道（避免尖峰期因門檻過嚴而無法切換替代幹道）
+  if (newCost >= curCost * 0.91) return false;
 
   u.path = newPath;
   const savedPct = Math.round(((curCost - newCost) / curCost) * 100);
@@ -953,7 +1187,15 @@ export function trafficStep(dt: number): void {
     jamSpawnTimer = 24 + trfRng() * 22;
   }
 
-  // 2. 週期推進路況模擬網格（非對稱遲滯 + 路網溢流擴散）
+  // 2. 清理逾期的 EVP 優先綠波鎖定
+  if (evpActive.size) {
+    const now = world.getSimTime();
+    for (const [k, exp] of evpActive) {
+      if (exp <= now) evpActive.delete(k);
+    }
+  }
+
+  // 3. 週期推進路況模擬網格（非對稱遲滯 + 路網溢流擴散）
   gridTimer -= dt;
   if (gridTimer <= 0) {
     trafficRebuildGrid(false);
@@ -968,22 +1210,37 @@ export function trafficHudSummary(): {
   avg: number;
   tide: string;
   congestedPct: number;
+  evpCount: number;
   tooltip: string;
 } {
   const phase = trafficPhase();
   const activeJams = jams.filter((j) => j.kind !== 'clearing');
   const jamCount = activeJams.length;
   const congestedPct = Math.round(congestedRatio * 100);
-  const heavy = cityAvgDensity >= 0.54 || congestedPct >= 36 || jamCount >= 3;
-  const label = heavy
-    ? `${phase.label}·塞${jamCount}`
-    : jamCount > 0
-      ? `${phase.label}·${jamCount}處回堵`
-      : phase.label;
+  const sdayK = world ? world.getSdayKind() : null;
+  const now = world ? world.getSimTime() : 0;
+  let evpCount = 0;
+  for (const [, exp] of evpActive) if (exp > now) evpCount++;
+
+  const heavy = cityAvgDensity >= 0.54 || congestedPct >= 36 || jamCount >= 3 || sdayK === 'outage';
+  const label =
+    sdayK === 'outage'
+      ? `號誌停電·塞${jamCount}`
+      : heavy
+        ? `${phase.label}·塞${jamCount}`
+        : jamCount > 0
+          ? `${phase.label}·${jamCount}處回堵`
+          : phase.label;
   const color = heavy ? '#f05a54' : phase.color;
   const avgPct = Math.round(cityAvgDensity * 100);
-  const tooltip = `即時路況（點擊切換地圖路況色帶）｜${phase.label}（${phase.tideLabel}）· 平均負荷 ${avgPct}% · 壅塞路段 ${congestedPct}% · 活躍瓶頸 ${jamCount} 處`;
-  return { label, color, jamCount, avg: cityAvgDensity, tide: phase.tideLabel, congestedPct, tooltip };
+  const sigNote =
+    sdayK === 'outage'
+      ? ' · 停電區號誌全暗（EVP 失效）'
+      : evpCount > 0
+        ? ` · V2X 優先綠波 ${evpCount} 處啟動中`
+        : ` · 幹道號誌 ${signalNodes.length} 處`;
+  const tooltip = `即時路況與號誌（點擊切換地圖路況圖層）｜${phase.label}（${phase.tideLabel}）· 平均負荷 ${avgPct}% · 壅塞路段 ${congestedPct}% · 活躍瓶頸 ${jamCount} 處${sigNote}`;
+  return { label, color, jamCount, avg: cityAvgDensity, tide: phase.tideLabel, congestedPct, evpCount, tooltip };
 }
 
 export function trafficSnapshot(): {
@@ -993,8 +1250,13 @@ export function trafficSnapshot(): {
   congestedRatio: number;
   tideLabel: string;
   overlayOn: boolean;
+  signalCount: number;
+  evpCount: number;
 } {
   const phase = trafficPhase();
+  const now = world ? world.getSimTime() : 0;
+  let evpCount = 0;
+  for (const [, exp] of evpActive) if (exp > now) evpCount++;
   return {
     phase,
     jams: jams.slice(),
@@ -1002,10 +1264,12 @@ export function trafficSnapshot(): {
     congestedRatio,
     tideLabel: phase.tideLabel,
     overlayOn: mapTrafficOnState,
+    signalCount: signalNodes.length,
+    evpCount,
   };
 }
 
-/** 在戰略地圖畫布上繪製即時路況色帶（按「路況」按鈕開啟）與壅塞熱點標記 */
+/** 在戰略地圖畫布上繪製即時路況色帶（按「路況」按鈕開啟）、幹道路口號誌／EVP 綠波與壅塞熱點標記 */
 export function trafficDrawMap(
   ctx: CanvasRenderingContext2D,
   c: number,
@@ -1016,6 +1280,7 @@ export function trafficDrawMap(
 ): void {
   if (!world || !densityGrid.length) return;
   const { N, RD, HWL } = world;
+  const now = world.getSimTime();
   ctx.save();
 
   // 1. 開啟「路況」圖層時，依道路等級與即時負荷繪製清晰的交通壅塞色帶
@@ -1037,6 +1302,59 @@ export function trafficDrawMap(
         const pad = Math.max(0.8, c * (isMain ? 0.16 : 0.26));
         const sz = Math.max(1.5, c - pad * 2);
         ctx.fillRect(x * c + pad, y * c + pad, sz, sz);
+      }
+    }
+
+    // 1b. 開啟「路況」且放大至中近距（c >= 11）時，於幹道交會口顯示即時號誌相位／停電警示／EVP 優先綠波
+    if (c >= 11 && signalNodes.length) {
+      const barLen = Math.max(3, c * 0.46);
+      const barThick = Math.max(1.4, c * 0.12);
+      for (let i = 0; i < signalNodes.length; i++) {
+        const k = signalNodes[i];
+        const sx = (k / N) | 0;
+        const sy = k % N;
+        if (sx < x0 || sx > x1 || sy < y0 || sy > y1) continue;
+        const cx = (sx + 0.5) * c;
+        const cy = (sy + 0.5) * c;
+
+        if (isOutageAtCell(k)) {
+          // 停電號誌全暗：繪製閃爍琥珀色 X 警告標記
+          const pulse = ((now * 3) | 0) % 2 === 0;
+          ctx.strokeStyle = pulse ? 'rgba(245, 158, 11, 0.92)' : 'rgba(240, 90, 84, 0.78)';
+          ctx.lineWidth = Math.max(1.3, c * 0.09);
+          const arm = Math.max(2.5, c * 0.24);
+          ctx.beginPath();
+          ctx.moveTo(cx - arm, cy - arm);
+          ctx.lineTo(cx + arm, cy + arm);
+          ctx.moveTo(cx + arm, cy - arm);
+          ctx.lineTo(cx - arm, cy + arm);
+          ctx.stroke();
+          continue;
+        }
+
+        const evpExp = evpActive.get(k);
+        if (evpExp !== undefined && evpExp > now) {
+          // V2X 緊急優先綠波啟動中：青翠光環
+          ctx.strokeStyle = 'rgba(56, 211, 159, 0.95)';
+          ctx.lineWidth = Math.max(1.6, c * 0.11);
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(3.6, c * 0.34), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(56, 211, 159, 0.45)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(2.0, c * 0.17), 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+
+        const ewGreen = trafficSignalState(k, 'ew', now) === 'green';
+        const nsGreen = trafficSignalState(k, 'ns', now) === 'green';
+        // 東西向燈條
+        ctx.fillStyle = ewGreen ? 'rgba(56, 211, 159, 0.88)' : 'rgba(240, 90, 84, 0.65)';
+        ctx.fillRect(cx - barLen / 2, cy - barThick / 2, barLen, barThick);
+        // 南北向燈條
+        ctx.fillStyle = nsGreen ? 'rgba(56, 211, 159, 0.88)' : 'rgba(240, 90, 84, 0.65)';
+        ctx.fillRect(cx - barThick / 2, cy - barLen / 2, barThick, barLen);
       }
     }
   }

@@ -1098,6 +1098,7 @@ function reset(seed) {
     registerTrafficWorld({
       N,
       CITY,
+      dayLen: DAY_LEN,
       getOX: () => OX,
       getOY: () => OY,
       RD,
@@ -1112,6 +1113,11 @@ function reset(seed) {
       getStations: () => SPOT,
       getUnits: () => S.units,
       getSdayKind: () => (S.sday && S.sday.cur ? S.sday.cur.k : null),
+      isOutageAt: (x, y) => {
+        const cur = S.sday && S.sday.cur;
+        if (!cur || cur.k !== 'outage') return false;
+        return typeof sdayInArea === 'function' ? sdayInArea(cur, x, y) : true;
+      },
       getSimTime: () => S.t,
       getSeed: () => S.seed || 1,
       modeOf,
@@ -1138,6 +1144,15 @@ function reset(seed) {
           u.cs,
           '安民，' + u.cs + '呼叫，' + u.cs + '於' + rn + '已啟動避塞改道（估計省時 ' + savedPct + '%）。',
         );
+      },
+      onSignalRadio: (u, _tk, kind) => {
+        if (u.inc == null || typeof radio !== 'function') return;
+        const inc = S.inc.find((x) => x.id === u.inc);
+        if (!inc) return;
+        const rn = roadNameAt(Math.round(u.x), Math.round(u.y), false);
+        if (kind === 'outage') {
+          radio(inc, u.cs, '安民，' + u.cs + '呼叫，' + u.cs + '行經' + rn + '口遇停電號誌不亮，減速警戒通過中。');
+        }
       },
     });
   }
