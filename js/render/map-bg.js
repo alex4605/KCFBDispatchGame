@@ -672,19 +672,20 @@ function drawPylons(c, x0, x1, y0, y1) {
 }
 
 // ===== 道路分級繪製 =====
-// 地面道路樣式（依 RG）：w 路寬（格寬比例）、col 路面、cl 中線（yy 雙黃、y 單黃、w 白虛線）、ed 路緣
+// 地面道路樣式（依 RG）：w 路寬（格寬比例）、col 路面、cl 中線（yy 雙黃實線＝分向限制線、y 黃虛線＝分向線）、ed 路緣
+// 近看標線（臺灣道路交通標誌標線號誌設置規則）：ln 車道線（白虛線，距中線公尺）、eg 路面邊線（白實線，距路緣公尺）
 const RSTY = {};
-RSTY[RGK.PROV] = { w: 0.8, col: '#5d594e', cl: 'yy', ed: 'rgba(235,230,215,.35)' };
-RSTY[RGK.CNTY] = { w: 0.66, col: '#545045', cl: 'y', ed: 'rgba(235,230,215,.25)' };
-RSTY[RGK.CITY] = { w: 0.6, col: '#43423c', cl: '', ed: '' };
-RSTY[RGK.TWN] = { w: 0.48, col: '#4b473d', cl: '', ed: '' };
+RSTY[RGK.PROV] = { w: 0.8, col: '#5d594e', cl: 'yy', ed: 'rgba(235,230,215,.35)', ln: [3.5], eg: 1.2 };
+RSTY[RGK.CNTY] = { w: 0.66, col: '#545045', cl: 'y', ed: 'rgba(235,230,215,.25)', eg: 1 };
+RSTY[RGK.CITY] = { w: 0.6, col: '#43423c', cl: 'y', ed: '', eg: 1 };
+RSTY[RGK.TWN] = { w: 0.48, col: '#4b473d', cl: 'y', ed: '', eg: 0.6 };
 RSTY[RGK.IND] = { w: 0.32, col: '#5e5442', cl: '', ed: '' };
 RSTY[RGK.PATH] = { w: 0.24, col: '#3f3d37', cl: '', ed: '' };
 RSTY[RGK.UND] = { w: 0.56, col: '#2b2a25', cl: '', ed: '' };
 RSTY[RGK.RAMP] = { w: 0.46, col: '#676050', cl: '', ed: '' };
 RSTY[RGK.TWY] = { w: 0.66, col: '#2f3034', cl: 't', ed: '' }; // 滑行道：深色道面、黃色中線、藍色邊燈
 RSTY[RGK.AIRS] = { w: 0.4, col: '#4a4a46', cl: '', ed: '' }; // 機場聯絡道
-const CITY_MAIN = { w: 0.78, col: '#4a4943', cl: 'w', ed: '' };
+const CITY_MAIN = { w: 0.78, col: '#4a4943', cl: 'yy', ed: '', ln: [3.4], eg: 1 };
 const isHW = (k) => RD[k] === 4 || HWL[k] || (RD[k] === 7 && HG[k]);
 const surf = (k) => RD[k] && RD[k] !== 4;
 function sty(k) {
@@ -796,7 +797,20 @@ function roadPass(c, x0, x1, y0, y1) {
   // 標線
   if (c >= 20) {
     ctx.lineCap = 'butt';
-    for (const g of [RGK.CITY, RGK.CNTY, RGK.PROV, RGK.TWY]) {
+    const ppm = c / 20;
+    const sigSet = new Set(c >= 34 && typeof trafficSignalNodes === 'function' ? trafficSignalNodes() : []);
+    const nbr = (x, y) => {
+      // 一格的道路連線數（判斷路口）
+      if (x < 0 || y < 0 || x >= N || y >= N || !surf(K(x, y))) return 0;
+      let n = 0;
+      for (let i = 0; i < 4; i++) {
+        const a = x + DIR[i][0],
+          b = y + DIR[i][1];
+        if (a >= 0 && b >= 0 && a < N && b < N && surf(K(a, b)) && linkOK(RD[K(x, y)], RD[K(a, b)])) n++;
+      }
+      return n;
+    };
+    for (const g of [RGK.TWN, RGK.CITY, RGK.CNTY, RGK.PROV, RGK.TWY]) {
       const L = buck[g];
       if (!L) continue;
       for (const [x, y, k, ds] of L) {
@@ -824,38 +838,138 @@ function roadPass(c, x0, x1, y0, y1) {
           }
           continue;
         }
-        if (s.cl === 'w') {
-          ctx.strokeStyle = 'rgba(230,228,220,.45)';
-          ctx.lineWidth = Math.max(1, c * 0.025);
-          ctx.setLineDash([c * 0.18, c * 0.16]);
-          roadSeg(x * c, y * c, c, ds);
-        } else if (s.cl === 'y') {
-          ctx.strokeStyle = 'rgba(225,190,90,.6)';
-          ctx.lineWidth = Math.max(1, c * 0.025);
-          ctx.setLineDash([c * 0.22, c * 0.12]);
-          roadSeg(x * c, y * c, c, ds);
+        // 直線路段（含路底）才畫車道線與邊線；轉角只畫中線
+        const straight =
+          ds.length === 1 || (ds.length === 2 && DIR[ds[0]][0] === -DIR[ds[1]][0] && DIR[ds[0]][1] === -DIR[ds[1]][1]);
+        const hz = ds.some((d) => DIR[d][0]);
+        // 接近路口（相鄰格為三向以上路口）的方向
+        const jd = straight ? ds.filter((d) => nbr(x + DIR[d][0], y + DIR[d][1]) >= 3) : [];
+        if (s.cl === 'y') {
+          // 分向線：黃虛線（線段 4 公尺、間距 6 公尺）；近路口改為雙黃實線（分向限制線）
+          if (c >= 34 && jd.length && s.w >= 0.6) {
+            ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(225,190,90,.7)';
+            ctx.lineWidth = Math.max(1, c * 0.04);
+            roadSeg(x * c, y * c, c, ds);
+            ctx.strokeStyle = s.col;
+            ctx.lineWidth = Math.max(0.6, c * 0.014);
+            roadSeg(x * c, y * c, c, ds);
+          } else {
+            ctx.strokeStyle = 'rgba(225,190,90,.62)';
+            ctx.lineWidth = Math.max(1, Math.min(c * 0.025, 0.15 * ppm + 0.6));
+            ctx.setLineDash(c >= 34 ? [4 * ppm, 6 * ppm] : [c * 0.22, c * 0.12]);
+            roadSeg(x * c, y * c, c, ds);
+          }
         } else {
           ctx.setLineDash([]);
           ctx.strokeStyle = 'rgba(225,190,90,.7)';
-          ctx.lineWidth = Math.max(1, c * 0.05);
+          ctx.lineWidth = Math.max(1, c * (c >= 34 ? 0.04 : 0.05));
           roadSeg(x * c, y * c, c, ds);
           ctx.strokeStyle = s.col;
-          ctx.lineWidth = Math.max(0.6, c * 0.018);
+          ctx.lineWidth = Math.max(0.6, c * 0.014);
           roadSeg(x * c, y * c, c, ds);
         }
+        ctx.setLineDash([]);
+        if (c < 34 || !straight) continue;
+        const hw = (c * s.w) / 2,
+          px0 = x * c,
+          py0 = y * c,
+          mid = hz ? py0 + c / 2 : px0 + c / 2;
+        const lw = Math.max(0.8, 0.15 * ppm);
+        // 沿路方向的一條線：o 為距中線像素（正負兩側），dash 為虛線
+        // 號誌路口前的機車停等區與汽車停止線之間不畫車道線（臨路口端 t0～t1 留白）
+        let t0 = c,
+          t1 = c;
+        for (const d of jd) {
+          const jx = x + DIR[d][0],
+            jy = y + DIR[d][1];
+          if (!sigSet.has(K(jx, jy))) continue;
+          let hwX = 0;
+          for (let e = 0; e < 4; e++) {
+            if (DIR[e][0] * DIR[d][0] + DIR[e][1] * DIR[d][1] !== 0) continue;
+            const a = jx + DIR[e][0],
+              b = jy + DIR[e][1];
+            if (a >= 0 && b >= 0 && a < N && b < N && surf(K(a, b))) hwX = Math.max(hwX, (c * sty(K(a, b)).w) / 2);
+          }
+          const cut = Math.max(0, hwX + 7.3 * ppm - c / 2);
+          if (DIR[d][0] + DIR[d][1] > 0) {
+            t0 = c - cut;
+            t1 = c;
+          } else {
+            t0 = 0;
+            t1 = cut;
+          }
+        }
+        const line = (o, col, dash) => {
+          ctx.fillStyle = col;
+          const seg = dash ? 10 * ppm : c;
+          const on = dash ? 4 * ppm : c;
+          const base = hz ? px0 : py0;
+          const put = (a, l) => {
+            if (l <= 0) return;
+            if (hz) ctx.fillRect(base + a, mid + o - lw / 2, l, lw);
+            else ctx.fillRect(mid + o - lw / 2, base + a, lw, l);
+          };
+          for (let t = 0; t < c; t += seg) {
+            const e = t + Math.min(on, c - t);
+            // 扣掉留白區段
+            put(t, Math.min(e, t0) - t);
+            put(Math.max(t, t1), e - Math.max(t, t1));
+          }
+        };
+        // 路面邊線（白實線）：區隔車道與路肩／機慢車空間
+        if (s.eg) for (const sg of [-1, 1]) line(sg * (hw - s.eg * ppm), 'rgba(236,234,226,.55)', false);
+        // 車道線：白虛線；近路口一格改為白實線（禁止變換車道線）
+        if (s.ln)
+          for (const m of s.ln) for (const sg of [-1, 1]) line(sg * m * ppm, 'rgba(236,234,226,.55)', !jd.length);
+        // 指向線：近路口的進入車道（右側通行）畫直行＋轉向箭頭
+        if (s.ln && c >= 60)
+          for (const d of jd) {
+            const dx = DIR[d][0],
+              dy = DIR[d][1];
+            const rx = -dy,
+              ry = dx;
+            const ccx = px0 + c / 2 + dx * 2 * ppm,
+              ccy = py0 + c / 2 + dy * 2 * ppm;
+            const lanes = [s.ln[0] / 2, (s.ln[0] + (hw / ppm - s.eg)) / 2];
+            lanes.forEach((lm, li) => {
+              ctx.save();
+              ctx.translate(ccx + rx * lm * ppm, ccy + ry * lm * ppm);
+              ctx.rotate(Math.atan2(dy, dx));
+              ctx.fillStyle = 'rgba(236,234,226,.62)';
+              const A = 2.6 * ppm,
+                w = 0.18 * ppm;
+              ctx.fillRect(-A, -w, A * 1.4, w * 2);
+              ctx.beginPath();
+              ctx.moveTo(A, 0);
+              ctx.lineTo(A * 0.35, -0.55 * ppm);
+              ctx.lineTo(A * 0.35, 0.55 * ppm);
+              ctx.fill();
+              // 內側車道兼左轉、外側車道兼右轉
+              const sd = li === 0 ? -1 : 1;
+              ctx.fillRect(-A * 0.2, sd > 0 ? 0 : -0.9 * ppm, w * 2, 0.9 * ppm);
+              ctx.beginPath();
+              ctx.moveTo(-A * 0.2 + w, sd * 1.5 * ppm);
+              ctx.lineTo(-A * 0.2 - 0.4 * ppm, sd * 0.8 * ppm);
+              ctx.lineTo(-A * 0.2 + 0.4 * ppm + w * 2, sd * 0.8 * ppm);
+              ctx.fill();
+              ctx.restore();
+            });
+          }
       }
     }
     ctx.setLineDash([]);
   }
-  // 斑馬線：只在市區與鄉鎮真正的路口（三向以上），畫在各個路口臂上
+  // 行人穿越道（枕木紋：白色縱向粗線，線寬 0.45 公尺、間距 0.6 公尺，寬 3 公尺）＋市區路口 10 公尺紅線禁停
   if (c >= 34) {
-    ctx.fillStyle = 'rgba(230,228,220,.32)';
+    const ppm = c / 20;
     for (const g of [RGK.CITY, RGK.TWN, RGK.CNTY, RGK.PROV]) {
       const L = buck[g];
       if (!L) continue;
       for (const [x, y, k, ds] of L) {
         if (ds.length < 3) continue;
-        if (!(inCity(x, y) || RTOWN.some((t) => Math.hypot(x - t.c[0], y - t.c[1]) <= t.r + 1))) continue;
+        const city = inCity(x, y);
+        if (!(city || RTOWN.some((t) => Math.hypot(x - t.c[0], y - t.c[1]) <= t.r + 1))) continue;
         // 兩條路並排（相鄰兩向之間的對角格也是路）不是真正的路口
         let wide = false;
         for (const d1 of ds)
@@ -866,16 +980,46 @@ function roadPass(c, x0, x1, y0, y1) {
             if (a >= 0 && b >= 0 && a < N && b < N && surf(K(a, b))) wide = true;
           }
         if (wide) continue;
-        const s = sty(k),
-          hw = (c * s.w) / 2,
-          cx = x * c + c / 2,
+        const cx = x * c + c / 2,
           cy = y * c + c / 2;
+        const hwAt = (d) => {
+          const a = x + DIR[d][0],
+            b = y + DIR[d][1];
+          return (c * sty(a >= 0 && b >= 0 && a < N && b < N && surf(K(a, b)) ? K(a, b) : k).w) / 2;
+        };
         for (const d of ds) {
-          const along = c * 0.36;
-          for (let i = -2; i <= 2; i++) {
-            const o = (i * hw) / 2.6;
-            if (DIR[d][0]) ctx.fillRect(cx + DIR[d][0] * along - c * 0.05, cy + o - hw * 0.12, c * 0.1, hw * 0.24);
-            else ctx.fillRect(cx + o - hw * 0.12, cy + DIR[d][1] * along - c * 0.05, hw * 0.24, c * 0.1);
+          const dx = DIR[d][0],
+            dy = DIR[d][1];
+          const hwO = hwAt(d);
+          // 橫交道路半寬：垂直方向兩臂取較寬者
+          let hwX = 0;
+          for (const e of ds) if (DIR[e][0] * dx + DIR[e][1] * dy === 0) hwX = Math.max(hwX, hwAt(e));
+          if (!hwX) hwX = hwAt(d);
+          const a0 = hwX + 0.8 * ppm,
+            a1 = a0 + 3 * ppm;
+          const rect = (b0, b1, l0, l1) => {
+            const xs = [cx + dx * b0 - dy * l0, cx + dx * b1 - dy * l1],
+              ys = [cy + dy * b0 + dx * l0, cy + dy * b1 + dx * l1];
+            ctx.fillRect(
+              Math.min(xs[0], xs[1]),
+              Math.min(ys[0], ys[1]),
+              Math.abs(xs[1] - xs[0]),
+              Math.abs(ys[1] - ys[0]),
+            );
+          };
+          // 先蓋掉穿越道範圍內延伸過來的中線／車道線
+          ctx.fillStyle = sty(k).col;
+          rect(a0, a1, -hwO + 0.2 * ppm, hwO - 0.2 * ppm);
+          ctx.fillStyle = 'rgba(232,230,222,.5)';
+          const bw = 0.45 * ppm,
+            pitch = 1.05 * ppm;
+          for (let l = -hwO + 0.5 * ppm; l + bw <= hwO - 0.3 * ppm; l += pitch) rect(a0, a1, l, l + bw);
+          // 紅線：交岔路口 10 公尺內禁止臨時停車（市區）
+          if (city) {
+            ctx.fillStyle = 'rgba(220,38,38,.75)';
+            const rw = Math.max(0.8, 0.22 * ppm);
+            for (const sg of [-1, 1])
+              rect(hwX, hwX + 10 * ppm, sg * hwO - (sg > 0 ? rw : 0), sg * hwO + (sg < 0 ? rw : 0));
           }
         }
       }

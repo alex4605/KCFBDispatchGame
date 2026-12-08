@@ -32,19 +32,61 @@ function mapHydCurb(x, y) {
   return { nx: side, ny: 0, ax: 0, ay: 1, hw, along };
 }
 
-function mapHydrantsDraw(ctx, c, m, x0, x1, y0, y1) {
-  const detail = c >= 34;
+// 消防栓俯視幾何（像素，相對於所在格左上角）：栓體中心、朝向、繪製比例與可接水帶的出水口
+// 地上式：兩側 65 mm 出水口（沿路方向）；地下式：鑄鐵蓋下的栓口（蓋中心）
+function mapHydGeom(x, y, c) {
+  const ty = mapHydType(x, y);
   const ppm = c / MAP_HYD_CELL_M;
   const ex = Math.max(1, Math.min(2.4, 60 / c)) * 1.6; // 實物太小，放大倍數隨縮放遞減
+  const s = ppm * ex; // 繪製用每公尺像素
+  const cb = mapHydCurb(x, y);
+  let ox = c / 2,
+    oy = c / 2,
+    ang = 0,
+    curb = null;
+  if (cb) {
+    ox += cb.ax * cb.along * c;
+    oy += cb.ay * cb.along * c;
+    ang = Math.atan2(cb.ay, cb.ax); // 沿路方向
+    curb = [ox + cb.nx * cb.hw * c, oy + cb.ny * cb.hw * c];
+    // 地上式：人行道上，距路緣約 0.6 公尺；地下式：車道邊，距路緣約 1 公尺
+    const off = ty === 'a' ? cb.hw * c + 0.6 * ppm + 0.45 * s : cb.hw * c - 1.5 * ppm;
+    ox += cb.nx * off;
+    oy += cb.ny * off;
+  }
+  const ca = Math.cos(ang),
+    sa = Math.sin(ang);
+  let outs;
+  if (ty === 'a') {
+    const d = Math.max(1.8, 0.4 * s) * 1.95;
+    outs = [
+      [ox + ca * d, oy + sa * d],
+      [ox - ca * d, oy - sa * d],
+    ];
+  } else {
+    const d = -Math.max(5, 1.8 * s) * 0.18;
+    outs = [[ox + ca * d, oy + sa * d]];
+  }
+  return { ty, cb, ox, oy, ang, s, ppm, curb, outs };
+}
+// 畫一支消防栓（位置以 mapHydGeom 算好的像素座標，bx、by 為所在格左上角）
+function mapHydDrawAt(ctx, G, bx, by) {
+  if (G.curb) mapHydCurbLine(ctx, bx + G.curb[0], by + G.curb[1], G.cb, G.ppm, G.ty === 'a' ? '#dc2626' : '#facc15');
+  if (G.ty === 'a') mapHydAbove(ctx, bx + G.ox, by + G.oy, G.s, G.ang);
+  else mapHydUnder(ctx, bx + G.ox, by + G.oy, G.s, G.ang);
+}
+
+function mapHydrantsDraw(ctx, c, m, x0, x1, y0, y1) {
+  const detail = c >= 34;
   ctx.save();
   for (const h of S.hyd) {
     const x = h[0],
       y = h[1];
     if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
-    const ty = mapHydType(x, y);
-    let cx = (x + 0.5) * c,
-      cy = (y + 0.5) * c;
     if (!detail) {
+      const ty = mapHydType(x, y),
+        cx = (x + 0.5) * c,
+        cy = (y + 0.5) * c;
       const r = Math.max(1.2, m * 0.11);
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, TAU);
@@ -58,29 +100,8 @@ function mapHydrantsDraw(ctx, c, m, x0, x1, y0, y1) {
       }
       continue;
     }
-    const cb = mapHydCurb(x, y);
-    const s = ppm * ex; // 繪製用每公尺像素
-    if (!cb) {
-      // 不在道路上（訓練中心、場站內）：畫在格中央
-      if (ty === 'a') mapHydAbove(ctx, cx, cy, s, 0);
-      else mapHydUnder(ctx, cx, cy, s, 0);
-      continue;
-    }
-    cx += cb.ax * cb.along * c;
-    cy += cb.ay * cb.along * c;
-    const ang = Math.atan2(cb.ay, cb.ax); // 沿路方向
-    if (ty === 'a') {
-      // 地上式：人行道上，距路緣約 0.6 公尺
-      const off = cb.hw * c + 0.6 * ppm + 0.45 * s;
-      // 路緣紅線（前後各 5 公尺禁止停車）
-      mapHydCurbLine(ctx, cx + cb.nx * cb.hw * c, cy + cb.ny * cb.hw * c, cb, ppm, '#dc2626');
-      mapHydAbove(ctx, cx + cb.nx * off, cy + cb.ny * off, s, ang);
-    } else {
-      // 地下式：車道邊，距路緣約 1 公尺
-      const off = cb.hw * c - 1.5 * ppm;
-      mapHydCurbLine(ctx, cx + cb.nx * cb.hw * c, cy + cb.ny * cb.hw * c, cb, ppm, '#facc15');
-      mapHydUnder(ctx, cx + cb.nx * off, cy + cb.ny * off, s, ang);
-    }
+    // 不在道路上（訓練中心、場站內）時 mapHydGeom 回傳格中央
+    mapHydDrawAt(ctx, mapHydGeom(x, y, c), x * c, y * c);
   }
   ctx.restore();
 }

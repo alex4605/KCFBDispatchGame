@@ -171,48 +171,102 @@ function tacDrawVehicles(g, inc, B, G, T) {
         : [e[0] + lat + (o.s === 'w' ? -4 : 4), e[1] + along];
     }
   }
-  // 消防栓與供水管（非火災且非化災不顯示；水帶由車尾進水口接出並延伸至消防栓）
+  // 消防栓與供水管（非火災且非化災不顯示）：栓在該側道路外側路緣（地上式在人行道、地下式在車道邊），
+  // 水帶由栓的出水口接出、沿路面拉到佔水車車尾，接在靠水帶那一側的側後方進水口
   if (B.hyd && (!tacNoFire(B) || (B.chem && !B.chem.nochem))) {
     const b = G.band[B.hyd.side],
-      s = B.hyd.side;
-    const hp =
-      s === 'n' || s === 's'
-        ? [Math.min(b[0] + b[2] - 20, G.bx + G.bw + 40), b[1] + b[3] / 2]
-        : [b[0] + b[2] / 2, Math.min(b[1] + b[3] - 20, G.by + G.bh + 40)];
+      s = B.hyd.side,
+      hz = s === 'n' || s === 's';
+    const VS = G.vs || 4;
+    const ty = B.hyd.draft ? 'd' : inc.hy && typeof mapHydType === 'function' ? mapHydType(inc.hy[0], inc.hy[1]) : 'a';
+    // 遠離建物的外側路緣與往路內的法向量
+    const edge = s === 'n' ? b[1] : s === 's' ? b[1] + b[3] : s === 'w' ? b[0] : b[0] + b[2];
+    const inN = s === 'n' || s === 'w' ? 1 : -1;
+    const al = hz ? Math.min(b[0] + b[2] - 20, G.bx + G.bw + 40) : Math.min(b[1] + b[3] - 20, G.by + G.bh + 40);
+    const dep = ty === 'u' ? 1.5 * VS : ty === 'a' ? 0.7 * VS : b[hz ? 3 : 2] / 2;
+    const hp = hz ? [al, edge + inN * dep] : [edge + inN * dep, al];
+    const ang = hz ? 0 : Math.PI / 2,
+      ca = Math.cos(ang),
+      sa = Math.sin(ang),
+      hs = VS * 1.25;
+    // 出水口
+    let outs = [hp];
+    if (ty === 'a') {
+      const d = Math.max(1.8, 0.4 * hs) * 1.95;
+      outs = [
+        [hp[0] + ca * d, hp[1] + sa * d],
+        [hp[0] - ca * d, hp[1] - sa * d],
+      ];
+    } else if (ty === 'u') {
+      const d = -Math.max(5, 1.8 * hs) * 0.18;
+      outs = [[hp[0] + ca * d, hp[1] + sa * d]];
+    }
+    if (ty !== 'd') {
+      const cp = hz ? [al, edge] : [edge, al];
+      mapHydCurbLine(g, cp[0], cp[1], { ax: hz ? 1 : 0 }, VS, ty === 'a' ? '#dc2626' : '#facc15');
+      if (ty === 'a') mapHydAbove(g, hp[0], hp[1], hs, ang);
+      else mapHydUnder(g, hp[0], hp[1], hs, ang);
+    }
     const sup = B.sq.find((q) => q.ty === 'pump' && q.tside === s && !q.tmv);
+    const tv = sup && TAC.tv && TAC.tv[sup.u];
     if (sup && TP[sup.u]) {
-      const rr = tacVehRear(sup.u, TP[sup.u], -3, 10);
+      const r0 = tacVehRear(sup.u, TP[sup.u], 0, 10);
+      const rx = r0.out[0] - r0.p[0],
+        ry = r0.out[1] - r0.p[1];
+      const sd = (hp[0] - r0.p[0]) * -ry + (hp[1] - r0.p[1]) * rx >= 0 ? 1 : -1;
+      const rr = tacVehRear(sup.u, TP[sup.u], tv ? sd * tv.wid * 0.36 : -3, 10);
+      let ob = outs[0];
+      for (const o of outs)
+        if (Math.hypot(o[0] - rr.out[0], o[1] - rr.out[1]) < Math.hypot(ob[0] - rr.out[0], ob[1] - rr.out[1])) ob = o;
       g.strokeStyle = 'rgba(125,179,232,.85)';
       g.lineWidth = 4;
       g.lineCap = 'round';
       g.lineJoin = 'round';
       g.beginPath();
-      g.moveTo(hp[0], hp[1]);
+      g.moveTo(ob[0], ob[1]);
+      if (ty === 'a') g.lineTo(hz ? ob[0] : ob[0] + inN * 1.4 * VS, hz ? ob[1] + inN * 1.4 * VS : ob[1]);
       g.lineTo(rr.out[0], rr.out[1]);
       g.lineTo(rr.p[0], rr.p[1]);
       g.stroke();
       g.lineCap = 'butt';
       g.lineJoin = 'miter';
+      // 出水口接頭、車尾進水口座與黃銅快速接頭
+      g.fillStyle = '#d6ae4a';
+      g.beginPath();
+      g.arc(ob[0], ob[1], 2.2, 0, TAU);
+      g.fill();
+      g.fillStyle = '#2b2d31';
+      g.beginPath();
+      g.arc(rr.p[0], rr.p[1], 3.6, 0, TAU);
+      g.fill();
       g.fillStyle = '#d6ae4a';
       g.beginPath();
       g.arc(rr.p[0], rr.p[1], 2.4, 0, TAU);
       g.fill();
+      g.fillStyle = '#3a3a3a';
+      g.beginPath();
+      g.arc(rr.p[0], rr.p[1], 1, 0, TAU);
+      g.fill();
     }
-    g.fillStyle = '#c8332c';
-    g.beginPath();
-    g.arc(hp[0], hp[1], 8, 0, TAU);
-    g.fill();
-    g.fillStyle = '#fff';
-    g.font = '600 9px ' + FONT;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('栓', hp[0], hp[1]);
+    if (ty === 'd') {
+      g.fillStyle = '#2563eb';
+      g.beginPath();
+      g.arc(hp[0], hp[1], 8, 0, TAU);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.font = '600 9px ' + FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('吸', hp[0], hp[1]);
+    }
     g.fillStyle = sup ? '#7db3e8' : '#e2564f';
     g.font = '10px ' + FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
     g.fillText(
       tacHydN(B) + ' ' + B.hyd.d + 'm' + (sup ? '' : B.hyd.draft ? '（未吸水）' : '（未佔水）'),
-      hp[0],
-      hp[1] + (s === 'n' || s === 's' ? 16 : -16),
+      hz ? hp[0] : hp[0] - inN * 34,
+      hz ? hp[1] - inN * 16 : hp[1] + 18,
     );
   }
   return TP;

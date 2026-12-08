@@ -304,7 +304,23 @@ function draw() {
       ctx.lineJoin = 'round';
       // 由消防栓沿道路接到進場口（hp 已依序由栓往進場口排列）
       ctx.beginPath();
-      ctx.moveTo((inc.hy[0] + 0.5) * c, (inc.hy[1] + 0.5) * c);
+      if (c >= 34) {
+        // 近看：由消防栓本體的出水口（地上式在人行道上，先下到路緣外的車道）接出
+        const HG = mapHydGeom(inc.hy[0], inc.hy[1], c),
+          bx = inc.hy[0] * c,
+          by = inc.hy[1] * c,
+          nx = inc.hp[0] ? (inc.hp[0][0] + 0.5) * c : bx + c / 2,
+          ny = inc.hp[0] ? (inc.hp[0][1] + 0.5) * c : by + c / 2;
+        let ob = HG.outs[0];
+        for (const o of HG.outs)
+          if (Math.hypot(bx + o[0] - nx, by + o[1] - ny) < Math.hypot(bx + ob[0] - nx, by + ob[1] - ny)) ob = o;
+        ctx.moveTo(bx + ob[0], by + ob[1]);
+        if (HG.ty === 'a' && HG.cb)
+          ctx.lineTo(
+            bx + HG.curb[0] + (ob[0] - HG.ox) - HG.cb.nx * HG.ppm,
+            by + HG.curb[1] + (ob[1] - HG.oy) - HG.cb.ny * HG.ppm,
+          );
+      } else ctx.moveTo((inc.hy[0] + 0.5) * c, (inc.hy[1] + 0.5) * c);
       for (const p of inc.hp) ctx.lineTo((p[0] + 0.5) * c, (p[1] + 0.5) * c);
       ctx.stroke();
       ctx.lineCap = 'butt';

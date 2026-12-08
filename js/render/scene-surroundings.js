@@ -165,8 +165,21 @@ function scParkingBays(inc, g, crew, wOK, x0, x1, y0, y1, showHyd, c, X, Y, cx, 
     }
   }
   // 佔水接管與供水期間，消防栓旁有一名操作人員
-  if (showHyd && (inc.hooked || inc.hook > 0) && c >= 14)
-    figure(g, X(inc.hy[0]) + c / 2 + c * 0.34, Y(inc.hy[1]) + c / 2, Math.max(1.4, c * 0.09), 'fire', { ph: 2 });
+  if (showHyd && (inc.hooked || inc.hook > 0) && c >= 14) {
+    // 站在栓旁操作扳手：地上式站人行道外側，地下式站在蓋旁車道上
+    const HG = mapHydGeom(inc.hy[0], inc.hy[1], c),
+      sg = HG.ty === 'a' ? 1 : -1,
+      nx = HG.cb ? HG.cb.nx : 0,
+      ny = HG.cb ? HG.cb.ny : 0;
+    figure(
+      g,
+      X(inc.hy[0]) + HG.ox + nx * sg * c * 0.1 + Math.cos(HG.ang) * c * 0.08,
+      Y(inc.hy[1]) + HG.oy + ny * sg * c * 0.1 + Math.sin(HG.ang) * c * 0.08,
+      Math.max(1.4, c * 0.09),
+      'fire',
+      { ph: 2 },
+    );
+  }
   for (const u of crew) {
     if (u.st !== 'work' || (u.code !== '71' && u.code !== '搜')) continue;
     const a3 = (u.hd || 0) + Math.PI / 2;
