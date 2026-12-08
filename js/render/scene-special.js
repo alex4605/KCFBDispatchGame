@@ -48,30 +48,32 @@ function scMci(inc, g, d, c, X, Y, cx, cy) {
       }
     });
     // 檢傷組：往返災點與帆布區
+    const rMci = scPersonR(c);
     for (let i = 0; i < 3; i++) {
       const ph3 = (S.t * 0.28 + i * 0.33) % 1,
         tri = ph3 < 0.5 ? ph3 * 2 : 2 - ph3 * 2;
       const tx = bx0 + ((i % 2) - 0.5) * c * 0.6,
         ty = by0;
-      figure(g, cx + (tx - cx) * tri, cy + (ty - cy) * tri, Math.max(1.5, c * 0.1), 'medic', {
+      figure(g, cx + (tx - cx) * tri, cy + (ty - cy) * tri, rMci, 'medic', {
         ph: i * 2,
         moving: 1,
         carry: i === 0,
+        ang: Math.atan2(ty - cy, tx - cx) + (ph3 < 0.5 ? 0 : Math.PI),
       });
     }
     // 醫療指揮官
     const mx3 = bx0 + Math.cos(ea) * c * 0.75,
       my3 = by0 + Math.sin(ea) * c * 0.75;
-    figure(g, mx3, my3, Math.max(1.6, c * 0.11), 'mcmd', { ph: 4 });
+    figure(g, mx3, my3, rMci, 'mcmd', { ph: 4, ang: ea + Math.PI });
     if (c >= 17) {
       g.fillStyle = 'rgba(20,40,30,.85)';
-      scRR(g, mx3 - c * 0.34, my3 - c * 0.62, c * 0.68, c * 0.2, c * 0.03);
+      scRR(g, mx3 - c * 0.3, my3 - rMci * 2.6 - c * 0.16, c * 0.6, c * 0.16, c * 0.03);
       g.fill();
       g.fillStyle = '#8fe3c4';
-      g.font = '600 ' + c * 0.15 + 'px ' + FONT;
+      g.font = '600 ' + Math.max(8, c * 0.12) + 'px ' + FONT;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('醫療指揮官', mx3, my3 - c * 0.52);
+      g.fillText('醫療指揮官', mx3, my3 - rMci * 2.6 - c * 0.08);
     }
   }
 }
@@ -158,10 +160,14 @@ function scHazmat(inc, g, d, crew, fx, fy, c, X, Y, cx, cy) {
     }
     // 防護人員：需化災車到場
     if (onScene(inc).some((u) => u.st === 'work' && (u.code === '51' || u.code === '機'))) {
-      const r3 = Math.max(1.6, c * 0.11);
+      const r3 = scPersonR(c);
       for (let i = 0; i < 2; i++) {
         const an = S.t * 0.5 + i * Math.PI;
-        figure(g, cx + Math.cos(an) * c * 0.7, cy + Math.sin(an) * c * 0.6, r3 * 1.1, 'hzA', { ph: i, moving: 1 });
+        figure(g, cx + Math.cos(an) * c * 0.7, cy + Math.sin(an) * c * 0.6, r3 * 1.08, 'hzA', {
+          ph: i,
+          moving: 1,
+          ang: an + Math.PI / 2,
+        });
       }
       for (let i = 0; i < 2; i++) {
         const sx = c * (1.6 + i * 0.5);
@@ -171,15 +177,18 @@ function scHazmat(inc, g, d, crew, fx, fy, c, X, Y, cx, cy) {
           cy + Math.sin(ea2) * sx + Math.cos(ea2) * c * 0.14,
           r3,
           'hzB',
-          { ph: i * 2 },
+          { ph: i * 2, ang: ea2 + Math.PI },
         );
       }
-      figure(g, cx + Math.cos(ea2) * c * 2.85, cy + Math.sin(ea2) * c * 2.85, r3, 'hzC', { ph: 5 });
+      figure(g, cx + Math.cos(ea2) * c * 2.85, cy + Math.sin(ea2) * c * 2.85, r3, 'hzC', {
+        ph: 5,
+        ang: ea2 + Math.PI,
+      });
       if (c >= 18) {
         g.fillStyle = '#9fe07f';
-        g.font = '600 ' + c * 0.15 + 'px ' + FONT;
+        g.font = '600 ' + Math.max(8, c * 0.13) + 'px ' + FONT;
         g.textAlign = 'center';
-        g.fillText('A 級', cx, cy + c * 0.95);
+        g.fillText('A 級', cx, cy + c * 0.85);
       }
     }
   }

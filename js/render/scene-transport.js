@@ -78,15 +78,21 @@ function scHospital(g, crew, nf, x0, x1, y0, y1, c, X, Y) {
       const dx0 = ux0 + (hcx - ux0) * tr2,
         dy0 = uy0 + (hcy - uy0) * tr2;
       if (u0.st === 'give') {
-        stryker(g, dx0, dy0, Math.atan2(hcy - uy0, hcx - ux0), c, true);
-        figure(g, dx0 - c * 0.24, dy0, Math.max(1.5, c * 0.1), 'medic', { ph: 1, moving: 1 });
+        const ha = Math.atan2(hcy - uy0, hcx - ux0),
+          rH = scPersonR(c);
+        stryker(g, dx0, dy0, ha, c, true);
+        figure(g, dx0 - Math.cos(ha) * rH * 2.4, dy0 - Math.sin(ha) * rH * 2.4, rH, 'medic', {
+          ph: 1,
+          moving: 1,
+          ang: ha,
+        });
         figure(
           g,
-          dx0 + c * 0.24,
-          dy0,
-          Math.max(1.5, c * 0.1),
+          dx0 + Math.cos(ha) * rH * 2.4,
+          dy0 + Math.sin(ha) * rH * 2.4,
+          rH,
           { coat: '#f2f2ee', leg: '#d8d8d2', stripe: '#7db3e8', helmet: null, skin: '#e6c0a8' },
-          { ph: 3, moving: 1 },
+          { ph: 3, moving: 1, ang: ha },
         );
         if (c >= 17) {
           g.fillStyle = '#7db3e8';
@@ -95,9 +101,9 @@ function scHospital(g, crew, nf, x0, x1, y0, y1, c, X, Y) {
           g.fillText('交接中', (ux0 + hcx) / 2, (uy0 + hcy) / 2 - c * 0.35);
         }
       } else {
-        figure(g, ux0 + c * 0.3, uy0, Math.max(1.5, c * 0.1), 'medic', { ph: 2 });
+        figure(g, ux0 + c * 0.24, uy0, scPersonR(c), 'medic', { ph: 2, ang: Math.PI });
         g.fillStyle = 'rgba(236,234,227,.8)';
-        g.fillRect(ux0 + c * 0.42, uy0 - c * 0.1, c * 0.12, c * 0.2);
+        g.fillRect(ux0 + c * 0.34, uy0 - c * 0.08, c * 0.1, c * 0.16);
         if (c >= 17) {
           g.fillStyle = '#9d9a92';
           g.font = '600 ' + c * 0.2 + 'px ' + FONT;

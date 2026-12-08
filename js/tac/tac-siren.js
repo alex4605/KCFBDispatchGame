@@ -1,15 +1,16 @@
-// 戰術指揮：警笛音效（Web Audio 即時合成，不需音檔）
-// 只在戰術畫面中聽得到：前往本案的車輛越接近現場聲音越大，到場（進入現場）即關閉；多台同時趕到時各自發聲、互相重疊
-//  救護車 Hi-Lo（高低兩音交替）、消防車輛 Wail（長音緩慢升降）、警察車輛 Yelp（快速急促升降）
+// 戰術與放大地圖：警笛與分隊出勤警鈴音效（Web Audio 即時合成，不需音檔）
+// 1) 戰術畫面：前往本案的車輛越接近現場聲音越大，到場即關閉；多台同時趕到時各自發聲、互相重疊
+// 2) 戰略地圖最放大圖層（cell() >= SC_MAP）：靠近出勤趕赴中的車輛聽到該車警笛（到場即關）；靠近準備出勤中的分隊聽到出勤警鈴
+//    - 救護／救助出勤：燈鄧登鄧・類日本救護車 Pi-Po 雙音交替（960 Hz / 770 Hz）
+//    - 火警出勤：類台鐵關門非常急促的高頻電鈴聲（約 12.5 Hz 連續急響）
 'use strict';
 const SIREN_KEY = 'kcfb.siren';
-const SIREN_R = 32; // 剩餘路程（格）小於此值才聽得到
+const SIREN_R = 32; // 戰術畫面：剩餘路程（格）小於此值才聽得到
+const SIREN_MAP_R = 11; // 最放大地圖圖層：距鏡頭中心（格）小於此值聽到路過出勤車警笛
+const SIREN_ST_R = 11; // 最放大地圖圖層：距鏡頭中心（格）小於此值聽到分隊準備出勤警鈴
 const SIREN_MAXV = 8; // 同時發聲上限（取最近的幾台）
 const SIREN_POL_T = 20; // RTF 警力增援倒數最後幾秒開始聽得到
-// 各警笛型式：方波／三角波混合載波、中心頻率、偏移幅度、調變波形／頻率、低通濾波截止頻率
-// - 救護車 Hi-Lo：完整週期 1.0s、非對稱比例 0.20:0.32（高音 0.3846s、1180～1250 Hz／低音 0.6154s、780～850 Hz；中心 1015 ± 200 Hz，單車微調 ±30 Hz）
-// - 消防車 Wail：630～1470 Hz 緩慢升降（0.22 Hz）
-// - 警車 Yelp：650～1450 Hz（中心 1050 ± 400 Hz），每秒 3.5 次快速升降
+// 各警笛與分隊出勤鈴型式
 const SIREN_TYPE = {
   hilo: {
     wave: 'square',
@@ -51,6 +52,35 @@ const SIREN_TYPE = {
     dev: 400,
     cut: 2600,
     q: 1.1,
+  },
+  // 分隊救護／救助出勤：「燈鄧登鄧」類日本救護車 Pi-Po（960 Hz / 770 Hz 交替，週期 0.65s）
+  st_ems: {
+    wave: 'sine',
+    wave2: 'triangle',
+    mix: [0.7, 0.3],
+    f: 865,
+    spread: 3,
+    lfo: 'pulse',
+    hiDur: 0.325,
+    loDur: 0.325,
+    lf: 1,
+    lfSpread: 0.01,
+    dev: 95,
+    cut: 1950,
+    q: 0.8,
+  },
+  // 分隊火警出勤：類台鐵關門非常急促的高頻金屬電鈴（1980 Hz + 2640 Hz 雙金屬泛音、每秒 12.5 次急響）
+  st_fire: {
+    bell: true,
+    wave: 'triangle',
+    wave2: 'square',
+    mix: [0.62, 0.38],
+    f: 1980,
+    f2: 2640,
+    spread: 12,
+    rateHz: 12.5,
+    cut: 4600,
+    q: 1.4,
   },
 };
 const SIREN = {
@@ -97,7 +127,7 @@ function sirenCtx() {
 document.addEventListener('pointerdown', () => {
   if (SIREN.ctx && SIREN.ctx.state === 'suspended') SIREN.ctx.resume().catch(() => {});
 });
-/** 建立非對稱 Hi-Lo 週期脈衝調變源（高音 hiDur 秒 +1、低音 loDur 秒 -1，附 4ms 柔化切換避免爆音） */
+/** 建立非對稱 Hi-Lo／Pi-Po 週期脈衝調變源（高音 hiDur 秒 +1、低音 loDur 秒 -1，附 4ms 柔化切換避免爆音） */
 function sirenPulseLfo(ac, hiDur, loDur, rateMul) {
   const period = hiDur + loDur;
   const sr = ac.sampleRate || 44100;
@@ -118,41 +148,42 @@ function sirenPulseLfo(ac, hiDur, loDur, rateMul) {
   src.playbackRate.value = rateMul;
   return src;
 }
-function sirenVoice(ty, seed) {
+/** 建立急促金屬電鈴包絡（類台鐵關門鈴：每秒 rateHz 次短促敲擊＋快速金屬餘韻） */
+function sirenBellLfo(ac, rateHz) {
+  const sr = ac.sampleRate || 44100;
+  const len = Math.max(64, Math.round(sr / rateHz));
+  const atk = Math.max(2, Math.round(len * 0.06));
+  const buf = ac.createBuffer(1, len, sr);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    if (i < atk) ch[i] = i / atk;
+    else ch[i] = Math.pow(1 - (i - atk) / (len - atk), 2.1);
+  }
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  return src;
+}
+function sirenVoice(ty, seed, initPan) {
   const ac = sirenCtx();
   if (!ac) return null;
   const P = SIREN_TYPE[ty];
+  if (!P) return null;
   const osc = ac.createOscillator(),
     osc2 = ac.createOscillator(),
     g1 = ac.createGain(),
     g2 = ac.createGain(),
-    dev = ac.createGain(),
     lp = ac.createBiquadFilter(),
     g = ac.createGain(),
     pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
-  const f0 = P.f + ((seed % 7) - 3) * (P.spread || 4); // 每台車略為錯開頻率，重疊時不會互相抵消
-  osc.type = P.wave;
+  const f0 = P.f + ((seed % 7) - 3) * (P.spread || 4);
+  osc.type = /** @type {OscillatorType} */ (P.wave);
   osc.frequency.value = f0;
-  osc2.type = P.wave2 || 'triangle';
-  osc2.frequency.value = f0;
+  osc2.type = /** @type {OscillatorType} */ (P.wave2 || 'triangle');
+  osc2.frequency.value = P.f2 ? P.f2 + ((seed % 7) - 3) * (P.spread || 4) : f0;
   const mix = P.mix || [0.55, 0.45];
   g1.gain.value = mix[0];
   g2.gain.value = mix[1];
-  const rateMul = 1 + ((seed % 5) - 2) * (P.lfSpread || 0.03);
-  /** @type {OscillatorNode | AudioBufferSourceNode} */
-  let lfo;
-  if (P.lfo === 'pulse' && P.hiDur && P.loDur) {
-    lfo = sirenPulseLfo(ac, P.hiDur, P.loDur, rateMul);
-  } else {
-    const lo = ac.createOscillator();
-    lo.type = /** @type {OscillatorType} */ (P.lfo);
-    lo.frequency.value = P.lf * rateMul;
-    lfo = lo;
-  }
-  dev.gain.value = P.dev;
-  lfo.connect(dev);
-  dev.connect(osc.frequency);
-  dev.connect(osc2.frequency);
   lp.type = 'lowpass';
   lp.frequency.value = P.cut;
   lp.Q.value = P.q || 1.0;
@@ -161,16 +192,42 @@ function sirenVoice(ty, seed) {
   osc2.connect(g2);
   g1.connect(lp);
   g2.connect(lp);
-  lp.connect(g);
+  /** @type {OscillatorNode | AudioBufferSourceNode} */
+  let lfo;
+  if (P.bell) {
+    // 急促電鈴：AM 包絡敲擊（鐘錘每秒高速連敲）
+    const envG = ac.createGain();
+    envG.gain.value = 0;
+    lfo = sirenBellLfo(ac, P.rateHz || 12.5);
+    lfo.connect(envG.gain);
+    lp.connect(envG);
+    envG.connect(g);
+  } else {
+    const dev = ac.createGain();
+    const rateMul = 1 + ((seed % 5) - 2) * (P.lfSpread || 0.03);
+    if (P.lfo === 'pulse' && P.hiDur && P.loDur) {
+      lfo = sirenPulseLfo(ac, P.hiDur, P.loDur, rateMul);
+    } else {
+      const lo = ac.createOscillator();
+      lo.type = /** @type {OscillatorType} */ (P.lfo);
+      lo.frequency.value = P.lf * rateMul;
+      lfo = lo;
+    }
+    dev.gain.value = P.dev;
+    lfo.connect(dev);
+    dev.connect(osc.frequency);
+    dev.connect(osc2.frequency);
+    lp.connect(g);
+  }
   if (pan) {
-    pan.pan.value = ((seed % 9) - 4) / 6;
+    pan.pan.value = typeof initPan === 'number' ? initPan : ((seed % 9) - 4) / 6;
     g.connect(pan);
     pan.connect(SIREN.master);
   } else g.connect(SIREN.master);
   osc.start();
   osc2.start();
   lfo.start();
-  return { osc, osc2, lfo, g, ty };
+  return { osc, osc2, lfo, g, pan, ty };
 }
 function sirenKill(k, o) {
   const ac = SIREN.ctx;
@@ -190,11 +247,28 @@ function sirenKill(k, o) {
 function sirenStopAll() {
   for (const [k, o] of [...SIREN.v]) sirenKill(k, o);
 }
-// 本案需要發聲的車輛：[key, 型式, 音量 0～1, 種子]
+/** 試聽分隊出勤警鈴（st_fire 台鐵急促電鈴／st_ems 類日本救護車燈鄧登鄧，持續約 1.5 秒） */
+function sfxStationBell(kind) {
+  if (typeof SFX !== 'undefined' && (!SFX.on || !SFX.unlocked)) return;
+  const ty = kind === 'st_fire' ? 'st_fire' : 'st_ems';
+  const ac = sirenCtx();
+  if (!ac || ac.state === 'suspended') return;
+  const k = 'preview-' + ty;
+  const prev = SIREN.v.get(k);
+  if (prev) sirenKill(k, prev);
+  const o = sirenVoice(ty, 3, 0);
+  if (!o) return;
+  SIREN.v.set(k, o);
+  o.g.gain.setTargetAtTime(0.95, ac.currentTime, 0.04);
+  setTimeout(() => {
+    if (SIREN.v.get(k) === o) sirenKill(k, o);
+  }, 1500);
+}
+// 戰術畫面需要發聲的車輛：[key, 型式, 音量 0～1, 種子]
 function sirenWanted(inc) {
   const out = [];
   for (const u of S.units) {
-    if (u.inc !== inc.id || u.st !== 'go' || !u.path) continue;
+    if (u.inc !== inc.id || u.st !== 'go' || u.turn > 0 || !u.path) continue;
     const d = u.path.length;
     if (d >= SIREN_R) continue;
     const v = Math.pow(1 - d / SIREN_R, 2);
@@ -221,33 +295,77 @@ function sirenWanted(inc) {
   }
   return out.sort((a, b) => b[2] - a[2]).slice(0, SIREN_MAXV);
 }
-// 每畫格呼叫：依戰術畫面狀態增減聲部並平滑調整音量
+// 戰略地圖最放大圖層（cell() >= SC_MAP）：靠近出勤車輛聽警笛、靠近準備出勤分隊聽出勤警鈴
+function sirenWantedMap() {
+  if (
+    typeof cell !== 'function' ||
+    typeof cam === 'undefined' ||
+    typeof cw === 'undefined' ||
+    typeof ch === 'undefined'
+  )
+    return [];
+  const c = cell();
+  const minC = typeof SC_MAP !== 'undefined' ? SC_MAP : 56;
+  if (!(c >= minC)) return [];
+  const cx = (cam.x + cw / 2) / c,
+    cy = (cam.y + ch / 2) / c;
+  const out = [];
+  /** @type {Map<number, 'st_fire'|'st_ems'>} 準備出勤中之分隊 → 警鈴種類（火警優先） */
+  const stPrep = new Map();
+  for (const u of S.units) {
+    if (u.st === 'go' && u.turn > 0) {
+      const inc = u.inc != null ? S.inc.find((i) => i.id === u.inc) : null;
+      const Kd = inc && KIND[inc.k];
+      const isFire = !!(Kd && (/火警/.test(Kd.cls) || Kd.w));
+      const prev = stPrep.get(u.si);
+      if (isFire || !prev) stPrep.set(u.si, isFire ? 'st_fire' : 'st_ems');
+      continue;
+    }
+    // 僅在出勤趕赴途中（go 且已出發）或救護急送途中（tx）鳴笛；到場 work／交接 give／返隊 back 即停止
+    if (u.st !== 'go' && u.st !== 'tx') continue;
+    const d = Math.hypot(u.x + 0.5 - cx, u.y + 0.5 - cy);
+    if (d >= SIREN_MAP_R) continue;
+    const v = Math.pow(1 - d / SIREN_MAP_R, 1.7);
+    const pan = Math.max(-0.85, Math.min(0.85, (u.x + 0.5 - cx) / SIREN_MAP_R));
+    out.push(['mu' + u.id, isAmb(u) ? 'hilo' : 'wail', v, u.id | 0, pan]);
+  }
+  for (const [si, ty] of stPrep) {
+    const st = typeof SPOT !== 'undefined' ? SPOT[si] : null;
+    if (!st || !st.p) continue;
+    const sx = st.p[0] + 0.5,
+      sy = st.p[1] + 0.5;
+    const d = Math.hypot(sx - cx, sy - cy);
+    if (d >= SIREN_ST_R) continue;
+    const v = Math.pow(1 - d / SIREN_ST_R, 1.5);
+    const pan = Math.max(-0.85, Math.min(0.85, (sx - cx) / SIREN_ST_R));
+    out.push(['st' + si + '-' + ty, ty, v, si + 11, pan]);
+  }
+  return out.sort((a, b) => b[2] - a[2]).slice(0, SIREN_MAXV);
+}
+// 每畫格呼叫：依戰術畫面或放大地圖狀態增減聲部並平滑調整音量與立體聲定位
 function sirenTick() {
   const inc = TAC.open ? S.inc.find((i) => i.id === TAC.id) : null;
   const live =
-    SIREN.on &&
-    (typeof SFX === 'undefined' || SFX.on) &&
-    inc &&
-    !paused &&
-    !(typeof mgmtHeld === 'function' && mgmtHeld());
+    SIREN.on && (typeof SFX === 'undefined' || SFX.on) && !paused && !(typeof mgmtHeld === 'function' && mgmtHeld());
   if (!live) {
-    if (SIREN.v.size) sirenStopAll();
+    for (const [k, o] of [...SIREN.v]) if (!k.startsWith('preview-')) sirenKill(k, o);
     return;
   }
-  const want = sirenWanted(inc);
+  const want = TAC.open ? (inc ? sirenWanted(inc) : []) : sirenWantedMap();
   if (!want.length && !SIREN.v.size) return;
   const ac = sirenCtx();
   if (!ac) return;
   const keep = new Set();
-  for (const [k, ty, v, seed] of want) {
+  for (const [k, ty, v, seed, pan] of want) {
     let o = SIREN.v.get(k);
     if (!o) {
-      o = sirenVoice(ty, seed);
+      o = sirenVoice(ty, seed, pan);
       if (!o) continue;
       SIREN.v.set(k, o);
     }
     keep.add(k);
-    o.g.gain.setTargetAtTime(0.08 + v * 0.92, ac.currentTime, 0.25);
+    o.g.gain.setTargetAtTime(0.08 + v * 0.92, ac.currentTime, 0.2);
+    if (o.pan && typeof pan === 'number') o.pan.pan.setTargetAtTime(pan, ac.currentTime, 0.14);
   }
-  for (const [k, o] of [...SIREN.v]) if (!keep.has(k)) sirenKill(k, o);
+  for (const [k, o] of [...SIREN.v]) if (!keep.has(k) && !k.startsWith('preview-')) sirenKill(k, o);
 }

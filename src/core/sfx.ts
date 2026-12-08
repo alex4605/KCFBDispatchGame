@@ -655,11 +655,21 @@ export function sfxPopHTML(): string {
     row('call', '119 進線提示音', '新案件進線時依火警／重大／一般案件提示', SFX.call) +
     row('alert', '緊急事件警報', 'MAYDAY、閃燃、爆燃、結構警告與衝突昇階', SFX.alert) +
     row('radio', '無線電／PASS 音效', '俐落數位拍馬音、交 PASSKEY 初始化聲與通聯節點', SFX.radio) +
-    row('chat', '背景無線電通聯', '戰術與指揮中心背景通話聲，營造無線電頻道氛圍、不需辨識內容', SFX.chat) +
+    row(
+      'chat',
+      '背景無線電通聯',
+      '戰術與指揮中心背景通話聲；MAYDAY／低氣壓／閃燃／負傷／交火等高危通聯自動加速升調並加重靜噪',
+      SFX.chat,
+    ) +
     row('fx', '現場動作與結案音效', '破門、SCBA 殘壓警報、水線供水、RTF 交火、獲救與結案', SFX.fx) +
-    row('siren', '現場警笛（戰術）', '前往現場車輛的 Hi-Lo／Wail／Yelp 接近聲', sirOn) +
+    row(
+      'siren',
+      '警笛與分隊出勤鈴',
+      '戰術與最放大地圖的車輛警笛（到場關閉），以及分隊準備出勤鈴（救護救助雙音／火警急促鈴）',
+      sirOn,
+    ) +
     '</div>' +
-    '<div class="sfxtest"><button data-sfxtest="call">進線</button><button data-sfxtest="alert">警報</button><button data-sfxtest="ptt">拍馬音</button><button data-sfxtest="chat">通聯</button><button data-sfxtest="passkey">PASS</button><button data-sfxtest="lowair">殘壓</button><button data-sfxtest="breach">破門</button><button data-sfxtest="clear">結案</button></div>'
+    '<div class="sfxtest"><button data-sfxtest="call">進線</button><button data-sfxtest="alert">警報</button><button data-sfxtest="ptt">拍馬音</button><button data-sfxtest="chat">通聯</button><button data-sfxtest="mayday">危急通聯</button><button data-sfxtest="st_fire">火警鈴</button><button data-sfxtest="st_ems">救護鈴</button><button data-sfxtest="passkey">PASS</button><button data-sfxtest="lowair">殘壓</button><button data-sfxtest="breach">破門</button><button data-sfxtest="clear">結案</button></div>'
   );
 }
 

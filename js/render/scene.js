@@ -130,113 +130,119 @@ function drawScene() {
 }
 // 現場圖層：現場面板與大地圖放大時共用。X、Y 把格座標換成畫布座標，x0~y1 是可見格範圍；onMap 時省略醫院、邊緣指標與抬頭
 function sceneLayers(inc, g, c, X, Y, x0, x1, y0, y1, nf, onMap) {
-  const d = KIND[inc.k],
-    crew = onScene(inc);
-  const work = [],
-    pumpsV = [],
-    ambV = [],
-    rescV = [],
-    cmdV = [];
-  for (const u of crew) {
-    if (u.st !== 'work') continue;
-    work.push(u);
-    const cd = u.code;
-    if (CODE[cd].cap && cd !== '61') pumpsV.push(u);
-    if (isAmbCode(cd)) ambV.push(u);
-    if (cd === '71' || cd === '搜') rescV.push(u);
-    if (cd === '41') cmdV.push(u);
+  const prevOnMap = typeof _scOnMap !== 'undefined' ? _scOnMap : false;
+  if (typeof _scOnMap !== 'undefined') _scOnMap = !!onMap;
+  try {
+    const d = KIND[inc.k],
+      crew = onScene(inc);
+    const work = [],
+      pumpsV = [],
+      ambV = [],
+      rescV = [],
+      cmdV = [];
+    for (const u of crew) {
+      if (u.st !== 'work') continue;
+      work.push(u);
+      const cd = u.code;
+      if (CODE[cd].cap && cd !== '61') pumpsV.push(u);
+      if (isAmbCode(cd)) ambV.push(u);
+      if (cd === '71' || cd === '搜') rescV.push(u);
+      if (cd === '41') cmdV.push(u);
+    }
+    const safeNow = emsSafe(inc),
+      effNow = d.w ? Math.max(0, effLines(inc) - (inc.burst > 0 ? 1 : 0)) : 0,
+      wOK = waterOK(inc);
+    const txU = crew.filter((u) => u.st === 'tx' || u.st === 'give' || u.st === 'clean')[0];
+    const fx = txU ? txU.x : inc.x,
+      fy = txU ? txU.y : inc.y;
+    const showHyd =
+      d.w && !inc.tender && inc.hy && inc.hy[0] >= x0 && inc.hy[0] <= x1 && inc.hy[1] >= y0 && inc.hy[1] <= y1;
+    // 災點中心座標；夜間整體壓暗
+    const cx = X(inc.x) + c / 2,
+      cy = Y(inc.y) + c / 2;
+    // 災點建物與景物
+    scSite(inc, g, d, nf, c, X, Y, cx, cy);
+    // 圍觀民眾
+    scBystanders(inc, g, c, cx, cy);
+    // 傷患
+    scPatients(inc, g, c, cx, cy);
+    // 警戒圈 / 擔架動線 / 後送方向
+    scCordonRing(g, d, c, cx, cy);
+    // 水線部署：供水／中繼水帶、消防栓、攻擊水線
+    const wr = waterRoles(inc, pumpsV),
+      eff = effNow;
+    scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, wr.sup, wr.atk);
+    scHydrant(inc, g, showHyd, c, X, Y);
+    if (d.w) scWaterJets(inc, g, wOK, c, X, Y, cx, cy, wr.atk, effLines(inc));
+    // 射水衝擊處的水花與蒸汽
+    scSplash(inc, g, d, effNow, wOK, c, cx, cy);
+    // 火勢規模、作業進度與風向（後面多處共用）
+    const sev = d.fire ? Math.min(1.7, 0.7 + (inc.pm.area || 60) / 300) : 0.8;
+    const prog = Math.min(1, inc.work / inc.dur);
+    const wind = (inc.id * 0.83) % TAU;
+    const wx = Math.cos(wind),
+      wy = Math.sin(wind);
+    // 災點：火焰與濃煙
+    scFireSmoke(inc, g, d, c, cx, cy, sev, prog, wx, wy);
+    // 車輛
+    scVehicles(inc, g, d, crew, nf, c, X, Y, cx, cy, onMap);
+    // 車輛警示燈地面光暈
+    scBeaconGlow(g, crew, nf, c, X, Y);
+    // 階段專屬作業特效
+    scPhaseFx(inc, g, c, X, Y, cx, cy);
+    // 雲梯架設
+    scLadder(g, crew, c, X, Y, cx, cy);
+    // 救護車尾門與擔架裝載
+    scAmbLoading(inc, g, crew, c, X, Y);
+    // 警戒帶與三角錐
+    scTapeCones(inc, g, c, X, Y);
+    // 受困人員標記
+    scTrapped(inc, g, c, cx, cy, prog);
+    // 後送路線
+    scTxRoute(g, crew, c, X, Y);
+    // 醫院與交接動畫
+    if (!onMap) scHospital(g, crew, nf, x0, x1, y0, y1, c, X, Y);
+    // 火場出入口管制
+    scEntryControl(inc, g, d, crew, work, c, X, Y, cx, cy);
+    // 空氣瓶更換站
+    scAirStation(g, crew, c, X, Y);
+    // 救護待命區
+    scEmsStaging(inc, g, ambV, cmdV, c, X, Y);
+    // 後送動線
+    scTxPath(inc, g, ambV, c, X, Y, cx, cy);
+    // 停車位標線
+    scParkingBays(inc, g, crew, wOK, x0, x1, y0, y1, showHyd, c, X, Y, cx, cy);
+    // 救護處置動畫
+    scEmsCare(inc, g, ambV, safeNow, c, cx, cy);
+    // 救助作業動畫
+    scRescueOps(inc, g, rescV, c, cx, cy);
+    // ===== 電力公司：斷電確認後，工程車停靠、人員作業 =====
+    scPowerCrew(inc, g, c, X, Y, cx, cy);
+    // ===== 電力公司：斷電完成後工程車進駐 =====
+    scPowerArrive(inc, g, c, X, Y, cx, cy);
+    // ===== 警方人員：依案件性質分層 =====
+    scPolice(inc, g, d, c, X, Y, cx, cy);
+    // ===== T-CERT 社區防災士 =====
+    if (typeof scTcert === 'function') scTcert(inc, g, d, c, X, Y, cx, cy);
+    // ===== 電力公司工程車與人員（斷電確認後到場） =====
+    scPowerTruck(inc, g, c, X, Y, cx, cy);
+    scEpaTruck(inc, g, c, X, Y, cx, cy);
+    // 照明燈塔
+    scLightTower(g, crew, nf, c, X, Y, cx, cy);
+    // 視野外車輛的邊緣指標
+    if (!onMap) scEdgePointers(inc, g, crew, x0, x1, y0, y1, c, cx, cy);
+    // ===== 大量傷病患：檢傷帆布、檢傷組、醫療指揮官 =====
+    scMci(inc, g, d, c, X, Y, cx, cy);
+    // ===== 化災：區劃、插旗、除污走廊、A/B/C 級防護 =====
+    scHazmat(inc, g, d, crew, fx, fy, c, X, Y, cx, cy);
+    // 人員與現場氛圍（警示光、火星、救助碎屑）
+    drawCrew(g, inc, c, X, Y, cx, cy, inc.rev && inc.ph >= 0 ? phMode(inc.phs[inc.ph]) : 'line');
+    sceneFx(g, inc, d, crew, c, cx, cy);
+    sceneFx2(g, inc, d, crew, c, X, Y, cx, cy);
+    // 空中水柱（畫在車輛與人員之上，避免被遮住）
+    scWaterStream(inc, g, c);
+    return eff;
+  } finally {
+    if (typeof _scOnMap !== 'undefined') _scOnMap = prevOnMap;
   }
-  const safeNow = emsSafe(inc),
-    effNow = d.w ? Math.max(0, effLines(inc) - (inc.burst > 0 ? 1 : 0)) : 0,
-    wOK = waterOK(inc);
-  const txU = crew.filter((u) => u.st === 'tx' || u.st === 'give' || u.st === 'clean')[0];
-  const fx = txU ? txU.x : inc.x,
-    fy = txU ? txU.y : inc.y;
-  const showHyd =
-    d.w && !inc.tender && inc.hy && inc.hy[0] >= x0 && inc.hy[0] <= x1 && inc.hy[1] >= y0 && inc.hy[1] <= y1;
-  // 災點中心座標；夜間整體壓暗
-  const cx = X(inc.x) + c / 2,
-    cy = Y(inc.y) + c / 2;
-  // 災點建物與景物
-  scSite(inc, g, d, nf, c, X, Y, cx, cy);
-  // 圍觀民眾
-  scBystanders(inc, g, c, cx, cy);
-  // 傷患
-  scPatients(inc, g, c, cx, cy);
-  // 警戒圈 / 擔架動線 / 後送方向
-  scCordonRing(g, d, c, cx, cy);
-  // 水線部署：供水／中繼水帶、消防栓、攻擊水線
-  const wr = waterRoles(inc, pumpsV),
-    eff = effNow;
-  scSupplyHose(inc, g, d, wOK, showHyd, c, X, Y, wr.sup, wr.atk);
-  scHydrant(inc, g, showHyd, c, X, Y);
-  if (d.w) scWaterJets(inc, g, wOK, c, X, Y, cx, cy, wr.atk, effLines(inc));
-  // 射水衝擊處的水花與蒸汽
-  scSplash(inc, g, d, effNow, wOK, c, cx, cy);
-  // 火勢規模、作業進度與風向（後面多處共用）
-  const sev = d.fire ? Math.min(1.7, 0.7 + (inc.pm.area || 60) / 300) : 0.8;
-  const prog = Math.min(1, inc.work / inc.dur);
-  const wind = (inc.id * 0.83) % TAU;
-  const wx = Math.cos(wind),
-    wy = Math.sin(wind);
-  // 災點：火焰與濃煙
-  scFireSmoke(inc, g, d, c, cx, cy, sev, prog, wx, wy);
-  // 車輛
-  scVehicles(inc, g, d, crew, nf, c, X, Y, cx, cy, onMap);
-  // 車輛警示燈地面光暈
-  scBeaconGlow(g, crew, nf, c, X, Y);
-  // 階段專屬作業特效
-  scPhaseFx(inc, g, c, X, Y, cx, cy);
-  // 雲梯架設
-  scLadder(g, crew, c, X, Y, cx, cy);
-  // 救護車尾門與擔架裝載
-  scAmbLoading(inc, g, crew, c, X, Y);
-  // 警戒帶與三角錐
-  scTapeCones(inc, g, c, X, Y);
-  // 受困人員標記
-  scTrapped(inc, g, c, cx, cy, prog);
-  // 後送路線
-  scTxRoute(g, crew, c, X, Y);
-  // 醫院與交接動畫
-  if (!onMap) scHospital(g, crew, nf, x0, x1, y0, y1, c, X, Y);
-  // 火場出入口管制
-  scEntryControl(inc, g, d, crew, work, c, X, Y, cx, cy);
-  // 空氣瓶更換站
-  scAirStation(g, crew, c, X, Y);
-  // 救護待命區
-  scEmsStaging(inc, g, ambV, cmdV, c, X, Y);
-  // 後送動線
-  scTxPath(inc, g, ambV, c, X, Y, cx, cy);
-  // 停車位標線
-  scParkingBays(inc, g, crew, wOK, x0, x1, y0, y1, showHyd, c, X, Y, cx, cy);
-  // 救護處置動畫
-  scEmsCare(inc, g, ambV, safeNow, c, cx, cy);
-  // 救助作業動畫
-  scRescueOps(inc, g, rescV, c, cx, cy);
-  // ===== 電力公司：斷電確認後，工程車停靠、人員作業 =====
-  scPowerCrew(inc, g, c, X, Y, cx, cy);
-  // ===== 電力公司：斷電完成後工程車進駐 =====
-  scPowerArrive(inc, g, c, X, Y, cx, cy);
-  // ===== 警方人員：依案件性質分層 =====
-  scPolice(inc, g, d, c, X, Y, cx, cy);
-  // ===== T-CERT 社區防災士 =====
-  if (typeof scTcert === 'function') scTcert(inc, g, d, c, X, Y, cx, cy);
-  // ===== 電力公司工程車與人員（斷電確認後到場） =====
-  scPowerTruck(inc, g, c, X, Y, cx, cy);
-  scEpaTruck(inc, g, c, X, Y, cx, cy);
-  // 照明燈塔
-  scLightTower(g, crew, nf, c, X, Y, cx, cy);
-  // 視野外車輛的邊緣指標
-  if (!onMap) scEdgePointers(inc, g, crew, x0, x1, y0, y1, c, cx, cy);
-  // ===== 大量傷病患：檢傷帆布、檢傷組、醫療指揮官 =====
-  scMci(inc, g, d, c, X, Y, cx, cy);
-  // ===== 化災：區劃、插旗、除污走廊、A/B/C 級防護 =====
-  scHazmat(inc, g, d, crew, fx, fy, c, X, Y, cx, cy);
-  // 人員與現場氛圍（警示光、火星、救助碎屑）
-  drawCrew(g, inc, c, X, Y, cx, cy, inc.rev && inc.ph >= 0 ? phMode(inc.phs[inc.ph]) : 'line');
-  sceneFx(g, inc, d, crew, c, cx, cy);
-  sceneFx2(g, inc, d, crew, c, X, Y, cx, cy);
-  // 空中水柱（畫在車輛與人員之上，避免被遮住）
-  scWaterStream(inc, g, c);
-  return eff;
 }

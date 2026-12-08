@@ -129,19 +129,14 @@ function scEmsCare(inc, g, ambV, safeNow, c, cx, cy) {
   if (ambV.length && inc.rev && safeNow) {
     const pn2 = inc.ph >= 0 ? inc.phs[inc.ph] : '';
     if (inc.pm.ohca && /處置|接觸|評估/.test(pn2)) {
-      const bob = Math.abs(Math.sin(S.t * 5.2)) * c * 0.1;
-      figure(g, cx - c * 0.22, cy - bob, Math.max(1.6, c * 0.11), 'medic', { ph: 1 });
-      g.strokeStyle = 'rgba(143,227,196,.8)';
-      g.lineWidth = Math.max(1, c * 0.05);
-      g.beginPath();
-      g.moveTo(cx - c * 0.14, cy - bob + c * 0.05);
-      g.lineTo(cx - c * 0.02, cy);
-      g.stroke();
+      const rM = scPersonR(c);
+      const bob = Math.abs(Math.sin(S.t * 5.2)) * rM * 0.45;
+      figure(g, cx - rM * 2.1, cy - bob, rM, 'medic', { ph: 1, gear: 'aid', ang: 0 });
       if (c >= 17) {
         g.fillStyle = '#8fe3c4';
-        g.font = '600 ' + c * 0.2 + 'px ' + FONT;
+        g.font = '600 ' + Math.max(8, c * 0.14) + 'px ' + FONT;
         g.textAlign = 'center';
-        g.fillText('CPR', cx - c * 0.22, cy - c * 0.46);
+        g.fillText('CPR', cx - rM * 2.1, cy - rM * 2.8);
       }
     }
     if (/處置|管路|給藥|照護/.test(pn2)) {

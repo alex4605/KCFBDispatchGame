@@ -145,6 +145,7 @@ function ui() {
       rsh = '';
     }
   }
+  if (typeof opinionUpdate === 'function') opinionUpdate();
 }
 function center(o) {
   cam.x = (o.x + 0.5) * cell() - cw / 2;

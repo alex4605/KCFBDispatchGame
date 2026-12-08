@@ -8,6 +8,22 @@ export interface ChatOptions {
   bg?: boolean;
   strat?: number;
   urgent?: boolean;
+  stress?: number;
+}
+
+export interface ChatStressSpec {
+  rateMul: number;
+  pitchMul: number;
+  fkMul: number;
+  bedGain: number;
+  tailGain: number;
+  tailDur: number;
+  drive: number;
+  lfoHz: number;
+  lfoSpan: number;
+  lfoDepth: number;
+  pauseMul: number;
+  volBoost: number;
 }
 
 export interface ChatQueueItem {
@@ -53,6 +69,75 @@ export const CHAT: ChatState = {
   nextAt: 0,
   timer: null,
 };
+
+// 通聯緊張度 0（例行）／1（緊急）／2（高危失控）對應的語速、音高、失真與無線電靜噪雜訊參數
+export const CHAT_STRESS_SPEC: ReadonlyArray<ChatStressSpec> = [
+  {
+    rateMul: 1,
+    pitchMul: 1,
+    fkMul: 1,
+    bedGain: 0.06,
+    tailGain: 0.42,
+    tailDur: 0.11,
+    drive: 2.6,
+    lfoHz: 7,
+    lfoSpan: 6,
+    lfoDepth: 0.18,
+    pauseMul: 1,
+    volBoost: 1,
+  },
+  {
+    rateMul: 1.16,
+    pitchMul: 1.1,
+    fkMul: 1.03,
+    bedGain: 0.11,
+    tailGain: 0.56,
+    tailDur: 0.14,
+    drive: 3.0,
+    lfoHz: 11,
+    lfoSpan: 7,
+    lfoDepth: 0.22,
+    pauseMul: 0.78,
+    volBoost: 1.08,
+  },
+  {
+    rateMul: 1.34,
+    pitchMul: 1.22,
+    fkMul: 1.07,
+    bedGain: 0.18,
+    tailGain: 0.74,
+    tailDur: 0.18,
+    drive: 3.5,
+    lfoHz: 15,
+    lfoSpan: 8,
+    lfoDepth: 0.26,
+    pauseMul: 0.56,
+    volBoost: 1.22,
+  },
+];
+
+// 高危失控通聯關鍵詞（MAYDAY、低氣壓／殘壓、閃燃／爆燃、員警或消防同仁負傷、交火／槍擊、爆炸／倒塌／撤離）
+export const CHAT_CRIT_RE =
+  /MAYDAY|求救|受困火場|低氣壓|殘壓|氣瓶見底|氣瓶不足|閃燃|爆燃|全面燃燒|轟燃|員警負傷|警員負傷|員警中彈|隊員負傷|同仁負傷|同仁倒地|同仁失聯|倒地|交火|槍聲|開火|開槍|持槍|爆炸|倒塌|坍塌|緊急撤退|立即撤離|全面撤出|火勢失控|突破防線|失去意識|OHCA|心跳停止|沒呼吸/i;
+
+// 緊急升壓通聯關鍵詞（火勢擴大、高溫濃煙、急需增援、水源告急、重傷失血、受困待救）
+export const CHAT_URG_RE =
+  /火勢猛烈|猛烈燃燒|火勢擴大|延燒|高溫|熱輻射|濃煙密布|能見度極差|能見度接近零|急需|緊急|請求增援|請求支援|快沒水|水壓下降|供水中斷|無水|受困|救命|大出血|休克|命危|危急|失聯|衝突升高|持械|逼近|壓制不住/i;
+
+/** 判讀通聯緊張等級：0 例行、1 緊急、2 高危失控（不消耗模擬 rng） */
+export function chatStress(s: string, opt?: ChatOptions | null): 0 | 1 | 2 {
+  let lv: 0 | 1 | 2 = 0;
+  if (opt && typeof opt.stress === 'number') {
+    if (opt.stress >= 2) lv = 2;
+    else if (opt.stress >= 1) lv = 1;
+  } else if (opt && opt.urgent) {
+    lv = 1;
+  }
+  const txt = String(s || '');
+  if (CHAT_CRIT_RE.test(txt)) return 2;
+  if (lv < 1 && CHAT_URG_RE.test(txt)) return 1;
+  return lv;
+}
 
 // 普通話母音共振峰近似值（F1, F2, F3）
 export const CHAT_VOW: ReadonlyArray<readonly [number, number, number]> = [
@@ -125,32 +210,35 @@ export function chatSpeak(cs: string, s: string, opt?: ChatOptions | null): numb
   const ac = sfxCtx();
   if (!ac || ac.state !== 'running') return 0;
   const vc = chatVoice(cs);
+  const stress = chatStress(s, opt);
+  const sp = CHAT_STRESS_SPEC[stress];
   const seed = chatHash(cs + '|' + s);
   const syl = chatSyllables(s, seed);
   if (!syl.length) return 0;
   let sd = seed ^ 0x9e3779b9;
   const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 0xffffffff;
   const sirenOn = Boolean(host.SIREN && host.SIREN.v && host.SIREN.v.size > 0);
-  const volMul = opt && opt.bg ? 0.56 : opt && opt.strat ? 0.8 : 1;
+  const volMul = opt && opt.bg && stress < 2 ? 0.56 : opt && opt.strat ? 0.8 : 1;
   const t0 = ac.currentTime + 0.03;
 
   const out = ac.createGain();
-  out.gain.value = 0.12 * SFX.vol * (sirenOn ? 0.7 : 1) * volMul;
+  out.gain.value = 0.12 * SFX.vol * (sirenOn ? 0.7 : 1) * volMul * sp.volBoost;
   out.connect(ac.destination);
   const flut = ac.createGain();
-  flut.gain.value = 0.82;
+  flut.gain.value = Math.max(0.65, 1 - sp.lfoDepth);
   flut.connect(out);
   const lfo = ac.createOscillator();
   const lfoG = ac.createGain();
-  lfo.frequency.value = 7 + rnd() * 6;
-  lfoG.gain.value = 0.18;
+  lfo.frequency.value = sp.lfoHz + rnd() * sp.lfoSpan;
+  lfoG.gain.value = sp.lfoDepth;
   lfo.connect(lfoG);
   lfoG.connect(flut.gain);
   const ws = ac.createWaveShaper();
   const curve = new Float32Array(256);
+  const drive = sp.drive;
   for (let i = 0; i < 256; i++) {
     const x = (i / 255) * 2 - 1;
-    curve[i] = Math.tanh(x * 2.6) / Math.tanh(2.6);
+    curve[i] = Math.tanh(x * drive) / Math.tanh(drive);
   }
   ws.curve = curve;
   ws.connect(flut);
@@ -184,17 +272,20 @@ export function chatSpeak(cs: string, s: string, opt?: ChatOptions | null): numb
   const nb = sfxNoiseBuf(ac, 0.08, seed, 0.6);
 
   let t = t0 + 0.07;
-  const f0 = vc.f0;
+  const f0 = vc.f0 * sp.pitchMul;
+  const rate = vc.rate * sp.rateMul;
+  const fk = vc.fk * sp.fkMul;
   src.frequency.setValueAtTime(f0, t0);
   for (let i = 0; i < syl.length; i++) {
     const sy = syl[i];
     if (sy.p) {
-      t += sy.p / vc.rate;
+      t += (sy.p * sp.pauseMul) / rate;
       continue;
     }
-    const d = (sy.d || 0.12) / vc.rate;
+    const d = (sy.d || 0.12) / rate;
     const tn = CHAT_TONE[sy.tn || 0];
-    const dec = 1 - (0.12 * i) / syl.length;
+    // 高危緊張時語尾不再自然下沉，反而帶出急促緊繃感
+    const dec = stress >= 2 ? 0.98 + (0.05 * i) / syl.length : 1 - (0.12 * i) / syl.length;
     const V = CHAT_VOW[sy.v || 0];
     if (sy.c) {
       const n = ac.createBufferSource();
@@ -204,24 +295,24 @@ export function chatSpeak(cs: string, s: string, opt?: ChatOptions | null): numb
       nh.frequency.value = 1800 + rnd() * 1600;
       const ng = ac.createGain();
       ng.gain.setValueAtTime(0.0001, t);
-      ng.gain.linearRampToValueAtTime(0.55, t + 0.008);
+      ng.gain.linearRampToValueAtTime(0.55 + stress * 0.08, t + 0.008);
       ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
       n.connect(nh);
       nh.connect(ng);
       ng.connect(hp);
       n.start(t);
       n.stop(t + 0.06);
-      t += 0.028;
+      t += 0.028 * sp.pauseMul;
     }
     vg.gain.setValueAtTime(0.0001, t);
-    vg.gain.linearRampToValueAtTime(0.32, t + 0.016);
-    vg.gain.setValueAtTime(0.3, t + d * 0.7);
+    vg.gain.linearRampToValueAtTime(0.32 + stress * 0.03, t + 0.014);
+    vg.gain.setValueAtTime(0.3 + stress * 0.03, t + d * 0.7);
     vg.gain.linearRampToValueAtTime(0.0001, t + d);
     src.frequency.setValueAtTime(f0 * tn[0] * dec, t);
     src.frequency.linearRampToValueAtTime(f0 * tn[1] * dec, t + d * 0.5);
     src.frequency.linearRampToValueAtTime(f0 * tn[2] * dec, t + d);
-    for (let k = 0; k < 3; k++) fm[k].frequency.setTargetAtTime(V[k] * vc.fk * (0.95 + rnd() * 0.1), t, 0.02);
-    t += d + 0.012;
+    for (let k = 0; k < 3; k++) fm[k].frequency.setTargetAtTime(V[k] * fk * (0.95 + rnd() * 0.1), t, 0.02);
+    t += d + 0.012 * sp.pauseMul;
   }
   const tEnd = t;
   src.start(t0);
@@ -229,33 +320,34 @@ export function chatSpeak(cs: string, s: string, opt?: ChatOptions | null): numb
   lfo.start(t0);
   lfo.stop(tEnd + 0.2);
 
-  const bedBuf = sfxNoiseBuf(ac, Math.min(4.5, tEnd - t0 + 0.2), seed ^ 77, 0.05);
+  // 高危通聯提高底噪與靜噪尾音，模擬前線訊號干擾與急促鬆鍵
+  const bedBuf = sfxNoiseBuf(ac, Math.min(4.5, tEnd - t0 + 0.2), seed ^ 77, 0.05 + stress * 0.035);
   const bed = ac.createBufferSource();
   bed.buffer = bedBuf;
   const bedG = ac.createGain();
   bedG.gain.setValueAtTime(0.0001, t0);
-  bedG.gain.linearRampToValueAtTime(0.06, t0 + 0.02);
-  bedG.gain.setValueAtTime(0.06, tEnd);
-  bedG.gain.linearRampToValueAtTime(0.0001, tEnd + 0.03);
+  bedG.gain.linearRampToValueAtTime(sp.bedGain, t0 + 0.02);
+  bedG.gain.setValueAtTime(sp.bedGain, tEnd);
+  bedG.gain.linearRampToValueAtTime(0.0001, tEnd + 0.035);
   bed.connect(bedG);
   bedG.connect(hp);
   bed.start(t0);
   bed.stop(tEnd + 0.06);
   const clk = ac.createBufferSource();
-  clk.buffer = sfxNoiseBuf(ac, 0.006, seed ^ 5, 2);
+  clk.buffer = sfxNoiseBuf(ac, 0.006, seed ^ 5, 2 + stress * 0.35);
   const cg = ac.createGain();
-  cg.gain.value = 0.5;
+  cg.gain.value = 0.5 + stress * 0.12;
   clk.connect(cg);
   cg.connect(hp);
   clk.start(t0);
   const tail = ac.createBufferSource();
-  tail.buffer = sfxNoiseBuf(ac, 0.11, seed ^ 9, 1.4);
+  tail.buffer = sfxNoiseBuf(ac, sp.tailDur, seed ^ 9, 1.4 + stress * 0.45);
   const tg = ac.createGain();
-  tg.gain.value = 0.42;
+  tg.gain.value = sp.tailGain;
   tail.connect(tg);
   tg.connect(hp);
   tail.start(tEnd + 0.02);
-  return tEnd + 0.15 - ac.currentTime;
+  return tEnd + sp.tailDur + 0.04 - ac.currentTime;
 }
 
 export function chatPump(): void {
@@ -279,8 +371,16 @@ export function chatPump(): void {
     return;
   }
   CHAT.busy = true;
-  const gapMin = m.opt && m.opt.bg ? 1800 : m.opt && m.opt.strat ? 1100 : 600;
-  const gapSpan = m.opt && m.opt.bg ? 2200 : m.opt && m.opt.strat ? 1600 : 1400;
+  const stress = chatStress(m.s, m.opt);
+  let gapMin = m.opt && m.opt.bg ? 1800 : m.opt && m.opt.strat ? 1100 : 600;
+  let gapSpan = m.opt && m.opt.bg ? 2200 : m.opt && m.opt.strat ? 1600 : 1400;
+  if (stress >= 2) {
+    gapMin = 240;
+    gapSpan = 320;
+  } else if (stress === 1) {
+    gapMin = Math.round(gapMin * 0.65);
+    gapSpan = Math.round(gapSpan * 0.65);
+  }
   setTimeout(
     () => {
       CHAT.busy = false;
@@ -291,11 +391,26 @@ export function chatPump(): void {
   );
 }
 
-/** 排入一段背景通聯（同時只播一路，佇列最多 2 句，滿了丟最舊的；戰略模式背景案件不覆蓋已選取案件） */
+/** 排入一段背景通聯（同時只播一路，佇列最多 2 句；高危通聯可插隊直出、不被背景規則略過） */
 export function chatSay(cs?: string, s?: string, opt?: ChatOptions | null): void {
   if (!SFX.on || !SFX.unlocked || !SFX.chat) return;
+  const msg = String(s || '');
+  const stress = chatStress(msg, opt);
+  if (stress >= 2) {
+    CHAT.q.unshift({ cs: String(cs || ''), s: msg, opt: opt || null });
+    while (CHAT.q.length > 2) CHAT.q.pop();
+    if (!CHAT.busy) {
+      if (CHAT.timer) {
+        clearTimeout(CHAT.timer);
+        CHAT.timer = null;
+      }
+      CHAT.nextAt = 0;
+      chatPump();
+    }
+    return;
+  }
   if (opt && opt.bg && CHAT.q.some((m) => !m.opt || !m.opt.bg)) return;
-  CHAT.q.push({ cs: String(cs || ''), s: String(s || ''), opt: opt || null });
+  CHAT.q.push({ cs: String(cs || ''), s: msg, opt: opt || null });
   while (CHAT.q.length > 2) CHAT.q.shift();
   if (!CHAT.busy && !CHAT.timer) chatPump();
 }

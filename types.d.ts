@@ -1519,14 +1519,34 @@ declare function sfxPopClose(): void;
 
 // core/chatter.ts
 declare const CHAT: {
-  q: Array<{ cs: string; s: string; opt?: { bg?: boolean; strat?: number; urgent?: boolean } | null }>;
+  q: Array<{ cs: string; s: string; opt?: { bg?: boolean; strat?: number; urgent?: boolean; stress?: number } | null }>;
   busy: boolean;
   nextAt: number;
   timer: ReturnType<typeof setTimeout> | null;
 };
+declare const CHAT_STRESS_SPEC: ReadonlyArray<{
+  rateMul: number;
+  pitchMul: number;
+  fkMul: number;
+  bedGain: number;
+  tailGain: number;
+  tailDur: number;
+  drive: number;
+  lfoHz: number;
+  lfoSpan: number;
+  lfoDepth: number;
+  pauseMul: number;
+  volBoost: number;
+}>;
+declare const CHAT_CRIT_RE: RegExp;
+declare const CHAT_URG_RE: RegExp;
 declare const CHAT_VOW: ReadonlyArray<readonly [number, number, number]>;
 declare const CHAT_TONE: ReadonlyArray<readonly [number, number, number]>;
 declare function chatHash(str: string): number;
+declare function chatStress(
+  s: string,
+  opt?: { bg?: boolean; strat?: number; urgent?: boolean; stress?: number } | null,
+): 0 | 1 | 2;
 declare function chatVoice(cs?: string): { f0: number; rate: number; fk: number };
 declare function chatSyllables(
   s: string,
@@ -1535,13 +1555,13 @@ declare function chatSyllables(
 declare function chatSpeak(
   cs: string,
   s: string,
-  opt?: { bg?: boolean; strat?: number; urgent?: boolean } | null,
+  opt?: { bg?: boolean; strat?: number; urgent?: boolean; stress?: number } | null,
 ): number;
 declare function chatPump(): void;
 declare function chatSay(
   cs?: string,
   s?: string,
-  opt?: { bg?: boolean; strat?: number; urgent?: boolean } | null,
+  opt?: { bg?: boolean; strat?: number; urgent?: boolean; stress?: number } | null,
 ): void;
 declare function chatFlush(): void;
 

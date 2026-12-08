@@ -3349,6 +3349,247 @@ function lint() {
             histRes,
           };
         })(),
+        immersion: (() => {
+          // 1) 高危無線電通聯動態（語速／音高／底噪／靜噪尾音遞增＋關鍵詞判讀＋高危插隊）
+          const sp0 = CHAT_STRESS_SPEC[0],
+            sp1 = CHAT_STRESS_SPEC[1],
+            sp2 = CHAT_STRESS_SPEC[2];
+          const specMono =
+            sp0.rateMul < sp1.rateMul &&
+            sp1.rateMul < sp2.rateMul &&
+            sp0.pitchMul < sp1.pitchMul &&
+            sp1.pitchMul < sp2.pitchMul &&
+            sp0.bedGain < sp1.bedGain &&
+            sp1.bedGain < sp2.bedGain &&
+            sp0.tailGain < sp1.tailGain &&
+            sp1.tailGain < sp2.tailGain;
+          const stressClsOk =
+            chatStress('各單位例行回報，人員清點正常。') === 0 &&
+            chatStress('現場火勢猛烈、請求增援水箱車。') === 1 &&
+            chatStress('MAYDAY！二樓受困請求支援！') === 2 &&
+            chatStress('同仁氣瓶殘壓不足，立即撤出！') === 2 &&
+            chatStress('室內疑似閃燃，全員低姿勢！') === 2 &&
+            chatStress('現場員警負傷，急需救護支援！') === 2 &&
+            chatStress('前線交火中，救護組維持掩蔽！') === 2;
+          const prevUn = SFX.unlocked,
+            prevCh = SFX.chat,
+            prevBusy = CHAT.busy;
+          SFX.unlocked = true;
+          SFX.chat = true;
+          CHAT.busy = true;
+          chatFlush();
+          chatSay('苓和11', '例行回報現場正常。', { strat: 1 });
+          chatSay('成德11', 'MAYDAY！火場閃燃！', { strat: 1, bg: true });
+          const critPriorityOk = CHAT.q.length === 2 && CHAT.q[0].s.includes('MAYDAY');
+          CHAT.busy = prevBusy;
+          chatFlush();
+          SFX.unlocked = prevUn;
+          SFX.chat = prevCh;
+
+          // 2) 最放大地圖圖層：靠近出勤車警笛（到場即關）＋靠近準備出勤分隊出勤鈴（救護 Pi-Po／火警急促鈴）
+          const prevCam = { x: cam.x, y: cam.y, zoom };
+          const prevTac = TAC.open;
+          TAC.open = false;
+          const uFire = S.units.find((u) => !isAmb(u) && u.st === 'idle');
+          const uAmb = S.units.find((u) => isAmb(u) && u.st === 'idle');
+          const fireInc = spawn({ k: 'mfire' });
+          const emsInc = spawn({ k: 'ems' });
+          const stFire = SPOT[uFire.si];
+          const stAmb = SPOT[uAmb.si];
+          const savedF = [uFire.st, uFire.x, uFire.y, uFire.inc, uFire.turn];
+          const savedA = [uAmb.st, uAmb.x, uAmb.y, uAmb.inc, uAmb.turn];
+          const otherTurns = S.units
+            .filter((u) => u !== uFire && u !== uAmb && (u.si === uFire.si || u.si === uAmb.si) && u.turn > 0)
+            .map((u) => [u, u.turn]);
+          for (const [u] of otherTurns) u.turn = 0;
+          // 縮小時（cell() < SC_MAP）不應發出地圖警笛或分隊鈴
+          zoom = 0.4;
+          uFire.st = 'go';
+          uFire.turn = 0;
+          uFire.inc = fireInc.id;
+          uFire.x = stFire.p[0];
+          uFire.y = stFire.p[1];
+          const zoomOutEmpty = cell() < (typeof SC_MAP !== 'undefined' ? SC_MAP : 56) && sirenWantedMap().length === 0;
+          // 切到最放大圖層（cell() >= SC_MAP）並置中於行進中消防車
+          const curC = Math.max(0.01, cell());
+          const targetC = (typeof SC_MAP !== 'undefined' ? SC_MAP : 56) + 8;
+          zoom = Math.max(zoom, (zoom * targetC) / curC);
+          const centerOn = (gx, gy) => {
+            const c = cell();
+            cam.x = (gx + 0.5) * c - cw / 2;
+            cam.y = (gy + 0.5) * c - ch / 2;
+          };
+          centerOn(uFire.x, uFire.y);
+          const mapTruckOn = sirenWantedMap().some((x) => x[0] === 'mu' + uFire.id && x[1] === 'wail');
+          // 車輛到場（work）後警笛立即關閉
+          uFire.st = 'work';
+          const mapTruckOff = !sirenWantedMap().some((x) => x[0] === 'mu' + uFire.id);
+          // 救護車趕赴時發出 hilo
+          uAmb.st = 'go';
+          uAmb.turn = 0;
+          uAmb.inc = emsInc.id;
+          uAmb.x = stAmb.p[0];
+          uAmb.y = stAmb.p[1];
+          centerOn(uAmb.x, uAmb.y);
+          const mapAmbOn = sirenWantedMap().some((x) => x[0] === 'mu' + uAmb.id && x[1] === 'hilo');
+          // 準備出勤分隊（u.turn > 0）：火警→st_fire、救護→st_ems
+          uFire.st = 'go';
+          uFire.turn = 6;
+          centerOn(stFire.p[0], stFire.p[1]);
+          const stFireBell = sirenWantedMap().some((x) => x[0] === 'st' + uFire.si + '-st_fire' && x[1] === 'st_fire');
+          uFire.st = 'idle';
+          uFire.turn = 0;
+          uAmb.st = 'go';
+          uAmb.turn = 6;
+          centerOn(stAmb.p[0], stAmb.p[1]);
+          const stEmsBell = sirenWantedMap().some((x) => x[0] === 'st' + uAmb.si + '-st_ems' && x[1] === 'st_ems');
+          let bellSynthOk = true;
+          try {
+            const v1 = sirenVoice('st_fire', 1, 0);
+            const v2 = sirenVoice('st_ems', 2, 0);
+            if (v1) sirenKill('t-st-f', v1);
+            if (v2) sirenKill('t-st-e', v2);
+            sfxStationBell('st_fire');
+            sfxStationBell('st_ems');
+            sirenStopAll();
+          } catch {
+            bellSynthOk = false;
+          }
+          for (const [u, t0] of otherTurns) u.turn = t0;
+          [uFire.st, uFire.x, uFire.y, uFire.inc, uFire.turn] = savedF;
+          [uAmb.st, uAmb.x, uAmb.y, uAmb.inc, uAmb.turn] = savedA;
+          cam.x = prevCam.x;
+          cam.y = prevCam.y;
+          zoom = prevCam.zoom;
+          TAC.open = prevTac;
+
+          // 3) 無線電緊急度文本差分（radioUrgency／radioPhaseLine／radioFormatStrat／CMD_URG／AMB_URG）
+          const calmInc = { id: 99201, k: 'ems', left: 110, max: 120, al: 1, pm: {}, need: [], phs: ['初步評估'] };
+          const tenseInc = { id: 99202, k: 'mfire', left: 50, max: 120, al: 2, pm: {}, need: [], phs: ['入室攻擊'] };
+          const critInc = {
+            id: 99203,
+            k: 'mfire',
+            left: 15,
+            max: 120,
+            al: 3,
+            dry: 1,
+            pm: { trap: 2 },
+            need: [],
+            phs: ['入室攻擊'],
+          };
+          const urg0 = radioUrgency(calmInc);
+          const urg1 = radioUrgency(tenseInc);
+          const urg2 = radioUrgency(critInc);
+          const ph0 = radioPhaseLine(calmInc, '入室攻擊');
+          const ph1 = radioPhaseLine(tenseInc, '入室攻擊');
+          const ph2 = radioPhaseLine(critInc, '入室攻擊');
+          const fmt0 = radioFormatStrat('成德11', '回報現場狀況正常', 0);
+          const fmt2 = radioFormatStrat('成德11', '請求支援水線', 2);
+          const poolsNonEmpty =
+            !!pickFit(CMD_URG[1], tenseInc) &&
+            !!pickFit(CMD_URG[2], critInc) &&
+            !!pickFit(AMB_URG['火警'][1], tenseInc) &&
+            !!pickFit(AMB_URG['火警'][2], critInc) &&
+            !!pickFit(AMB_URG['救護'][2], calmInc) &&
+            !!pickFit(AMB_URG['救助'][2], tenseInc);
+
+          // 4) 指揮中心下方輿情區（新聞跑馬燈＋網路即時評論＋收合切換）
+          opinionReset();
+          opinionEvent('close', fireInc, { rg: 2 });
+          opinionEvent('timeout', emsInc, { pen: 5 });
+          opinionUpdate();
+          const opBar = document.getElementById('opinionBar');
+          const heads = opinionHeadlines();
+          const comms = opinionComments();
+          const opDomOk = !!(
+            opBar &&
+            opBar.querySelector('.op-marquee') &&
+            opBar.querySelectorAll('.op-card').length === 4 &&
+            heads.length >= 3 &&
+            comms.length === 4
+          );
+          const opReacts =
+            heads.some((h) => h.text.includes(fireInc.nm || KIND[fireInc.k].n) || h.tag === '輿情焦點') &&
+            comms.some((c) => c.incId === fireInc.id || c.incId === emsInc.id);
+          opinionToggle();
+          const opCollapsedOk = !!(opBar && opBar.classList.contains('collapsed') && OPINION.collapsed);
+          opinionToggle();
+          const opExpandedOk = !!(opBar && !opBar.classList.contains('collapsed') && !OPINION.collapsed);
+          // 5) 戰略近鏡頭警車比例、俯視等比例小人與車輛過彎圓弧動畫
+          const prevScOnMap = _scOnMap;
+          _scOnMap = true;
+          const ppm72 = scPpm(72, true);
+          const polL72 = 4.7 * ppm72,
+            polW72 = 1.85 * ppm72;
+          const ambDim72 = tacVehDim('91', ppm72, 0, uAmb, true);
+          const laneW72 = 3.4 * ppm72;
+          const polScaleOk =
+            Math.abs(ppm72 - 72 / MAP_SIG_CELL_M) < 0.01 &&
+            polW72 < laneW72 * 0.7 &&
+            polL72 < ambDim72[0] &&
+            polW72 <= ambDim72[1] * 1.05;
+          const pR72 = scPersonR(72);
+          let topDownDrawOk = true;
+          try {
+            const cvP = document.createElement('canvas');
+            cvP.width = 120;
+            cvP.height = 120;
+            const gP = cvP.getContext('2d');
+            figure(gP, 40, 40, pR72, 'fire', { scba: 1, hose: 1, ang: 0.7 });
+            figure(gP, 60, 40, pR72, 'medic', { moving: 1, gear: 'aid', ang: 1.5 });
+            figure(gP, 80, 40, pR72, 'rescue', { gear: 'cutter', ang: -0.5 });
+            figure(gP, 60, 70, pR72, 'tcert', { gear: 'tcert', ang: 2.1 });
+            stryker(gP, 60, 90, 0.3, 72, true);
+          } catch {
+            topDownDrawOk = false;
+          }
+          const topDownPersonOk = pR72 >= 1.15 && pR72 <= 2.4 && pR72 * 2.2 < polW72 && topDownDrawOk;
+          _scOnMap = prevScOnMap;
+          const arcTest = { p1: [20, 20], d1: [1, 0], d2: [0, 1], R: 0.44, off1: 0.085, off2: 0.085 };
+          const a0 = mapEvalCornerArc(arcTest, 0, true),
+            aM = mapEvalCornerArc(arcTest, 0.5, true),
+            a1 = mapEvalCornerArc(arcTest, 1, true);
+          const turnArcOk =
+            Math.abs(a0.hd) < 0.05 &&
+            aM.hd > 0.5 &&
+            aM.hd < 1.1 &&
+            Math.abs(a1.hd - Math.PI / 2) < 0.05 &&
+            aM.wx < 20 &&
+            aM.wy > 20;
+
+          // 清除測試產生的假案件
+          for (const x of [fireInc, emsInc]) {
+            const j = S.inc.indexOf(x);
+            if (j >= 0) S.inc.splice(j, 1);
+          }
+          opinionReset();
+          opinionUpdate();
+          return {
+            specMono,
+            stressClsOk,
+            critPriorityOk,
+            zoomOutEmpty,
+            mapTruckOn,
+            mapTruckOff,
+            mapAmbOn,
+            stFireBell,
+            stEmsBell,
+            bellSynthOk,
+            stEmsSpec: SIREN_TYPE.st_ems.hiDur === 0.325 && SIREN_TYPE.st_ems.loDur === 0.325,
+            stFireSpec: !!SIREN_TYPE.st_fire.bell && SIREN_TYPE.st_fire.rateHz >= 10,
+            urgOk: urg0 === 0 && urg1 === 1 && urg2 === 2,
+            phaseDiffOk: ph0 !== ph1 && ph1 !== ph2 && ph0 !== ph2,
+            fmtDiffOk: fmt0 !== fmt2 && fmt2.includes('緊急') && fmt2.endsWith('！'),
+            poolsNonEmpty,
+            opDomOk,
+            opReacts,
+            opCollapsedOk,
+            opExpandedOk,
+            polScaleOk,
+            topDownPersonOk,
+            turnArcOk,
+          };
+        })(),
       };
     });
     ok('窄巷與雲梯大車防呆（POOLB 無大車案、height 20/20 可架梯）', !r.badPoolB.length && r.heightOk === 20, {
@@ -3662,6 +3903,34 @@ function lint() {
         r.tacBugAndHist.histRes.closeReleased &&
         !errs.length,
       r.tacBugAndHist.histRes,
+    );
+    ok(
+      '沉浸感與近鏡頭表現（高危無線電、最放大車笛／分隊鈴、緊急度文本差分、輿情區、警車比例、俯視等比例小人與平滑過彎）',
+      r.immersion.specMono &&
+        r.immersion.stressClsOk &&
+        r.immersion.critPriorityOk &&
+        r.immersion.zoomOutEmpty &&
+        r.immersion.mapTruckOn &&
+        r.immersion.mapTruckOff &&
+        r.immersion.mapAmbOn &&
+        r.immersion.stFireBell &&
+        r.immersion.stEmsBell &&
+        r.immersion.bellSynthOk &&
+        r.immersion.stEmsSpec &&
+        r.immersion.stFireSpec &&
+        r.immersion.urgOk &&
+        r.immersion.phaseDiffOk &&
+        r.immersion.fmtDiffOk &&
+        r.immersion.poolsNonEmpty &&
+        r.immersion.opDomOk &&
+        r.immersion.opReacts &&
+        r.immersion.opCollapsedOk &&
+        r.immersion.opExpandedOk &&
+        r.immersion.polScaleOk &&
+        r.immersion.topDownPersonOk &&
+        r.immersion.turnArcOk &&
+        !errs.length,
+      r.immersion,
     );
     await p.close();
   }

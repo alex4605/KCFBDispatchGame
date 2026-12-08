@@ -38,13 +38,17 @@ import {
 } from './core/sfx';
 import {
   CHAT,
+  CHAT_CRIT_RE,
+  CHAT_STRESS_SPEC,
   CHAT_TONE,
+  CHAT_URG_RE,
   CHAT_VOW,
   chatFlush,
   chatHash,
   chatPump,
   chatSay,
   chatSpeak,
+  chatStress,
   chatSyllables,
   chatVoice,
 } from './core/chatter';
@@ -121,9 +125,13 @@ const READONLY_EXPORTS: Record<string, unknown> = {
   sfxPopClose,
   // core/chatter
   CHAT,
+  CHAT_STRESS_SPEC,
+  CHAT_CRIT_RE,
+  CHAT_URG_RE,
   CHAT_VOW,
   CHAT_TONE,
   chatHash,
+  chatStress,
   chatVoice,
   chatSyllables,
   chatSpeak,

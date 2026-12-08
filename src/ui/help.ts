@@ -223,7 +223,15 @@ export function initHelpAndSfxUI(): void {
         else if (D.sfxtest === 'alert') sfxAlert('danger');
         else if (D.sfxtest === 'ptt') sfxPtt('order');
         else if (D.sfxtest === 'chat') chatSay('指揮官', '各單位注意，二樓搜索完畢，準備轉移至三樓。');
-        else if (D.sfxtest === 'passkey') sfxPasskey();
+        else if (D.sfxtest === 'mayday')
+          chatSay('成德11', 'MAYDAY！二樓出現閃燃、同仁殘壓不足請求立即支援！', { stress: 2 });
+        else if (D.sfxtest === 'st_fire') {
+          const fn = (globalThis as { sfxStationBell?: (k: string) => void }).sfxStationBell;
+          if (typeof fn === 'function') fn('st_fire');
+        } else if (D.sfxtest === 'st_ems') {
+          const fn = (globalThis as { sfxStationBell?: (k: string) => void }).sfxStationBell;
+          if (typeof fn === 'function') fn('st_ems');
+        } else if (D.sfxtest === 'passkey') sfxPasskey();
         else if (D.sfxtest === 'radio') sfxRadio(1);
         else if (D.sfxtest === 'lowair') sfxLowAir();
         else if (D.sfxtest === 'breach') sfxBreach();

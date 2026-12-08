@@ -963,6 +963,7 @@ const onDuty = (u) => u.st === 'work' || u.st === 'tx' || u.st === 'give' || u.s
 let RESET_N = 0;
 function reset(seed) {
   if (typeof radioResetDispatch === 'function') radioResetDispatch();
+  if (typeof opinionReset === 'function') opinionReset();
   const first = !RESET_N++,
     sd = rngSeed(seed !== undefined ? seed : first ? RNG_SEED : rngFresh());
   build();
