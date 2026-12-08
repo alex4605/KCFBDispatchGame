@@ -1,3 +1,4 @@
+// @ts-check
 // 歷史性案件站點 2D 視圖右側面板與底部操作列 HTML（醫療官／後送排程／志工與站點資訊）
 'use strict';
 // ===== 醫療站右側共用面板：紅／黃／綠區醫療官整理患者卡 ＋ 後送官併車順位排程 =====
@@ -561,11 +562,12 @@ function tacHistStnBotHTML(inc) {
   const H = tacHistEnsure(inc);
   if (!H || !H.map) return '';
   const cur = H.stnView;
+  const curMeta = cur ? tacHistStnMeta(cur) : null;
   const placed = TAC_HIST_STNS.filter((st) => tacHistSpaceOf(inc, st.k));
   return (
     '<div class="th-bot">' +
     '<div class="th-bot-l"><b>' +
-    (tacHistStnMeta(cur) ? tacHistStnMeta(cur).ic + ' ' + tacHistStnMeta(cur).n : '站點 2D 視圖') +
+    (curMeta ? curMeta.ic + ' ' + curMeta.n : '站點 2D 視圖') +
     '</b><span>切換檢視其他已設站點，或按 Esc 返回總指揮總覽</span></div>' +
     '<div class="th-bot-r">' +
     '<button data-thov="1" class="th-btn-take">← 總指揮總覽</button>' +

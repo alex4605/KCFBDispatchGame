@@ -22,8 +22,9 @@ function foldTip(key, sum, body) {
     '</div>'
   );
 }
-let rosterFilter = 'all',
-  rosterSelU = null;
+let rosterFilter = 'all';
+/** @type {number | null} */
+let rosterSelU = null;
 /** 名冊篩選：[代碼, 名稱, 顏色, 判定] @type {Array<[string,string,string,(u:Unit)=>boolean]>} */
 const RF_OPTS = [
   ['all', '全部', '#eceae3', () => true],

@@ -1,3 +1,4 @@
+// @ts-check
 // 戰術指揮：歷史性案件模式 Phase 3 + 延伸總覽系統
 // 動態事件（風向突變、聯訪記者會、聯訪突發狀況、分區 AI 求助）、家屬等候區、降落場直升機、集結區志工調度、總覽無線電 Chatter、AAR 評分與專案模擬啟動
 'use strict';
@@ -1196,10 +1197,12 @@ function tacHistLaunchScenario(key) {
   const kind = def.kind || def.k;
   if (S.inc.some((i) => i.k === kind && (!def.secs || (i.pm && i.pm.secs === def.secs))))
     return '場上已有相同類型的歷史性案件正在處置中';
+  const apArea = typeof AP !== 'undefined' ? AP : null;
   const where =
-    kind === 'airlanding' && typeof AP !== 'undefined' && AP
-      ? (x, y) => x >= AP.x0 && x <= AP.x1 && y >= AP.y0 && y <= AP.y1
+    kind === 'airlanding' && apArea
+      ? (x, y) => x >= apArea.x0 && x <= apArea.x1 && y >= apArea.y0 && y <= apArea.y1
       : null;
+  /** @type {Incident | null} */
   let inc = null;
   for (let t = 0; t < 8 && !inc; t++) {
     const c = spawn({ k: kind, where: t < 4 ? where : null });

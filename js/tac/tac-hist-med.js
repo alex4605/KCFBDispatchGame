@@ -1,3 +1,4 @@
+// @ts-check
 // 歷史性案件空間沙盤：救護／消救單向動線 BFS 規劃評估、街道車行路徑與集中醫療後送排程
 'use strict';
 // ===== 分層消救／救護／雙後送動線引擎（8x8 雙環路網，自動閃避封路格與路口交管計算） =====
@@ -25,7 +26,9 @@ function tacHistRoadBFS(ax, ay, bx, by, avoidSet, inc) {
   const prev = {};
   prev[kOf(ax, ay)] = null;
   while (q.length) {
-    const [cx, cy] = q.shift();
+    const head = q.shift();
+    if (!head) break;
+    const [cx, cy] = head;
     if (cx === bx && cy === by) {
       const path = [];
       let cur = [bx, by];
@@ -961,11 +964,11 @@ function tacHistMedStep(inc, dt, activePlayer) {
   const overlapKeys = new Set(
     ((H.routes && H.routes.metrics && H.routes.metrics.overlaps) || []).map((p) => p[0] + ',' + p[1]),
   );
-  const loadingCount = ambs.filter((u) => u.load > 0).length;
+  const loadingCount = ambs.filter((u) => (u.load || 0) > 0).length;
 
   for (const u of ambs) {
-    if (u.load > 0) {
-      u.load -= dt;
+    if ((u.load || 0) > 0) {
+      u.load = (u.load || 0) - dt;
       const act = H.routes.ambActors.find((a) => a.uid === u.id && a.st !== 'out');
       if (act && act.st === 'load') act.loadT = Math.max(0, u.load);
 

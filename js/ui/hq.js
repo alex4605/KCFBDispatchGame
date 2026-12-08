@@ -1,9 +1,11 @@
 // 局本部各局處選單（點擊地圖上局本部或頂部「局本部」按鈕於右欄開啟，取代原本採購視窗）
 'use strict';
 const HQ_ID = -9;
-let hqTab = 'cc',
-  hqSecOpenId = null,
-  hqLastBuy = null;
+let hqTab = 'cc';
+/** @type {number | null} */
+let hqSecOpenId = null;
+/** @type {number | null} */
+let hqLastBuy = null;
 // 管理畫面暫停：秘書室（捐贈）、購車分頁與改裝車庫開著時，預設停止遊戲時間；玩家可切換為「時間持續」並記住設定
 let mgmtRun = false;
 try {

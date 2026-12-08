@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>港都市政府消防局 · 勤務指揮中心</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/tactical.css">
 <link rel="stylesheet" href="css/modals.css">
@@ -12,13 +16,16 @@
 <div id="app" data-mobtab="map">
 <header>
  <span class="brand" title="虛構作品：港都市及其機關、醫院、場所與人物皆為虛構，與現實無關">港都市政府消防局<span>勤務指揮中心 CAD</span></span>
- <span class="chip chip-time"><i>日</i><b id="hDay">1</b><i>時</i><b id="hClock">00:00</b><b id="hHold" class="hhold" hidden title="開啟捐贈／購車／改裝畫面時遊戲自動暫停（可於該畫面切換為時間持續）">⏸ 管理暫停</b></span>
- <span class="chip chip-money"><i>經費</i><b id="hMoney">0萬</b></span>
- <span class="chip chip-rep" title="評鑑累積制：結案與成功的戰術指揮會增加，評鑑越高加得越少；歸零即失去指揮權"><i>評鑑</i><b id="hRep">100</b></span>
- <span class="chip chip-score"><i>分數</i><b id="hScore">0</b></span>
- <span class="chip chip-idle"><i>待命</i><b id="hIdle">0</b></span>
+ <div class="hdr-metrics" aria-label="勤務即時指標">
+  <span class="chip chip-time"><i>日</i><b id="hDay">1</b><i>時</i><b id="hClock">00:00</b><b id="hHold" class="hhold" hidden title="開啟捐贈／購車／改裝畫面時遊戲自動暫停（可於該畫面切換為時間持續）">⏸ 管理暫停</b></span>
+  <span class="chip chip-money"><i>經費</i><b id="hMoney">0萬</b></span>
+  <span class="chip chip-rep" title="評鑑累積制：結案與成功的戰術指揮會增加，評鑑越高加得越少；歸零即失去指揮權"><i>評鑑</i><b id="hRep">100</b></span>
+  <span class="chip chip-score"><i>分數</i><b id="hScore">0</b></span>
+  <span class="chip chip-idle"><i>待命</i><b id="hIdle">0</b></span>
+ </div>
  <button id="btnSday" class="sdaybtn" hidden title="特殊日災害：開啟局本部災害管理科應變措施"></button>
  <span class="sp"></span>
+ <button id="btnCmd" class="cmd-trigger" title="開啟快速指揮面板（Ctrl+K／⌘K）：搜尋案件、車輛與常用操作">搜尋 <kbd>⌘K</kbd></button>
  <button id="btnPause">暫停</button>
  <button id="btnSfx" title="音效與警示設定（119 進線、重大事件警報、無線電、現場警笛）">🔊 音效</button>
  <button id="btnMobMenu" class="mob-only" aria-label="更多選單" title="更多功能（名冊、ROE、操作說明、全螢幕）">☰</button>
@@ -34,7 +41,7 @@
  <aside id="calls" aria-label="進線案件"></aside>
  <section id="mapwrap">
   <canvas id="cv"></canvas>
-  <div id="zc"><button id="zMin" aria-label="收合全市圖" title="收合／展開全市圖（把空間讓給案件詳情與 ARR 派遣）">▁</button><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:11px">全圖</button><button id="zHeat" aria-label="切換案件熱區圖層" title="於全市地圖疊加歷史案件熱區與分隊出勤負荷" style="font-size:11px">熱區</button><button id="zSwap" aria-label="與現場畫面交換位置" title="切換：現場畫面放大到中央／大地圖放大到中央" style="background:#2a4a6a">⇄</button><button id="zLeg" class="mob-only" aria-label="顯示圖例" style="font-size:11px">圖例</button></div>
+  <div id="zc"><button id="zMin" aria-label="收合全市圖" title="收合／展開全市圖（把空間讓給案件詳情與 ARR 派遣）">▁</button><button id="zIn" aria-label="放大">＋</button><button id="zOut" aria-label="縮小">－</button><button id="zFit" aria-label="全圖" style="font-size:11px">全圖</button><button id="zHeat" aria-label="切換案件熱區圖層" title="於全市地圖疊加歷史案件熱區與分隊出勤負荷" style="font-size:11px">熱區</button><button id="zSwap" aria-label="與現場畫面交換位置" title="切換：現場畫面放大到中央／大地圖放大到中央" class="zswap-btn">⇄</button><button id="zLeg" class="mob-only" aria-label="顯示圖例" style="font-size:11px">圖例</button></div>
   <div id="mapbar">全市圖（已收合）<button id="zMax">展開 ▾</button></div>
   <div id="legend">
    <div><i style="background:#e2564f"></i>火警　<i style="background:#5dcaa5"></i>救護　<i style="background:#e9a13b"></i>救助　<i style="background:#8d8a81"></i>未到場</div>
@@ -66,171 +73,9 @@
 <div id="garage"></div>
 <div id="helpModal"></div>
 <div id="sfxPop"></div>
-<!-- 一般 script（非 module），雙擊 index.html 即可執行；各檔共用全域範圍，載入順序不可更動 -->
-<script src="js/core/rng.js"></script>
-<script src="js/core/sfx.js"></script>
-<script src="js/core/chatter.js"></script>
-<script src="js/data/config.js"></script>
-<script src="js/sim/insp.js"></script>
-<script src="js/data/equipment.js"></script>
-<script src="js/data/equipment-carries.js"></script>
-<script src="js/data/veh-catalog.js"></script>
-<script src="js/data/veh-items.js"></script>
-<script src="js/data/veh-classes.js"></script>
-<script src="js/data/veh-upgrade.js"></script>
-<script src="js/data/kinds.js"></script>
-<script src="js/data/kinds-rescue.js"></script>
-<script src="js/data/protocols.js"></script>
-<script src="js/world/world.js"></script>
-<script src="js/world/world-rural.js"></script>
-<script src="js/world/world-north.js"></script>
-<script src="js/world/airport.js"></script>
-<script src="js/sim/incidents.js"></script>
-<script src="js/sim/kinds-extra.js"></script>
-<script src="js/sim/spawn-freq.js"></script>
-<script src="js/sim/spawn.js"></script>
-<script src="js/sim/radio.js"></script>
-<script src="js/sim/dispatch.js"></script>
-<script src="js/sim/tender.js"></script>
-<script src="js/sim/economy.js"></script>
-<script src="js/sim/acct.js"></script>
-<script src="js/sim/stats.js"></script>
-<script src="js/sim/prev-haz.js"></script>
-<script src="js/sim/prev-fi.js"></script>
-<script src="js/sim/civil.js"></script>
-<script src="js/sim/civil-events.js"></script>
-<script src="js/sim/civil-chief.js"></script>
-<script src="js/sim/lod.js"></script>
-<script src="js/sim/sim.js"></script>
-<script src="js/sim/sim-incident.js"></script>
-<script src="js/sim/epa.js"></script>
-<script src="js/sim/wildfire.js"></script>
-<script src="js/sim/wildfire-view.js"></script>
-<script src="js/sim/mutual.js"></script>
-<script src="js/sim/sday.js"></script>
-<script src="js/tac/tac-core.js"></script>
-<script src="js/tac/tac-init.js"></script>
-<script src="js/tac/tac-orders.js"></script>
-<script src="js/tac/tac-ems.js"></script>
-<script src="js/tac/tac-triage.js"></script>
-<script src="js/tac/tac-squad-tasks.js"></script>
-<script src="js/tac/tac-squad.js"></script>
-<script src="js/tac/tactics.js"></script>
-<script src="js/tac/tac-sec.js"></script>
-<script src="js/tac/tac-hist.js"></script>
-<script src="js/tac/tac-hist-ops.js"></script>
-<script src="js/tac/tac-hist-ui.js"></script>
-<script src="js/tac/tac-hist-urban.js"></script>
-<script src="js/tac/tac-hist-street.js"></script>
-<script src="js/tac/tac-hist-draw.js"></script>
-<script src="js/tac/tac-hist-map.js"></script>
-<script src="js/tac/tac-hist-med.js"></script>
-<script src="js/tac/tac-hist-stn-kit.js"></script>
-<script src="js/tac/tac-hist-stn-shell.js"></script>
-<script src="js/tac/tac-hist-stn.js"></script>
-<script src="js/tac/tac-hist-stn-ui.js"></script>
-<script src="js/tac/tac-hist-stnart.js"></script>
-<script src="js/tac/tac-layout.js"></script>
-<script src="js/tac/tac-fire.js"></script>
-<script src="js/tac/tac-wall.js"></script>
-<script src="js/tac/tac-ai.js"></script>
-<script src="js/tac/tac-site.js"></script>
-<script src="js/tac/tac-ops.js"></script>
-<script src="js/tac/tac-cmd.js"></script>
-<script src="js/tac/tac-haz.js"></script>
-<script src="js/tac/cbrne.js"></script>
-<script src="js/tac/scenarios/tac-sc-registry.js"></script>
-<script src="js/tac/scenarios/tac-civ-kind.js"></script>
-<script src="js/tac/scenarios/tac-yard.js"></script>
-<script src="js/tac/scenarios/tac-sc.js"></script>
-<script src="js/tac/scenarios/tac-sc2.js"></script>
-<script src="js/tac/scenarios/tac-sc3.js"></script>
-<script src="js/tac/scenarios/tac-sc4.js"></script>
-<script src="js/tac/scenarios/tac-resc.js"></script>
-<script src="js/tac/scenarios/tac-sc5.js"></script>
-<script src="js/tac/scenarios/tac-water.js"></script>
-<script src="js/tac/scenarios/tac-rtf.js"></script>
-<script src="js/tac/scenarios/tac-rtf-civ.js"></script>
-<script src="js/tac/scenarios/tac-rtf-ai.js"></script>
-<script src="js/tac/scenarios/tac-sc6.js"></script>
-<script src="js/tac/scenarios/tac-rtf-draw.js"></script>
-<script src="js/tac/scenarios/tac-rtf-perim.js"></script>
-<script src="js/tac/scenarios/tac-pol-draw.js"></script>
-<script src="js/tac/scenarios/tac-sc7.js"></script>
-<script src="js/tac/scenarios/tac-sc8.js"></script>
-<script src="js/tac/scenarios/tac-terror.js"></script>
-<script src="js/tac/scenarios/tac-psych-scn.js"></script>
-<script src="js/tac/scenarios/tac-psych.js"></script>
-<script src="js/tac/scenarios/tac-psych-rtf.js"></script>
-<script src="js/tac/scenarios/tac-psych-init.js"></script>
-<script src="js/tac/scenarios/tac-psych-task.js"></script>
-<script src="js/tac/scenarios/tac-psych-ui.js"></script>
-<script src="js/tac/scenarios/tac-psych-draw.js"></script>
-<script src="js/tac/tac-sys.js"></script>
-<script src="js/tac/tac-phys.js"></script>
-<script src="js/tac/tac-sdb.js"></script>
-<script src="js/tac/tac-tcert.js"></script>
-<script src="js/tac/tac-door.js"></script>
-<script src="js/tac/tac-task2.js"></script>
-<script src="js/tac/tac-out.js"></script>
-<script src="js/tac/tac-sop.js"></script>
-<script src="js/tac/tac-dec.js"></script>
-<script src="js/tac/tac-layer.js"></script>
-<script src="js/ui/roe.js"></script>
-<script src="js/ui/garage-view.js"></script>
-<script src="js/ui/garage.js"></script>
-<script src="js/tac/tac-roof.js"></script>
-<script src="js/tac/tac-lad-civ.js"></script>
-<script src="js/sim/strat-ai.js"></script>
-<script src="js/render/map-bg.js"></script>
-<script src="js/render/map.js"></script>
-<script src="js/render/map-sites.js"></script>
-<script src="js/render/scene-kit.js"></script>
-<script src="js/render/scene.js"></script>
-<script src="js/render/scene-site.js"></script>
-<script src="js/render/scene-surroundings.js"></script>
-<script src="js/render/scene-water.js"></script>
-<script src="js/render/scene-vehicles.js"></script>
-<script src="js/render/scene-ops.js"></script>
-<script src="js/render/scene-transport.js"></script>
-<script src="js/render/scene-agencies.js"></script>
-<script src="js/render/scene-special.js"></script>
-<script src="js/ui/panels.js"></script>
-<script src="js/ui/hq-cc-view.js"></script>
-<script src="js/ui/hq-dept-kit.js"></script>
-<script src="js/ui/hq-dept-ops.js"></script>
-<script src="js/ui/hq-dept-views.js"></script>
-<script src="js/ui/hq.js"></script>
-<script src="js/ui/hq-acct.js"></script>
-<script src="js/ui/hq-stats.js"></script>
-<script src="js/ui/portraits.js"></script>
-<script src="js/ui/portraits-hq.js"></script>
-<script src="js/ui/hq-lod.js"></script>
-<script src="js/ui/hq-insp.js"></script>
-<script src="js/ui/hq-prev.js"></script>
-<script src="js/ui/hq-civil.js"></script>
-<script src="js/ui/panel-detail.js"></script>
-<script src="js/ui/panel-detail-parts.js"></script>
-<script src="js/tac/tac-cmds.js"></script>
-<script src="js/tac/tac-siren.js"></script>
-<script src="js/tac/tac-view.js"></script>
-<script src="js/tac/tac-ics.js"></script>
-<script src="js/tac/tac-draw-bld.js"></script>
-<script src="js/tac/tac-draw-veh.js"></script>
-<script src="js/tac/tac-draw-ops.js"></script>
-<script src="js/tac/tac-draw-crew.js"></script>
-<script src="js/tac/tac-draw-actors.js"></script>
-<script src="js/tac/tac-draw-floor.js"></script>
-<script src="js/tac/tac-draw-hud.js"></script>
-<script src="js/tac/tac-draw.js"></script>
-<script src="js/tac/tac-panel-bot.js"></script>
-<script src="js/tac/tac-panel.js"></script>
-<script src="js/tac/tac-reinf-ui.js"></script>
-<script src="js/sim/school.js"></script>
-<script src="js/sim/school-draw.js"></script>
-<script src="js/world/landmarks.js"></script>
-<script src="js/sim/save.js"></script>
-<script src="js/ui/help.js"></script>
-<script src="js/main.js"></script>
+<div id="cmdPalette" aria-hidden="true"></div>
+<div id="toastStack" aria-live="polite" aria-atomic="false"></div>
+<!-- 由 esbuild 打包 src/（TypeScript ESM）與 scripts/legacy-scripts.json（傳統腳本）產生，支援伺服器與雙擊 index.html 執行 -->
+<script src="dist/app.bundle.js"></script>
 </body>
 </html>

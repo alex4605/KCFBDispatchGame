@@ -1,3 +1,4 @@
+// @ts-check
 // 戰術指揮：歷史性案件模式介面（頂列分區與站點頁籤、指揮權橫幅、總覽側欄、手拉站點調色盤、路線繪製、集中醫療與按鈕分派）
 'use strict';
 
@@ -25,7 +26,7 @@ function tacHistTabsHTML(inc) {
       fire = tacSecFire(B) >= 0.04,
       lk = !!(B.leak && B.leak.on),
       cmd = tacHistCmdOf(inc, B),
-      mv = inc.tacS ? tacSecRaw(inc).filter((u) => u.tsec === i && u.tsecT > S.t).length : 0;
+      mv = inc.tacS ? tacSecRaw(inc).filter((u) => u.tsec === i && (u.tsecT || 0) > S.t).length : 0;
     const st = [];
     st.push(cmd === 'player' ? '⚔親自' : '🤖AI');
     if (fire) st.push('🔥');
@@ -621,7 +622,7 @@ function tacHistSideHTML(inc) {
       } else {
         for (const u of us) {
           const why = tacHistCanRecall(inc, u);
-          const mv = u.tsecT > S.t;
+          const mv = (u.tsecT || 0) > S.t;
           h +=
             '<div class="th-urow"><span><b>' +
             tacHistVehIc(u.code) +

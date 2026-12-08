@@ -1,15 +1,61 @@
 // 戰術與戰略模式背景無線電通聯：以 Web Audio 程序化合成「偽語音」（共振峰母音＋聲調曲線＋子音雜訊），
 // 再經無線電頻寬濾波、輕度失真、底噪與靜噪尾音處理；聽得出在講話、刻意聽不清內容，避免干擾玩家判讀。
 // 由 radio() 觸發，戰術畫面播放本案、戰略模式播放指揮中心通聯；不消耗模擬 rng、不影響確定性。
-'use strict';
-const CHAT = {
-  /** @type {Array<{cs:string, s:string, opt?:{bg?:boolean, strat?:number}|null}>} */ q: [],
+
+import { SFX, sfxCtx, sfxNoiseBuf } from './sfx';
+
+export interface ChatOptions {
+  bg?: boolean;
+  strat?: number;
+  urgent?: boolean;
+}
+
+export interface ChatQueueItem {
+  cs: string;
+  s: string;
+  opt: ChatOptions | null;
+}
+
+export interface ChatState {
+  q: ChatQueueItem[];
+  busy: boolean;
+  nextAt: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
+export interface ChatVoice {
+  f0: number;
+  rate: number;
+  fk: number;
+}
+
+export interface ChatSyllable {
+  p?: number;
+  v?: number;
+  tn?: number;
+  c?: boolean;
+  d?: number;
+}
+
+interface LegacyChatterHost {
+  paused?: boolean;
+  mgmtHeld?: () => boolean;
+  SIREN?: { v?: { size: number } };
+}
+
+function chatterHost(): LegacyChatterHost {
+  return globalThis as unknown as LegacyChatterHost;
+}
+
+export const CHAT: ChatState = {
+  q: [],
   busy: false,
   nextAt: 0,
-  /** @type {number|null} */ timer: null,
+  timer: null,
 };
+
 // 普通話母音共振峰近似值（F1, F2, F3）
-const CHAT_VOW = [
+export const CHAT_VOW: ReadonlyArray<readonly [number, number, number]> = [
   [800, 1300, 2600],
   [300, 2300, 3000],
   [330, 850, 2400],
@@ -18,8 +64,9 @@ const CHAT_VOW = [
   [300, 1900, 2500],
   [520, 1400, 2500],
 ];
+
 // 四聲＋輕聲音高曲線（相對於說話者基頻的倍率：起、中、迄）
-const CHAT_TONE = [
+export const CHAT_TONE: ReadonlyArray<readonly [number, number, number]> = [
   [1.18, 1.18, 1.16],
   [0.98, 1.06, 1.22],
   [0.94, 0.8, 0.98],
@@ -27,14 +74,14 @@ const CHAT_TONE = [
   [1.0, 0.96, 0.92],
 ];
 
-function chatHash(str) {
+export function chatHash(str: string): number {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
   return h || 1;
 }
 
 /** 呼號 → 說話者聲線（基頻、語速、共振峰偏移），同一呼號固定同一個聲音 */
-function chatVoice(cs) {
+export function chatVoice(cs?: string): ChatVoice {
   const h = chatHash(cs || '台');
   const disp = cs === '受理';
   return {
@@ -45,11 +92,10 @@ function chatVoice(cs) {
 }
 
 /** 文字 → 音節序列（每字一個音節，標點為停頓，英數字串視為 1～3 音節），最多約 3 秒 */
-function chatSyllables(s, seed) {
+export function chatSyllables(s: string, seed = 0): ChatSyllable[] {
   let sd = seed >>> 0;
   const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 0xffffffff;
-  /** @type {Array<{p?:number, v?:number, tn?:number, c?:boolean, d?:number}>} */
-  const out = [];
+  const out: ChatSyllable[] = [];
   let tot = 0;
   const txt = String(s || '').replace(/[（(][^）)]*[）)]/g, '');
   for (const ch of txt) {
@@ -72,31 +118,30 @@ function chatSyllables(s, seed) {
 }
 
 /** 合成並播放一段通聯；回傳整段長度（秒），未播放回傳 0 */
-function chatSpeak(cs, s, opt) {
-  if (typeof sfxCtx !== 'function') return 0;
-  if (typeof paused !== 'undefined' && paused) return 0;
-  if (typeof mgmtHeld === 'function' && mgmtHeld()) return 0;
+export function chatSpeak(cs: string, s: string, opt?: ChatOptions | null): number {
+  const host = chatterHost();
+  if (host.paused) return 0;
+  if (typeof host.mgmtHeld === 'function' && host.mgmtHeld()) return 0;
   const ac = sfxCtx();
   if (!ac || ac.state !== 'running') return 0;
-  const vc = chatVoice(cs),
-    seed = chatHash(cs + '|' + s),
-    syl = chatSyllables(s, seed);
+  const vc = chatVoice(cs);
+  const seed = chatHash(cs + '|' + s);
+  const syl = chatSyllables(s, seed);
   if (!syl.length) return 0;
   let sd = seed ^ 0x9e3779b9;
   const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 0xffffffff;
-  const sirenOn = typeof SIREN !== 'undefined' && SIREN.v && SIREN.v.size > 0;
+  const sirenOn = Boolean(host.SIREN && host.SIREN.v && host.SIREN.v.size > 0);
   const volMul = opt && opt.bg ? 0.56 : opt && opt.strat ? 0.8 : 1;
   const t0 = ac.currentTime + 0.03;
 
-  // 輸出：無線電頻寬（350～3000 Hz）＋輕度削波＋訊號忽強忽弱
   const out = ac.createGain();
   out.gain.value = 0.12 * SFX.vol * (sirenOn ? 0.7 : 1) * volMul;
   out.connect(ac.destination);
   const flut = ac.createGain();
   flut.gain.value = 0.82;
   flut.connect(out);
-  const lfo = ac.createOscillator(),
-    lfoG = ac.createGain();
+  const lfo = ac.createOscillator();
+  const lfoG = ac.createGain();
   lfo.frequency.value = 7 + rnd() * 6;
   lfoG.gain.value = 0.18;
   lfo.connect(lfoG);
@@ -120,7 +165,6 @@ function chatSpeak(cs, s, opt) {
   hp.Q.value = 0.8;
   hp.connect(lp);
 
-  // 聲源：鋸齒波聲帶振動 → 三個並聯帶通共振峰（母音）
   const src = ac.createOscillator();
   src.type = 'sawtooth';
   const vg = ac.createGain();
@@ -148,11 +192,10 @@ function chatSpeak(cs, s, opt) {
       t += sy.p / vc.rate;
       continue;
     }
-    const d = (sy.d || 0.12) / vc.rate,
-      tn = CHAT_TONE[sy.tn || 0],
-      dec = 1 - (0.12 * i) / syl.length,
-      V = CHAT_VOW[sy.v || 0];
-    // 子音：極短雜訊爆破
+    const d = (sy.d || 0.12) / vc.rate;
+    const tn = CHAT_TONE[sy.tn || 0];
+    const dec = 1 - (0.12 * i) / syl.length;
+    const V = CHAT_VOW[sy.v || 0];
     if (sy.c) {
       const n = ac.createBufferSource();
       n.buffer = nb;
@@ -170,7 +213,6 @@ function chatSpeak(cs, s, opt) {
       n.stop(t + 0.06);
       t += 0.028;
     }
-    // 母音：音量包絡、聲調、共振峰滑移
     vg.gain.setValueAtTime(0.0001, t);
     vg.gain.linearRampToValueAtTime(0.32, t + 0.016);
     vg.gain.setValueAtTime(0.3, t + d * 0.7);
@@ -187,7 +229,6 @@ function chatSpeak(cs, s, opt) {
   lfo.start(t0);
   lfo.stop(tEnd + 0.2);
 
-  // 底噪（按下 PTT 期間）＋開頭按鍵卡嗒＋結尾靜噪尾音
   const bedBuf = sfxNoiseBuf(ac, Math.min(4.5, tEnd - t0 + 0.2), seed ^ 77, 0.05);
   const bed = ac.createBufferSource();
   bed.buffer = bedBuf;
@@ -217,7 +258,7 @@ function chatSpeak(cs, s, opt) {
   return tEnd + 0.15 - ac.currentTime;
 }
 
-function chatPump() {
+export function chatPump(): void {
   CHAT.timer = null;
   if (CHAT.busy || !CHAT.q.length) return;
   const now = performance.now();
@@ -227,7 +268,7 @@ function chatPump() {
   }
   const m = CHAT.q.shift();
   if (!m) return;
-  let dur;
+  let dur: number;
   try {
     dur = chatSpeak(m.cs, m.s, m.opt);
   } catch {
@@ -251,8 +292,8 @@ function chatPump() {
 }
 
 /** 排入一段背景通聯（同時只播一路，佇列最多 2 句，滿了丟最舊的；戰略模式背景案件不覆蓋已選取案件） */
-function chatSay(cs, s, opt) {
-  if (typeof SFX === 'undefined' || !SFX.on || !SFX.unlocked || !SFX.chat) return;
+export function chatSay(cs?: string, s?: string, opt?: ChatOptions | null): void {
+  if (!SFX.on || !SFX.unlocked || !SFX.chat) return;
   if (opt && opt.bg && CHAT.q.some((m) => !m.opt || !m.opt.bg)) return;
   CHAT.q.push({ cs: String(cs || ''), s: String(s || ''), opt: opt || null });
   while (CHAT.q.length > 2) CHAT.q.shift();
@@ -260,7 +301,7 @@ function chatSay(cs, s, opt) {
 }
 
 /** 離開戰術畫面或關閉頻道時清空待播佇列（正在播的那句自然結束） */
-function chatFlush() {
+export function chatFlush(): void {
   CHAT.q.length = 0;
   if (CHAT.timer) clearTimeout(CHAT.timer);
   CHAT.timer = null;

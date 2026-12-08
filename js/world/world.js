@@ -64,9 +64,11 @@ const RC = [],
 let SPOT = [];
 let FX = 0,
   FY = 0,
-  FYE = 0,
-  HOSP = [],
-  AP = null; // AP：機場範圍
+  FYE = 0;
+/** @type {any[]} */
+let HOSP = [];
+/** @type {{ x0: number, y0: number, x1: number, y1: number, [key: string]: any } | null} */
+let AP = null; // AP：機場範圍
 /** @type {GameState} */
 let S;
 let cw = 900,
@@ -74,10 +76,12 @@ let cw = 900,
   base = 14,
   zoom = 2,
   cam = { x: 0, y: 0 },
-  uid = 1,
-  sel = null,
-  selU = null,
-  paused = false,
+  uid = 1;
+/** @type {number | null} */
+let sel = null;
+/** @type {number | null} */
+let selU = null;
+let paused = false,
   last = 0,
   uiT = 0,
   msg = '',

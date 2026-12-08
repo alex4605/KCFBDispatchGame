@@ -1,3 +1,4 @@
+// @ts-check
 // 歷史性案件站點 2D 視圖基元：場地尺度常數、模組／停機坪／集結區與人物病床繪製
 'use strict';
 // 各類周邊空間真實尺寸（寬 × 深，公尺；南側為臨路大門），站點俯視圖依此換算比例尺
@@ -30,6 +31,7 @@ function tacHistFitW(wm, V) {
   return Math.max(6, Math.min(wm, wM, (hM * 84) / 54));
 }
 // 站點視圖大門位置（南側出入口）：設施由此拉出 1.5 m 寬人車動線
+/** @type {{ x: number, y: number } | null} */
 let TAC_HIST_GATE = null;
 let TAC_HIST_OUTDOOR = false;
 // 露天站點支援設備（真實尺寸）：拖車式照明燈塔 3×1.5 m、發電機 2.5×1.2 m（含電纜）、流動廁所 1.2×1.2 m ×2

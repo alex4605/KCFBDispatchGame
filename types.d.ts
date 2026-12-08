@@ -254,44 +254,7 @@ interface Incident {
   /** 戰術指揮現場狀態（進入戰術模式後建立） */
   tac?: TacticalState;
   /** 歷史性案件總指揮狀態（空間總覽、周邊空間、手拉路線、集中醫療站、站點 2D 視圖、集結區、分區指揮權與輜重） */
-  hist?: {
-    view: 'ov' | 'sec' | 'stn';
-    ovTab?: 'cmd' | 'site' | 'med' | 'rd';
-    stnView?: string | null;
-    stageHold: number;
-    cmds: Record<number, 'ai' | 'player'>;
-    stageSide?: TacSide;
-    evacSide?: TacSide | null;
-    zones?: Record<string, TacSide>;
-    morgue?: { open: number; bodies: number; exposed: number; warned: number };
-    logi?: {
-      air: number;
-      med: number;
-      rehab: number;
-      reqT: number;
-      calls: number;
-      warnA: number;
-      warnM: number;
-      warnR: number;
-      hauls?: any[];
-    };
-    windWarn?: Record<string, number>;
-    ev?: Record<string, any>;
-    map?: Record<string, any>;
-    routes?: Record<string, any>;
-    med?: Record<string, any>;
-    family?: Record<string, any>;
-    lz?: Record<string, any>;
-    vol?: Record<string, any>;
-    rehabLog?: any[];
-    chatter?: Record<string, any>;
-    exitArmAt?: number;
-    drag?: Record<string, any> | null;
-    _gridGeo?: Record<string, number>;
-    trStgSent?: number;
-    trStgInit?: number;
-    trTook?: number;
-  };
+  hist?: HistState;
   /** 山火作戰圖狀態 */
   wf?: any;
   ma?: Record<string, any>;
@@ -613,7 +576,7 @@ interface TacticalState {
   /** 已指派幕僚職務 */
   role: Record<string, any>;
   /** 等待後送的傷患陣列 */
-  pts: Array<{ sev: 'red' | 'yellow' | 'green'; [key: string]: any }>;
+  pts: TacticalPatient[];
   tx: number;
   noTx?: number;
   exp: Record<string, number>;
@@ -1030,24 +993,589 @@ interface HazSite {
 
 interface GameState {
   /** 督察室因公受傷／因公殉職賠償與職安事故調查狀態（js/sim/lod.js） */
-  lod?: {
-    cases: any[];
-    hist: any[];
-    tot: { inj: number; lodd: number; paid: number };
-    nextId: number;
-  };
+  lod?: LodState;
   /** 歷史性案件結案戰史紀錄（js/tac/tac-hist-ops.js） */
-  histLog?: any[];
+  histLog?: HistLogEntry[];
 }
 interface Squad {
   /** 倒地或重傷致因（供督察室職安調查報告引用） */
   downWhy?: string;
 }
+
+// ===== 歷史性案件（js/tac/tac-hist*.js）具體型別定義 =====
+
+/** 歷史性案件戰區站點鍵值 */
+type HistStationKey = 'icp' | 'stage' | 'treat' | 'treat2' | 'rehab' | 'air' | 'family' | 'media' | 'morgue' | 'lz';
+
+/** 歷史性案件總覽分頁 */
+type HistOvTab = 'cmd' | 'site' | 'med' | 'rd';
+
+/** 歷史性案件手拉動線種類 */
+type HistRouteKind = 'fireIn' | 'in' | 'out' | 'out2';
+
+/** 救護車進場銜接模式 */
+type HistAmbMode = 'stage' | 'direct';
+
+/** 檢傷分級 */
+type TriageSeverity = 'red' | 'yellow' | 'green';
+
+/** 戰術現場傷患資料 */
+interface TacticalPatient {
+  sev: TriageSeverity;
+  hp?: number;
+  cont?: number;
+  t?: number;
+  st?: string;
+  hosp?: number;
+  id?: number;
+  [key: string]: any;
+}
+
+/** 歷史總覽中央作業區格 */
+interface HistCoreCell {
+  gx: number;
+  gy: number;
+  w: number;
+  h: number;
+  secIdx: number;
+  link?: number;
+}
+
+/** 歷史總覽周邊可運用空間 */
+interface HistSpace {
+  id: string;
+  gx: number;
+  gy: number;
+  side: TacSide | string;
+  ty: string;
+  name: string;
+  ic: string;
+  size: number;
+  exposure: number;
+  exits: number;
+  indoor: number;
+  special?: number;
+  accepts: string[];
+  perk: string;
+  col: string;
+  police: number;
+  stations: string[];
+}
+
+/** 歷史總覽聯外醫院出口 */
+interface HistHospExit {
+  gx: number;
+  gy: number;
+  side: TacSide | string;
+  hospIdx: number;
+  name: string;
+  lvl: number;
+  dist?: number;
+  [key: string]: any;
+}
+
+/** 歷史總覽封路格 */
+interface HistBlockedRoad {
+  gx: number;
+  gy: number;
+  why: string;
+}
+
+/** 歷史總覽 8×8 沙盤狀態 */
+interface HistMap {
+  cols: number;
+  rows: number;
+  core: HistCoreCell[];
+  spaces: HistSpace[];
+  hospExits: HistHospExit[];
+  blockedRoads: HistBlockedRoad[];
+  selSpace: string | null;
+  selStn: string | null;
+  inited?: number;
+}
+
+/** 警力／交管增援在途批次 */
+interface HistPolicePending {
+  kind: 'traffic' | 'bao' | 'yijiao' | string;
+  eta: number;
+  qty: number;
+  lbl: string;
+}
+
+/** 警力與路口交通指揮人力狀態 */
+interface HistPoliceSup {
+  autoT: number;
+  autoWaves: number;
+  baseBonus: number;
+  trafficCap: number;
+  baoCap: number;
+  yijiaoCap: number;
+  reqTrafficN: number;
+  reqBaoN: number;
+  reqYijiaoN: number;
+  reqTrafficCd: number;
+  reqBaoCd: number;
+  reqYijiaoCd: number;
+  pending: HistPolicePending[];
+}
+
+/** 動線評量指標 */
+interface HistRouteMetrics {
+  validFireIn: boolean;
+  validIn: boolean;
+  validOut: boolean;
+  validOut2: boolean;
+  overlaps: string[];
+  mitigatedOverlaps: string[];
+  trafficPosts: number;
+  hospExit: HistHospExit | null;
+  hospExit2: HistHospExit | null;
+  flowMult: number;
+  fireMult: number;
+  status: string;
+}
+
+/** 總覽道路動態車輛／市民載體 */
+interface HistRouteActor {
+  uid?: number;
+  cs?: string;
+  code?: string;
+  kind?: string;
+  dir?: string;
+  bay?: number;
+  p: number;
+  spd: number;
+  path?: Array<[number, number]>;
+  pts?: Array<[number, number]>;
+  hospIdx?: number;
+  sev?: TriageSeverity;
+  col?: string;
+  [key: string]: any;
+}
+
+/** 歷史總覽動線與交管狀態 */
+interface HistRoutes {
+  mode: HistRouteKind | null;
+  ambMode: HistAmbMode;
+  fireIn: Array<[number, number]>;
+  inbound: Array<[number, number]>;
+  outbound: Array<[number, number]>;
+  outbound2: Array<[number, number]>;
+  posts: Record<string, 'traffic' | 'yijiao' | ''>;
+  ambAnim: HistRouteActor[];
+  ambActors: HistRouteActor[];
+  fireActors: HistRouteActor[];
+  civActors: HistRouteActor[];
+  metrics: HistRouteMetrics;
+  _drawing?: boolean;
+  _anchorMode?: string | null;
+  _civCd?: number;
+  _fireSpawnCd?: number;
+}
+
+/** 集中醫療站傷患記錄 */
+interface HistMedPatient {
+  id: number;
+  secIdx: number;
+  sev: TriageSeverity;
+  initSev: TriageSeverity;
+  hp: number;
+  cont: number;
+  ct?: number;
+  t: number;
+  triProg: number;
+  reTriNote: string;
+  treatProg: number;
+  stabilized: number;
+  reg: boolean;
+  regProg: number;
+  pri: number;
+  order: number;
+  pairId: number;
+  hospIdx: number;
+  fromNm: string;
+}
+
+/** 醫療站二次檢傷官狀態 */
+interface HistMedTriOfficer {
+  active: number;
+  done: number;
+  upgraded: number;
+  downgraded: number;
+}
+
+/** 集中醫療站與後送官狀態 */
+interface HistMedState {
+  intake: HistMedPatient[];
+  queue: HistMedPatient[];
+  policy: 'auto' | 'red_first' | 'bus_batch' | string;
+  medTab: 'red' | 'yellow' | 'green' | 'evac' | string;
+  hospLoad: Record<number, number>;
+  selPid: number | null;
+  pairSel: number | null;
+  nextPairId: number;
+  nextOrder: number;
+  regTotal: number;
+  txTotal: number;
+  nextPid: number;
+  triOfficer: HistMedTriOfficer;
+}
+
+/** 輜重搬運志工批次 */
+interface HistHaul {
+  kind: 'med' | 'rehab' | 'core' | string;
+  lbl: string;
+  col: string;
+  path: Array<[number, number]>;
+  p: number;
+  spd: number;
+  ret: boolean;
+}
+
+/** 氣瓶／醫材／後勤照護補給狀態 */
+interface HistLogiState {
+  air: number;
+  med: number;
+  rehab: number;
+  reqT: number;
+  calls: number;
+  warnA: number;
+  warnM: number;
+  warnR: number;
+  hauls?: HistHaul[];
+  _haulCd?: number;
+}
+
+/** 遺體暫置處狀態 */
+interface HistMorgueState {
+  open: number;
+  bodies: number;
+  exposed: number;
+  warned: number;
+}
+
+/** 家屬等候區狀態 */
+interface HistFamilyState {
+  waiting: number;
+  reunited: number;
+  intrusionRisk: number;
+  calmed: number;
+  cd: number;
+}
+
+/** 直升機臨時降落場狀態 */
+interface HistLzState {
+  heli: {
+    st: 'idle' | 'in' | 'landed' | 'out' | string;
+    p: number;
+    mode: '' | 'airlift' | 'supply' | string;
+    cd: number;
+    pid: number | null;
+    airliftN: number;
+    supplyN: number;
+  };
+}
+
+/** 集結區志工調度狀態 */
+interface HistVolState {
+  total: number;
+  pool: number;
+  asg: { haul: number; med: number; rehab: number; family: number };
+  musterT: number;
+  max: number;
+}
+
+/** 總覽無線電通聯計時狀態 */
+interface HistChatterState {
+  nextT: number;
+  idx: number;
+  last: string | null;
+}
+
+/** 歷史總覽突發事件與聯訪／情資兩難狀態 */
+interface HistEventState {
+  windT: number;
+  windDone: number;
+  pressT: number;
+  press: { id?: string; q?: string; opts?: Array<{ k: string; l: string; [key: string]: any }>; [key: string]: any } | null;
+  pressDone: number;
+  mediaIncT: number;
+  mediaInc: { id: string; title: string; desc: string; opts: Array<{ k: string; l: string; [key: string]: any }>; [key: string]: any } | null;
+  mediaIncUsed: string[];
+  evacBoost: number;
+  escSec: number;
+  escWhy: string;
+  dryAny: number;
+  downWarnN: number;
+  pressGood: number;
+  scenDilT?: number;
+  scenDil?: { id: string; title: string; desc: string; opts: Array<{ k: string; l: string; [key: string]: any }>; [key: string]: any } | null;
+  scenDilUsed?: string[];
+  [key: string]: any;
+}
+
+/** 歷史總覽站點拖曳狀態 */
+interface HistDragState {
+  stnKey?: string;
+  fromSp?: string | null;
+  mx?: number;
+  my?: number;
+  [key: string]: any;
+}
+
+/** 歷史總覽畫布格線幾何快取 */
+interface HistGridGeo {
+  x0: number;
+  y0: number;
+  cw: number;
+  ch: number;
+  cols: number;
+  rows: number;
+  w?: number;
+  h?: number;
+  [key: string]: number | undefined;
+}
+
+/** 歷史性案件完整狀態（inc.hist） */
+interface HistState {
+  view: 'ov' | 'sec' | 'stn';
+  ovTab?: HistOvTab;
+  stnView?: string | null;
+  stageHold: number;
+  cmds: Record<number, 'ai' | 'player'>;
+  stageSide?: TacSide;
+  evacSide?: TacSide | null;
+  zones?: Record<string, TacSide>;
+  morgue?: HistMorgueState;
+  logi?: HistLogiState;
+  windWarn?: Record<string, number>;
+  ev?: HistEventState;
+  map?: HistMap | null;
+  polSup?: HistPoliceSup;
+  routes?: HistRoutes | null;
+  med?: HistMedState;
+  family?: HistFamilyState;
+  lz?: HistLzState;
+  vol?: HistVolState;
+  rehabLog?: Array<{ t: number; cs: string; act: string; [key: string]: any }>;
+  chatter?: HistChatterState;
+  exitArmAt?: number;
+  drag?: HistDragState | null;
+  _gridGeo?: HistGridGeo;
+  trStgSent?: number;
+  trStgInit?: number;
+  trTook?: number;
+}
+
+/** 歷史性案件結案戰史紀錄 */
+interface HistLogEntry {
+  id: number;
+  day: number;
+  k: string;
+  nm: string;
+  grade: string;
+  avg: number;
+  histSc: number;
+  resc: number;
+  tx: number;
+  lost: number;
+  secs: number;
+}
+
+/** 督察室因公傷亡案件 */
+interface LodCase {
+  id: number;
+  kind: 'injury' | 'lodd' | string;
+  st: 'open' | 'inv' | 'report' | 'closed' | string;
+  day: number;
+  due: number;
+  incId: number | null;
+  unitId: number | string | null;
+  cs: string;
+  incN: string;
+  addr: string;
+  cause: string;
+  n: number;
+  facts: {
+    noRit: boolean;
+    noAcc: boolean;
+    noIcp: boolean;
+    earlyV: boolean;
+    basicGear: boolean;
+    list: string[];
+    faults: number;
+  };
+  baseComp: number;
+  invMode: '' | 'int' | 'ext' | string;
+  invDoneDay: number;
+  decDue: number;
+  report: Record<string, any> | null;
+  decision: Record<string, any> | null;
+  [key: string]: any;
+}
+
+/** 督察室因公傷亡調查總表 */
+interface LodState {
+  cases: LodCase[];
+  hist: LodCase[];
+  tot: { inj: number; lodd: number; paid: number };
+  nextId: number;
+}
+
 declare function lodEnsure(): NonNullable<GameState['lod']>;
 declare function lodPending(): number;
-declare function lodRegister(inc: any, B: any, q: any, kind: 'injury' | 'lodd', reasonOverride?: string): any;
+declare function lodRegister(
+  inc: Incident,
+  B: TacticalState | null,
+  q: Squad | null,
+  kind: 'injury' | 'lodd',
+  reasonOverride?: string,
+): LodCase | null;
 declare function lodStartInv(id: number, mode: 'int' | 'ext'): boolean;
-declare function lodBuildReport(c: any): void;
+declare function lodBuildReport(c: LodCase): void;
 declare function lodDecide(id: number, optKey: string, autoReason?: string): boolean;
 declare function lodDaily(): void;
 declare function hqLodHTML(): string;
+
+// ===== 已遷移至 TypeScript ES Module（src/）並由 src/bridge.ts 橋接至全域的核心介面 =====
+// core/rng.ts
+declare var RNG_SEED: number;
+declare var RNG_ST: number;
+declare const RNG_QS: URLSearchParams;
+declare function rngSeed(seed: number | string): number;
+declare function rng(): number;
+declare function rngFresh(): number;
+
+// core/sfx.ts
+declare const SFX_KEY: string;
+declare const SFX: {
+  on: boolean;
+  vol: number;
+  call: boolean;
+  alert: boolean;
+  radio: boolean;
+  fx: boolean;
+  chat: boolean;
+  ctx: AudioContext | null;
+  cd: Record<string, number>;
+  unlocked: boolean;
+};
+declare var sfxPopOn: boolean;
+declare const SFX_PASSKEY_SPEC: {
+  bloop: { start: number; dur: number; f0: number; f1: number; atk: number };
+  gap1: number;
+  chirp1: { start: number; dur: number; f0: number; f1: number; atk: number };
+  gap2: number;
+  chirp2: { start: number; dur: number; f0: number; f1: number; atk: number };
+  totalDur: number;
+};
+declare const SFX_PTT_SPEC: {
+  order: {
+    t1: { start: number; atk: number; decay: number; f0: number; f1: number };
+    gap: number;
+    t2: { start: number; atk: number; decay: number; f0: number; f1: number };
+    totalDur: number;
+  };
+  disp: {
+    t1: { start: number; atk: number; decay: number; f0: number; f1: number };
+    gap: number;
+    t2: { start: number; atk: number; decay: number; f0: number; f1: number };
+    totalDur: number;
+  };
+  hpFreq: number;
+  bpFreq: number;
+  bpQ: number;
+};
+declare function sfxSave(): void;
+declare function sfxCtx(): AudioContext | null;
+declare function sfxUnlock(): void;
+declare function sfxReady(ch?: 'call' | 'alert' | 'radio' | 'fx' | 'chat', cdMs?: number, cdKey?: string): AudioContext | null;
+declare function sfxNoiseBuf(ac: AudioContext, durSec: number, seed0: number, decayPow?: number): AudioBuffer;
+declare function sfxSeq(
+  ac: AudioContext,
+  notes: ReadonlyArray<readonly [number, number, number, number?, OscillatorType?, number?]>,
+  baseGain?: number,
+): void;
+declare function sfxCall(lv: number, cat?: string): void;
+declare function sfxAlert(kind?: string): void;
+declare function sfxRadio(prio?: number | boolean): void;
+declare function sfxPasskey(): void;
+declare function sfxPtt(kind?: string): void;
+declare function sfxLowAir(): void;
+declare function sfxBreach(): void;
+declare function sfxShot(heavy?: boolean): void;
+declare function sfxFlashbang(): void;
+declare function sfxWater(): void;
+declare function sfxRescue(): void;
+declare function sfxClear(): void;
+declare function sfxSetMaster(on: boolean): void;
+declare function sfxSetVol(v: number | string): void;
+declare function sfxToggleChannel(ch: string): void;
+declare function sfxSyncHeaderBtn(): void;
+declare function sfxPopHTML(): string;
+declare function sfxPopRender(): void;
+declare function sfxPopToggle(): void;
+declare function sfxPopClose(): void;
+
+// core/chatter.ts
+declare const CHAT: {
+  q: Array<{ cs: string; s: string; opt?: { bg?: boolean; strat?: number; urgent?: boolean } | null }>;
+  busy: boolean;
+  nextAt: number;
+  timer: ReturnType<typeof setTimeout> | null;
+};
+declare const CHAT_VOW: ReadonlyArray<readonly [number, number, number]>;
+declare const CHAT_TONE: ReadonlyArray<readonly [number, number, number]>;
+declare function chatHash(str: string): number;
+declare function chatVoice(cs?: string): { f0: number; rate: number; fk: number };
+declare function chatSyllables(
+  s: string,
+  seed?: number,
+): Array<{ p?: number; v?: number; tn?: number; c?: boolean; d?: number }>;
+declare function chatSpeak(
+  cs: string,
+  s: string,
+  opt?: { bg?: boolean; strat?: number; urgent?: boolean } | null,
+): number;
+declare function chatPump(): void;
+declare function chatSay(
+  cs?: string,
+  s?: string,
+  opt?: { bg?: boolean; strat?: number; urgent?: boolean } | null,
+): void;
+declare function chatFlush(): void;
+
+// ui/dom.ts
+declare function $(id: string): any;
+declare function sameKey(a: HTMLElement, b: HTMLElement): boolean;
+declare function patchEl(a: Element, b: Element): void;
+declare function patchKids(a: Node, b: Node): void;
+declare function morph(el: Element | null, html: string): void;
+
+// ui/toast.ts & ui/density.ts & ui/host.ts
+declare function uiToast(
+  title: string,
+  detail?: string,
+  tone?: 'info' | 'ok' | 'warn' | 'err',
+  durationMs?: number,
+): void;
+declare function uiDensityGet(): 'comfortable' | 'compact';
+declare function uiDensitySet(mode: 'comfortable' | 'compact', silent?: boolean): 'comfortable' | 'compact';
+declare function uiDensityToggle(): 'comfortable' | 'compact';
+declare function registerUiHost(host: Record<string, any>): void;
+
+// ui/help.ts
+declare var helpOn: boolean;
+declare function helpOpen(): void;
+declare function helpClose(): void;
+declare function helpToggle(): void;
+declare function helpHTML(): string;
+declare function helpRender(): void;
+
+// ui/cmd-palette.ts
+declare var cmdPaletteOn: boolean;
+declare function cmdPaletteOpen(): void;
+declare function cmdPaletteClose(): void;
+declare function cmdPaletteToggle(): void;
+
+

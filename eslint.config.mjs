@@ -8,13 +8,37 @@ import { builtinRules } from 'eslint/use-at-your-own-risk';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Scan all classic <script src="js/..."> files listed in index.html and collect
- * their top-level declarations so ESLint understands cross-file browser globals
- * while still catching real `no-undef` typos and cross-file `no-redeclare`.
+ * Read bridged globals exported onto globalThis by src/bridge.ts so legacy
+ * classic scripts in js/ retain full no-undef and no-redeclare checking.
+ */
+function collectBridgedGlobals(add) {
+  const bridgePath = path.join(ROOT, 'src/bridge.ts');
+  if (!fs.existsSync(bridgePath)) return;
+  const code = fs.readFileSync(bridgePath, 'utf8');
+  const roMatch = code.match(/const READONLY_EXPORTS:[\s\S]*?=\s*\{\n([\s\S]*?)\n\};/);
+  if (roMatch) {
+    const body = roMatch[1].replace(/\/\/[^\n]*/g, '');
+    for (const m of body.matchAll(/(?:^|\s)([A-Za-z_$][A-Za-z0-9_$]*)\s*,/gm)) {
+      add(m[1], 'src/bridge.ts', 'const');
+    }
+  }
+  const wrMatch = code.match(/const WRITABLE_ACCESSORS:[\s\S]*?=\s*\{\n([\s\S]*?)\n\};/);
+  if (wrMatch) {
+    for (const m of wrMatch[1].matchAll(/^ {2}([A-Za-z_$][A-Za-z0-9_$]*)\s*:/gm)) {
+      add(m[1], 'src/bridge.ts', 'let');
+    }
+  }
+}
+
+/**
+ * Scan all classic js/ files listed in scripts/legacy-scripts.json plus bridged
+ * TypeScript ESM exports from src/bridge.ts so ESLint understands cross-file
+ * browser globals while still catching real `no-undef` and `no-redeclare`.
  */
 function collectScriptGlobals() {
-  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const scriptFiles = [...html.matchAll(/<script\s+src="(js\/[^"]+)"><\/script>/g)].map((m) => m[1]);
+  const manifestPath = path.join(ROOT, 'scripts/legacy-scripts.json');
+  /** @type {string[]} */
+  const scriptFiles = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   /** @type {Map<string, Array<{ file: string, kind: string }>>} */
   const decls = new Map();
 
@@ -26,6 +50,8 @@ function collectScriptGlobals() {
     }
     list.push({ file, kind });
   };
+
+  collectBridgedGlobals(add);
 
   const collectId = (node, file, kind) => {
     if (!node) return;
@@ -121,7 +147,7 @@ const browserScriptConfigs = scriptFiles.map((rel) => {
 
 export default [
   {
-    ignores: ['node_modules/**', '_site/**'],
+    ignores: ['node_modules/**', '_site/**', 'dist/**', 'src/**/*.ts'],
   },
   {
     files: ['js/**/*.js'],
@@ -138,7 +164,7 @@ export default [
   },
   ...browserScriptConfigs,
   {
-    files: ['server.js'],
+    files: ['server.js', 'scripts/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',

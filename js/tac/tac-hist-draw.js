@@ -1,3 +1,4 @@
+// @ts-check
 // 歷史性案件空間沙盤總覽主渲染與拖曳點擊互動
 'use strict';
 // ===== 總指揮總覽：聯外幹道＋周遭民宅＋窄化真實馬路＋中央作業區＋周邊空間與專屬地標＋動態車流與搬運志工 =====
@@ -354,10 +355,11 @@ function tacHistDrawOverview(g, W, H, inc, T) {
     g.fillText(metaStr, sx + 5, sy + 22, sw - 10);
 
     if (dropChk && HS.drag) {
-      g.fillStyle = !dropChk.ok ? '#94a3b8' : dropChk.warn.length ? '#fde68a' : '#6ee7b7';
+      const warns = dropChk.warn || [];
+      g.fillStyle = !dropChk.ok ? '#94a3b8' : warns.length ? '#fde68a' : '#6ee7b7';
       g.font = '700 9.5px ' + FONT;
       g.fillText(
-        !dropChk.ok ? '✕ 不可設' : dropChk.warn.length ? '⚠ ' + dropChk.warn[0] : '✓ 放開設置',
+        !dropChk.ok ? '✕ 不可設' : warns.length ? '⚠ ' + warns[0] : '✓ 放開設置',
         sx + 5,
         sy + sh - 9,
         sw - 10,

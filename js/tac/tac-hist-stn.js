@@ -1,3 +1,4 @@
+// @ts-check
 // 歷史性案件站點 2D 視圖主繪製與場內點擊操作
 'use strict';
 // 進入某已設置站點的專屬 2D 俯視圖
@@ -496,32 +497,33 @@ function tacHistDrawStationView(g, W, H, inc, T) {
 
     const ambs = typeof tacHistTransportAmbs === 'function' ? tacHistTransportAmbs(inc) : [];
     const showAmbs = ambs
-      .filter((u) => u.load > 0)
-      .concat(ambs.filter((u) => !(u.load > 0)))
+      .filter((u) => (u.load || 0) > 0)
+      .concat(ambs.filter((u) => !((u.load || 0) > 0)))
       .slice(0, 3);
     // 救護車停在大門前紅線裝載區（路邊車道，真實車長），裝載中開啟後門
     const curbY = V0.ay + V0.ah + Mm(3) + Mm(1.25),
       gateX = V0.ax + V0.aw / 2;
     showAmbs.forEach((u, ai) => {
+      const loading = (u.load || 0) > 0;
       const d = typeof tacVehDim === 'function' ? tacVehDim(u.code, TAC_HIST_PPM, 0, u) : [Mm(6), Mm(2.3)];
       const vx = gateX + (ai - 1) * Mm(7.6);
       if (typeof tacVeh === 'function') {
         g.save();
         g.translate(vx, curbY);
         tacVeh(g, u, T, d[0], d[1], 0);
-        if (u.load > 0 && typeof tacAmbDoors === 'function') tacAmbDoors(g, u, d[0], d[1], 1, 'all');
+        if (loading && typeof tacAmbDoors === 'function') tacAmbDoors(g, u, d[0], d[1], 1, 'all');
         g.restore();
       }
-      g.fillStyle = u.load > 0 ? '#fde68a' : '#e2e8f0';
+      g.fillStyle = loading ? '#fde68a' : '#e2e8f0';
       g.font = '700 9px ' + FONT;
       g.textAlign = 'center';
       g.textBaseline = 'top';
       g.fillText(u.cs, vx, curbY + d[1] / 2 + 2);
       // 後送官區排程清單
-      g.fillStyle = u.load > 0 ? '#fde68a' : '#cbd5e1';
+      g.fillStyle = loading ? '#fde68a' : '#cbd5e1';
       g.font = '600 9.5px ' + FONT;
       g.textBaseline = 'middle';
-      g.fillText(u.cs + (u.load > 0 ? ' 裝載中' : ' 待命'), bx + bayW / 2, zoneTop + 58 + ai * 16, bayW - 8);
+      g.fillText(u.cs + (loading ? ' 裝載中' : ' 待命'), bx + bayW / 2, zoneTop + 58 + ai * 16, bayW - 8);
     });
     g.fillStyle = '#64748b';
     g.font = '9px ' + FONT;

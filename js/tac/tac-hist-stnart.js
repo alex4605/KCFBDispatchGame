@@ -1,3 +1,4 @@
+// @ts-check
 // 戰術指揮：歷史性案件站點實景俯視素材（以公尺繪製）
 // 指揮站／醫療站／後勤照護站／氣瓶暨輜重區／遺體暫置處／聯訪處，依標準佔地設計，
 // 場地不足時整體等比縮小；人員、帳篷、桌椅、氣瓶、擔架皆為真實尺寸
@@ -580,7 +581,7 @@ function tacHistArtMorgue(g, A, W, D, t, B, HS) {
   A.rect(fx + fw / 2 - 1.6, fy + fh + 0.5, 3.2, 0.3, '#14532d');
   // 內部遮蔽帳（白）＋屍袋（深藍 2 × 0.8 m，掛識別牌）
   A.open(fx + 0.6, fy + 0.6, fw - 1.2, fh - 1.6, '#e5e7eb');
-  const n = Math.min(14, M.bodies || 0);
+  const n = Math.min(14, (M && M.bodies) || 0);
   for (let i = 0; i < 14; i++) {
     const bx = fx + 1.4 + (i % 7) * 1.6,
       by = fy + 1.8 + Math.floor(i / 7) * 2.5;

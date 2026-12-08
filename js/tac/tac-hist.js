@@ -1,3 +1,4 @@
+// @ts-check
 // 戰術指揮：歷史性案件模式 Phase 1 + Phase 2
 // Phase 1：總指揮總覽、Staging Area 待命集結區、分區 AI 指揮官預設與 Take Over 接管
 // Phase 2：指定集結區方位、救護引導後送路線、上風處設站（指揮／醫療／照護／聯訪）、遺體暫時放置處、戰區輜重與補給
@@ -881,7 +882,7 @@ function tacHistRecallToStage(inc, uid, silent) {
     return false;
   }
   const Bs = tacHistBoards(inc);
-  const idx = inc.tacS ? u.tsec : 0;
+  const idx = inc.tacS ? (u.tsec ?? 0) : 0;
   const B = Bs[idx];
   // 解除非指揮站之站點佔用，避免殘留空站點
   if (B && B.st) {

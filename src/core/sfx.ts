@@ -1,9 +1,53 @@
 // 指揮中心與戰術音效系統（Web Audio 即時合成，零外掛音檔）
 // 119 進線提示音、重大事件警報（MAYDAY／閃燃／爆燃／結構／衝突昇階）、無線電重要節點短音，並與警笛（tac-siren.js）共用音量與主開關
-'use strict';
-const SFX_KEY = 'kcfb.sfx';
-/** @type {{on:boolean, vol:number, call:boolean, alert:boolean, radio:boolean, fx:boolean, chat:boolean, ctx:AudioContext|null, cd:Record<string,number>, unlocked:boolean}} */
-const SFX = {
+
+export type SfxChannel = 'call' | 'alert' | 'radio' | 'fx' | 'chat';
+export type SfxToggleTarget = SfxChannel | 'siren';
+export type SfxNote = readonly [
+  startSec: number,
+  durSec: number,
+  freqHz: number,
+  endFreqHz?: number,
+  wave?: OscillatorType,
+  gainMult?: number,
+];
+
+export interface SfxState {
+  on: boolean;
+  vol: number;
+  call: boolean;
+  alert: boolean;
+  radio: boolean;
+  fx: boolean;
+  chat: boolean;
+  ctx: AudioContext | null;
+  cd: Record<string, number>;
+  unlocked: boolean;
+}
+
+interface LegacyAudioHost {
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+  SIREN?: { on: boolean; v?: { size: number } };
+  sirenSyncGain?: () => void;
+  sirenStopAll?: () => void;
+  sirenToggle?: () => void;
+  chatFlush?: () => void;
+}
+
+function audioHost(): LegacyAudioHost {
+  return globalThis as unknown as LegacyAudioHost;
+}
+
+let chatFlushHook: (() => void) | null = null;
+
+export function registerChatFlush(fn: () => void): void {
+  chatFlushHook = fn;
+}
+
+export const SFX_KEY = 'kcfb.sfx';
+
+export const SFX: SfxState = {
   on: true,
   vol: 0.7,
   call: true,
@@ -15,24 +59,28 @@ const SFX = {
   cd: {},
   unlocked: false,
 };
-(function sfxLoad() {
+
+function sfxLoad(): void {
   try {
     const raw = localStorage.getItem(SFX_KEY);
     if (!raw) return;
-    const d = JSON.parse(raw);
+    const d: unknown = JSON.parse(raw);
     if (d && typeof d === 'object') {
-      if (typeof d.on === 'boolean') SFX.on = d.on;
-      if (typeof d.vol === 'number' && Number.isFinite(d.vol)) SFX.vol = Math.max(0.1, Math.min(1, d.vol));
-      if (typeof d.call === 'boolean') SFX.call = d.call;
-      if (typeof d.alert === 'boolean') SFX.alert = d.alert;
-      if (typeof d.radio === 'boolean') SFX.radio = d.radio;
-      if (typeof d.fx === 'boolean') SFX.fx = d.fx;
-      if (typeof d.chat === 'boolean') SFX.chat = d.chat;
+      const rec = d as Record<string, unknown>;
+      if (typeof rec.on === 'boolean') SFX.on = rec.on;
+      if (typeof rec.vol === 'number' && Number.isFinite(rec.vol)) SFX.vol = Math.max(0.1, Math.min(1, rec.vol));
+      if (typeof rec.call === 'boolean') SFX.call = rec.call;
+      if (typeof rec.alert === 'boolean') SFX.alert = rec.alert;
+      if (typeof rec.radio === 'boolean') SFX.radio = rec.radio;
+      if (typeof rec.fx === 'boolean') SFX.fx = rec.fx;
+      if (typeof rec.chat === 'boolean') SFX.chat = rec.chat;
     }
-  } catch {}
-})();
+  } catch {
+    // localStorage 不可用或資料損毀時沿用預設值
+  }
+}
 
-function sfxSave() {
+export function sfxSave(): void {
   try {
     localStorage.setItem(
       SFX_KEY,
@@ -46,12 +94,15 @@ function sfxSave() {
         chat: SFX.chat,
       }),
     );
-  } catch {}
+  } catch {
+    // 忽略隱私模式或儲存空間限制錯誤
+  }
 }
 
-function sfxCtx() {
+export function sfxCtx(): AudioContext | null {
   if (SFX.ctx) return SFX.ctx;
-  const AC = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
+  const host = audioHost();
+  const AC = host.AudioContext || host.webkitAudioContext;
   if (!AC) return null;
   try {
     SFX.ctx = new AC();
@@ -61,14 +112,22 @@ function sfxCtx() {
   return SFX.ctx;
 }
 
-function sfxUnlock() {
+export function sfxUnlock(): void {
   SFX.unlocked = true;
-  if (SFX.ctx && SFX.ctx.state === 'suspended') SFX.ctx.resume().catch(() => {});
+  if (SFX.ctx && SFX.ctx.state === 'suspended') {
+    SFX.ctx.resume().catch(() => {});
+  }
 }
-document.addEventListener('pointerdown', sfxUnlock);
-document.addEventListener('keydown', sfxUnlock);
 
-function sfxReady(ch, cdMs, cdKey) {
+export function initSfx(): void {
+  sfxLoad();
+  if (typeof document !== 'undefined') {
+    document.addEventListener('pointerdown', sfxUnlock);
+    document.addEventListener('keydown', sfxUnlock);
+  }
+}
+
+export function sfxReady(ch?: SfxChannel, cdMs?: number, cdKey?: string): AudioContext | null {
   if (!SFX.on || !SFX.unlocked) return null;
   if (ch && !SFX[ch]) return null;
   const now = performance.now();
@@ -81,9 +140,10 @@ function sfxReady(ch, cdMs, cdKey) {
 }
 
 /** 產生固定種子短雜訊緩衝（純確定性，不消耗模擬 rng） */
-function sfxNoiseBuf(ac, durSec, seed0, decayPow) {
-  const len = Math.max(64, Math.floor((ac.sampleRate || 44100) * durSec));
-  const buf = ac.createBuffer(1, len, ac.sampleRate || 44100);
+export function sfxNoiseBuf(ac: AudioContext, durSec: number, seed0: number, decayPow?: number): AudioBuffer {
+  const sr = ac.sampleRate || 44100;
+  const len = Math.max(64, Math.floor(sr * durSec));
+  const buf = ac.createBuffer(1, len, sr);
   const ch = buf.getChannelData(0);
   let sd = seed0 >>> 0 || 1337;
   const pw = decayPow || 1;
@@ -96,20 +156,20 @@ function sfxNoiseBuf(ac, durSec, seed0, decayPow) {
 }
 
 /** 播放一組短合成音符：notes 為 [startSec, durSec, freqHz, endFreqHz?, wave?, gainMult?] */
-function sfxSeq(ac, notes, baseGain) {
+export function sfxSeq(ac: AudioContext, notes: readonly SfxNote[], baseGain?: number): void {
   const t0 = ac.currentTime + 0.008;
   const master = ac.createGain();
   master.gain.value = (baseGain || 0.14) * SFX.vol;
   master.connect(ac.destination);
   for (const n of notes) {
-    const st = t0 + n[0],
-      dur = n[1],
-      f0 = n[2],
-      f1 = n[3] || f0,
-      wave = /** @type {OscillatorType} */ (n[4] || 'sine'),
-      gm = n[5] || 1;
-    const osc = ac.createOscillator(),
-      g = ac.createGain();
+    const st = t0 + n[0];
+    const dur = n[1];
+    const f0 = n[2];
+    const f1 = n[3] || f0;
+    const wave: OscillatorType = n[4] || 'sine';
+    const gm = n[5] || 1;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
     osc.type = wave;
     osc.frequency.setValueAtTime(f0, st);
     if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, st + dur);
@@ -124,11 +184,10 @@ function sfxSeq(ac, notes, baseGain) {
 }
 
 /** 119 新進線提示音（依火警／重大案件／一般勤務區分音色） */
-function sfxCall(lv, cat) {
+export function sfxCall(lv: number, cat?: string): void {
   const ac = sfxReady('call', 1500);
   if (!ac) return;
   if (lv >= 3 || cat === '重大') {
-    // 重大案件／特殊日進線：急促三音指揮台警報
     sfxSeq(
       ac,
       [
@@ -139,7 +198,6 @@ function sfxCall(lv, cat) {
       0.13,
     );
   } else if (cat === '火警') {
-    // 火警進線：明亮雙音警鐘感
     sfxSeq(
       ac,
       [
@@ -149,7 +207,6 @@ function sfxCall(lv, cat) {
       0.12,
     );
   } else {
-    // 救護／救助／一般進線：柔和雙音 CAD 提示
     sfxSeq(
       ac,
       [
@@ -162,7 +219,7 @@ function sfxCall(lv, cat) {
 }
 
 /** 重大事件警報音（danger: MAYDAY／閃燃／爆燃／崩塌／衝突昇階；warn: 一般警示） */
-function sfxAlert(kind) {
+export function sfxAlert(kind?: string): void {
   const ac = sfxReady('alert', 1800);
   if (!ac) return;
   if (kind === 'danger') {
@@ -188,7 +245,7 @@ function sfxAlert(kind) {
 }
 
 /** 無線電重要節點短音（prio=1 里程碑雙響，prio=0 輕微通話提示） */
-function sfxRadio(prio) {
+export function sfxRadio(prio?: number | boolean): void {
   const ac = sfxReady('radio', prio ? 1200 : 3600);
   if (!ac) return;
   if (prio) {
@@ -205,18 +262,26 @@ function sfxRadio(prio) {
   }
 }
 
+interface PasskeySegment {
+  start: number;
+  dur: number;
+  f0: number;
+  f1: number;
+  atk: number;
+}
+
 /** 救命器「咕－啾啾」聲學規格（整體長度約 0.365 秒，落在 0.35～0.5 秒內） */
-const SFX_PASSKEY_SPEC = {
-  bloop: { start: 0.0, dur: 0.08, f0: 350, f1: 650, atk: 0.006 },
+export const SFX_PASSKEY_SPEC = {
+  bloop: { start: 0.0, dur: 0.08, f0: 350, f1: 650, atk: 0.006 } as PasskeySegment,
   gap1: 0.065,
-  chirp1: { start: 0.145, dur: 0.065, f0: 1620, f1: 1920, atk: 0.005 },
+  chirp1: { start: 0.145, dur: 0.065, f0: 1620, f1: 1920, atk: 0.005 } as PasskeySegment,
   gap2: 0.05,
-  chirp2: { start: 0.26, dur: 0.07, f0: 1760, f1: 2100, atk: 0.005 },
+  chirp2: { start: 0.26, dur: 0.07, f0: 1760, f1: 2100, atk: 0.005 } as PasskeySegment,
   totalDur: 0.365,
 };
 
 /** 交 PASSKEY／SCBA 救命器開機自檢初始化聲（「咕－啾啾」） */
-function sfxPasskey() {
+export function sfxPasskey(): void {
   const ac = sfxReady('radio', 550, 'passkey');
   if (!ac) return;
   const S0 = SFX_PASSKEY_SPEC;
@@ -225,14 +290,13 @@ function sfxPasskey() {
   master.gain.value = 0.135 * SFX.vol;
   master.connect(ac.destination);
 
-  // 低通濾波器柔化方波毛邊，保留清脆壓電蜂鳴質感而不刺耳
   const lp = ac.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = 2800;
   lp.Q.value = 0.8;
   lp.connect(master);
 
-  const playTone = (seg, wave, gainPeak, dest) => {
+  const playTone = (seg: PasskeySegment, wave: OscillatorType, gainPeak: number, dest: AudioNode) => {
     const st = t0 + seg.start;
     const osc = ac.createOscillator();
     const g = ac.createGain();
@@ -248,30 +312,34 @@ function sfxPasskey() {
     osc.stop(st + seg.dur + 0.02);
   };
 
-  // 「咕」：60～100 ms、350→650 Hz 快速滑升 bubble bloop（快速 Attack 與 Decay）
   playTone(S0.bloop, 'sine', 0.92, master);
   playTone(S0.bloop, 'triangle', 0.24, lp);
-
-  // 「啾啾」：間隔 50～80 ms 後兩聲緊湊高頻短音（間隔 40～60 ms，1400～2200 Hz 微上揚）
   playTone(S0.chirp1, 'sine', 0.82, master);
   playTone(S0.chirp1, 'square', 0.18, lp);
   playTone(S0.chirp2, 'sine', 0.88, master);
   playTone(S0.chirp2, 'square', 0.2, lp);
 }
 
-/** 無線電拍馬音（Short crisp digital beep / transient click-tone）聲學規格：
- * 總長 40～80 ms、基頻 1300～1900 Hz、雙音極快跳動間隔 < 20 ms、Attack 1～3 ms、Decay 30～60 ms、正弦＋三角波混合並過高通／帶通濾波器 */
-const SFX_PTT_SPEC = {
+interface PttToneSeg {
+  start: number;
+  atk: number;
+  decay: number;
+  f0: number;
+  f1: number;
+}
+
+/** 無線電拍馬音（Short crisp digital beep / transient click-tone）聲學規格 */
+export const SFX_PTT_SPEC = {
   order: {
-    t1: { start: 0.0, atk: 0.002, decay: 0.036, f0: 1480, f1: 1620 },
+    t1: { start: 0.0, atk: 0.002, decay: 0.036, f0: 1480, f1: 1620 } as PttToneSeg,
     gap: 0.01,
-    t2: { start: 0.022, atk: 0.002, decay: 0.038, f0: 1740, f1: 1810 },
+    t2: { start: 0.022, atk: 0.002, decay: 0.038, f0: 1740, f1: 1810 } as PttToneSeg,
     totalDur: 0.062,
   },
   disp: {
-    t1: { start: 0.0, atk: 0.002, decay: 0.032, f0: 1380, f1: 1460 },
+    t1: { start: 0.0, atk: 0.002, decay: 0.032, f0: 1380, f1: 1460 } as PttToneSeg,
     gap: 0.012,
-    t2: { start: 0.03, atk: 0.002, decay: 0.044, f0: 1720, f1: 1850 },
+    t2: { start: 0.03, atk: 0.002, decay: 0.044, f0: 1720, f1: 1850 } as PttToneSeg,
     totalDur: 0.076,
   },
   hpFreq: 900,
@@ -280,7 +348,7 @@ const SFX_PTT_SPEC = {
 };
 
 /** 下達指令／派遣時的無線電拍馬音（俐落數位短鳴＋微點擊瞬態，無拖尾與嗡嗡聲） */
-function sfxPtt(kind) {
+export function sfxPtt(kind?: string): void {
   const ac = sfxReady('radio', 180, 'ptt');
   if (!ac) return;
   const sp = kind === 'disp' ? SFX_PTT_SPEC.disp : SFX_PTT_SPEC.order;
@@ -289,7 +357,6 @@ function sfxPtt(kind) {
   master.gain.value = 0.125 * SFX.vol;
   master.connect(ac.destination);
 
-  // 高通＋帶通濾波鏈，濾除低頻嗡嗡聲並讓數位無線電音色更俐落
   const hp = ac.createBiquadFilter();
   hp.type = 'highpass';
   hp.frequency.value = SFX_PTT_SPEC.hpFreq;
@@ -300,7 +367,6 @@ function sfxPtt(kind) {
   hp.connect(bp);
   bp.connect(master);
 
-  // 1) 極短 2 ms 話筒鍵按壓點擊瞬態
   const clk = ac.createBufferSource();
   clk.buffer = sfxNoiseBuf(ac, 0.004, kind === 'disp' ? 1337 : 4242, 2.2);
   const cg = ac.createGain();
@@ -310,14 +376,15 @@ function sfxPtt(kind) {
   cg.connect(hp);
   clk.start(t0);
 
-  // 2) 雙音極快跳動數位短音（正弦主音＋輕微三角諧波，極短 Attack 2ms＋快速 Decay 32～44ms）
-  const emit = (seg, amp) => {
+  const partials: ReadonlyArray<readonly [OscillatorType, number, number]> = [
+    ['sine', 1, 0.76],
+    ['triangle', 2, 0.22],
+  ];
+
+  const emit = (seg: PttToneSeg, amp: number) => {
     const st = t0 + seg.start;
     const end = st + seg.atk + seg.decay;
-    for (const [wave, ratio, mul] of /** @type {const} */ ([
-      ['sine', 1, 0.76],
-      ['triangle', 2, 0.22],
-    ])) {
+    for (const [wave, ratio, mul] of partials) {
       const osc = ac.createOscillator();
       const g = ac.createGain();
       osc.type = wave;
@@ -337,7 +404,7 @@ function sfxPtt(kind) {
 }
 
 /** SCBA 殘壓警報聲（氣量跌破 25% 時清脆高頻雙響哨鳴） */
-function sfxLowAir() {
+export function sfxLowAir(): void {
   const ac = sfxReady('fx', 3800, 'lowair');
   if (!ac) return;
   sfxSeq(
@@ -351,7 +418,7 @@ function sfxLowAir() {
 }
 
 /** 破門／破壞進入成功聲（低頻撞擊＋鎖舌脆裂濾波噪聲） */
-function sfxBreach() {
+export function sfxBreach(): void {
   const ac = sfxReady('fx', 450, 'breach');
   if (!ac) return;
   const t0 = ac.currentTime + 0.004;
@@ -359,7 +426,6 @@ function sfxBreach() {
   master.gain.value = 0.14 * SFX.vol;
   master.connect(ac.destination);
 
-  // 低頻撞擊門板沉響
   const thud = ac.createOscillator();
   const tg = ac.createGain();
   thud.type = 'triangle';
@@ -373,7 +439,6 @@ function sfxBreach() {
   thud.start(t0);
   thud.stop(t0 + 0.13);
 
-  // 鎖舌／門框脆裂短噪
   const snap = ac.createBufferSource();
   snap.buffer = sfxNoiseBuf(ac, 0.095, 7319, 1.8);
   const bp = ac.createBiquadFilter();
@@ -390,7 +455,7 @@ function sfxBreach() {
 }
 
 /** RTF 現場遠距槍響（室內隔牆悶響，heavy=true 為長槍／衝鋒槍，false 為手槍） */
-function sfxShot(heavy) {
+export function sfxShot(heavy?: boolean): void {
   const ac = sfxReady('fx', 190, 'shot');
   if (!ac) return;
   const t0 = ac.currentTime + 0.003;
@@ -415,7 +480,7 @@ function sfxShot(heavy) {
 }
 
 /** 特勤震撼彈悶爆聲（攻堅破門瞬間低頻衝擊波） */
-function sfxFlashbang() {
+export function sfxFlashbang(): void {
   const ac = sfxReady('fx', 800, 'flashbang');
   if (!ac) return;
   const t0 = ac.currentTime + 0.004;
@@ -452,7 +517,7 @@ function sfxFlashbang() {
 }
 
 /** 水線出水／佔水供水建立聲（短促水壓湧流掃頻） */
-function sfxWater() {
+export function sfxWater(): void {
   const ac = sfxReady('fx', 4200, 'water');
   if (!ac) return;
   const t0 = ac.currentTime + 0.005;
@@ -478,7 +543,7 @@ function sfxWater() {
 }
 
 /** 受困民眾安全救出確認音（溫暖俐落上行雙音） */
-function sfxRescue() {
+export function sfxRescue(): void {
   const ac = sfxReady('fx', 1400, 'rescue');
   if (!ac) return;
   sfxSeq(
@@ -492,7 +557,7 @@ function sfxRescue() {
 }
 
 /** 案件順利結案確認音（沉穩 CAD 三音和弦） */
-function sfxClear() {
+export function sfxClear(): void {
   const ac = sfxReady('fx', 1800, 'clear');
   if (!ac) return;
   sfxSeq(
@@ -506,45 +571,62 @@ function sfxClear() {
   );
 }
 
-function sfxSetMaster(on) {
+export function sfxSetMaster(on: boolean): void {
   SFX.on = !!on;
   sfxSave();
-  if (typeof sirenSyncGain === 'function') sirenSyncGain();
-  if (!SFX.on && typeof sirenStopAll === 'function') sirenStopAll();
+  const host = audioHost();
+  if (typeof host.sirenSyncGain === 'function') host.sirenSyncGain();
+  if (!SFX.on && typeof host.sirenStopAll === 'function') host.sirenStopAll();
 }
 
-function sfxSetVol(v) {
+export function sfxSetVol(v: number | string): void {
   SFX.vol = Math.max(0.1, Math.min(1, Number(v) || 0.7));
   sfxSave();
-  if (typeof sirenSyncGain === 'function') sirenSyncGain();
+  const host = audioHost();
+  if (typeof host.sirenSyncGain === 'function') host.sirenSyncGain();
 }
 
-function sfxToggleChannel(ch) {
+export function sfxToggleChannel(ch: string): void {
+  const host = audioHost();
   if (ch === 'siren') {
-    if (typeof sirenToggle === 'function') sirenToggle();
+    if (typeof host.sirenToggle === 'function') host.sirenToggle();
     return;
   }
   if (ch === 'call' || ch === 'alert' || ch === 'radio' || ch === 'fx' || ch === 'chat') {
     SFX[ch] = !SFX[ch];
     sfxSave();
-    if (ch === 'chat' && !SFX.chat && typeof chatFlush === 'function') chatFlush();
+    if (ch === 'chat' && !SFX.chat) {
+      if (chatFlushHook) chatFlushHook();
+      else if (typeof host.chatFlush === 'function') host.chatFlush();
+    }
   }
 }
 
-function sfxSyncHeaderBtn() {
+export function sfxSyncHeaderBtn(): void {
   const b = document.getElementById('btnSfx');
   if (!b) return;
+  const host = audioHost();
   const anyOn =
-    SFX.on && (SFX.call || SFX.alert || SFX.radio || SFX.fx || SFX.chat || (typeof SIREN !== 'undefined' && SIREN.on));
+    SFX.on && (SFX.call || SFX.alert || SFX.radio || SFX.fx || SFX.chat || Boolean(host.SIREN && host.SIREN.on));
   b.textContent = anyOn ? '🔊 音效' : '🔇 靜音';
   b.classList.toggle('on', anyOn);
 }
 
-let sfxPopOn = false;
-function sfxPopHTML() {
-  const sirOn = typeof SIREN !== 'undefined' ? SIREN.on : true;
+let sfxPopOpen = false;
+
+export function getSfxPopOn(): boolean {
+  return sfxPopOpen;
+}
+
+export function setSfxPopOn(v: boolean): void {
+  sfxPopOpen = Boolean(v);
+}
+
+export function sfxPopHTML(): string {
+  const host = audioHost();
+  const sirOn = host.SIREN ? host.SIREN.on : true;
   const pct = Math.round(SFX.vol * 100);
-  const row = (k, label, desc, on) =>
+  const row = (k: SfxToggleTarget, label: string, desc: string, on: boolean): string =>
     '<div class="sfxr"><div><b>' +
     label +
     '</b><div class="sub">' +
@@ -581,10 +663,10 @@ function sfxPopHTML() {
   );
 }
 
-function sfxPopRender() {
+export function sfxPopRender(): void {
   const el = document.getElementById('sfxPop');
   if (!el) return;
-  if (!sfxPopOn) {
+  if (!sfxPopOpen) {
     el.classList.remove('open');
     return;
   }
@@ -592,15 +674,15 @@ function sfxPopRender() {
   el.classList.add('open');
 }
 
-function sfxPopToggle() {
+export function sfxPopToggle(): void {
   sfxUnlock();
-  sfxPopOn = !sfxPopOn;
+  sfxPopOpen = !sfxPopOpen;
   sfxPopRender();
 }
 
-function sfxPopClose() {
-  if (!sfxPopOn) return;
-  sfxPopOn = false;
+export function sfxPopClose(): void {
+  if (!sfxPopOpen) return;
+  sfxPopOpen = false;
   const el = document.getElementById('sfxPop');
   if (el) el.classList.remove('open');
 }

@@ -10,9 +10,12 @@ const SCHOOL_ID = -7,
 // SCHOOL：{x0,y0,w,h,cells,set, p:園區中心, burn:火災模擬屋格, x:模擬屋臨路格, side:臨路側}（園區 2×2 格）
 // POL_TC：{x0,y0,w,h,cells,set, p:園區中心, bldg:戰術模擬大樓格, x:臨路格, side:臨路側}（緊鄰 2 格）
 // MTN_TC：{x0,y0,w,h,cells,set, p:園區中心, site:建物防護演練格, x:臨路格, side:臨路側}（田埔分隊旁 2×2 格）
-let SCHOOL = null,
-  POL_TC = null,
-  MTN_TC = null;
+/** @type {{ x0: number, y0: number, w: number, h: number, p: [number, number], [key: string]: any } | null} */
+let SCHOOL = null;
+/** @type {{ x0: number, y0: number, w: number, h: number, p: [number, number], [key: string]: any } | null} */
+let POL_TC = null;
+/** @type {{ x0: number, y0: number, w: number, h: number, p: [number, number], [key: string]: any } | null} */
+let MTN_TC = null;
 const TRAIN_N = 12;
 const TRAIN = { pass: Array(TRAIN_N).fill(0), inc: null, lv: 0, open: {}, gFold: 0 };
 // 關卡說明收放：列表預設收合只顯示第一句摘要；戰術側欄預設展開（gFold=1 收合），狀態跨重繪保留

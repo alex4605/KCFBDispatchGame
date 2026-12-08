@@ -119,14 +119,15 @@ const DET_RUN = `()=>{const R=v=>typeof v==='number'?+v.toPrecision(9):v;
  for(const k of ['mfire','hifire','fact']){let inc;for(let t=0;t<40&&!(inc&&inc.k===k);t++){if(inc)S.inc=S.inc.filter(x=>x!==inc);spawn({k});inc=S.inc[S.inc.length-1]}inc.rev=1;sendLv(inc,2);reindex();tacInit(inc)}
  const snap=[];for(let i=0;i<6000;i++){step(.05);if(i===1500)snap.push(S.inc.map(i=>i.tac&&i.tac.cells.map(c=>[c.h,c.s,c.gh,c.o2,c.vh,c.fu])))}
  return JSON.stringify([S.t,S.day,S.rep,S.score,S.money,snap,S.inc.map(i=>[i.k,i.x,i.y,i.work,i.ph]),S.units.map(u=>[u.id,u.x,u.y,u.st,u.inc]),S.hz,S.fi],(k,v)=>R(v))}`;
-// 靜態檢查：遞迴掃描 js/，檢查語法、index.html 載入清單一致性，以及每個按鈕 data-* 屬性都有點擊處理
-function walkJs(dir, rel = '') {
+// 靜態檢查：遞迴掃描 js/ 與 src/，檢查語法、manifest 與 bundle 一致性，以及每個按鈕 data-* 屬性都有點擊處理
+function walkFiles(dir, ext, prefix, rel = '') {
   const fs = require('fs'),
     out = [];
+  if (!fs.existsSync(dir)) return out;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const r = rel ? rel + '/' + ent.name : ent.name;
-    if (ent.isDirectory()) out.push(...walkJs(path.join(dir, ent.name), r));
-    else if (ent.name.endsWith('.js')) out.push('js/' + r);
+    if (ent.isDirectory()) out.push(...walkFiles(path.join(dir, ent.name), ext, prefix, r));
+    else if (ent.name.endsWith(ext)) out.push(prefix + r);
   }
   return out;
 }
@@ -135,9 +136,11 @@ function lint() {
     vm = require('vm'),
     root = path.resolve(__dirname, '..'),
     dir = path.join(root, 'js'),
+    srcDir = path.join(root, 'src'),
     src = {},
+    tsSrc = {},
     synErr = [];
-  const diskFiles = walkJs(dir);
+  const diskFiles = walkFiles(dir, '.js', 'js/');
   for (const rel of diskFiles) {
     const code = fs.readFileSync(path.join(root, rel), 'utf8');
     src[rel] = code;
@@ -147,13 +150,30 @@ function lint() {
       synErr.push(rel + ': ' + e.message);
     }
   }
+  for (const rel of walkFiles(srcDir, '.ts', 'src/')) {
+    tsSrc[rel] = fs.readFileSync(path.join(root, rel), 'utf8');
+  }
   ok('所有 JS 檔語法正確', !synErr.length, synErr.slice(0, 5));
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const loaded = [...html.matchAll(/<script\s+src="(js\/[^"]+)"><\/script>/g)].map((m) => m[1]);
+  const manifestPath = path.join(root, 'scripts/legacy-scripts.json');
+  const loaded = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const missDisk = loaded.filter((f) => !fs.existsSync(path.join(root, f)));
   const orphan = diskFiles.filter((f) => !loaded.includes(f));
-  ok('index.html 腳本清單與檔案一致', !missDisk.length && !orphan.length, { missDisk, orphan });
-  const all = Object.values(src).join('\n'),
+  ok('scripts/legacy-scripts.json 腳本清單與檔案一致', !missDisk.length && !orphan.length, { missDisk, orphan });
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const bundlePath = path.join(root, 'dist/app.bundle.js');
+  let bundleOk = /<script\s+src="dist\/app\.bundle\.js"><\/script>/.test(html) && fs.existsSync(bundlePath);
+  let bundleErr = '';
+  if (bundleOk) {
+    try {
+      new vm.Script(fs.readFileSync(bundlePath, 'utf8'), { filename: 'dist/app.bundle.js' });
+    } catch (e) {
+      bundleOk = false;
+      bundleErr = e.message;
+    }
+  }
+  ok('dist/app.bundle.js 已建置且語法正確', bundleOk, bundleErr || undefined);
+  const allSrcMap = { ...src, ...tsSrc };
+  const all = Object.values(allSrcMap).join('\n'),
     used = new Set([...all.matchAll(/data-([a-z0-9]+)=/g)].map((m) => m[1]));
   const handled = new Set();
   for (const m of all.matchAll(/(?:MAIN_CLICK|TAC_CLICK)\s*=\s*\[([^\]]*)\]/g))
@@ -163,7 +183,7 @@ function lint() {
   const SECONDARY = ['mode', 'wfs', 'wft']; // 搭配主要屬性一起使用，或不是按鈕
   const miss = [...used].filter((k) => !handled.has(k) && !SECONDARY.includes(k));
   ok('按鈕屬性都有點擊處理', !miss.length, miss);
-  const rnd = Object.keys(src).filter((f) => f !== 'js/core/rng.js' && /Math\.random\b/.test(src[f]));
+  const rnd = Object.keys(allSrcMap).filter((f) => f !== 'src/core/rng.ts' && /Math\.random\b/.test(allSrcMap[f]));
   ok('模擬亂數一律用 rng()（不直接用 Math.random）', !rnd.length, rnd);
   const dupTac = TAC_KINDS.filter((k, i) => TAC_KINDS.indexOf(k) !== i);
   ok('TAC_KINDS 無重複案類', !dupTac.length, dupTac);

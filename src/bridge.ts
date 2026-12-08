@@ -1,0 +1,166 @@
+// 將已完成 TypeScript ES Module 化的底層模組橋接至全域命名空間，
+// 讓尚未遷移的傳統腳本（js/**/*.js）可無縫存取且維持可變狀態同步。
+
+import { RNG_QS, getRngSeed, getRngState, rng, rngFresh, rngSeed, setRngSeedVal, setRngStateVal } from './core/rng';
+import {
+  SFX,
+  SFX_KEY,
+  SFX_PASSKEY_SPEC,
+  SFX_PTT_SPEC,
+  getSfxPopOn,
+  setSfxPopOn,
+  sfxAlert,
+  sfxBreach,
+  sfxCall,
+  sfxClear,
+  sfxCtx,
+  sfxFlashbang,
+  sfxLowAir,
+  sfxNoiseBuf,
+  sfxPasskey,
+  sfxPopClose,
+  sfxPopHTML,
+  sfxPopRender,
+  sfxPopToggle,
+  sfxPtt,
+  sfxRadio,
+  sfxReady,
+  sfxRescue,
+  sfxSave,
+  sfxSeq,
+  sfxSetMaster,
+  sfxSetVol,
+  sfxShot,
+  sfxSyncHeaderBtn,
+  sfxToggleChannel,
+  sfxUnlock,
+  sfxWater,
+} from './core/sfx';
+import {
+  CHAT,
+  CHAT_TONE,
+  CHAT_VOW,
+  chatFlush,
+  chatHash,
+  chatPump,
+  chatSay,
+  chatSpeak,
+  chatSyllables,
+  chatVoice,
+} from './core/chatter';
+import { $, morph, patchEl, patchKids, sameKey } from './ui/dom';
+import { uiToast } from './ui/toast';
+import { uiDensityGet, uiDensitySet, uiDensityToggle } from './ui/density';
+import { registerUiHost } from './ui/host';
+import { getHelpOn, helpClose, helpHTML, helpOpen, helpRender, helpToggle, setHelpOn } from './ui/help';
+import { cmdPaletteClose, cmdPaletteOpen, cmdPaletteToggle, getCmdPaletteOn, setCmdPaletteOn } from './ui/cmd-palette';
+
+/** 橋接至全域的唯讀常數／函式對照表（與 eslint.config.mjs 同步） */
+const READONLY_EXPORTS: Record<string, unknown> = {
+  // core/rng
+  rngSeed,
+  rng,
+  rngFresh,
+  RNG_QS,
+  // core/sfx
+  SFX_KEY,
+  SFX,
+  sfxSave,
+  sfxCtx,
+  sfxUnlock,
+  sfxReady,
+  sfxNoiseBuf,
+  sfxSeq,
+  sfxCall,
+  sfxAlert,
+  sfxRadio,
+  SFX_PASSKEY_SPEC,
+  sfxPasskey,
+  SFX_PTT_SPEC,
+  sfxPtt,
+  sfxLowAir,
+  sfxBreach,
+  sfxShot,
+  sfxFlashbang,
+  sfxWater,
+  sfxRescue,
+  sfxClear,
+  sfxSetMaster,
+  sfxSetVol,
+  sfxToggleChannel,
+  sfxSyncHeaderBtn,
+  sfxPopHTML,
+  sfxPopRender,
+  sfxPopToggle,
+  sfxPopClose,
+  // core/chatter
+  CHAT,
+  CHAT_VOW,
+  CHAT_TONE,
+  chatHash,
+  chatVoice,
+  chatSyllables,
+  chatSpeak,
+  chatPump,
+  chatSay,
+  chatFlush,
+  // ui/dom
+  $,
+  sameKey,
+  patchEl,
+  patchKids,
+  morph,
+  // ui/toast, density, host, help, cmd-palette
+  uiToast,
+  uiDensityGet,
+  uiDensitySet,
+  uiDensityToggle,
+  registerUiHost,
+  helpOpen,
+  helpClose,
+  helpToggle,
+  helpHTML,
+  helpRender,
+  cmdPaletteOpen,
+  cmdPaletteClose,
+  cmdPaletteToggle,
+};
+
+/** 橋接至全域的動態 getter/setter（維持原 let 變數跨腳本讀寫一致） */
+const WRITABLE_ACCESSORS: Record<string, { get: () => unknown; set: (v: unknown) => void }> = {
+  RNG_SEED: {
+    get: () => getRngSeed(),
+    set: (v) => setRngSeedVal(Number(v)),
+  },
+  RNG_ST: {
+    get: () => getRngState(),
+    set: (v) => setRngStateVal(Number(v)),
+  },
+  sfxPopOn: {
+    get: () => getSfxPopOn(),
+    set: (v) => setSfxPopOn(Boolean(v)),
+  },
+  helpOn: {
+    get: () => getHelpOn(),
+    set: (v) => setHelpOn(Boolean(v)),
+  },
+  cmdPaletteOn: {
+    get: () => getCmdPaletteOn(),
+    set: (v) => setCmdPaletteOn(Boolean(v)),
+  },
+};
+
+export function installCoreBridge(): void {
+  const g = globalThis as Record<string, unknown>;
+  for (const [key, value] of Object.entries(READONLY_EXPORTS)) {
+    g[key] = value;
+  }
+  for (const [key, acc] of Object.entries(WRITABLE_ACCESSORS)) {
+    Object.defineProperty(globalThis, key, {
+      get: acc.get,
+      set: acc.set,
+      enumerable: true,
+      configurable: true,
+    });
+  }
+}

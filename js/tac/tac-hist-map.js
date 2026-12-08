@@ -1,3 +1,4 @@
+// @ts-check
 // 戰術指揮：歷史性案件 8x8 雙環交通空間沙盤（2~4格作業區＋雙環幹道與封路地形＋10 處環繞可運用空間與案類專屬地標＋真實醫院出口）、
 // 手拉站點配置（含第二醫療站／家屬等候區／降落場）、分層消救／救護／雙後送動線與路口交警義交交管、隨時間與申請制警力增援、門口二次檢傷與後送排程
 'use strict';
@@ -1019,6 +1020,7 @@ function tacHistSyncStations(inc) {
         }
       }
       if (k === 'family' || k === 'lz') continue; // 總覽層專屬支援站，不寫入分區 B.st
+      /** @type {number | null} */
       let repUid = null;
       if (k === 'icp') {
         const u41 =
@@ -1075,13 +1077,15 @@ function tacHistPlaceStation(inc, stnKey, spaceId, silent) {
   tacHistSyncStations(inc);
   tacHistRouteEval(inc);
   const meta = tacHistStnMeta(stnKey);
+  const stnNm = meta ? meta.n : stnKey;
   if (!silent) {
-    const wNote = chk.warn.length ? '（⚠ ' + chk.warn.join('、') + '）' : '';
-    msg = '已將「' + meta.n + '」設置於' + sp.name + wNote;
+    const warns = chk.warn || [];
+    const wNote = warns.length ? '（⚠ ' + warns.join('、') + '）' : '';
+    msg = '已將「' + stnNm + '」設置於' + sp.name + wNote;
     radio(
       inc,
       '總指揮',
-      meta.n +
+      stnNm +
         '已進駐「' +
         sp.name +
         '」（' +
