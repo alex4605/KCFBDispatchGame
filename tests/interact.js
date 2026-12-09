@@ -2467,14 +2467,60 @@ const emsPhase2Check = (() => {
       traumaWithBlood.orders.includes('快速血型定型協同') &&
       indicationOk;
 
+    // EMT-P 能力值：醫囑負擔拉低目標、教育訓練拉高；能力不足時高風險醫囑易出錯，重度失誤列國賠並扣款
+    const P0 = emsSkillEnsure();
+    const sk0 = P0.skill, tr0 = P0.train, money0 = S.money, err0 = JSON.stringify(P0.err);
+    P0.train = 0;
+    const tgLow = emsSkillTarget();
+    P0.train = 4;
+    const tgHigh = emsSkillTarget();
+    P0.skill = 20;
+    const daySkill0 = P0.skill;
+    const mBefore = S.money;
+    emsSkillDaily();
+    const dailyOk = P0.skill > daySkill0 && S.money === mBefore - EMS_TRAIN_LV[4].cost;
+    const pLow = emsOrderErrP('rocuronium', 20, false);
+    const pHigh = emsOrderErrP('rocuronium', 95, false);
+    const pMd = emsOrderErrP('rocuronium', 20, true);
+    const liabInc = { id: 77010, k: 'cardiac', nm: '重大創傷', addr: '測試路1號', rev: 1, max: 100, left: 50, pm: { cc: 73, als: 1 }, need: [], log: [] };
+    P0.skill = 5;
+    let liabRec = null;
+    for (let i = 0; i < 40 && !(liabRec && liabRec.err && liabRec.err.sev >= 4); i++) {
+      liabInc.emsRating = null;
+      liabInc.id = 77010 + i;
+      const ap = emsAppliedOrders(liabInc, [upg91]);
+      const roll = ap.ids.length ? emsRollOrderErrors(ap.ids) : null;
+      if (roll && roll.sev >= 4) {
+        const scoreBefore = 64;
+        liabRec = { err: roll, scoreBefore };
+        emsApplyOrderError(liabInc, roll);
+      }
+    }
+    const skillOk =
+      tgHigh > tgLow &&
+      dailyOk &&
+      pLow > pHigh &&
+      pMd < pLow &&
+      !!(liabRec && liabRec.err.sev >= 4) &&
+      P0.err.sev >= 1 &&
+      P0.err.paid > 0 &&
+      emsAppliedOrders(liabInc, [upg91]).mult < 1.4 &&
+      hqEmsSkillHTML().includes('data-emstrain="4"') &&
+      emsSkillReqHTML('rocuronium').includes('門檻 85');
+    P0.skill = sk0;
+    P0.train = tr0;
+    P0.err = JSON.parse(err0);
+    S.money = money0;
+
     const chainOk =
       unlocks.every((e) => e === '') &&
       emsProtoHas('ltowb') &&
       emsProtoHas('ecpr') &&
       emsProtoHas('ri_d50w') &&
       S.money < 20000 &&
-      emsProtoEffects().roscBonus >= 0.25 &&
-      ordWithEquip.mult > ordNoEquip.mult;
+      emsProtoEffects().roscBonus >= 0.2 &&
+      ordWithEquip.mult > ordNoEquip.mult &&
+      skillOk;
 
     emsTreeOpen('manual_defib');
     const modalHtml = $('emsTreeModal').innerHTML;

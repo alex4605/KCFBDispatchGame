@@ -93,6 +93,7 @@ const MAIN_CLICK = [
   'emstree',
   'emsnode',
   'emsunlock',
+  'emstrain',
   'emsevalf',
   'geartab',
   'resctab',
@@ -172,6 +173,12 @@ function handleHqClick(D) {
   if (D.emsnode) {
     if (typeof emsTreeSel !== 'undefined') emsTreeSel = D.emsnode;
     if (typeof emsTreeRender === 'function') emsTreeRender();
+    return true;
+  }
+  if (D.emstrain !== undefined) {
+    if (typeof emsSkillSetTrain === 'function') emsSkillSetTrain(Number(D.emstrain));
+    dirty();
+    ui();
     return true;
   }
   if (D.emsunlock) {
@@ -476,6 +483,7 @@ function handleHqClick(D) {
       S.money -= ECON.emtpHire;
       acctLog('staff', -ECON.emtpHire);
       S.tp[shopSt]++;
+      if (typeof emsSkillOnHire === 'function') emsSkillOnHire();
       msg =
         '已為 ' +
         (ST_FULL[SPOT[shopSt].n] || SPOT[shopSt].n + '分隊') +

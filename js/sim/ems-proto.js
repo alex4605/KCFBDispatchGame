@@ -1346,7 +1346,13 @@ function emsProtoUnlock(id) {
     n.reqEquip && emsFleetEquipStats(n.reqEquip).ready === 0 && EMS_EQUIP_REQS[n.reqEquip]
       ? '（提醒：請至車輛改裝為救護車配賦「' + EMS_EQUIP_REQS[n.reqEquip].short + '」方可於現場啟動）'
       : '';
-  msg = '已核定預立醫療指導：「' + n.name + '」（' + n.dose + '）' + eqNote;
+  const rk = EMS_ORDER_RISK[n.id];
+  const sk = emsSkillEnsure().skill;
+  const skNote =
+    rk && rk[1] > sk
+      ? '（警告：全市 EMT-P 能力值 ' + Math.round(sk) + ' 低於本項建議門檻 ' + rk[1] + '，未加強教育訓練前容易出錯）'
+      : '';
+  msg = '已核定預立醫療指導：「' + n.name + '」（' + n.dose + '）' + eqNote + skNote;
   if (typeof uiToast === 'function')
     uiToast(
       '預立醫療指導上線',
@@ -1384,8 +1390,9 @@ function emsProtoEffects() {
   return {
     count,
     total: EMS_PROTO_TREE.length,
-    spdMult: 1 + spd,
-    roscBonus: rosc,
+    // 顯示用：套用單案上限後的最大可能值（實際依病況、器材與 EMT-P 能力而定）
+    spdMult: 1 + Math.min(EMS_SYS_SPD_CAP + EMS_ORDER_SPD_CAP, spd),
+    roscBonus: Math.min(EMS_ROSC_CAP, rosc),
     qualBonus: qual,
     traumaMult: 1 + trauma,
     respMult: 1 + resp,
@@ -1641,6 +1648,7 @@ function emsAppliedOrders(inc, unitsOpt) {
   if (ct.dead) return Object.assign({}, empty, { lv: 0 });
   const unlocked = emsProtoEnsure().unlocked;
   const medic = emsCaseHasParamedic(units);
+  const skill = emsSkillEnsure().skill;
   /** @type {string[]} */
   const orders = [];
   /** @type {string[]} */
@@ -1670,8 +1678,11 @@ function emsAppliedOrders(inc, unitsOpt) {
     }
     ids.push(n.id);
     orders.push(n.name);
-    extra += emsOrderGain(n, matched);
-    if (ct.tags.has('ohca') && n.bonus && n.bonus.rosc) rosc += n.bonus.rosc;
+    // 熟練度：EMT-P 能力值低於本項門檻時效果打折（0.3～1.2 倍）
+    const rk = EMS_ORDER_RISK[n.id];
+    const prof = rk ? Math.max(0.3, Math.min(1.2, 0.5 + (skill - rk[1]) / 50)) : 1;
+    extra += emsOrderGain(n, matched) * prof;
+    if (ct.tags.has('ohca') && n.bonus && n.bonus.rosc) rosc += n.bonus.rosc * prof;
     qual += (n.bonus && n.bonus.qual) || 0;
   }
 
@@ -1721,6 +1732,188 @@ function emsAppliedOrders(inc, unitsOpt) {
     tags: Array.from(ct.tags),
     lv: ct.lv,
   };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EMT-P 全市能力值：教育訓練投入 vs. 已核定醫囑的訓練負擔；能力不足時給藥／處置出錯，嚴重者國賠
+// ═══════════════════════════════════════════════════════════════
+
+/** 各醫囑的失誤嚴重度（1 輕微～5 致命）與安全執行之建議能力門檻 */
+const EMS_ORDER_RISK = {
+  epi_ohca: [1, 20],
+  amio_arr: [2, 35],
+  manual_defib: [3, 50],
+  ecpr: [5, 90],
+  norepi: [4, 70],
+  vent_train: [4, 70],
+  rocuronium: [5, 85],
+  stemi_read: [2, 40],
+  aspirin_po: [1, 15],
+  ntg_sl: [3, 45],
+  prasugrel: [3, 55],
+  atropine_iv: [2, 40],
+  adenosine_iv: [3, 55],
+  sync_cardio: [4, 65],
+  tcp: [4, 65],
+  magnesium_sulfate: [3, 50],
+  rush_pocus: [2, 55],
+  combivent: [1, 20],
+  epi_im: [2, 35],
+  dexamethasone: [1, 25],
+  cpap_bipap: [3, 50],
+  hfnc: [2, 45],
+  blue_pocus: [2, 55],
+  efast: [2, 55],
+  txa: [2, 40],
+  needle_decomp: [4, 60],
+  finger_decomp: [5, 75],
+  ltowb: [4, 70],
+  calcium_gluconate: [3, 55],
+  ri_d50w: [4, 70],
+  tramadol: [2, 40],
+  ketamine: [4, 60],
+  pfc_care: [3, 60],
+  acetaminophen: [1, 20],
+  d50w_gluc: [2, 30],
+  naloxone: [2, 30],
+  midazolam: [4, 60],
+  haloperidol: [3, 55],
+  alteplase: [5, 85],
+  metoclopramide: [1, 25],
+  abx_steward: [2, 50],
+  prehosp_md: [0, 0],
+};
+
+/** 教育訓練等級（每日經費） */
+const EMS_TRAIN_LV = [
+  { n: '無專案訓練', d: '僅法定最低時數，能力逐日退化', cost: 0 },
+  { n: '年度複訓', d: '每年集中複訓與筆試', cost: 25 },
+  { n: '季度情境模擬', d: '每季高擬真情境演練與個案回饋', cost: 60 },
+  { n: '月度高擬真訓練', d: '每月 SimMan 演練＋品管個案討論', cost: 110 },
+  { n: '專責教官制度', d: '各大隊專責教官、隨車督導與線上醫療指導回饋', cost: 180 },
+];
+
+/** 確保能力值狀態（舊存檔補預設） */
+function emsSkillEnsure() {
+  const P = emsProtoEnsure();
+  if (typeof P.skill !== 'number') P.skill = 50;
+  if (typeof P.train !== 'number') P.train = 0;
+  if (!P.err || typeof P.err !== 'object') P.err = { minor: 0, mod: 0, sev: 0, paid: 0 };
+  return P;
+}
+
+/** 已核定醫囑之訓練負擔（各醫囑失誤嚴重度加總） */
+function emsSkillBurden() {
+  const u = emsProtoEnsure().unlocked;
+  let b = 0;
+  for (const id in EMS_ORDER_RISK) if (u[id]) b += EMS_ORDER_RISK[id][0];
+  return b;
+}
+
+/** 依訓練等級與醫囑負擔推算能力值趨近目標 */
+function emsSkillTarget() {
+  const P = emsSkillEnsure();
+  const tr = Math.max(0, Math.min(EMS_TRAIN_LV.length - 1, P.train | 0));
+  const cover = 22 * tr;
+  const t = 40 + 13 * tr - 0.5 * Math.max(0, emsSkillBurden() - cover);
+  return Math.max(10, Math.min(95, Math.round(t)));
+}
+
+/** 每日：扣訓練經費、能力值向目標移動（訓練需要時間累積，退化也是） */
+function emsSkillDaily() {
+  const P = emsSkillEnsure();
+  const lv = EMS_TRAIN_LV[P.train] || EMS_TRAIN_LV[0];
+  if (lv.cost) {
+    S.money -= lv.cost;
+    if (typeof acctLog === 'function') acctLog('emsTrain', -lv.cost);
+  }
+  const tg = emsSkillTarget();
+  P.skill = Math.round((P.skill + (tg - P.skill) * 0.3) * 10) / 10;
+}
+
+/** 設定教育訓練等級 */
+function emsSkillSetTrain(lv) {
+  const P = emsSkillEnsure();
+  const v = Math.max(0, Math.min(EMS_TRAIN_LV.length - 1, lv | 0));
+  P.train = v;
+  msg =
+    'EMT-P 教育訓練改為「' +
+    EMS_TRAIN_LV[v].n +
+    '」' +
+    (EMS_TRAIN_LV[v].cost ? '（每日 ' + fmtMoney(EMS_TRAIN_LV[v].cost) + '）' : '') +
+    '，能力值將逐日趨近 ' +
+    emsSkillTarget();
+}
+
+/** 新進 EMT-P 以基礎能力 40 加入，拉低全市平均 */
+function emsSkillOnHire() {
+  const P = emsSkillEnsure();
+  let tot = 0;
+  for (let i = 0; i < S.nst; i++) tot += S.tp[i] || 0;
+  if (tot <= 1) return;
+  P.skill = Math.round(((P.skill * (tot - 1) + 40) / tot) * 10) / 10;
+}
+
+/** 單一醫囑本案失誤機率（能力低於門檻越多越高；到院前醫師在場減半） */
+function emsOrderErrP(id, skill, withMd) {
+  const r = EMS_ORDER_RISK[id];
+  if (!r || !r[0]) return 0;
+  const gap = r[1] - skill;
+  let p = r[0] * 0.02 * (gap > 0 ? 1 + gap / 10 : Math.max(0.1, 1 + gap / 25));
+  if (withMd) p *= 0.5;
+  return Math.min(0.6, p);
+}
+
+/**
+ * 結案時判定本案已執行醫囑是否出錯；回傳最嚴重的一筆（無則 null）
+ * @param {string[]} ids
+ */
+function emsRollOrderErrors(ids) {
+  const P = emsSkillEnsure();
+  const withMd = ids.includes('prehosp_md');
+  /** @type {{ id: string, name: string, sev: number } | null} */
+  let worst = null;
+  for (const id of ids) {
+    const p = emsOrderErrP(id, P.skill, withMd);
+    if (p <= 0 || rng() >= p) continue;
+    const sev = EMS_ORDER_RISK[id][0];
+    if (!worst || sev > worst.sev) {
+      const n = emsProtoNode(id);
+      worst = { id, name: n ? n.name : id, sev };
+    }
+  }
+  return worst;
+}
+
+/**
+ * 處置失誤後果：輕微只記點、中度扣評鑑、嚴重（國賠）扣款＋扣評鑑＋督察究責
+ * @param {any} inc
+ * @param {{ id: string, name: string, sev: number }} err
+ */
+function emsApplyOrderError(inc, err) {
+  const P = emsSkillEnsure();
+  if (err.sev >= 4) {
+    const amt = 400 + err.sev * 150;
+    P.err.sev++;
+    P.err.paid += amt;
+    S.money -= amt;
+    if (typeof acctLog === 'function') acctLog('emsLiab', -amt);
+    S.rep = Math.max(0, S.rep - 3);
+    msg =
+      '⚖ 救護國賠：' +
+      (inc.addr || '') +
+      '「' +
+      err.name +
+      '」處置失誤，賠償 ' +
+      fmtMoney(amt) +
+      '、評鑑 -3。請檢討 EMT-P 教育訓練與已核定醫囑範圍';
+    if (typeof uiToast === 'function') uiToast('救護國賠', err.name + ' 處置失誤 · -' + fmtMoney(amt), 'err');
+  } else if (err.sev === 3) {
+    P.err.mod++;
+    S.rep = Math.max(0, S.rep - 1);
+  } else {
+    P.err.minor++;
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1795,6 +1988,8 @@ function emsEvaluateCase(inc, ok, opt) {
   /** @type {string[]} */
   const factors = [];
   let score = 64;
+  /** @type {{ id: string, name: string, sev: number } | null} */
+  let err = null;
 
   if (opts.diverted) {
     score = 84;
@@ -1874,10 +2069,29 @@ function emsEvaluateCase(inc, ok, opt) {
     }
     // 品質加成：僅計本案實際發揮的訓練與醫囑節點
     if (applied.qual > 0) score += Math.min(6, Math.round(applied.qual * 0.3));
+
+    // EMT-P 能力不足之給藥／處置失誤
+    err = applied.ids.length ? emsRollOrderErrors(applied.ids) : null;
+    if (err) {
+      const P = emsSkillEnsure();
+      if (err.sev >= 4) {
+        score = Math.min(score, 22);
+        factors.push(
+          '「' + err.name + '」嚴重處置失誤造成病患傷害，家屬提起國家賠償（EMT-P 能力值 ' + Math.round(P.skill) + '）',
+        );
+      } else if (err.sev === 3) {
+        score -= 18;
+        factors.push('「' + err.name + '」處置失誤導致病況惡化（EMT-P 能力值 ' + Math.round(P.skill) + '）');
+      } else {
+        score -= 8;
+        factors.push('「' + err.name + '」給藥流程瑕疵（劑量或紀錄不符）');
+      }
+    }
   }
 
   score = Math.max(0, Math.min(100, Math.round(score)));
   const tier = emsEvalTierFromScore(score);
+  if (err) emsApplyOrderError(inc, err);
 
   const rec = {
     id: inc.id,
@@ -1897,6 +2111,7 @@ function emsEvaluateCase(inc, ok, opt) {
     missingEquip: applied.missingEquip.slice(0, 3),
     factors,
     diverted: !!opts.diverted,
+    err: err ? { name: err.name, sev: err.sev } : null,
   };
 
   inc.emsRating = rec;
