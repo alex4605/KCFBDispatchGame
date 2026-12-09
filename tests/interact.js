@@ -858,6 +858,20 @@ const stratCheck = sb.run(`(() => {
       if (RD[K(x, y)] === 3) { jamRoadX = x; jamRoadY = y; break; }
     }
   }
+  // 驗證一般車多緩行（非完全停滯）不會觸發遇塞車無線電回報
+  const prevTJam = S.t;
+  S.t = DAY_LEN * 0.28;
+  trafficRebuildGrid(true);
+  u0.x = jamRoadX;
+  u0.y = jamRoadY;
+  u0.st = 'go';
+  u0.jam = 0;
+  u0._jamRepAt = undefined;
+  const slowLogBefore = inc.log.length;
+  const slowMul = trafficUnitSlow(u0, K(jamRoadX, jamRoadY));
+  const slowNoRadioOk = slowMul < 0.92 && inc.log.length === slowLogBefore;
+  S.t = prevTJam;
+
   const jamFakeInc = { id: 99988, k: 'pileup', x: jamRoadX, y: jamRoadY, ax: jamRoadX, ay: jamRoadY, pol: 0, pm: { lvl: 3 } };
   S.inc.push(jamFakeInc);
   trafficRebuildGrid(true);
@@ -875,8 +889,10 @@ const stratCheck = sb.run(`(() => {
   const jamLogs = inc.log.slice(logLenBefore).map(l => l.s);
   const expectedRoad = roadNameAt(jamRoadX, jamRoadY, false);
   const jamRadioOk =
+    slowNoRadioOk &&
     jamLogs.length === 1 &&
-    jamLogs[0].includes('安民，' + u0.cs + '呼叫，' + u0.cs + '於' + expectedRoad + '上遇塞車');
+    jamLogs[0].includes('安民，' + u0.cs + '呼叫，' + u0.cs + '於' + expectedRoad + '上遇塞車') &&
+    jamLogs[0].includes('完全停滯');
 
   // 驗證戰略無線電通聯紀錄皆以「安民」呼號呈現
   callPol(inc);
@@ -2008,6 +2024,550 @@ check(
   '8. 輿情與新聞跑馬燈（迷因玩梗、跨縣特搜、特殊日整備與逼近升溫、捐車、特種裝備、急診塞車、新分隊與四季）',
   opinionCheck.ok,
   opinionCheck,
+);
+
+// ===== 9. 戰術平均耗時校正、歷史性案件電腦自動耗時大幅拉長與歷史性案件介面升級 =====
+const histCalCheck = (() => {
+  const sb = createAppSandbox({ seed: 13 });
+  return sb.run(`(() => {
+    const tacKeys = Object.keys(KIND).filter((k) => !!TACK[k]);
+    const calCovered = tacKeys.every((k) => typeof STRAT_TAC_CAL[k] === 'number' && STRAT_TAC_CAL[k] > 0);
+    // 找市區可進大型車的格位生成各類案件
+    let cPos = null;
+    for (const c of SPAWNC) {
+      if (!inCity(c[0], c[1])) continue;
+      for (const d of DIR) {
+        const ax = c[0] + d[0], ay = c[1] + d[1];
+        if (cls(ax, ay)) { cPos = { c, a: [ax, ay] }; break; }
+      }
+      if (cPos) break;
+    }
+    const probe = { ax: cPos.a[0], ay: cPos.a[1], F: {} };
+    const collapseInc = makeInc('collapse', cPos.c, cPos.a, 'city', true, { ax: cPos.a[0], ay: cPos.a[1], F: {} });
+    const terrorInc = makeInc('terror', cPos.c, cPos.a, 'city', true, { ax: cPos.a[0], ay: cPos.a[1], F: {} });
+    const marketInc = makeInc('market', cPos.c, cPos.a, 'city', true, { ax: cPos.a[0], ay: cPos.a[1], F: {} });
+    const trainCollapse = makeInc('collapse', cPos.c, cPos.a, 'city', true, { ax: cPos.a[0], ay: cPos.a[1], F: {} }, { train: true });
+    const normalFire = makeInc('hospfire', cPos.c, cPos.a, 'city', true, probe);
+    const histDurOk =
+      collapseInc.histAuto === 1 &&
+      collapseInc.dur >= HIST_AUTO_MIN_DUR &&
+      collapseInc.dur >= trainCollapse.dur * 2.5 &&
+      collapseInc.left >= 220 &&
+      terrorInc.dur >= 1000 &&
+      marketInc.histAuto === 1 &&
+      marketInc.dur >= HIST_AUTO_MIN_DUR &&
+      normalFire.histAuto === 0 &&
+      normalFire.dur >= 180;
+
+    // 進入歷史性案件總指揮並檢查升級後 UI 結構
+    S.inc = [collapseInc];
+    collapseInc.rev = 1;
+    for (const u of S.units.slice(0, 6)) {
+      u.inc = collapseInc.id; u.st = 'work'; u.x = collapseInc.ax; u.y = collapseInc.ay;
+    }
+    reindex();
+    tacInit(collapseInc);
+    tacHistAutoUpwind(collapseInc, true);
+    const tabsH = tacHistTabsHTML(collapseInc);
+    const cmdH = tacHistSideHTML(collapseInc);
+    collapseInc.hist.ovTab = 'site';
+    collapseInc.hist.map.selStn = 'icp';
+    const siteH = tacHistSideHTML(collapseInc);
+    collapseInc.hist.map.selStn = null;
+    collapseInc.hist.ovTab = 'med';
+    collapseInc.hist.med.queue.push({ id: 901, sev: 'red', hp: 0.42, fromNm: 'A區', reg: false, pri: 0, hospIdx: 0 });
+    const medH = tacHistSideHTML(collapseInc);
+    collapseInc.hist.view = 'stn';
+    collapseInc.hist.stnView = 'treat';
+    const stnH = tacHistStnSideHTML(collapseInc);
+
+    const uiOk =
+      tabsH.includes('th-tsep') &&
+      tabsH.includes('th-tbar') &&
+      cmdH.includes('th-hero') &&
+      cmdH.includes('th-ready') &&
+      cmdH.includes('th-sbar') &&
+      cmdH.includes('th-dep-det') &&
+      siteH.includes('th-modebar') &&
+      siteH.includes('th-palette') &&
+      medH.includes('sev-red') &&
+      medH.includes('th-hpbar') &&
+      stnH.includes('th-stn-title') &&
+      stnH.includes('th-hpbar');
+
+    return {
+      ok: calCovered && histDurOk && uiOk,
+      tacKeysN: tacKeys.length,
+      calCovered,
+      collapseDur: collapseInc.dur,
+      trainCollapseDur: trainCollapse.dur,
+      terrorDur: terrorInc.dur,
+      marketDur: marketInc.dur,
+      hospfireDur: normalFire.dur,
+      histDurOk,
+      uiOk,
+    };
+  })()`);
+})();
+check('9. 戰術平均耗時校正、歷史性案件電腦自動耗時大幅拉長與歷史性案件介面升級', histCalCheck.ok, histCalCheck);
+
+// ===== 10. EMS Phase 1：OHCA 五態狀態機與 ROSC 回傳、全 EMS 立繪、無線電防洗版＋危急到院前預告、分流護理師檢傷 =====
+const emsPhase1Check = (() => {
+  const sb = createAppSandbox({ seed: 31 });
+  return sb.run(`(() => {
+    let cPos = null;
+    for (const c of SPAWNC) {
+      if (!inCity(c[0], c[1])) continue;
+      for (const d of DIR) {
+        const ax = c[0] + d[0], ay = c[1] + d[1];
+        if (cls(ax, ay)) { cPos = { c, a: [ax, ay] }; break; }
+      }
+      if (cPos) break;
+    }
+    const mkProbe = () => ({ ax: cPos.a[0], ay: cPos.a[1], F: {} });
+
+    // 1) OHCA 五態狀態機與五張專屬 SVG 立繪 + ROSC 真實生命徵象回傳
+    const ohcaInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { ohca: true, als: true, cc: 24 } });
+    delete ohcaInc.pm.ohcaStage;
+    initOhcaState(ohcaInc);
+    ohcaInc.pm.ohcaRhythm = 'vf';
+    ohcaInc.pm.ohcaShockable = 1;
+    ohcaInc.pm.ohcaStage = 'arrest';
+    const svgArrest = portraitOhcaHTML(ohcaInc);
+    ohcaInc.pio = 2; ohcaInc.pioAed = 1;
+    stepOhcaState(ohcaInc, 1, null);
+    const stgPio = ohcaStageOf(ohcaInc);
+    const svgPio = portraitOhcaHTML(ohcaInc);
+
+    const amb = S.units.find((u) => isAmb(u) && u.tp) || S.units.find((u) => isAmb(u));
+    S.inc = [ohcaInc];
+    amb.inc = ohcaInc.id; amb.st = 'work'; amb.x = ohcaInc.ax; amb.y = ohcaInc.ay;
+    ohcaInc.rev = 1; ohcaInc.work = 3;
+    reindex();
+    stepOhcaState(ohcaInc, 6, amb);
+    const stgShock = ohcaStageOf(ohcaInc);
+    const shocksAfter = ohcaInc.pm.ohcaShocks;
+    const svgShock = portraitOhcaHTML(ohcaInc);
+
+    ohcaInc.pm.ohcaRhythm = 'asystole'; ohcaInc.pm.ohcaShockable = 0;
+    stepOhcaState(ohcaInc, 1, amb);
+    const stgNonShock = ohcaStageOf(ohcaInc);
+    const svgNonShock = portraitOhcaHTML(ohcaInc);
+
+    const rvs = vsRosc(MED[24]);
+    ohcaInc.pm.ohcaRosc = 1; ohcaInc.pm.ohcaStage = 'rosc'; ohcaInc.pm.roscVs = rvs; ohcaInc.pm.vs2 = rvs;
+    const stgRosc = ohcaStageOf(ohcaInc);
+    const svgRosc = portraitOhcaHTML(ohcaInc);
+    const ohcaFiveOk =
+      svgArrest.includes('OHCA · 0 BPM') &&
+      stgPio === 'pioneer' && svgPio.includes('PIONEER') &&
+      stgShock === 'cpr_shock' && shocksAfter >= 1 && svgShock.includes('可電擊') &&
+      stgNonShock === 'cpr_nonshock' && svgNonShock.includes('不可電擊') &&
+      stgRosc === 'rosc' && rvs.hr >= 74 && rvs.sp >= 93 && rvs.etco2 >= 34 &&
+      svgRosc.includes('ROSC · HR ' + rvs.hr) && svgRosc.includes(rvs.bp);
+
+    // 2) 全 EMS 救護案類均有專屬臨床 SVG 立繪卡
+    const emsKinds = Object.keys(KIND).filter((k) => KIND[k].cls === '救護');
+    const emsPortraitsOk = emsKinds.every((k) => {
+      const inc = makeInc(k, cPos.c, cPos.a, 'city', true, mkProbe());
+      const html = portraitEmsHTML(inc);
+      return html.includes('<svg') && html.includes('aria-label="EMS ');
+    });
+
+    // 3) 無線電瘦身：一般 BLS 救護到場僅報 1 則到達現場，無呼叫禮儀／二人編組／階段／例行閒聊洗版
+    amb.inc = null; amb.st = 'idle'; amb.tp = false;
+    const blsInc = makeInc('sport', cPos.c, cPos.a, 'city', true, mkProbe());
+    blsInc.log = [];
+    S.inc = [blsInc];
+    amb.inc = blsInc.id; amb.st = 'go'; amb.x = blsInc.ax; amb.y = blsInc.ay;
+    reindex();
+    arrive(amb);
+    const revLogs = blsInc.log.filter((e) => e.w === '場').length;
+    const noCeremonyOk =
+      blsInc.log.length === 1 &&
+      !blsInc.log.some((e) => e.s.includes('呼叫') || e.s.includes('安民回答') || e.s.includes('二人編組'));
+    medReports(blsInc, '初步評估', amb);
+    medReports(blsInc, '次評處置', amb);
+    medReports(blsInc, '車內照護', amb);
+    blsInc.ambT = 0;
+    stepChatter(blsInc, KIND[blsInc.k], 1, amb);
+    const blsLogsAfter = blsInc.log.filter((e) => e.w === '場');
+    const blsQuietOk =
+      noCeremonyOk &&
+      revLogs === 1 &&
+      blsLogsAfter.length === 1 &&
+      blsLogsAfter[0].s.includes('到達現場') &&
+      !!blsInc.pm.vs1 &&
+      !!blsInc.pm.vs2;
+
+    // 4) 危急個案（如重大創傷／ALS）：出發送醫時發一則含狀況、生命徵象、ETA 分鐘與醫院準備急救的預告
+    amb.inc = null; amb.st = 'idle'; amb.path = [];
+    const critInc = makeInc('majortrauma', cPos.c, cPos.a, 'city', true, mkProbe());
+    critInc.log = [];
+    S.inc = [critInc];
+    amb.inc = critInc.id; amb.st = 'work'; amb.x = critInc.ax; amb.y = critInc.ay;
+    reindex();
+    reveal(critInc, amb);
+    const critRevN = critInc.log.filter((e) => e.w === '場').length;
+    medReports(critInc, '初步評估', amb);
+    medReports(critInc, '車內照護', amb);
+    const critLogs = critInc.log.filter((e) => e.w === '場').map((e) => e.s);
+    const preLine = critLogs.find((s) => s.includes('危急個案通報')) || '';
+    const critPreOk =
+      critLogs.length === critRevN + 1 &&
+      preLine.includes('生命徵象') &&
+      /預計 \\d+ 分鐘抵達/.test(preLine) &&
+      preLine.includes('準備');
+
+    // 5) 分流護理師：自動篩檢 TTAS 4-5 級不緊急案件、衛教勸導免派車、次優先緩派、惡化複評與危急預警
+    amb.inc = null; amb.st = 'idle'; amb.path = [];
+    S.cc = { disp: 1, nurse: 1, dispOn: 1, nurseOn: 1, t: 0 };
+    S.nurseSaved = 0;
+    const nonUrg = makeInc('sport', cPos.c, cPos.a, 'city', true, mkProbe());
+    const critScreen = makeInc('majortrauma', cPos.c, cPos.a, 'city', true, mkProbe());
+    const cardHtml = dNurseTriage(nonUrg);
+    const leftBefore = nonUrg.left;
+    S.inc = [nonUrg, critScreen];
+    handleIncidentClick(nonUrg, { ntriage: 'defer' });
+    const deferOk = nonUrg.nurseTriage.action === 'defer' && nonUrg.left >= leftBefore + 119;
+    nonUrg.nurseTriage.hiddenCrit = 0;
+    handleIncidentClick(nonUrg, { ntriage: 'advise' });
+    const adviseOk = !S.inc.includes(nonUrg) && S.nurseSaved === 1;
+
+    const escInc = makeInc('kidfever', cPos.c, cPos.a, 'city', true, mkProbe());
+    S.inc = [escInc];
+    escInc.nurseTriage.hiddenCrit = 1;
+    handleIncidentClick(escInc, { ntriage: 'advise' });
+    const escOk = escInc.nurseTriage.action === 'escalated' && escInc.nurseTriage.nonUrgent === 0 && !!escInc.pm.als;
+    const nurseOk =
+      !!cardHtml.includes('data-ntriage="advise"') &&
+      !!cardHtml.includes('data-ntriage="defer"') &&
+      !!critScreen.nurseTriage &&
+      critScreen.nurseTriage.flaggedCrit === 1 &&
+      critScreen.nurseTriage.nonUrgent === 0 &&
+      deferOk &&
+      adviseOk &&
+      escOk;
+
+    return {
+      ok: ohcaFiveOk && emsPortraitsOk && blsQuietOk && critPreOk && nurseOk,
+      ohcaFiveOk,
+      emsKindsN: emsKinds.length,
+      emsPortraitsOk,
+      blsQuietOk,
+      critPreOk,
+      nurseOk,
+      deferOk,
+      adviseOk,
+      escOk,
+    };
+  })()`);
+})();
+check(
+  '10. EMS Phase 1（OHCA 五態與 ROSC 回傳、全 EMS 立繪、無線電防洗版＋危急預告、分流護理師篩檢）',
+  emsPhase1Check.ok,
+  emsPhase1Check,
+);
+
+// ============================================================
+// 測試 11：緊急救護科 Phase 2（EMOC 急救室看板、預立醫療指導科技樹、整合人員裝備條目、五等救護品質評價）
+// ============================================================
+const emsPhase2Check = (() => {
+  const s2 = createAppSandbox({ seed: 37 });
+  return s2.run(`(() => {
+    // 1) EMOC 急診監控：5 家醫院、重度 2 急救室、中度/一般 1 急救室、即時後送連動且零 rng 消耗
+    const rngBefore = RNG_ST;
+    const snap0 = emocSnapshot();
+    const heavyOk = snap0.hospitals
+      .filter((h) => h.tier === 'heavy')
+      .every((h) => h.resusCap === 2);
+    const nonHeavyOk = snap0.hospitals
+      .filter((h) => h.tier !== 'heavy')
+      .every((h) => h.resusCap === 1);
+    const amb = S.units.find((u) => u.code === '91');
+    const targetH = HOSP[0];
+    const critInc = {
+      id: 77001, k: 'majortrauma', nm: 'OHCA 倒地', addr: '中正一路10號',
+      ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
+      left: 80, max: 140, work: 0, dur: 40, rev: 1, t0: S.t,
+      pm: { ohca: true, als: true, cc: 0 }, need: [{ c: ['91'], n: 1, als: true }], log: [],
+    };
+    S.inc = [critInc];
+    amb.st = 'tx';
+    amb.inc = critInc.id;
+    amb.path = [[targetH.x, targetH.y]];
+    const snap1 = emocSnapshot();
+    const h0 = snap1.hospitals[0];
+    const emocOk =
+      snap0.hospitals.length === 5 &&
+      heavyOk &&
+      nonHeavyOk &&
+      snap0.heavyResusCap === 6 &&
+      h0.inbound >= 1 &&
+      h0.inboundCrit >= 1 &&
+      h0.resusUsed >= 1 &&
+      RNG_ST === rngBefore;
+
+    // 2) 預立醫療指導科技樹：預設解鎖 3 項、含全部 43 節點與新支線、嚴格由左至右無重疊、硬體門檻驗證
+    emsProtoEnsure();
+    const defaultOk =
+      emsProtoHas('acls_recert') &&
+      emsProtoHas('epi_ohca') &&
+      emsProtoHas('amio_arr') &&
+      !emsProtoHas('manual_defib') &&
+      emsProtoEffects().roscBonus === 0 &&
+      emsProtoEffects().spdMult === 1;
+    const reqNodes = [
+      'acls_recert', 'epi_ohca', 'amio_arr', 'manual_defib', 'basic_diag', 'basic_pharm',
+      'atropine_iv', 'adenosine_iv', 'sync_cardio', 'tcp', 'stemi_read', 'pocus_cert',
+      'epi_im', 'combivent', 'd50w_gluc', 'txa', 'naloxone', 'acetaminophen', 'metoclopramide', 'ctrl_drug',
+      'aspirin_po', 'ntg_sl', 'prasugrel', 'efast', 'dexamethasone', 'cpap_bipap', 'adv_pharm', 'midazolam', 'tramadol',
+      'blue_pocus', 'rush_pocus', 'needle_decomp', 'finger_decomp', 'hfnc', 'prehosp_md', 'haloperidol',
+      'magnesium_sulfate', 'calcium_gluconate', 'cold_chain', 'ketamine',
+      'crit_pharm', 'ltowb', 'rocuronium',
+      'ecpr', 'norepi', 'alteplase', 'abx_steward', 'vent_train', 'pfc_care', 'ri_d50w',
+    ];
+    const hasPrereq = (id, reqs) => {
+      const n = emsProtoNode(id);
+      return !!n && reqs.every((r) => n.prereqs.includes(r));
+    };
+    const lineageOk =
+      hasPrereq('atropine_iv', ['amio_arr']) &&
+      hasPrereq('adenosine_iv', ['amio_arr']) &&
+      hasPrereq('basic_diag', ['acls_recert']) &&
+      hasPrereq('stemi_read', ['basic_diag']) &&
+      hasPrereq('aspirin_po', ['stemi_read']) &&
+      hasPrereq('ntg_sl', ['stemi_read']) &&
+      hasPrereq('prasugrel', ['stemi_read']) &&
+      hasPrereq('pocus_cert', ['basic_diag']) &&
+      hasPrereq('efast', ['pocus_cert']) &&
+      hasPrereq('blue_pocus', ['efast']) &&
+      hasPrereq('rush_pocus', ['efast']) &&
+      hasPrereq('needle_decomp', ['efast']) &&
+      hasPrereq('finger_decomp', ['efast']) &&
+      hasPrereq('dexamethasone', ['epi_im']) &&
+      hasPrereq('cpap_bipap', ['combivent']) &&
+      hasPrereq('hfnc', ['cpap_bipap']) &&
+      hasPrereq('haloperidol', ['adv_pharm']) &&
+      hasPrereq('magnesium_sulfate', ['adv_pharm']) &&
+      hasPrereq('calcium_gluconate', ['adv_pharm']) &&
+      hasPrereq('ri_d50w', ['calcium_gluconate', 'crit_pharm']) &&
+      hasPrereq('vent_train', ['crit_pharm']) &&
+      hasPrereq('pfc_care', ['crit_pharm']) &&
+      emsProtoNode('cpap_bipap').col >= 3 &&
+      Math.abs(emsProtoNode('magnesium_sulfate').row - emsProtoNode('calcium_gluconate').row) <= 1.2;
+
+    // 幾何拓樸不重疊與由左至右連線不回折檢查
+    let topoOk = true;
+    for (const n of EMS_PROTO_TREE) {
+      for (const pid of n.prereqs) {
+        const pn = emsProtoNode(pid);
+        if (!pn || pn.col >= n.col) topoOk = false;
+      }
+      for (const m of EMS_PROTO_TREE) {
+        if (m.id !== n.id && m.col === n.col && Math.abs(m.row - n.row) < 0.95) topoOk = false;
+      }
+    }
+
+    const allNodesPresent =
+      reqNodes.every((id) => !!emsProtoNode(id)) &&
+      lineageOk &&
+      topoOk &&
+      EMS_PROTO_TREE.every((n) => n.indication.length >= 15 && typeof n.contra === 'string' && n.contra.length >= 15);
+
+    S.money = 20000;
+    const blockLtowb = emsProtoUnlock('ltowb');
+    const blockEcpr = emsProtoUnlock('ecpr');
+    const blockRi = emsProtoUnlock('ri_d50w');
+    const prereqBlockedOk = Boolean(
+      blockLtowb && blockEcpr && blockRi && !emsProtoHas('ltowb') && !emsProtoHas('ecpr') && !emsProtoHas('ri_d50w'),
+    );
+
+    const unlocks = [
+      'manual_defib', 'basic_diag', 'stemi_read', 'aspirin_po', 'ntg_sl', 'prasugrel',
+      'basic_pharm', 'txa', 'adv_pharm', 'calcium_gluconate', 'cold_chain', 'ltowb',
+      'tcp', 'ctrl_drug', 'midazolam', 'prehosp_md', 'crit_pharm', 'ecpr', 'ri_d50w', 'vent_train', 'pfc_care',
+    ].map((id) => emsProtoUnlock(id));
+
+    // 2.5) 救護車新裝備（保冷箱、血型試劑卡、輸液加溫器、管制藥品櫃）與硬體門檻聯動驗證
+    const newItemsExist =
+      ['cooler', 'bloodtype', 'fluidwarmer', 'ctrlbox'].every(
+        (k) => !!VEH_ITEMS[k] && VEH_CLASSES['91'].itemKeys.includes(k) && VEH_CLASSES['95'].itemKeys.includes(k) && VEH_CLASSES['99'].itemKeys.includes(k),
+      );
+    // 測試未裝配硬體之出廠 91：手動電擊、ECPR 不應給予 ROSC 加成，Midazolam 與 LTOWB 應列入缺件
+    const raw91 = { code: '91', cfg: vehFactoryCfg('91'), vstats: vehEval('91', vehFactoryCfg('91')).stats };
+    const roscNoEquip = emsCaseRoscBonus(critInc, [raw91]);
+    const ordNoEquip = emsAppliedOrders(critInc, [raw91]);
+    const neuroInc = {
+      id: 77002, k: 'seizure', nm: '癲癇抽搐', addr: '中華一路5號',
+      ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
+      pm: { cc: 4 }, log: [],
+    };
+    const traumaInc = {
+      id: 77003, k: 'majortrauma', nm: '重大創傷大出血', addr: '中山二路9號',
+      ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
+      pm: { cc: 1 }, log: [],
+    };
+    const neuroNoBox = emsAppliedOrders(neuroInc, [raw91]);
+    const traumaNoBlood = emsAppliedOrders(traumaInc, [raw91]);
+
+    // 升級 91 裝上複合生理監視器、保冷箱、輸液加溫器、血型試劑卡、管制藥品櫃，檢查空間／載重／電力合法且能力立即啟動
+    const upgCfg = vehFactoryCfg('91');
+    upgCfg.body.chassis = 2;
+    const monIt = upgCfg.items.find((x) => x.slot === 'monitor');
+    if (monIt) monIt.tier = 'portable';
+    upgCfg.items.push(
+      { slot: 'cooler', tier: 'med_cooler', x: 0, y: 1, rot: 0 },
+      { slot: 'bloodtype', tier: 'eldon', x: 1, y: 1, rot: 0 },
+      { slot: 'fluidwarmer', tier: 'warmer39', x: 4, y: 0, rot: 0 },
+      { slot: 'ctrlbox', tier: 'elock', x: 4, y: 1, rot: 0 },
+    );
+    const upgEv = vehEval('91', upgCfg);
+    const upg91 = { code: '91', cfg: upgCfg, vstats: upgEv.stats };
+    const roscWithEquip = emsCaseRoscBonus(critInc, [upg91]);
+    const ordWithEquip = emsAppliedOrders(critInc, [upg91]);
+    const neuroWithBox = emsAppliedOrders(neuroInc, [upg91]);
+    const traumaWithBlood = emsAppliedOrders(traumaInc, [upg91]);
+
+    const equipGateOk =
+      newItemsExist &&
+      upgEv.valid &&
+      upgEv.stats.hasPortableMonitor === 1 &&
+      upgEv.stats.coolerOn === 1 &&
+      upgEv.stats.bloodTypeOn === 1 &&
+      upgEv.stats.fluidWarmerOn === 1 &&
+      upgEv.stats.ctrlBoxOn === 1 &&
+      roscNoEquip < roscWithEquip &&
+      ordNoEquip.missingEquip.some((m) => m.id === 'manual_defib') &&
+      ordWithEquip.orders.includes('手動電擊') &&
+      neuroNoBox.missingEquip.some((m) => m.id === 'midazolam') &&
+      neuroWithBox.orders.includes('Midazolam') &&
+      traumaNoBlood.missingEquip.some((m) => m.id === 'ltowb') &&
+      traumaWithBlood.orders.includes('LTOWB 低效價全血') &&
+      traumaWithBlood.orders.includes('快速血型定型協同');
+
+    const chainOk =
+      unlocks.every((e) => e === '') &&
+      emsProtoHas('ltowb') &&
+      emsProtoHas('ecpr') &&
+      emsProtoHas('ri_d50w') &&
+      S.money < 20000 &&
+      emsProtoEffects().roscBonus >= 0.25 &&
+      ordWithEquip.mult > ordNoEquip.mult;
+
+    emsTreeOpen('manual_defib');
+    const modalHtml = $('emsTreeModal').innerHTML;
+    const modalOk =
+      emsTreeOn === true &&
+      modalHtml.includes('手動電擊') &&
+      modalHtml.includes('車載必要器材') &&
+      modalHtml.includes('禁忌症與臨床注意事項') &&
+      modalHtml.includes('data-garage="tpl:91"') &&
+      modalHtml.includes('<svg') &&
+      modalHtml.includes('data-emsnode="ri_d50w"');
+    emsTreeClose();
+    const modalClosedOk = emsTreeOn === false;
+
+    // 3) 人員裝備歸屬災害搶救科子分頁（非獨立局處），整合消防・救助・救護三線並由緊急救護科提供快捷跳轉
+    const noStandaloneGearTab = !HQ_TABS.some((t) => t[0] === 'gear');
+    hqTab = 'rescue';
+    hqRescTab = 'fleet';
+    const rescFleetHtml = hqRescueHTML();
+    hqRescTab = 'gear';
+    hqGearTab = 'all';
+    const rescGearHtml = hqRescueHTML();
+    hqTab = 'ems';
+    hqEmsTab = 'ops';
+    const emsOpsHtml = hqEmsHTML();
+    const gearUnifiedOk =
+      noStandaloneGearTab &&
+      rescFleetHtml.includes('data-resctab="gear"') &&
+      !rescFleetHtml.includes('data-hqgear="fire:') &&
+      rescGearHtml.includes('消防裝備線') &&
+      rescGearHtml.includes('救助裝備線') &&
+      rescGearHtml.includes('救護裝備線') &&
+      emsOpsHtml.includes('data-hqtab="rescue:gear"') &&
+      !emsOpsHtml.includes('data-hqgear="ems:');
+
+    // 4) 救護案件五等品質評價（優秀／良好／普通／缺失／國賠）
+    S.emsEval = undefined;
+    amb.st = 'work';
+    amb.tp = true;
+    amb.inc = 77010;
+    const incExc = {
+      id: 77010, k: 'majortrauma', nm: 'OHCA 倒地', addr: '三多一路1號', ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
+      left: 110, max: 140, rev: 1, dai: 'cpr', pio: 2, pioAed: 1,
+      pm: { ohca: true, ohcaRosc: 1, als: true, cc: 0 }, need: [{ c: ['91'], n: 1, als: true }],
+    };
+    const incDef = {
+      id: 77011, k: 'sport', nm: '運動扭傷', addr: '和平一路5號', ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
+      left: 0, max: 140, rev: 1, pm: { cc: 2 }, need: [{ c: ['91'], n: 1 }],
+    };
+    const incLiab = {
+      id: 77012, k: 'majortrauma', nm: 'OHCA 倒地', addr: '中華三路88號', ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
+      left: 0, max: 140, rev: 0, pm: { ohca: true, als: true, cc: 0 }, need: [{ c: ['91'], n: 1, als: true }],
+    };
+    const incNorm = {
+      id: 77013, k: 'sport', nm: '運動扭傷', addr: '五福二路20號', ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
+      left: 10, max: 140, rev: 1, pm: { cc: 2 }, need: [{ c: ['91'], n: 1 }],
+    };
+    // 暫時還原基礎科技以驗證普通分檔
+    S.emsProto = { unlocked: { acls_recert: 1, epi_ohca: 1, amio_arr: 1 } };
+    S.inc = [incExc, incDef, incLiab, incNorm];
+    reindex();
+    const rExc = emsEvaluateCase(incExc, 1);
+    const rDef = emsEvaluateCase(incDef, 0);
+    const rLiab = emsEvaluateCase(incLiab, 0);
+    const rNorm = emsEvaluateCase(incNorm, 1);
+    statsRecord(incExc, 1, 2);
+    const histRec = S.stats.hist[0];
+    const evalHtml = hqEmsEvalHTML();
+    const evalOk =
+      rExc.label === '優秀' &&
+      rDef.label === '缺失' &&
+      rLiab.label === '國賠' &&
+      (rNorm.label === '普通' || rNorm.label === '良好') &&
+      S.emsEval.counts.exc === 1 &&
+      S.emsEval.counts.def === 1 &&
+      S.emsEval.counts.liab === 1 &&
+      histRec.emsGradeLabel === '優秀' &&
+      evalHtml.includes('優秀') &&
+      evalHtml.includes('良好') &&
+      evalHtml.includes('普通') &&
+      evalHtml.includes('缺失') &&
+      evalHtml.includes('國賠');
+
+    return {
+      ok:
+        emocOk &&
+        defaultOk &&
+        allNodesPresent &&
+        prereqBlockedOk &&
+        equipGateOk &&
+        chainOk &&
+        modalOk &&
+        modalClosedOk &&
+        gearUnifiedOk &&
+        evalOk,
+      emocOk,
+      defaultOk,
+      allNodesPresent,
+      lineageOk,
+      topoOk,
+      prereqBlockedOk,
+      equipGateOk,
+      chainOk,
+      modalOk,
+      modalClosedOk,
+      gearUnifiedOk,
+      evalOk,
+    };
+  })()`);
+})();
+check(
+  '11. 緊急救護科 Phase 2（EMOC 看板、擴充預立醫囑樹、救護車四項新裝備與硬體門檻、五等救護評價）',
+  emsPhase2Check.ok,
+  emsPhase2Check,
 );
 
 console.log(failCount ? `${failCount} 項失敗（通過 ${passCount} 項）` : `全部 ${passCount} 項互動回歸測試通過`);

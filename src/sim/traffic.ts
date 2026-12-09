@@ -1018,14 +1018,14 @@ export function trafficUnitSlow(u: TrafficUnitLike, tk: number): number {
   const corr = policeCorridor(u);
   if (corr > 0) mul = mul + (1 - mul) * corr * 0.8;
 
-  const prevJam = u.jam || 0;
   mul = Math.max(0.3, Math.min(1, mul));
   u.jam = mul <= 0.62 ? 2 : mul <= 0.84 ? 1 : 0;
 
-  // 出勤／後送途中遇塞車時透過無線電向安民（勤務指揮中心）回報所在路段
-  if (emergency && u.inc != null && u.jam >= 1 && (u.jam === 2 || prevJam === 0) && dens >= 0.5 && world.onJamRadio) {
+  // 僅於車陣完全停滯（極重度回堵 dens>=0.90 或卡死紅燈車陣動彈不得）時才以無線電向安民回報，一般車多緩行不佔用頻道
+  const standstill = u.jam === 2 && (dens >= 0.9 || (u.sigWait === 2 && dens >= 0.78));
+  if (emergency && u.inc != null && standstill && world.onJamRadio) {
     const now = world.getSimTime();
-    if (u._jamRepAt === undefined || now - u._jamRepAt >= 48) {
+    if (u._jamRepAt === undefined || now - u._jamRepAt >= 90) {
       u._jamRepAt = now;
       world.onJamRadio(u, tk, u.jam, dens);
     }

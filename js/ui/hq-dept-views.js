@@ -712,8 +712,11 @@ function drawHQDeptView(tab) {
   else if (tab === 'acct') drawDeptAcct(g, W, H, t);
   else if (tab === 'civil') drawDeptCivil(g, W, H, t);
   else if (tab === 'ems') drawDeptEms(g, W, H, t);
-  else if (tab === 'rescue') drawDeptRescue(g, W, H, t);
-  else if (tab === 'prev' || tab === 'haz' || tab === 'fi') drawDeptPrev(g, W, H, t);
+  else if (tab === 'rescue') {
+    if (typeof hqRescTab !== 'undefined' && hqRescTab === 'gear' && typeof drawDeptGear === 'function')
+      drawDeptGear(g, W, H, t);
+    else drawDeptRescue(g, W, H, t);
+  } else if (tab === 'prev' || tab === 'haz' || tab === 'fi') drawDeptPrev(g, W, H, t);
   else if (tab === 'insp') drawDeptInsp(g, W, H, t);
   else drawDeptMgmt(g, W, H, t);
 }

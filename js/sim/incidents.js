@@ -86,6 +86,151 @@ function vsOf(m, round2, improved) {
   const dia = Math.round(parseInt(m.bp.split('/')[1]) + k * 2);
   return { bt: (m.bt + (rng() * 0.2 - 0.1)).toFixed(1), hr, bp: sys + '/' + dia, sp, av: m.av };
 }
+// OHCA 恢復自發性循環（ROSC）後之真實回傳生命徵象（含 ETCO₂ 上升）
+function vsRosc(m) {
+  const baseBt = m && m.bt ? Number(m.bt) : 35.6;
+  const hr = 74 + Math.floor(rng() * 34);
+  const sys = 96 + Math.floor(rng() * 28);
+  const dia = 58 + Math.floor(rng() * 20);
+  const sp = 93 + Math.floor(rng() * 6);
+  const etco2 = 34 + Math.floor(rng() * 10);
+  const av = rng() < 0.35 ? 'V' : 'P';
+  return { bt: (baseBt + 0.2 + rng() * 0.4).toFixed(1), hr, bp: sys + '/' + dia, sp, etco2, av };
+}
+// 初始化 OHCA 心律型態與五階段急救狀態機（arrest / pioneer / cpr_shock / cpr_nonshock / rosc）
+function initOhcaState(inc) {
+  if (!inc || !inc.pm || !inc.pm.ohca || inc.pm.dead) return;
+  if (inc.pm.ohcaStage) return;
+  const M = inc.pm.cc !== undefined ? MED[inc.pm.cc] : null;
+  const fTxt = M && M.f ? M.f : '';
+  let rhythm;
+  let shockable;
+  if (/心室顫動/.test(fTxt)) {
+    rhythm = rng() < 0.25 ? 'pvt' : 'vf';
+    shockable = 1;
+  } else if (/心搏停止/.test(fTxt)) {
+    rhythm = 'asystole';
+    shockable = 0;
+  } else if (/無脈性電氣活動/.test(fTxt)) {
+    rhythm = 'pea';
+    shockable = 0;
+  } else {
+    const r = rng();
+    rhythm = r < 0.38 ? 'vf' : r < 0.52 ? 'pvt' : r < 0.78 ? 'pea' : 'asystole';
+    shockable = rhythm === 'vf' || rhythm === 'pvt' ? 1 : 0;
+  }
+  inc.pm.ohcaRhythm = rhythm;
+  inc.pm.ohcaShockable = shockable;
+  inc.pm.ohcaStage = inc.pio === 2 ? 'pioneer' : 'arrest';
+  inc.pm.ohcaShocks = 0;
+  inc.pm.ohcaRosc = 0;
+  inc.pm.ohcaRoscRolled = 0;
+  inc.pm.ohcaChkT = 0;
+  inc.pm.roscVs = null;
+}
+// 讀取 OHCA 目前五態：arrest | pioneer | cpr_shock | cpr_nonshock | rosc
+function ohcaStageOf(inc) {
+  if (!inc || !inc.pm || !inc.pm.ohca) return 'arrest';
+  if (inc.pm.ohcaRosc || inc.pm.ohcaStage === 'rosc') return 'rosc';
+  if (inc.pm.ohcaStage) return inc.pm.ohcaStage;
+  if (inc.rev && (inc.work || 0) > 0) return inc.pm.ohcaShockable === 0 ? 'cpr_nonshock' : 'cpr_shock';
+  if (inc.pio === 2) return 'pioneer';
+  return 'arrest';
+}
+// 判定是否為一般戰略層 EMS 救護案件（無線電採精簡通聯規範）
+function isEmsCase(inc) {
+  if (!inc || inc.tac) return false;
+  const d = KIND[inc.k];
+  return !!(d && d.cls === '救護');
+}
+// 判定是否為需到院前預告之危急 EMS 個案（OHCA / ROSC / ALS / lv>=1）
+function isEmsCritical(inc) {
+  if (!isEmsCase(inc)) return false;
+  const d = KIND[inc.k];
+  const pm = inc.pm || {};
+  if (inc.k === 'doa' || inc.k === 'doacrime' || pm.dead || d.fake || pm.fake) return false;
+  if (pm.ohca || pm.ohcaRosc || pm.als) return true;
+  if (pm.cc !== undefined && MED[pm.cc] && MED[pm.cc].lv >= 1) return true;
+  if ((d.lv || 0) >= 1) return true;
+  return inc.k === 'birth' || inc.k === 'choke' || inc.k === 'gyn' || inc.k === 'electro' || inc.k === 'overdose';
+}
+// 依危急個案病況決定醫院預先啟動團隊名稱
+function emsPrepTeam(inc, M) {
+  const pm = (inc && inc.pm) || {};
+  const txt = ((M && M.n + ' ' + M.f + ' ' + M.imp) || '') + ' ' + (inc.nm || '');
+  if (pm.ohca || pm.ohcaRosc) return '急救室（啟動 OHCA 急救小組）';
+  if (inc.k === 'birth' || /分娩|待產/.test(txt)) return '產科急診與新生兒急救小組';
+  if (/冠心|心肌|胸痛|胸悶|剝離|心電圖/.test(txt)) return '急救室（啟動心導管室團隊）';
+  if (/中風|無力|口齒|歪斜/.test(txt)) return '急救室（啟動急性腦中風團隊）';
+  if (inc.k === 'majortrauma' || /創傷|骨折|氣胸|墜落|大出血/.test(txt)) return '急救室（啟動重大創傷小組）';
+  if (inc.k === 'co' || inc.k === 'overdose' || /中毒|過量|過敏|硫化氫/.test(txt)) return '急救室（毒物／急救小組）';
+  return '急救室準備急救';
+}
+// 分流護理師主動檢傷（TTAS 1-5 級）：篩出不緊急救護供衛教免派車或緩派，並對危急案提出早期預警
+function evalNurseTriage(inc) {
+  if (!inc || inc.train || inc.rev || inc.nurseTriage) return null;
+  if (!S || !S.cc || !(S.cc.nurse > 0 && S.cc.nurseOn)) return null;
+  if (!isEmsCase(inc)) return null;
+  const d = KIND[inc.k];
+  const pm = inc.pm || {};
+  if (!d || d.police || d.pol || d.fake || pm.fake || pm.dead || inc.k === 'doa' || inc.k === 'doacrime') return null;
+  const M = pm.cc !== undefined ? MED[pm.cc] : null;
+  if (isEmsCritical(inc)) {
+    inc.nurseTriage = {
+      nonUrgent: 0,
+      flaggedCrit: 1,
+      ttas: pm.ohca ? 1 : 2,
+      reason: pm.ohca
+        ? 'TTAS 第 1 級（復甦急救）：高度疑似 OHCA，建議立即啟動 DA-CPR 與急救先鋒並派遣 ALS！'
+        : 'TTAS 第 2 級（危急）：主訴具高度潛在風險（' + (M ? M.n : d.n) + '），建議優先配置 ALS（EMT-P）救護車。',
+      hiddenCrit: 0,
+      action: null,
+    };
+    return inc.nurseTriage;
+  }
+  const nonUrgKinds = {
+    kidfever: 1,
+    sport: 1,
+    hypervent: 1,
+    heat: 1,
+    dogbite: 1,
+    faint: 1,
+    ltc: 1,
+    watch: 1,
+    homefall: 1,
+    moto: 1,
+    burn: 1,
+    clinic: 1,
+  };
+  const eligible =
+    (inc.k === 'ems' && !pm.als && !pm.ohca && (!M || M.lv === 0)) || (!!nonUrgKinds[inc.k] && (!M || M.lv === 0));
+  if (!eligible) return null;
+  const ttas5 =
+    inc.k === 'sport' ||
+    inc.k === 'kidfever' ||
+    inc.k === 'ltc' ||
+    inc.k === 'hypervent' ||
+    (M && /擦挫|扭傷|滑脫|過度換氣|發燒/.test(M.n + M.imp));
+  const ttas = ttas5 ? 5 : 4;
+  const hiddenCrit = rng() < (S.cc.nurse >= 2 ? 0.02 : 0.08) ? 1 : 0;
+  const reason =
+    'TTAS 第 ' +
+    ttas +
+    ' 級（' +
+    (ttas === 5 ? '非緊急' : '次緊急') +
+    '）：病患意識清楚、無立即生命危象（' +
+    (M ? M.n : d.n) +
+    '），可線上衛教勸導自行就醫以保留救護量能，或列為次優先緩派。';
+  inc.nurseTriage = { nonUrgent: 1, flaggedCrit: 0, ttas, reason, hiddenCrit, action: null };
+  if (inc.log) {
+    inc.log.push({
+      w: '台',
+      s: '（分流護理師）線上檢傷研判屬 TTAS 第 ' + ttas + ' 級不緊急案件，建議勸導自行就醫或列為次優先緩派。',
+      t: Math.max(0.5, S.t - inc.t0),
+    });
+  }
+  return inc.nurseTriage;
+}
 function mkMed() {
   const r = rng(),
     tier = r < 0.55 ? 0 : r < 0.86 ? 1 : 2;

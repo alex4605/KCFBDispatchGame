@@ -49,6 +49,7 @@ const MAIN_CLICK = [
   'loddec',
   'dai',
   'defl',
+  'ntriage',
   'stand',
   'abdrill',
   'tac',
@@ -88,6 +89,13 @@ const MAIN_CLICK = [
   'mobtab',
   'optog',
   'opfocus',
+  'emstab',
+  'emstree',
+  'emsnode',
+  'emsunlock',
+  'emsevalf',
+  'geartab',
+  'resctab',
 ];
 const MAIN_CLICK_SEL = MAIN_CLICK.map((k) => '[data-' + k + ']').join(',') + ',#rs';
 
@@ -124,7 +132,54 @@ function handleHqClick(D) {
     const [tb, sub] = String(D.hqtab).split(':');
     hqTab = tb;
     if (tb === 'insp' && sub && typeof inspSub !== 'undefined') inspSub = sub;
+    if (tb === 'rescue' && typeof hqRescTab !== 'undefined')
+      hqRescTab = /** @type {'fleet' | 'gear'} */ (sub === 'gear' ? 'gear' : 'fleet');
     hqLastBuy = null;
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.resctab) {
+    if (typeof hqRescTab !== 'undefined') hqRescTab = /** @type {'fleet' | 'gear'} */ (D.resctab);
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.emstab) {
+    if (typeof hqEmsTab !== 'undefined') hqEmsTab = /** @type {'emoc' | 'ops' | 'eval'} */ (D.emstab);
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.emsevalf) {
+    if (typeof hqEmsEvalFilter !== 'undefined')
+      hqEmsEvalFilter = /** @type {'all' | 'exc' | 'good' | 'norm' | 'def' | 'liab'} */ (D.emsevalf);
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.geartab) {
+    if (typeof hqGearTab !== 'undefined') hqGearTab = /** @type {'all' | 'fire' | 'rescue' | 'ems'} */ (D.geartab);
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.emstree) {
+    if (D.emstree === 'open' && typeof emsTreeOpen === 'function') emsTreeOpen();
+    else if (typeof emsTreeClose === 'function') emsTreeClose();
+    return true;
+  }
+  if (D.emsnode) {
+    if (typeof emsTreeSel !== 'undefined') emsTreeSel = D.emsnode;
+    if (typeof emsTreeRender === 'function') emsTreeRender();
+    return true;
+  }
+  if (D.emsunlock) {
+    if (typeof emsProtoUnlock === 'function') {
+      const err = emsProtoUnlock(D.emsunlock);
+      if (err) msg = err;
+    }
+    if (typeof emsTreeRender === 'function') emsTreeRender();
     dirty();
     ui();
     return true;
@@ -407,6 +462,7 @@ function handleHqClick(D) {
   }
   if (D.garage) {
     hqLastBuy = null;
+    if (typeof emsTreeOn !== 'undefined' && emsTreeOn && typeof emsTreeClose === 'function') emsTreeClose();
     if (typeof garageOpen === 'function') {
       const [k, v] = String(D.garage).split(':');
       if (k === 'u') garageOpen({ unitId: +v });
@@ -675,6 +731,54 @@ function handleIncidentClick(inc, D) {
     dirty();
     return;
   }
+  if (D.ntriage && inc.nurseTriage && inc.nurseTriage.nonUrgent && !inc.rev) {
+    const nt = inc.nurseTriage;
+    const T = S.t - inc.t0;
+    if (D.ntriage === 'advise') {
+      if (nt.hiddenCrit) {
+        nt.nonUrgent = 0;
+        nt.action = 'escalated';
+        inc.pm.als = true;
+        S.rep -= 3;
+        inc.log.push({
+          w: '台',
+          s: '（分流護理師）複評時病患症狀加劇且伴隨胸悶頭暈，已立即中止勸導並請求儘速派遣救護車！',
+          t: T,
+        });
+        msg = '分流複評警示：' + (inc.nm || KIND[inc.k].n) + ' 症狀惡化，仍須派遣救護車！（評鑑 -3）';
+      } else {
+        const g = repGain(0.9);
+        S.score += 45;
+        S.solved++;
+        S.nurseSaved = (S.nurseSaved || 0) + 1;
+        msg =
+          '分流護理師衛教結案：' +
+          (inc.nm || KIND[inc.k].n) +
+          ' ' +
+          inc.addr +
+          '（免派救護車，評鑑 +' +
+          g.toFixed(1) +
+          '）';
+        if (typeof emsEvaluateCase === 'function') emsEvaluateCase(inc, 1, { diverted: true });
+        if (typeof statsRecord === 'function') statsRecord(inc, 1, g);
+        release(inc, 0);
+        S.inc.splice(S.inc.indexOf(inc), 1);
+        if (sel === inc.id) sel = null;
+      }
+    } else if (D.ntriage === 'defer' && nt.action !== 'defer') {
+      nt.action = 'defer';
+      inc.left += 120;
+      inc.max = Math.max(inc.max, inc.left);
+      inc.log.push({
+        w: '台',
+        s: '（分流護理師）已向報案人衛教並說明列為次優先緩派，如有惡化請立即再次撥打 119。',
+        t: T,
+      });
+      msg = '已列為次優先緩派：' + (inc.nm || KIND[inc.k].n) + '（應派時限 +120 秒）';
+    }
+    dirty();
+    return;
+  }
   if (D.dai && !inc.dai) {
     const m = D.dai,
       T = S.t - inc.t0;
@@ -820,6 +924,10 @@ function handleIncidentClick(inc, D) {
 function bindMainClickRouter() {
   document.body.addEventListener('click', (e) => {
     const el = evEl(e);
+    if (el.id === 'emsTreeModal' && typeof emsTreeClose === 'function') {
+      emsTreeClose();
+      return;
+    }
     const appEl = $('app');
     if (appEl && appEl.classList.contains('mob-menu-open') && !el.closest('#btnMobMenu,.hdr-extra')) {
       appEl.classList.remove('mob-menu-open');

@@ -258,11 +258,21 @@ interface Incident {
   /** 山火作戰圖狀態 */
   wf?: any;
   ma?: Record<string, any>;
+  /** 救護案件五等品質評價（優秀／良好／普通／缺失／國賠） */
+  emsRating?: any;
   epa?: number;
   epaT?: number;
   tcert?: number;
   tcertN?: string;
   tcertR?: number;
+  nurseTriage?: {
+    nonUrgent: number;
+    flaggedCrit: number;
+    ttas: number;
+    reason: string;
+    hiddenCrit: number;
+    action: string | null;
+  } | null;
 }
 
 /** 全域遊戲狀態（S） */
@@ -306,6 +316,7 @@ interface GameState {
   brigMap?: Record<number, number>;
   repLast?: { g: number; t: number };
   civ?: any;
+  nurseSaved?: number;
 }
 
 /** 樓層平面節點（B.L.N 元素） */
@@ -778,6 +789,9 @@ interface GameState {
       repD: number;
       grade: string;
       avg: number;
+      emsGrade?: string;
+      emsGradeLabel?: string;
+      emsScore?: number;
       repObj: any;
     }>;
     nextId: number;
@@ -996,6 +1010,10 @@ interface GameState {
   lod?: LodState;
   /** 歷史性案件結案戰史紀錄（js/tac/tac-hist-ops.js） */
   histLog?: HistLogEntry[];
+  /** 緊急救護科預立醫療指導科技樹解鎖狀態（js/sim/ems-proto.js） */
+  emsProto?: { unlocked: Record<string, number> };
+  /** 救護案件五等品質評價紀錄（js/sim/ems-proto.js） */
+  emsEval?: { counts: Record<string, number>; log: any[] };
 }
 interface Squad {
   /** 倒地或重傷致因（供督察室職安調查報告引用） */

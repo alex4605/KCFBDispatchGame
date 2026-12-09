@@ -288,6 +288,10 @@ function vehEvalStats(code, cls, cfg, ch, bDef, bySlot) {
   const wtk = bySlot.watertank_kit || { tankBonus: 1.0 };
   const prx = bySlot.proxsuit || { heatRes: 1.0 };
   const mon = bySlot.monitor || VEH_ITEMS.monitor.tiers.none;
+  const clr = bySlot.cooler || VEH_ITEMS.cooler.tiers.none;
+  const bty = bySlot.bloodtype || VEH_ITEMS.bloodtype.tiers.none;
+  const flw = bySlot.fluidwarmer || VEH_ITEMS.fluidwarmer.tiers.none;
+  const cbx = bySlot.ctrlbox || VEH_ITEMS.ctrlbox.tiers.none;
   const aed = bySlot.aedkit || VEH_ITEMS.aedkit.tiers.none;
   const iv = bySlot.ivkit || { ivSpd: 1.0, ivStab: 1.0 };
   const aux = bySlot.auxgen || VEH_ITEMS.auxgen.tiers.none;
@@ -318,7 +322,11 @@ function vehEvalStats(code, cls, cfg, ch, bDef, bySlot) {
     (bO2.o2Bus ? 1.12 : 1) *
     (wrm.warmSpd || 1) *
     (trm.traumaSpd || 1) *
-    (cpap.cpapSpd || 1)
+    (cpap.cpapSpd || 1) *
+    (clr.coolerSpd || 1) *
+    (bty.btSpd || 1) *
+    (flw.fwSpd || 1) *
+    (cbx.cbSpd || 1)
   ).toFixed(3);
   const emsStab = +(
     (mon.emsStab || 1) *
@@ -336,7 +344,11 @@ function vehEvalStats(code, cls, cfg, ch, bDef, bySlot) {
     (wrm.warmStab || 1) *
     (trm.traumaStab || 1) *
     (cpap.cpapStab || 1) *
-    (spn.spineStab || 1)
+    (spn.spineStab || 1) *
+    (clr.coolerStab || 1) *
+    (bty.btStab || 1) *
+    (flw.fwStab || 1) *
+    (cbx.cbStab || 1)
   ).toFixed(3);
   const srchCombined = +(
     (cls.itemKeys.includes('tic') ? tic.srch : 1) *
@@ -454,6 +466,15 @@ function vehEvalStats(code, cls, cfg, ch, bDef, bySlot) {
     lucasOn: luc.lucasOn || 0,
     istatOn: ist.istatOn || 0,
     bloodOn: bld.bloodOn || 0,
+    monitorTier: bySlot.monitor ? cfg.items.find((x) => x.slot === 'monitor').tier : 'none',
+    hasPortableMonitor: bySlot.monitor && cfg.items.find((x) => x.slot === 'monitor').tier === 'portable' ? 1 : 0,
+    ultrasoundOn: bySlot.ultrasound ? 1 : 0,
+    ventTier: bySlot.vent ? cfg.items.find((x) => x.slot === 'vent').tier : 'none',
+    ventOn: bySlot.vent ? 1 : 0,
+    coolerOn: clr.coolerOn || 0,
+    bloodTypeOn: bty.bloodTypeOn || 0,
+    fluidWarmerOn: flw.fluidWarmerOn || 0,
+    ctrlBoxOn: cbx.ctrlBoxOn || 0,
     warmthLv: wrm.warmthLv || 1,
     traumaTac: trm.traumaTac || 0,
     cpapOn: cpap.cpapOn || 0,

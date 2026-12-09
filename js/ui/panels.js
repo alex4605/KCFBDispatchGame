@@ -78,6 +78,9 @@ function callsHTML() {
       pend = !!i.req || blk.length > 0;
     const meta = ['編組 ' + got + '/' + (i.rev ? tot : '?')];
     if (i.rev && i.ph >= 0) meta.push(i.phs[i.ph]);
+    if (!i.rev && i.nurseTriage && i.nurseTriage.nonUrgent)
+      meta.push('<span style="color:#5dcaa5;font-weight:600">🩺 TTAS ' + i.nurseTriage.ttas + ' 非緊急</span>');
+    if (i.pm && i.pm.ohcaRosc) meta.push('<span style="color:#4ade80;font-weight:600">💚 ROSC</span>');
     if (i.rev && d.pol && i.pol === 1) meta.push('警方出動中');
     if (i.rev && d.pow && i.pow === 1) meta.push('電力公司處理中');
     if (i.note) meta.push(esc(i.note));

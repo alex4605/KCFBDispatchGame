@@ -1194,19 +1194,19 @@ function reset(seed) {
       canEnter,
       linkOK,
       medianCut: (k, d) => ((MEDB[k] >> d) & 1) === 1,
-      onJamRadio: (u, _tk, jamLv) => {
+      onJamRadio: (u) => {
         if (u.inc == null || typeof radio !== 'function') return;
         const inc = S.inc.find((x) => x.id === u.inc);
         if (!inc) return;
         const onHw = Boolean(u.path && u.path[0] && u.path[0][2]);
         const rn = roadNameAt(Math.round(u.x), Math.round(u.y), onHw);
-        const tail = jamLv >= 2 ? '，車流回堵嚴重，正尋找改道路線。' : '，車多緩行中。';
-        radio(inc, u.cs, '安民，' + u.cs + '呼叫，' + u.cs + '於' + rn + '上遇塞車' + tail);
+        radio(inc, u.cs, '安民，' + u.cs + '呼叫，' + u.cs + '於' + rn + '上遇塞車，車陣完全停滯無法動彈。');
       },
       onRerouteRadio: (u, savedPct) => {
         if (u.inc == null || typeof radio !== 'function') return;
         const inc = S.inc.find((x) => x.id === u.inc);
         if (!inc) return;
+        if (typeof isEmsCase === 'function' && isEmsCase(inc)) return;
         const onHw = Boolean(u.path && u.path[0] && u.path[0][2]);
         const rn = roadNameAt(Math.round(u.x), Math.round(u.y), onHw);
         radio(

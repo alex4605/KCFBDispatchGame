@@ -15,6 +15,7 @@ const MGMT_TABS = ['sec', 'acct', 'ems', 'rescue'];
 function mgmtOpen() {
   return (
     (typeof garageOn !== 'undefined' && garageOn) ||
+    (typeof emsTreeOn !== 'undefined' && emsTreeOn) ||
     (typeof sel !== 'undefined' && sel === HQ_ID && MGMT_TABS.includes(hqTab))
   );
 }
@@ -45,8 +46,8 @@ const HQ_TABS = [
   ['cc', '救災救護指揮中心', '指揮中心'],
   ['sec', '秘書室（捐贈受理・存檔）', '秘書室'],
   ['acct', '會計室（公務預算・收支帳務・保險理賠）', '會計室'],
-  ['rescue', '災害搶救科', '災害搶救'],
-  ['ems', '緊急救護科', '緊急救護'],
+  ['rescue', '災害搶救科（車輛採購與改裝・全市人員裝備整備）', '災害搶救'],
+  ['ems', '緊急救護科（EMOC・預立醫療指導・救護評鑑）', '緊急救護'],
   ['mgmt', '災害管理科', '災害管理'],
   ['prev', '火災預防科（危險物品管理・火災調查・預防宣導）', '火災預防'],
   ['civil', '民力運用科（雙板塊義消治理・專責分科訓練・危機裁量）', '民力運用'],
@@ -682,7 +683,9 @@ function hqCCHTML() {
     (cc.nurse >= 2 || S.money < ECON.ccNurseHire ? ' disabled' : '') +
     '><b>增聘分流護理師</b> <span class="sub">在席 ' +
     cc.nurse +
-    '/2</span><br><span class="sub">自動 DA-CPR、推播急救先鋒、救護加速 · ' +
+    '/2' +
+    (S.nurseSaved ? ' · 已免派 ' + S.nurseSaved + ' 車' : '') +
+    '</span><br><span class="sub">自動 DA-CPR、推播急救先鋒、篩檢不緊急救護勸導免派車 · ' +
     fmtMoney(ECON.ccNurseHire) +
     '（維護 ' +
     fmtMoney(ECON.ccNurseUpkeep) +
@@ -830,40 +833,35 @@ function hqCivilHTML() {
   return '<div class="sub">民力運用科資料載入中…</div>';
 }
 
-// ③ 緊急救護科（救護車 91/95/99、各分隊 EMT-P 招募、救護裝備線）
+// ③ 緊急救護科（EMOC 醫院急診看板、預立醫療指導科技樹、五等救護評鑑、車隊與 EMT-P）
 function hqEmsHTML() {
-  const si = hqEnsureSt();
-  let tpTot = 0;
-  for (let i = 0; i < S.nst; i++) tpTot += S.tp[i];
-  let h =
-    '<div class="sub" style="margin-bottom:4px">管理救護車輛（91／95／99）增購、各分隊高級救護技術員（EMT-P，全市共 ' +
-    tpTot +
-    ' 人）招募與全市救護裝備線升級。</div>';
-  h += '<div class="shopg">選擇配屬分隊</div>' + hqStationSelectHTML(true);
-  h += hqVehGridHTML('ems');
-  h += '<div class="shopg">高級救護技術員（EMT-P）招募</div><div class="buy hqbuy">';
-  h +=
-    '<button data-hire="1"' +
-    (S.money < ECON.emtpHire ? ' disabled' : '') +
-    '><b>招募 EMT-P</b> <span class="sub">本分隊現有 ' +
-    S.tp[si] +
-    ' 人</span><br><span class="sub">提升 ALS 出勤量能與救護處置能力 · ' +
-    fmtMoney(ECON.emtpHire) +
-    '</span></button>';
-  h += '</div>';
-  h += hqGearTrackHTML('ems');
-  return h;
+  if (typeof hqEmsFullHTML === 'function') return hqEmsFullHTML();
+  return '<div class="sub">緊急救護科資料載入中…</div>';
 }
 
-// ④ 災害搶救科（車輛改裝中心、救災車輛增購、消防裝備線、救助裝備線）
+// ④ 災害搶救科（車輛改裝中心、救災車輛增購與全市人員裝備整備統一入口）
 function hqRescueHTML() {
-  let h =
-    '<div class="sub" style="margin-bottom:6px">管理滅火、救助與特種車輛採購、全車系改裝整備，以及全市消防裝備線與救助裝備線升級。</div>';
+  const gs = typeof hqGearSummary === 'function' ? hqGearSummary() : { upg: 0, tot: 0 };
+  const tab = typeof hqRescTab !== 'undefined' ? hqRescTab : 'fleet';
+  let h = '<div class="ems-seg" role="tablist" aria-label="災害搶救科業務分頁">';
+  h += '<button class="' + (tab === 'fleet' ? 'on' : '') + '" data-resctab="fleet">車輛與改裝</button>';
+  h +=
+    '<button class="' +
+    (tab === 'gear' ? 'on' : '') +
+    '" data-resctab="gear">人員裝備（' +
+    gs.upg +
+    '/' +
+    gs.tot +
+    '）</button>';
+  h += '</div>';
+  if (tab === 'gear') {
+    return h + (typeof hqGearUnifiedHTML === 'function' ? hqGearUnifiedHTML() : '');
+  }
+  h += '<div class="sub" style="margin-bottom:6px">管理滅火、救助與特種車輛採購及全車系改裝整備。</div>';
   h +=
     '<button data-garage="tpl:11" class="hqgarbtn"><span class="hqgar-t">🔧 局本部車輛改裝中心</span><span class="hqgar-s">全 20 車系出廠範本・車體升級・2D 器材櫃網格客製</span></button>';
   h += '<div class="shopg">選擇配屬分隊</div>' + hqStationSelectHTML(false);
   h += hqVehGridHTML('rescue');
-  h += hqGearTrackHTML('fire') + hqGearTrackHTML('rescue');
   return h;
 }
 

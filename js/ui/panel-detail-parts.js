@@ -243,12 +243,13 @@ function dMedRescue(inc, d) {
             v.bp +
             '　SpO₂ ' +
             (v.sp || '—') +
+            (v.etco2 ? '　ETCO₂ ' + v.etco2 : '') +
             '　AVPU ' +
             v.av +
             '</span></div>'
           : '<div class="sub">' + lb + '：尚未測量</div>';
       h += row(v1, '第一組');
-      h += row(v2, '第二組');
+      h += row(v2, inc.pm.ohcaRosc ? 'ROSC 回傳' : '第二組');
       h +=
         '<div class="kv" style="grid-template-columns:repeat(1,minmax(0,1fr))">' +
         '<div><b>主訴</b>' +
@@ -278,7 +279,33 @@ function dMedRescue(inc, d) {
           (als ? (hasALS ? 'ALS 已到場' : '待 ALS') : 'BLS 處置') +
           '</span></div>';
       }
-      if (inc.pm.ohca)
+      if (inc.pm.ohca) {
+        const stg = typeof ohcaStageOf === 'function' ? ohcaStageOf(inc) : 'arrest';
+        const rhyMap = {
+          vf: 'VF 心室顫動',
+          pvt: 'pVT 無脈心室頻脈',
+          pea: 'PEA 無脈電氣活動',
+          asystole: 'Asystole 心搏停止',
+        };
+        const stgLbl =
+          stg === 'rosc'
+            ? '<span style="color:var(--grn);font-weight:600">ROSC 恢復自發循環</span>'
+            : stg === 'cpr_shock'
+              ? '<span style="color:#fbbf24;font-weight:600">可電擊心律（' +
+                (rhyMap[inc.pm.ohcaRhythm] || 'VF') +
+                ' · 電擊 ' +
+                (inc.pm.ohcaShocks || 0) +
+                ' 次）</span>'
+              : stg === 'cpr_nonshock'
+                ? '<span style="color:#38bdf8;font-weight:600">不可電擊心律（' +
+                  (rhyMap[inc.pm.ohcaRhythm] || 'PEA') +
+                  ' · 持續壓胸給藥）</span>'
+                : stg === 'pioneer'
+                  ? '<span style="color:#34d399;font-weight:600">急救先鋒壓胸中' +
+                    (inc.pioAed ? '（AED 已貼片）' : '') +
+                    '</span>'
+                  : '<span style="color:var(--red);font-weight:600">OHCA 待救（無脈搏）</span>';
+        h += '<div class="sub">急救狀態：' + stgLbl + '</div>';
         h +=
           '<div class="sub">DA-CPR：' +
           (inc.dai === 'cpr'
@@ -293,6 +320,7 @@ function dMedRescue(inc, d) {
                 ? '<span style="color:var(--fg3)">暫無響應</span>'
                 : '<span style="color:var(--fg3)">未推播</span>') +
           '</div>';
+      }
       h += '</div>';
     } else if (d.cls === '救助' || d.tac) {
       const trap0 = inc.pm.trap || 1,
@@ -314,6 +342,47 @@ function dMedRescue(inc, d) {
     }
   }
   return h;
+}
+function dNurseTriage(inc) {
+  const nt = inc && inc.nurseTriage;
+  if (!nt || inc.rev) return '';
+  if (nt.action === 'escalated') {
+    return (
+      '<div class="card" style="margin:6px 0;padding:8px 10px;border:1px solid rgba(239,68,68,.55);background:rgba(48,14,18,.78)">' +
+      '<div style="color:#fca5a5;font-weight:700;font-size:12px">⚠ 分流護理師複評警示</div>' +
+      '<div class="sub" style="margin-top:3px">病患複評時症狀加劇，已中止非緊急勸導，請立即派遣救護車！</div></div>'
+    );
+  }
+  if (nt.nonUrgent) {
+    return (
+      '<div class="card" style="margin:6px 0;padding:8px 10px;border:1px solid rgba(93,202,165,.55);background:rgba(12,32,28,.82)">' +
+      '<div class="row" style="padding:0"><span style="color:#86efac;font-weight:700;font-size:12px">🩺 分流護理師檢傷 · TTAS 第 ' +
+      nt.ttas +
+      ' 級</span><span class="tag" style="background:#1a6b54;color:#ecfdf5">不緊急建議</span></div>' +
+      '<div class="sub" style="margin:4px 0 6px">' +
+      esc(nt.reason) +
+      '</div>' +
+      (nt.action === 'defer'
+        ? '<div class="sub" style="color:#86efac;margin-bottom:5px">✓ 已列為次優先緩派（時限已延長 +120 秒）</div>'
+        : '') +
+      '<div class="row" style="padding:0;gap:6px;flex-wrap:wrap">' +
+      '<button data-ntriage="advise" class="on">線上衛教勸導自行就醫（免派車）</button>' +
+      (nt.action !== 'defer' ? '<button data-ntriage="defer">列為次優先緩派（+120s）</button>' : '') +
+      '</div></div>'
+    );
+  }
+  if (nt.flaggedCrit) {
+    return (
+      '<div class="card" style="margin:6px 0;padding:7px 10px;border:1px solid rgba(251,191,36,.48);background:rgba(36,24,10,.78)">' +
+      '<div style="color:#fde68a;font-weight:700;font-size:12px">🩺 分流護理師預警 · TTAS 第 ' +
+      nt.ttas +
+      ' 級</div>' +
+      '<div class="sub" style="margin-top:2px">' +
+      esc(nt.reason) +
+      '</div></div>'
+    );
+  }
+  return '';
 }
 function dEqNeeds(inc, fw) {
   let h = '';

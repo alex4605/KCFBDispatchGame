@@ -26,32 +26,41 @@ function tacHistTabsHTML(inc) {
       fire = tacSecFire(B) >= 0.04,
       lk = !!(B.leak && B.leak.on),
       cmd = tacHistCmdOf(inc, B),
-      mv = inc.tacS ? tacSecRaw(inc).filter((u) => u.tsec === i && (u.tsecT || 0) > S.t).length : 0;
+      mv = inc.tacS ? tacSecRaw(inc).filter((u) => u.tsec === i && (u.tsecT || 0) > S.t).length : 0,
+      pct = B.done ? 100 : Math.round(Math.max(0, Math.min(1, B.p || 0)) * 100);
     const st = [];
-    st.push(cmd === 'player' ? '⚔親自' : '🤖AI');
+    st.push(cmd === 'player' ? '⚔' : '🤖');
     if (fire) st.push('🔥');
     if (lk) st.push('☣');
-    if (left > 0) st.push('待救' + left);
+    if (left > 0) st.push('救' + left);
     st.push(B.sq.length + '組');
     if (mv) st.push('+' + mv);
     const active = !isOv && !isStn && (inc.tacS ? i === inc.tacA : i === 0);
+    const barCol = B.mayday ? '#ef4444' : B.done ? '#34d399' : cmd === 'player' ? '#fbbf24' : '#38bdf8';
     return (
       '<button data-tsec="' +
       i +
-      '" class="' +
-      (active ? 'on' : '') +
+      '" class="th-sectab' +
+      (active ? ' on' : '') +
       (B.done ? ' done' : '') +
       (B.mayday ? ' alert' : '') +
       '" title="' +
       esc(tacHistSecName(inc, B, i)) +
       '（' +
       (cmd === 'player' ? '玩家親自指揮中' : '分區 AI 指揮官代理中') +
-      '）">' +
+      ' · 進度 ' +
+      pct +
+      '%）">' +
+      '<b>' +
       esc(tacHistSecShort(inc, B, i)) +
-      '<i>' +
-      (B.done ? '✓ 完成' : st.join(' · ')) +
+      '</b><i>' +
+      (B.done ? '✓ 完成' : st.join(' ')) +
       (B.mayday ? ' ⚠' : '') +
-      '</i></button>'
+      '</i><span class="th-tbar"><em style="width:' +
+      pct +
+      '%;background:' +
+      barCol +
+      '"></em></span></button>'
     );
   }).join('');
 
@@ -81,7 +90,14 @@ function tacHistTabsHTML(inc) {
           .join('')
       : '';
 
-  return '<span class="tsecs">' + ovBtn + secBtns + stnBtns + '</span>';
+  return (
+    '<span class="tsecs th-tsecs">' +
+    ovBtn +
+    '<span class="th-tsep" aria-hidden="true"></span>' +
+    secBtns +
+    (stnBtns ? '<span class="th-tsep" aria-hidden="true"></span>' + stnBtns : '') +
+    '</span>'
+  );
 }
 
 // ===== 進入作業區分區板時：側欄頂部指揮權狀態橫幅 =====
@@ -135,27 +151,83 @@ function tacHistSideHTML(inc) {
   const totTx = Bs.reduce((a, B) => a + (B.tx || 0), 0);
   const totLost = Bs.reduce((a, B) => a + (B.lost || 0), 0);
   const totSq = Bs.reduce((a, B) => a + B.sq.length, 0);
-  const chip = (k, v, c) =>
-    '<span class="tch"><i>' + k + '</i><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b></span>';
+  const doneSecN = Bs.filter((B) => B.done).length;
+  const ovPct = Bs.length
+    ? Math.round((Bs.reduce((a, B) => a + (B.done ? 1 : Math.max(0, Math.min(1, B.p || 0))), 0) / Bs.length) * 100)
+    : 0;
   const minLogi = Math.min(H.logi.air, H.logi.med, H.logi.rehab);
   const polShort = H.map.spaces.filter((s) => s.stations.length > 0 && s.police < tacHistSpacePolNeed(s)).length;
+  const hasIcp = !!tacHistSpaceOf(inc, 'icp');
+  const hasMed = !!tacHistSpaceOf(inc, 'treat');
+  const routeOk = !!(H.routes.metrics.validIn && (H.routes.metrics.validOut || H.routes.metrics.validOut2));
+  const routeClash = !!(H.routes.metrics.overlaps && H.routes.metrics.overlaps.length);
   const siteWarn =
     (H.morgue.exposed > 0 ? 1 : 0) +
     (minLogi <= 25 ? 1 : 0) +
     (polShort ? 1 : 0) +
     (!H.routes.metrics.validOut && !H.evacSide ? 1 : 0);
 
+  const rChip = (ok, warn, ic, lbl, attr) =>
+    '<button ' + attr + ' class="th-rchip ' + (ok ? 'ok' : warn ? 'bad' : 'todo') + '">' + ic + ' ' + lbl + '</button>';
+
   let h =
     '<div class="msheet-hd mob-only"><b>🏛 歷史性案件總指揮</b><button data-tmpane="side">✕ 關閉</button></div>' +
     (inc.train && typeof trainGoalsHTML === 'function' ? trainGoalsHTML(inc) : '') +
-    '<div class="tstat">' +
-    chip('作業區', Bs.length) +
-    chip('集結待命', staged.length + ' 車', staged.length ? 'var(--amb)' : '') +
-    chip('投入小組', totSq) +
-    chip('救出／受困', totResc + '/' + totVic) +
-    chip('醫療待送', medQ + ' · 已送 ' + totTx, medQ ? 'var(--amb)' : 'var(--grn)') +
-    (totLost ? chip('罹難', totLost, 'var(--red)') : '') +
+    '<div class="th-hero">' +
+    '<div class="th-hero-top"><b>🏛 全戰區指揮進度</b><span>' +
+    doneSecN +
+    '/' +
+    Bs.length +
+    ' 區完成 · <b>' +
+    ovPct +
+    '%</b></span></div>' +
+    '<div class="th-pbar"><i style="width:' +
+    ovPct +
+    '%;background:' +
+    (ovPct >= 100 ? '#34d399' : '#f59e0b') +
+    '"></i></div>' +
+    '<div class="th-kpi">' +
+    '<div><i>投入／集結</i><b>' +
+    totSq +
+    '組' +
+    (staged.length ? ' · <em style="color:var(--amb)">🅿' + staged.length + '</em>' : '') +
+    '</b></div>' +
+    '<div><i>救出／受困</i><b>' +
+    totResc +
+    '/' +
+    totVic +
+    '</b></div>' +
+    '<div><i>醫療待送</i><b style="color:' +
+    (medQ ? 'var(--amb)' : 'var(--grn)') +
+    '">' +
+    medQ +
+    ' · 送' +
+    totTx +
+    '</b></div>' +
+    (totLost
+      ? '<div><i>罹難／暫置</i><b style="color:var(--red)">' +
+        totLost +
+        (H.morgue.exposed ? ' (露' + H.morgue.exposed + ')' : '') +
+        '</b></div>'
+      : '<div><i>輜重最低</i><b style="color:' +
+        (minLogi <= 25 ? 'var(--red)' : minLogi <= 50 ? 'var(--amb)' : 'var(--grn)') +
+        '">' +
+        Math.round(minLogi) +
+        '%</b></div>') +
     '</div>' +
+    '<div class="th-ready">' +
+    rChip(hasIcp, false, '🚩', hasIcp ? '指揮' : '缺指揮', hasIcp ? 'data-thstn="icp"' : 'data-thotab="site"') +
+    rChip(hasMed, false, '🩺', hasMed ? '醫療' : '缺醫療', hasMed ? 'data-thstn="treat"' : 'data-thotab="site"') +
+    rChip(
+      routeOk && !routeClash,
+      routeClash,
+      '🚑',
+      routeClash ? '動線衝突' : routeOk ? '動線' : '待劃線',
+      'data-thotab="site"',
+    ) +
+    rChip(!polShort, polShort > 0, '👮', polShort ? '缺警' + polShort : '警力', 'data-thotab="site"') +
+    rChip(minLogi > 40, minLogi <= 25, '📦', minLogi <= 25 ? '輜重低' : '輜重', 'data-thotab="site"') +
+    '</div></div>' +
     (typeof tacHistOpsAlertsHTML === 'function' ? tacHistOpsAlertsHTML(inc) : '') +
     '<div class="ttabs">' +
     '<button data-thotab="cmd" class="' +
@@ -192,8 +264,23 @@ function tacHistSideHTML(inc) {
       (up ? '<span>建議上風側：' + TAC_SDN[up] + '側（或選室內空間）</span>' : '') +
       '</div><button data-thauto="1" class="th-btn-take">🧭 智慧配置</button></div>';
 
-    // 1) 可手拉戰區站點調色盤（拖放至左側沙盤空間，或點選站點再點空間）
-    h += '<div class="hd mt">全戰區 ICS 關鍵站點狀態（可手拉至空間）</div><div class="th-palette">';
+    if (M.selStn || R.mode) {
+      const modeLbl = M.selStn
+        ? '📍 放置模式：請點地圖綠色空間設「' + esc(tacHistStnMeta(M.selStn)?.n || M.selStn) + '」'
+        : '🚦 繪線模式：點兩處道路格自動連接（' +
+          (R.mode === 'fireIn' ? '消救進場' : R.mode === 'in' ? '救護進場' : R.mode === 'out2' ? '後送②' : '後送①') +
+          '）';
+      const cancelAttr = M.selStn ? 'data-thdrag="' + M.selStn + '"' : 'data-thrmode="' + R.mode + '"';
+      h +=
+        '<div class="th-modebar"><span>' +
+        modeLbl +
+        '</span><button ' +
+        cancelAttr +
+        ' class="th-mini">取消</button></div>';
+    }
+
+    // 1) 可手拉戰區站點調色盤（雙欄精簡卡片，拖放至左側沙盤空間，或點選站點再點空間）
+    h += '<div class="hd mt">ICS 關鍵站點配置（拖曳或點選放置）</div><div class="th-palette">';
     for (const st of TAC_HIST_STNS) {
       const sp = tacHistSpaceOf(inc, st.k);
       const isSel = M.selStn === st.k;
@@ -209,9 +296,9 @@ function tacHistSideHTML(inc) {
         '<div class="th-di-l"><b>' +
         st.ic +
         ' ' +
-        st.n +
+        st.sh +
         '</b><span>' +
-        (sp ? sp.ic + ' ' + esc(sp.name) + '（' + TAC_SDN[sp.side] + '）' : '尚未設置 · 拖曳或點選') +
+        (sp ? esc(sp.name) + '（' + TAC_SDN[sp.side] + '）' : '未設置 · 點選') +
         '</span></div><div class="th-di-r">' +
         (sp
           ? '<button data-thstn="' +
@@ -510,10 +597,12 @@ function tacHistSideHTML(inc) {
         cmd = tacHistCmdOf(inc, B),
         left = tacSecLeft(B),
         fireP = B.peak > 0 ? Math.round((tacSecFire(B) / Math.max(0.1, B.peak)) * 100) : 0,
+        secPct = B.done ? 100 : Math.round(Math.max(0, Math.min(1, B.p || 0)) * 100),
         lk = !!(B.leak && B.leak.on),
         us = tacHistSecUnits(inc, i),
         rubTot = B.sc && B.sc.k === 'collapse' ? B.cells.filter((x) => x.rub && (x.vic > 0 || x.shore)).length : 0,
-        rubUn = B.sc && B.sc.k === 'collapse' ? B.cells.filter((x) => x.rub && !x.shore && x.vic > 0).length : 0;
+        rubUn = B.sc && B.sc.k === 'collapse' ? B.cells.filter((x) => x.rub && !x.shore && x.vic > 0).length : 0,
+        barCol = B.mayday ? '#ef4444' : B.done ? '#34d399' : cmd === 'player' ? '#fbbf24' : '#38bdf8';
       h +=
         '<div class="th-card ' +
         (B.done ? 'done' : cmd === 'player' ? 'ply' : 'ai') +
@@ -528,6 +617,13 @@ function tacHistSideHTML(inc) {
         '">' +
         (B.done ? '✓ 已完成' : cmd === 'player' ? '⚔ 親自指揮' : '🤖 AI 指揮官') +
         '</span></div>' +
+        '<div class="th-sbar"><div class="th-sbar-tr"><i style="width:' +
+        secPct +
+        '%;background:' +
+        barCol +
+        '"></i></div><span>' +
+        secPct +
+        '%</span></div>' +
         '<div class="sub">' +
         esc(tacHistSecName(inc, B, i)) +
         '</div>' +
@@ -606,8 +702,14 @@ function tacHistSideHTML(inc) {
     }
     if (typeof tacHistVolPanelHTML === 'function') h += tacHistVolPanelHTML(inc);
 
-    // 各分區已部署單位（可調回集結區）
-    h += '<div class="hd mt">作業區部署車輛（可調回集結區）</div><div class="th-dep">';
+    // 各分區已部署單位（精簡摺疊清單，可調回集結區）
+    const totDep = Bs.reduce((a, _B, i) => a + tacHistSecUnits(inc, i).length, 0);
+    h +=
+      '<details class="th-dep-det"' +
+      (totDep <= 6 ? ' open' : '') +
+      '><summary class="hd mt">🚒 作業區部署車輛（共 ' +
+      totDep +
+      ' 車 · 點開可調回集結區）</summary><div class="th-dep">';
     for (let i = 0; i < Bs.length; i++) {
       const B = Bs[i],
         us = tacHistSecUnits(inc, i);
@@ -634,12 +736,12 @@ function tacHistSideHTML(inc) {
             u.id +
             '"' +
             (why ? ' disabled title="' + esc(why) + '"' : ' title="將此單位撤回待命集結區，供重新分派分區"') +
-            '>↩ 調回集結區</button></div>';
+            '>↩ 調回</button></div>';
         }
       }
       h += '</div>';
     }
-    h += '</div>';
+    h += '</div></details>';
   }
   h += '</div>';
   return h;

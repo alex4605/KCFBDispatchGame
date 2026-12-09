@@ -102,8 +102,11 @@ function tacHistMedOfficersHTML(inc) {
               '</button>',
           )
           .join('');
+        const hpPct = Math.max(0, Math.min(100, Math.round(p.hp * 100)));
+        const hpCol = hpPct <= 35 ? '#ef4444' : hpPct <= 65 ? '#f59e0b' : '#34d399';
         h +=
-          '<div class="th-medrow' +
+          '<div class="th-medrow sev-' +
+          p.sev +
           (M.selPid === p.id ? ' sel' : '') +
           (p.pairId ? ' paired' : '') +
           '">' +
@@ -119,8 +122,13 @@ function tacHistMedOfficersHTML(inc) {
           '</b><span>' +
           esc(p.fromNm) +
           ' · ' +
-          Math.round(p.hp * 100) +
+          hpPct +
           '%</span></div>' +
+          '<div class="th-hpbar"><i style="width:' +
+          hpPct +
+          '%;background:' +
+          hpCol +
+          '"></i></div>' +
           '<div class="th-evac-ctl">' +
           '<button data-thmord="' +
           p.id +
@@ -169,8 +177,11 @@ function tacHistMedOfficersHTML(inc) {
       h += '<div class="th-medlist">';
       for (const p of list.slice(0, 12)) {
         const sevC = sev === 'red' ? '#f87171' : sev === 'yellow' ? '#fbbf24' : '#34d399';
+        const hpPct = Math.max(0, Math.min(100, Math.round(p.hp * 100)));
+        const hpCol = hpPct <= 35 ? '#ef4444' : hpPct <= 65 ? '#f59e0b' : '#34d399';
         h +=
-          '<div class="th-medrow' +
+          '<div class="th-medrow sev-' +
+          sev +
           (M.selPid === p.id ? ' sel' : '') +
           '">' +
           '<div class="th-medtop"><b style="color:' +
@@ -180,10 +191,15 @@ function tacHistMedOfficersHTML(inc) {
           ' ' +
           esc(p.fromNm) +
           '</b><span>生命 ' +
-          Math.round(p.hp * 100) +
+          hpPct +
           '% · ' +
           (p.reTriNote || '已檢傷') +
           '</span></div>' +
+          '<div class="th-hpbar"><i style="width:' +
+          hpPct +
+          '%;background:' +
+          hpCol +
+          '"></i></div>' +
           '<div class="th-evac-ctl">' +
           '<span class="sub" style="flex:1">' +
           (p.cont > 0
@@ -267,6 +283,17 @@ function tacHistStnSideHTML(inc) {
     ' ' +
     meta.n +
     '</b><button data-tmpane="side">✕ 關閉</button></div>' +
+    '<div class="th-stn-title"><div class="th-stn-tl"><b>' +
+    meta.ic +
+    ' ' +
+    meta.n +
+    '</b><span>' +
+    (sp ? sp.ic + ' ' + esc(sp.name) + ' · ' + TAC_SDN[sp.side] + '側' : '專屬 2D 站點視圖') +
+    '</span></div><span class="th-badge ' +
+    (sp ? 'done' : 'ai') +
+    '">' +
+    (sp ? '效率 ' + Math.round(tacHistSpaceCtrl(sp) * 100) + '%' : '2D 視圖') +
+    '</span></div>' +
     '<div class="th-stn-hd">' +
     '<button data-thov="1" class="th-btn-take">← 返回總指揮總覽</button>' +
     '<button data-thrm="' +

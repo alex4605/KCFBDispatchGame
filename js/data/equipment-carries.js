@@ -270,6 +270,10 @@ function carries(u) {
     if (cls.itemKeys.includes('lucas') && itOf('lucas')) add('自動 CPR 機（LUCAS）');
     if (cls.itemKeys.includes('istat') && itOf('istat')) add('攜帶式血氣分析儀（i-STAT）');
     if (cls.itemKeys.includes('bloodwarmer') && itOf('bloodwarmer')) add('全血箱＋加壓加溫輸血器');
+    if (cls.itemKeys.includes('cooler') && itOf('cooler')) add('2–8°C 醫療級車載保冷箱');
+    if (cls.itemKeys.includes('bloodtype') && itOf('bloodtype')) add('快速血型試劑卡');
+    if (cls.itemKeys.includes('fluidwarmer') && itOf('fluidwarmer')) add('可攜式輸液加溫器');
+    if (cls.itemKeys.includes('ctrlbox') && itOf('ctrlbox')) add('電子密碼管制藥品櫃');
     if (cls.itemKeys.includes('warmth')) {
       const wm = itOf('warmth');
       if (wm) {

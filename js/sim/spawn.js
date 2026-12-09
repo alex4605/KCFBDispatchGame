@@ -131,6 +131,134 @@ function nearWater(x, y, r) {
   b.p = p;
   return b;
 }
+// 依戰術模式多組實測平均完成時間校正電腦（戰略自動）處置耗時倍率（非戰術案件依案類與等級對齊）
+const STRAT_TAC_CAL = {
+  mfire: 1.05,
+  hifire: 1.9,
+  fact: 1.0,
+  forest: 1.82,
+  smoke: 3.1,
+  polinj: 0.6,
+  polesc: 2.6,
+  polfake: 1.95,
+  tunnel: 1.12,
+  market: 1.53,
+  grassfire: 2.85,
+  wastefire: 1.44,
+  drunk: 2.65,
+  evfire: 3.4,
+  solarfire: 1.15,
+  overdose: 2.55,
+  deptfire: 2.6,
+  gasblast: 1.85,
+  tanker: 1.47,
+  skyscraper: 1.34,
+  dorm: 2.0,
+  hospfire: 2.39,
+  chemfire: 2.8,
+  farmfire: 0.9,
+  warehouse: 0.98,
+  hypervent: 2.15,
+  suicall: 0.95,
+  selfharm: 0.88,
+  cook: 2.25,
+  cookodor: 2.2,
+  alarm: 1.75,
+  co: 3.4,
+  gasstn: 2.1,
+  nursing: 3.1,
+  truckfire: 0.98,
+  carfire: 2.45,
+  ship: 3.6,
+  cargo: 1.13,
+  psych: 1.9,
+  crisis: 1.95,
+  elec: 1.36,
+  rtc: 2.15,
+  hiway: 2.65,
+  chem: 2.75,
+  drown: 1.05,
+  collapse: 3.9,
+  tactical: 3.1,
+  train: 1.17,
+  derail: 2.92,
+  flood: 3.1,
+  slide: 3.7,
+  confined: 2.45,
+  crane: 3.85,
+  hazmat: 3.55,
+  sinkhole: 3.6,
+  powerline: 0.78,
+  kidcar: 0.92,
+  machine: 2.3,
+  stuck: 3.5,
+  height: 1.29,
+  swift: 1.45,
+  crowd: 1.68,
+  transit: 1.33,
+  mob: 1.5,
+  hypothermia: 0.65,
+  buscrash: 1.38,
+  poolgas: 3.75,
+  airlanding: 2.05,
+  majorind: 1.58,
+  pileup: 1.29,
+  brawl: 2.65,
+  armedfight: 3.25,
+  lonewolf: 1.39,
+  terror: 2.5,
+  kayak: 2.5,
+  odor: 2.35,
+  sewer: 3.5,
+  forced: 2.45,
+  fall: 1.6,
+  mci: 1.68,
+  search: 3.55,
+  gas: 1.25,
+  tree: 0.65,
+  aircraft: 2.85,
+  hoax: 1.65,
+  lift: 3.25,
+  mrescue: 2.9,
+  drainfall: 3.35,
+  acfire: 1.95,
+  tinfire: 3.4,
+  balcony: 0.68,
+  fishing: 1.02,
+  tentfire: 1.85,
+  schoollab: 3.2,
+  foodpois: 3.2,
+  diveacc: 0.97,
+  bessfire: 1.89,
+  scaffold: 2.4,
+  nightmkt: 3.5,
+  nh3leak: 3.75,
+  dustexp: 2.42,
+  subchem: 3.9,
+  dv: 1.85,
+  campus: 2.1,
+  smokerep: 3.15,
+};
+// 歷史性案件若由電腦自動處置（不進戰術指揮）時的大幅拉長倍率與最低基準工時
+const HIST_AUTO_DUR_MULT = 3.6;
+const HIST_AUTO_MIN_DUR = 340;
+
+function stratCalDur(k, d, baseDur, isHist, isTrain) {
+  let mul = STRAT_TAC_CAL[k];
+  if (mul == null) {
+    // 無戰術面板的案類：依同案類／等級的戰術耗時中位比例對齊
+    const lv = d && d.lv ? d.lv : 0;
+    if (d && d.cls === '救護') mul = lv >= 1 ? 1.65 : 1.42;
+    else if (d && d.cls === '公務') mul = 1.2;
+    else if (d && d.cls === '救助') mul = 1.55;
+    else mul = 1.45;
+  }
+  let out = Math.max(8, Math.round(baseDur * mul));
+  if (isHist && !isTrain) {
+    out = Math.max(HIST_AUTO_MIN_DUR, Math.round(out * HIST_AUTO_DUR_MULT));
+  }
+  return out;
+}
 function makeInc(k, c, a, z, bigOK, probe, ov) {
   const d = KIND[k];
   const o = d.hoax
@@ -155,6 +283,12 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
               pen: d.pen,
             };
   const need = o.need;
+  const isHistSpawn = typeof tacIsHistoric === 'function' ? tacIsHistoric({ k }, null) : false;
+  const isTrainSpawn = !!(ov && ov.train);
+  const rawDur = Math.round(o.dur * DURX * (1 + o.need.reduce((a, g) => a + g.n, 0) / 12));
+  const rawLeft = Math.round(
+    (o.t || d.t) * TX * (1 + o.need.reduce((a, g) => a + g.n, 0) / 26) * (inCity(c[0], c[1]) ? 1 : 1.45),
+  );
   const inc = /** @type {Incident} */ (
     /** @type {any} */ ({
       id: uid++,
@@ -166,12 +300,11 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
       z,
       bigOK,
       F: probe.F,
-      left: Math.round(
-        (o.t || d.t) * TX * (1 + o.need.reduce((a, g) => a + g.n, 0) / 26) * (inCity(c[0], c[1]) ? 1 : 1.45),
-      ),
+      left: isHistSpawn && !isTrainSpawn ? Math.max(rawLeft, 220) : rawLeft,
       max: 0,
       work: 0,
-      dur: Math.round(o.dur * DURX * (1 + o.need.reduce((a, g) => a + g.n, 0) / 12)),
+      dur: stratCalDur(k, d, rawDur, isHistSpawn, isTrainSpawn),
+      histAuto: isHistSpawn && !isTrainSpawn ? 1 : 0,
       pay: o.pay,
       pen: o.pen,
       pm: o.pm,
@@ -434,6 +567,9 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     if (ov.nm) inc.nm = ov.nm;
     if (ov.pm) Object.assign(inc.pm, ov.pm);
   }
+  if (inc.k === 'traumaohca' && !inc.pm.dead) inc.pm.ohca = true;
+  if (inc.pm.ohca && !inc.pm.dead && typeof initOhcaState === 'function') initOhcaState(inc);
+  if (typeof evalNurseTriage === 'function') evalNurseTriage(inc);
   // 戰術指揮會依報案內容調整建物，先選定這次的報案對話
   if (!inc.pm.sc && typeof TAC_VAR !== 'undefined' && TAC_VAR[k] && d.dlg) inc.pm.sc = pick(d.dlg);
   if (d.defl) inc.pm.special = rng() < 0.4;

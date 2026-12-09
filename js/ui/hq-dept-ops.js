@@ -822,3 +822,65 @@ function drawDeptInsp(g, W, H, t) {
     });
   }
 }
+
+// 10) 人員裝備整備庫（gear）：消防・救助・救護三線個人防護裝備集中整備室
+function drawDeptGear(g, W, H, t) {
+  const sum = typeof hqGearSummary === 'function' ? hqGearSummary() : { upg: 0, tot: 12 };
+  hqDeptShell(g, W, H, {
+    accent: '#7db3e8',
+    wallTitle: '局本部裝備整備庫 · 消防／救助／救護個人裝備',
+    wallSub: '已完成升級 ' + sum.upg + ' / ' + sum.tot + ' 項 · 全市外勤個人防護裝備統一列管',
+    wallColor: '#93c5fd',
+    leftTxt: '在席：裝備技士 2 · 庫房管理員 1',
+    rightTxt: sum.upg >= sum.tot ? '全線個人裝備皆達頂規' : '裝備整備與驗收配發中',
+    rightColor: sum.upg >= sum.tot ? '#5dcaa5' : '#7db3e8',
+  });
+  const pad = 12;
+  const zw = Math.floor((W - pad * 4) / 3);
+  const zones = [
+    { x: pad, title: '消防防護線', col: '#e2564f', fill: 'rgba(226,86,79,.12)', suit: '#b45309', helm: '#facc15' },
+    {
+      x: pad * 2 + zw,
+      title: '救助特搜線',
+      col: '#e9a13b',
+      fill: 'rgba(233,161,59,.12)',
+      suit: '#ea580c',
+      helm: '#f8fafc',
+    },
+    {
+      x: pad * 3 + zw * 2,
+      title: '救護勤務線',
+      col: '#5dcaa5',
+      fill: 'rgba(93,202,165,.12)',
+      suit: '#1d4ed8',
+      helm: '#e2e8f0',
+    },
+  ];
+  for (let zi = 0; zi < zones.length; zi++) {
+    const z = zones[zi];
+    hqZone(g, z.x, 44, zw, 122, z.fill, z.col, z.title, z.col);
+    const cols = Math.max(3, Math.floor((zw - 12) / 18));
+    for (let i = 0; i < cols; i++) {
+      const lx = z.x + 6 + i * ((zw - 12) / cols);
+      const lw = (zw - 12) / cols - 3;
+      hqBox(g, lx, 62, lw, 30, '#18202a', 'rgba(255,255,255,.14)', 2);
+      hqBox(g, lx + 2, 68, lw - 4, 18, z.suit, null, 2);
+      g.fillStyle = z.helm;
+      g.beginPath();
+      g.arc(lx + lw / 2, 65.5, 2.8, 0, TAU);
+      g.fill();
+    }
+    hqBox(g, z.x + 8, 104, zw - 16, 16, '#1f2937', 'rgba(255,255,255,.12)', 2);
+    hqTxt(g, '驗收檯', z.x + zw / 2, 112, 'rgba(203,213,225,.75)', 7);
+    const px = z.x + 14 + (Math.sin(t * 0.65 + zi * 2) * 0.5 + 0.5) * (zw - 28);
+    hqDrawStaff(g, px, 138, {
+      ang: Math.PI,
+      sleeve: '#1e3a5f',
+      trim: z.col,
+      t,
+      idx: zi + 1,
+      chair: false,
+      pose: 'hold',
+    });
+  }
+}

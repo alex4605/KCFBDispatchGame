@@ -585,93 +585,194 @@ function portraitForcedWitnessHTML(inc, B, opt) {
   );
 }
 
-// B1. OHCA 心跳停止／心電監測卡
+// B1. OHCA 五態專屬心電監測立繪卡（1.待救 / 2.急救先鋒到場 / 3.可電擊急救 / 4.不可電擊急救 / 5.ROSC 回傳 VS）
 function portraitOhcaHTML(inc, opt) {
   opt = opt || {};
   const fr = inc && inc.dur ? Math.min(1, (inc.work || 0) / inc.dur) : 0;
+  const stage = typeof ohcaStageOf === 'function' ? ohcaStageOf(inc) : 'arrest';
+  const pm = (inc && inc.pm) || {};
   const hasDa = !!(inc && inc.dai === 'cpr');
   const hasPio = !!(inc && inc.pio === 2);
   const hasLucas = !!(inc && typeof onScene === 'function' && onScene(inc).some((u) => u.vstats && u.vstats.lucasOn));
-  const rosc = fr >= 0.72 && (hasDa || hasPio || hasLucas || fr >= 0.85);
-  const cpr = !rosc && (hasDa || hasPio || hasLucas || (inc && inc.work > 0));
-  const waveCol = rosc ? '#4ade80' : cpr ? '#38bdf8' : '#ef4444';
-  const wavePath = rosc
-    ? 'M6 48 L18 48 L22 44 L25 48 L29 48 L32 25 L35 58 L38 48 L44 48 L48 43 L52 48 L64 48 L68 44 L71 48 L75 48 L78 25 L81 58 L84 48 L90 48'
-    : cpr
-      ? 'M6 48 L14 48 L18 32 L22 54 L26 48 L36 48 L40 32 L44 54 L48 48 L58 48 L62 32 L66 54 L70 48 L80 48 L84 32 L88 54'
-      : 'M6 48 Q10 38 14 52 Q18 60 22 40 Q26 32 30 56 Q34 42 38 50 Q42 62 46 36 Q50 58 54 44 Q58 34 62 55 Q66 40 70 52 Q74 60 78 38 Q82 54 86 46 L90 48';
-  const topCode = rosc ? 'ROSC · HR 78' : cpr ? 'CPR 110/m' : 'VF · 0 BPM';
-  const subCode = rosc
-    ? 'SpO₂ 95%'
-    : hasLucas
-      ? 'LUCAS ON'
-      : hasPio && inc.pioAed
-        ? 'AED 壓胸'
-        : hasDa
-          ? 'DA-CPR'
-          : 'NO PULSE';
-  const badge = rosc
-    ? '<span style="color:#4ade80;font-weight:600">💚 恢復自發性循環（ROSC）· 持續監測後送</span>'
-    : cpr
-      ? '<span style="color:#38bdf8;font-weight:600">⚡ 高品質壓胸急救中' +
-        (hasLucas ? '（LUCAS）' : hasPio ? '（急救先鋒）' : hasDa ? '（DA-CPR）' : '') +
-        '</span>'
-      : '<span style="color:#f87171;font-weight:600">🚨 無呼吸脈搏！請立即啟動 DA-CPR 與急救先鋒</span>';
+  const shocks = pm.ohcaShocks || 0;
+  const rhy = pm.ohcaRhythm || (pm.ohcaShockable === 0 ? 'pea' : 'vf');
+  const rvs = pm.roscVs || pm.vs2 || null;
+
+  const cfg = {
+    arrest: {
+      col: '#ef4444',
+      titleCol: '#fca5a5',
+      brd: 'rgba(239,68,68,.58)',
+      bg: '#13080b',
+      top: 'OHCA · 0 BPM',
+      sub: hasDa ? 'DA-CPR 引導' : 'NO PULSE',
+      foot: 'OHCA 待救・無呼吸脈搏',
+      wave: 'M6 48 L22 48 L26 45 L30 50 L35 48 L56 48 L60 46 L63 49 L67 48 L90 48',
+      badge: '<span style="color:#f87171;font-weight:600">🚨 OHCA 無呼吸脈搏！立即啟動 DA-CPR 與急救先鋒</span>',
+      title: 'OHCA 到院前心跳停止（待救）',
+      art:
+        '<circle cx="48" cy="36" r="11" fill="rgba(239,68,68,.16)" stroke="#ef4444" stroke-width="1.2" stroke-dasharray="3 2"/>' +
+        '<path d="M48 31 C45.5 28 41 29.5 41.5 33.5 C42 37 48 41 48 41 C48 41 54 37 54.5 33.5 C55 29.5 50.5 28 48 31 Z" fill="none" stroke="#f87171" stroke-width="1.5"/>' +
+        '<path d="M42 40 L54 29" stroke="#fca5a5" stroke-width="1.5" stroke-linecap="round"/>',
+    },
+    pioneer: {
+      col: '#34d399',
+      titleCol: '#6ee7b7',
+      brd: 'rgba(52,211,153,.55)',
+      bg: '#081714',
+      top: inc && inc.pioAed ? 'PIONEER · AED' : 'PIONEER · CPR',
+      sub: inc && inc.pioAed ? (shocks ? 'AED 電擊×' + shocks : 'AED 分析中') : '先鋒壓胸中',
+      foot: '急救先鋒到場・黃金壓胸',
+      wave: 'M6 48 L14 48 L18 34 L22 54 L26 48 L36 48 L40 34 L44 54 L48 48 L58 48 L62 34 L66 54 L70 48 L80 48 L84 34 L88 54',
+      badge:
+        '<span style="color:#34d399;font-weight:600">🏃 急救先鋒到場接手壓胸' +
+        (inc && inc.pioAed ? '＋AED 貼片分析' : '') +
+        '</span>',
+      title: 'OHCA・急救先鋒到場搶救',
+      art:
+        // AED 機盒＋電極貼片與按壓雙手示意
+        '<rect x="64" y="21" width="22" height="17" rx="3" fill="#0f2f25" stroke="#34d399" stroke-width="1.2"/>' +
+        '<path d="M76 24 L72 30 H75.5 L73.5 35 L79.5 28.5 H75.8 Z" fill="#fbbf24"/>' +
+        '<rect x="10" y="22" width="18" height="14" rx="2.5" fill="rgba(52,211,153,.18)" stroke="#6ee7b7" stroke-width="1"/>' +
+        '<text x="19" y="31.5" text-anchor="middle" fill="#a7f3d0" font-size="6.4" font-weight="700" font-family="monospace">CPR</text>',
+    },
+    cpr_shock: {
+      col: '#fbbf24',
+      titleCol: '#fde68a',
+      brd: 'rgba(251,191,36,.62)',
+      bg: '#161106',
+      top: (rhy === 'pvt' ? 'pVT' : 'VF') + ' · 可電擊',
+      sub: 'SHOCK ×' + shocks + (hasLucas ? ' · LUCAS' : ''),
+      foot: '可電擊心律・去顫急救中',
+      wave:
+        rhy === 'pvt'
+          ? 'M6 48 L12 31 L18 57 L24 31 L30 57 L36 31 L42 57 L48 31 L54 57 L60 31 L66 57 L72 31 L78 57 L84 31 L90 48'
+          : 'M6 48 Q10 34 14 55 Q18 61 22 36 Q26 29 30 57 Q34 39 38 52 Q42 62 46 33 Q50 58 54 41 Q58 31 62 56 Q66 37 70 53 Q74 61 78 35 Q82 55 86 44 L90 48',
+      badge:
+        '<span style="color:#fbbf24;font-weight:600">⚡ OHCA 急救中（可電擊 ' +
+        (rhy === 'pvt' ? 'pVT' : 'VF') +
+        ' · 已電擊 ' +
+        shocks +
+        ' 次）' +
+        (hasLucas ? '（LUCAS）' : '') +
+        '</span>',
+      title: 'OHCA 急救中・可電擊心律',
+      art:
+        '<path d="M77 20 L69 32 H74.5 L71 42 L84 28.5 H78 Z" fill="#fbbf24" stroke="#fef3c7" stroke-width="0.7"/>' +
+        '<rect x="9" y="21" width="32" height="12" rx="2" fill="rgba(251,191,36,.18)" stroke="rgba(251,191,36,.5)" stroke-width="0.8"/>' +
+        '<text x="25" y="29.5" text-anchor="middle" fill="#fde68a" font-size="6.4" font-weight="700" font-family="monospace">200J SYNC</text>',
+    },
+    cpr_nonshock: {
+      col: '#38bdf8',
+      titleCol: '#7dd3fc',
+      brd: 'rgba(56,189,248,.58)',
+      bg: '#07111a',
+      top: (rhy === 'asystole' ? 'ASYSTOLE' : 'PEA') + ' · 不可電擊',
+      sub: hasLucas ? 'LUCAS + EPI' : 'CPR 110 + EPI',
+      foot: '不可電擊心律・壓胸給藥中',
+      wave:
+        rhy === 'asystole'
+          ? 'M6 48 L30 48 Q34 47.2 38 48 L66 48 Q70 48.6 74 48 L90 48'
+          : 'M6 48 L22 48 L26 42 L30 53 L34 48 L62 48 L66 42 L70 53 L74 48 L90 48',
+      badge:
+        '<span style="color:#38bdf8;font-weight:600">🩺 OHCA 急救中（不可電擊 ' +
+        (rhy === 'asystole' ? 'Asystole' : 'PEA') +
+        ' · 高品質壓胸＋腎上腺素）</span>',
+      title: 'OHCA 急救中・不可電擊心律',
+      art:
+        '<rect x="9" y="21" width="34" height="12" rx="2" fill="rgba(56,189,248,.16)" stroke="rgba(56,189,248,.48)" stroke-width="0.8"/>' +
+        '<text x="26" y="29.5" text-anchor="middle" fill="#bae6fd" font-size="6.2" font-weight="700" font-family="monospace">NO SHOCK</text>' +
+        // 針筒／腎上腺素給藥圖示
+        '<path d="M68 33 L80 23 M78 21 L82 25 M66 35 L69 32" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<text x="74" y="38.5" text-anchor="middle" fill="#7dd3fc" font-size="5.6" font-family="monospace">EPI 1mg</text>',
+    },
+    rosc: {
+      col: '#4ade80',
+      titleCol: '#86efac',
+      brd: 'rgba(74,222,128,.65)',
+      bg: '#07170f',
+      top: 'ROSC · HR ' + (rvs && rvs.hr ? rvs.hr : 86),
+      sub: 'SpO₂ ' + (rvs && rvs.sp ? rvs.sp : 95) + '% · ET ' + (rvs && rvs.etco2 ? rvs.etco2 : 38),
+      foot: 'ROSC 恢復自發性循環',
+      wave: 'M6 48 L16 48 L20 44 L23 48 L27 48 L30 25 L33 58 L36 48 L42 48 L46 43 L50 48 L60 48 L64 44 L67 48 L71 48 L74 25 L77 58 L80 48 L90 48',
+      badge:
+        '<span style="color:#4ade80;font-weight:600">💚 ROSC 恢復自發性循環！' +
+        (rvs
+          ? ' HR ' + rvs.hr + ' · BP ' + rvs.bp + ' · SpO₂ ' + rvs.sp + '%' + (rvs.etco2 ? ' · ETCO₂ ' + rvs.etco2 : '')
+          : ' 持續監測後送') +
+        '</span>',
+      title: 'OHCA・ROSC 恢復自發性循環',
+      art:
+        '<path d="M77 24 C75 21.5 71 23 71.5 26.5 C72 29.5 77 33 77 33 C77 33 82 29.5 82.5 26.5 C83 23 79 21.5 77 24 Z" fill="#4ade80"/>' +
+        '<rect x="9" y="21" width="46" height="12" rx="2" fill="rgba(74,222,128,.16)" stroke="rgba(74,222,128,.5)" stroke-width="0.8"/>' +
+        '<text x="32" y="29.5" text-anchor="middle" fill="#bbf7d0" font-size="6.1" font-weight="700" font-family="monospace">BP ' +
+        (rvs && rvs.bp ? rvs.bp : '108/68') +
+        '</text>',
+    },
+  }[stage];
+
   const bits = [];
   bits.push('DA-CPR：' + (hasDa ? '已指導' : '未實施'));
   if (hasPio) bits.push('急救先鋒：壓胸中' + (inc.pioAed ? '（AED）' : ''));
-  if (hasLucas) bits.push('LUCAS 自動壓胸運作中');
+  if (shocks > 0) bits.push('累計電擊 ' + shocks + ' 次');
+  if (hasLucas) bits.push('LUCAS 自動壓胸中');
+  if (stage === 'rosc' && rvs) bits.push('意識 ' + rvs.av + ' · 準備 12 導程與目標體溫管理後送');
   const sz = opt.compact ? 64 : 84;
   const svg =
     '<svg viewBox="0 0 96 96" width="' +
     sz +
     '" height="' +
     sz +
-    '" style="flex:0 0 auto;border-radius:6px;background:#070d12;border:1px solid ' +
-    (rosc ? 'rgba(74,222,128,.65)' : cpr ? 'rgba(56,189,248,.6)' : 'rgba(239,68,68,.65)') +
-    '" aria-label="OHCA 心電監測立繪">' +
-    '<rect width="96" height="96" fill="#070d12"/>' +
-    // 心電圖底格線
-    '<path d="M0 24 H96 M0 48 H96 M0 72 H96 M24 0 V96 M48 0 V96 M72 0 V96" stroke="rgba(148,163,184,0.12)" stroke-width="0.7"/>' +
-    // 螢幕頂列數值
-    '<rect x="4" y="5" width="88" height="14" rx="2" fill="rgba(15,23,42,0.9)"/>' +
-    '<text x="8" y="14.5" fill="' +
-    waveCol +
-    '" font-size="7.4" font-weight="700" font-family="monospace">' +
-    topCode +
-    '</text>' +
-    '<circle cx="85" cy="12" r="2.6" fill="' +
-    waveCol +
+    '" style="flex:0 0 auto;border-radius:6px;background:' +
+    cfg.bg +
+    ';border:1px solid ' +
+    cfg.brd +
+    '" aria-label="OHCA ' +
+    stage +
+    ' 心電監測立繪">' +
+    '<rect width="96" height="96" fill="' +
+    cfg.bg +
     '"/>' +
-    // 即時心電波形
-    '<path d="' +
-    wavePath +
-    '" stroke="' +
-    waveCol +
-    '" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>' +
-    // 底部輔助參數列
-    '<rect x="6" y="64" width="84" height="14" rx="2.5" fill="rgba(15,23,42,0.85)" stroke="rgba(148,163,184,0.22)" stroke-width="0.7"/>' +
-    '<text x="11" y="73.5" fill="#cbd5e1" font-size="6.6" font-family="monospace">' +
-    subCode +
+    '<path d="M0 24 H96 M0 48 H96 M0 72 H96 M24 0 V96 M48 0 V96 M72 0 V96" stroke="rgba(148,163,184,0.11)" stroke-width="0.7"/>' +
+    '<rect x="4" y="4" width="88" height="14" rx="2" fill="rgba(15,23,42,0.92)"/>' +
+    '<text x="8" y="13.5" fill="' +
+    cfg.col +
+    '" font-size="7.1" font-weight="700" font-family="monospace">' +
+    cfg.top +
     '</text>' +
-    '<text x="85" y="73.5" text-anchor="end" fill="' +
-    waveCol +
-    '" font-size="6.6" font-weight="700" font-family="monospace">' +
+    '<circle cx="85" cy="11" r="2.5" fill="' +
+    cfg.col +
+    '"/>' +
+    cfg.art +
+    '<path d="' +
+    cfg.wave +
+    '" stroke="' +
+    cfg.col +
+    '" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>' +
+    '<rect x="6" y="64" width="84" height="14" rx="2.5" fill="rgba(15,23,42,0.88)" stroke="rgba(148,163,184,0.22)" stroke-width="0.7"/>' +
+    '<text x="10" y="73.5" fill="#cbd5e1" font-size="6.2" font-family="monospace">' +
+    cfg.sub +
+    '</text>' +
+    '<text x="86" y="73.5" text-anchor="end" fill="' +
+    cfg.col +
+    '" font-size="6.4" font-weight="700" font-family="monospace">' +
     Math.round(fr * 100) +
     '%</text>' +
-    '<rect x="4" y="84" width="88" height="10" rx="2" fill="rgba(15,23,42,0.92)"/>' +
-    '<text x="48" y="91.2" text-anchor="middle" fill="' +
-    waveCol +
-    '" font-size="6.1" font-weight="700">OHCA 生命之鏈監測</text>' +
+    '<rect x="4" y="83" width="88" height="10" rx="2" fill="rgba(15,23,42,0.94)"/>' +
+    '<text x="48" y="90.3" text-anchor="middle" fill="' +
+    cfg.col +
+    '" font-size="5.9" font-weight="700">' +
+    cfg.foot +
+    '</text>' +
     '</svg>';
   return _portraitWrap(
     svg,
-    'OHCA 到院前心肺功能停止',
-    rosc ? '#86efac' : cpr ? '#7dd3fc' : '#fca5a5',
-    badge,
-    bits.join(' · ') + '。建議配置 ALS（EMT-P）與早鳥壓胸提升存活率。',
-    rosc ? 'rgba(74,222,128,.45)' : cpr ? 'rgba(56,189,248,.4)' : 'rgba(239,68,68,.48)',
-    'rgba(10,18,26,.82)',
+    cfg.title,
+    cfg.titleCol,
+    cfg.badge,
+    bits.join(' · ') + (stage === 'rosc' ? '。' : '。配置 ALS（EMT-P）與早鳥壓胸可大幅提高 ROSC 率。'),
+    cfg.brd,
+    'rgba(10,18,26,.85)',
   );
 }
 

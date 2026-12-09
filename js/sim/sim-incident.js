@@ -30,6 +30,8 @@ function stepIncident(i, dt) {
   }
   const flow = stepWater(inc, dt, first);
   stepAgencies(inc, Kd, dt, first);
+  if (inc.pm && inc.pm.ohca && !inc.pm.dead) stepOhcaState(inc, dt, first);
+  if (!inc.rev && !inc.nurseTriage && typeof evalNurseTriage === 'function') evalNurseTriage(inc);
   // 已進入戰術指揮的建物火災：進度由 tactics.js 的樓層平面模型決定
   // 山林火警：到場後由山火作戰圖（wildfire.js）決定進度；建物防護戰術場景同時進行
   // 玩家沒選過這件山火（沒開過作戰圖）時，與其他案件一樣用需求滿足的抽象進度，保證 AI 能收尾；
@@ -67,7 +69,8 @@ function stepIncident(i, dt) {
       inc.work = Math.min(inc.dur, inc.work + (dt * inc.dur) / inc.phs.length / 9);
       if (inc.ph < inc.phs.length - 1) {
         inc.ph = inc.phs.length - 1;
-        radio(inc, first ? first.cs : '現場', '進入「' + inc.phs[inc.ph] + '」階段。');
+        if (!(typeof isEmsCase === 'function' && isEmsCase(inc)))
+          radio(inc, first ? first.cs : '現場', '進入「' + inc.phs[inc.ph] + '」階段。');
       }
     }
     stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH);
@@ -79,7 +82,13 @@ function stepIncident(i, dt) {
     if (!((got > 0 || blsGo) && wo && !held && flow > 0) && !tacFrozen(inc))
       inc.left -= dt * (first ? (gm ? 0.35 : held ? 0.75 : 0.5) : 1) * pioSlow;
   }
-  if (inc.work >= inc.dur && !inc.wrap && first && inc.phs[inc.phs.length - 1] !== '到院交接') {
+  if (
+    inc.work >= inc.dur &&
+    !inc.wrap &&
+    first &&
+    inc.phs[inc.phs.length - 1] !== '到院交接' &&
+    !(typeof isEmsCase === 'function' && isEmsCase(inc))
+  ) {
     inc.wrap = 6 + tot * 1.6;
     radio(inc, first.cs, '任務目標達成，開始收整裝備與人員清點，預計 ' + Math.round(inc.wrap) + ' 秒。');
   }
@@ -96,6 +105,7 @@ function stepIncident(i, dt) {
     msg = '逾時：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 -' + inc.pen + '）';
     if (typeof opinionEvent === 'function') opinionEvent('timeout', inc, { pen: inc.pen });
     if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 0);
+    if (typeof emsEvaluateCase === 'function') emsEvaluateCase(inc, 0);
     if (typeof statsRecord === 'function') statsRecord(inc, 0, -inc.pen);
     release(inc, 0);
     S.inc.splice(i, 1);
@@ -418,6 +428,10 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
     if ((kCls === '救護' || inc.pm.cc !== undefined) && onScene(inc).some((u) => onDuty(u) && isAmb(u) && u.volEms)) {
       vMul *= 1.3;
     }
+    if ((kCls === '救護' || inc.pm.cc !== undefined) && typeof emsAppliedOrders === 'function') {
+      const ord = emsAppliedOrders(inc);
+      if (ord.mult !== 1) vMul *= ord.mult;
+    }
     inc.work +=
       dt *
       ratio *
@@ -444,55 +458,151 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
     if (np > inc.ph) {
       inc.ph = np;
       const nm = inc.phs[np];
-      const urg = typeof radioUrgency === 'function' ? radioUrgency(inc) : 0;
-      radio(
-        inc,
-        first ? first.cs : '現場',
-        typeof radioPhaseLine === 'function' ? radioPhaseLine(inc, nm) : '進入「' + nm + '」階段。',
-      );
-      if (first && SC[nm]) {
-        const tx = pickFit(SC[nm], inc);
-        if (tx) {
-          const inTac = typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id;
-          const raw = say(tx, first, inc);
-          const cleanRaw = inTac && raw.startsWith(first.cs + ' ') ? raw.slice(first.cs.length + 1) : raw;
-          const formatted = inTac
-            ? '（' + first.cs + '）' + radioNormText(cleanRaw)
-            : '（' + first.cs + '）' + radioFormatStrat(first.cs, raw, urg);
-          const e = { w: '場', s: formatted, t: S.t - inc.t0 };
-          if (urg > 0) e.u = urg;
-          inc.log.push(e);
+      const emsQuiet = typeof isEmsCase === 'function' && isEmsCase(inc);
+      if (!emsQuiet) {
+        const urg = typeof radioUrgency === 'function' ? radioUrgency(inc) : 0;
+        radio(
+          inc,
+          first ? first.cs : '現場',
+          typeof radioPhaseLine === 'function' ? radioPhaseLine(inc, nm) : '進入「' + nm + '」階段。',
+        );
+        if (first && SC[nm]) {
+          const tx = pickFit(SC[nm], inc);
+          if (tx) {
+            const inTac = typeof TAC !== 'undefined' && TAC.open && TAC.id === inc.id;
+            const raw = say(tx, first, inc);
+            const cleanRaw = inTac && raw.startsWith(first.cs + ' ') ? raw.slice(first.cs.length + 1) : raw;
+            const formatted = inTac
+              ? '（' + first.cs + '）' + radioNormText(cleanRaw)
+              : '（' + first.cs + '）' + radioFormatStrat(first.cs, raw, urg);
+            const e = { w: '場', s: formatted, t: S.t - inc.t0 };
+            if (urg > 0) e.u = urg;
+            inc.log.push(e);
+          }
         }
       }
       medReports(inc, nm, first);
-      if (rng() < 0.22) fireEvent(inc, first);
+      const allowEvt = !emsQuiet || (typeof isEmsCritical === 'function' && isEmsCritical(inc)) || rng() < 0.08;
+      if (allowEvt && rng() < 0.22) fireEvent(inc, first);
     }
   }
 }
-// 救護案件進入各階段時的生命徵象回報與後送出發
+// OHCA 五階段心律狀態機：1.待救(arrest) -> 2.急救先鋒到場(pioneer) -> 3.可電擊(cpr_shock) / 4.不可電擊(cpr_nonshock) -> 5.ROSC(rosc)
+function stepOhcaState(inc, dt, first) {
+  if (!inc || !inc.pm || !inc.pm.ohca || inc.pm.dead) return;
+  if (!inc.pm.ohcaStage && typeof initOhcaState === 'function') initOhcaState(inc);
+  if (inc.pm.ohcaRosc) {
+    inc.pm.ohcaStage = 'rosc';
+    return;
+  }
+  const emsList = onScene(inc).filter((u) => (u.st === 'work' || u.st === 'tx') && isAmb(u));
+  const emsWorking = !!(inc.rev && (emsList.length > 0 || (first && (inc.work || 0) > 0)));
+  const hasPio = inc.pio === 2;
+  const hasAls = emsList.some((u) => u.tp);
+  const hasLucas = onScene(inc).some((u) => u.vstats && u.vstats.lucasOn);
+
+  if (!emsWorking) {
+    if (hasPio) {
+      inc.pm.ohcaStage = 'pioneer';
+      if (inc.pioAed && inc.pm.ohcaShockable && !inc.pm.ohcaPioShocked) {
+        inc.pm.ohcaPioShocked = 1;
+        inc.pm.ohcaShocks = (inc.pm.ohcaShocks || 0) + 1;
+      }
+    } else {
+      inc.pm.ohcaStage = 'arrest';
+    }
+    return;
+  }
+
+  inc.pm.ohcaStage = inc.pm.ohcaShockable ? 'cpr_shock' : 'cpr_nonshock';
+  if ((inc.work || 0) > 0) {
+    inc.pm.ohcaChkT = (inc.pm.ohcaChkT || 0) + dt;
+    if (inc.pm.ohcaChkT >= 5.5) {
+      inc.pm.ohcaChkT -= 5.5;
+      if (inc.pm.ohcaShockable) {
+        inc.pm.ohcaShocks = Math.min(6, (inc.pm.ohcaShocks || 0) + 1);
+      } else if (hasAls && rng() < 0.16) {
+        // 給予腎上腺素與高品質壓胸後，部分不可電擊心律轉為可電擊 VF
+        inc.pm.ohcaRhythm = 'vf';
+        inc.pm.ohcaShockable = 1;
+        inc.pm.ohcaStage = 'cpr_shock';
+      }
+    }
+  }
+
+  const fr = inc.dur ? (inc.work || 0) / inc.dur : 0;
+  if (fr >= 0.56 && !inc.pm.ohcaRoscRolled) {
+    inc.pm.ohcaRoscRolled = 1;
+    let pRosc = inc.pm.ohcaShockable ? 0.42 : 0.18;
+    if (inc.dai === 'cpr') pRosc += 0.16;
+    if (hasPio) pRosc += inc.pioAed ? 0.22 : 0.14;
+    if (hasAls) pRosc += 0.14;
+    if (hasLucas) pRosc += 0.1;
+    if (typeof emsCaseRoscBonus === 'function') {
+      const rb = emsCaseRoscBonus(inc);
+      if (rb > 0) pRosc += rb;
+    } else if (typeof emsProtoEffects === 'function') {
+      const rb = emsProtoEffects().roscBonus;
+      if (rb > 0) pRosc += rb;
+    }
+    pRosc = Math.min(0.92, pRosc);
+    if (rng() < pRosc) {
+      const M = inc.pm.cc !== undefined ? MED[inc.pm.cc] : null;
+      const rv =
+        typeof vsRosc === 'function' ? vsRosc(M) : { bt: '35.8', hr: 86, bp: '108/68', sp: 95, etco2: 38, av: 'P' };
+      inc.pm.ohcaRosc = 1;
+      inc.pm.ohcaStage = 'rosc';
+      inc.pm.roscVs = rv;
+      inc.pm.vs2 = rv;
+      const cs = (emsList[0] && emsList[0].cs) || (first && first.cs) || '現場';
+      radio(
+        inc,
+        cs,
+        '⚡ ROSC！病患恢復自發性循環（竇性心律' +
+          (inc.pm.ohcaShocks ? '，累計電擊 ' + inc.pm.ohcaShocks + ' 次' : '') +
+          '）！回傳生命徵象：HR ' +
+          rv.hr +
+          '、BP ' +
+          rv.bp +
+          '、SpO2 ' +
+          rv.sp +
+          '%、ETCO2 ' +
+          rv.etco2 +
+          ' mmHg、AVPU ' +
+          rv.av +
+          '！',
+      );
+    }
+  }
+}
+// 救護案件進入各階段時的生命徵象紀錄與後送出發（精簡無線電：一般案不洗版，危急案僅送醫前發一則含 ETA 之醫院急救預告）
 function medReports(inc, nm, first) {
   if (inc.pm && inc.pm.cc !== undefined && first) {
     const M = MED[inc.pm.cc];
+    const emsQuiet = typeof isEmsCase === 'function' && isEmsCase(inc);
+    const crit = typeof isEmsCritical === 'function' && isEmsCritical(inc);
     if (nm === '初步評估' && !inc.pm.vs1) {
       inc.pm.vs1 = vsOf(M, 0, 0);
-      radio(
-        inc,
-        first.cs,
-        '第一組生命徵象：BT ' +
-          inc.pm.vs1.bt +
-          '、HR ' +
-          (inc.pm.vs1.hr || '觸摸不到') +
-          '、BP ' +
-          inc.pm.vs1.bp +
-          '、SpO2 ' +
-          (inc.pm.vs1.sp || '測不到') +
-          '%、AVPU ' +
-          inc.pm.vs1.av +
-          '。',
-      );
-      radio(inc, first.cs, '主要發現：' + M.f + '，主懷疑 ' + M.imp + '。');
+      if (!emsQuiet) {
+        radio(
+          inc,
+          first.cs,
+          '第一組生命徵象：BT ' +
+            inc.pm.vs1.bt +
+            '、HR ' +
+            (inc.pm.vs1.hr || '觸摸不到') +
+            '、BP ' +
+            inc.pm.vs1.bp +
+            '、SpO2 ' +
+            (inc.pm.vs1.sp || '測不到') +
+            '%、AVPU ' +
+            inc.pm.vs1.av +
+            '。',
+        );
+        radio(inc, first.cs, '主要發現：' + M.f + '，主懷疑 ' + M.imp + '。');
+      }
     }
-    if (nm === '次評處置' && M.lv >= 1) {
+    if (nm === '次評處置' && M.lv >= 1 && !emsQuiet) {
       const alsOn = onScene(inc).some((u) => (u.st === 'work' || u.st === 'tx') && isAmb(u) && u.tp);
       radio(
         inc,
@@ -501,22 +611,27 @@ function medReports(inc, nm, first) {
       );
     }
     if (nm === '車內照護') {
-      inc.pm.vs2 = vsOf(
-        M,
-        1,
-        onScene(inc).some((u) => isAmb(u) && u.tp),
-      );
-      radio(
-        inc,
-        first.cs,
-        '第二組生命徵象：HR ' +
-          (inc.pm.vs2.hr || '無') +
-          '、BP ' +
-          inc.pm.vs2.bp +
-          '、SpO2 ' +
-          (inc.pm.vs2.sp || '—') +
-          '%，途中持續監測。',
-      );
+      inc.pm.vs2 =
+        inc.pm.ohcaRosc && inc.pm.roscVs
+          ? inc.pm.roscVs
+          : vsOf(
+              M,
+              1,
+              onScene(inc).some((u) => isAmb(u) && u.tp),
+            );
+      if (!emsQuiet) {
+        radio(
+          inc,
+          first.cs,
+          '第二組生命徵象：HR ' +
+            (inc.pm.vs2.hr || '無') +
+            '、BP ' +
+            inc.pm.vs2.bp +
+            '、SpO2 ' +
+            (inc.pm.vs2.sp || '—') +
+            '%，途中持續監測。',
+        );
+      }
       for (const u of onScene(inc).slice()) {
         if (!isAmb(u) || u.st !== 'work') continue;
         const th = toHosp(u),
@@ -527,20 +642,70 @@ function medReports(inc, nm, first) {
           u.st = 'tx';
           u.txT = 0;
           unpark(u);
-          radio(
-            inc,
-            u.cs,
-            u.volEms
-              ? '三人編組（含鳳凰義消）採就地快速搬運（Scoop & Run），病患上車急送' + (hb2 ? hb2.n : '醫院') + '！'
-              : '病患已上車，離開現場前往' + (hb2 ? hb2.n : '醫院') + '。',
-          );
+          if (emsQuiet) {
+            if (crit && !inc.fl.hospPre) {
+              inc.fl.hospPre = 1;
+              const vs = inc.pm.roscVs || inc.pm.vs2 || inc.pm.vs1;
+              const etaSec = bp2.length / (CODE['91'] ? CODE['91'].s : 4);
+              const etaMin = Math.max(2, Math.min(18, Math.round(etaSec / 3.5)));
+              const hospNm = hb2 ? hb2.n : '後送醫院';
+              const cond = inc.pm.ohcaRosc
+                ? 'OHCA 急救後已達 ROSC（竇性心律' +
+                  (inc.pm.ohcaShocks ? '，電擊 ' + inc.pm.ohcaShocks + ' 次' : '') +
+                  '）'
+                : inc.pm.ohca
+                  ? 'OHCA 持續 CPR 中（' +
+                    (inc.pm.ohcaShockable ? '可電擊心律，已電擊 ' + (inc.pm.ohcaShocks || 0) + ' 次' : '不可電擊心律') +
+                    '）'
+                  : M.imp || M.n;
+              const vsStr = vs
+                ? '生命徵象 HR ' +
+                  (vs.hr || '0') +
+                  '、BP ' +
+                  vs.bp +
+                  '、SpO2 ' +
+                  (vs.sp || '0') +
+                  '%' +
+                  (vs.etco2 ? '、ETCO2 ' + vs.etco2 : '') +
+                  '、AVPU ' +
+                  vs.av
+                : '生命徵象持續監測中';
+              const prep = typeof emsPrepTeam === 'function' ? emsPrepTeam(inc, M) : '急救室準備急救';
+              radio(
+                inc,
+                u.cs,
+                '危急個案通報：' +
+                  cond +
+                  '，' +
+                  vsStr +
+                  '，預計 ' +
+                  etaMin +
+                  ' 分鐘抵達' +
+                  hospNm +
+                  '，請' +
+                  hospNm +
+                  '準備' +
+                  prep +
+                  '！',
+              );
+            }
+          } else {
+            radio(
+              inc,
+              u.cs,
+              u.volEms
+                ? '三人編組（含鳳凰義消）採就地快速搬運（Scoop & Run），病患上車急送' + (hb2 ? hb2.n : '醫院') + '！'
+                : '病患已上車，離開現場前往' + (hb2 ? hb2.n : '醫院') + '。',
+            );
+          }
         }
       }
     }
   }
 }
-// 現場與指揮官的例行無線電回報（依案件緊急度切換語氣與文本池）
+// 現場與指揮官的例行無線電回報（依案件緊急度切換語氣與文本池；一般 EMS 案件不發例行閒聊）
 function stepChatter(inc, Kd, dt, first) {
+  if (typeof isEmsCase === 'function' && isEmsCase(inc)) return;
   if (first) {
     inc.ambT = (inc.ambT || 20) - dt;
     if (inc.ambT <= 0) {
@@ -590,6 +755,11 @@ function closeIncident(inc, i) {
       rg += repGain(1.2);
       tail += '；LUCAS 自動 CPR 持續高品質按壓';
     }
+    if (inc.pm.ohcaRosc) {
+      S.score += 120;
+      rg += repGain(2.6);
+      tail += '；病患恢復自發性循環（ROSC）';
+    }
   }
   if (
     (inc.tac && inc.tac._f3Eco) ||
@@ -615,6 +785,8 @@ function closeIncident(inc, i) {
   S.score += Math.round((inc.pay || 400) / 10);
   S.solved++;
   rg += repGain(1.2 + (KIND[inc.k].lv || 0) * 0.55);
+  const emsEval = typeof emsEvaluateCase === 'function' ? emsEvaluateCase(inc, 1) : null;
+  if (emsEval) tail += '；救護評等：' + emsEval.label;
   msg = '結案：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 +' + rg.toFixed(1) + '）' + tail;
   if (typeof opinionEvent === 'function') opinionEvent('close', inc, { rg, tail });
   if (!inc.train && typeof sfxClear === 'function') sfxClear();

@@ -319,6 +319,23 @@ function reveal(inc, u) {
     radio(inc, u.cs, '到達現場，外觀未見明顯火光與煙霧，逐層查證中。');
     return;
   }
+  // 救護案件精簡無線電：正常個案僅報「到達現場」，避免冗長敘述洗版
+  if (typeof isEmsCase === 'function' && isEmsCase(inc)) {
+    const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || !!(inc.pm && inc.pm.dead);
+    const crit = typeof isEmsCritical === 'function' && isEmsCritical(inc);
+    radio(
+      inc,
+      u.cs,
+      isDoa
+        ? '到達現場，患者明顯死亡，請警方到場保全相驗。'
+        : inc.pm.ohca
+          ? '到達現場，確認 OHCA 無呼吸脈搏，立即接手壓胸並貼上電擊貼片！'
+          : crit
+            ? '到達現場，接觸危急病患。'
+            : '到達現場。',
+    );
+    return;
+  }
   radio(
     inc,
     u.cs,
@@ -373,7 +390,10 @@ function reveal(inc, u) {
 function fireEvent(inc, u) {
   const list = EV[inc.phs[inc.ph]];
   if (!list || inc.req) return;
-  const e = pickFit(list, inc, (x) => x.s);
+  const ems = typeof isEmsCase === 'function' && isEmsCase(inc);
+  const pool = ems ? list.filter((x) => x.t !== 'note') : list;
+  if (!pool.length) return;
+  const e = pickFit(pool, inc, (x) => x.s);
   if (!e) return;
   inc.req = { t: e.t, s: e.s, c: e.c, als: e.als || 0, cs: u ? u.cs : '現場' };
   inc.reqT = 22;
@@ -1019,10 +1039,19 @@ function arrive(u) {
   const inc = S.inc.find((i) => i.id === u.inc);
   if (!inc) return;
   if (typeof statsOnArrive === 'function') statsOnArrive(u, inc);
+  const ems = typeof isEmsCase === 'function' && isEmsCase(inc);
   if (!inc.rev) reveal(inc, u);
-  else radio(inc, u.cs, '到達現場，加入編組。');
+  else radio(inc, u.cs, ems ? '到達現場。' : '到達現場，加入編組。');
   if (isAmb(u)) {
     const needALS = inc.need.some((g) => g.als);
+    if (ems) {
+      // 救護案件非必要不重複報編組人數：僅在危急案缺乏 EMT-P 且現場尚無 ALS 支援時呼叫增援
+      if (needALS && !u.tp && !u.volEms) {
+        const alsOn = onScene(inc).some((v) => v !== u && isAmb(v) && v.tp && (v.st === 'work' || v.st === 'tx'));
+        if (!alsOn) radio(inc, u.cs, '無高級救護技術員，請求 ALS 支援。');
+      }
+      return;
+    }
     if (u.volEms)
       radio(
         inc,

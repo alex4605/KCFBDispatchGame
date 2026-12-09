@@ -117,8 +117,8 @@ function detailHTML() {
         ? inc.hist
           ? '🏛 歷史性案件總指揮' + (stgN ? ' · 集結待命 ' + stgN + ' 車' : '（分區指揮／上風設站／輜重）')
           : tacOK(inc)
-            ? '🏛 歷史性案件模式：分區 AI 指揮官／Staging Area／上風設站／輜重'
-            : '🏛 歷史性重大案件：首車到場後啟動總指揮'
+            ? '🏛 歷史性案件：電腦自動處置將大幅拉長耗時，建議進入總指揮'
+            : '🏛 歷史性重大案件：首車到場後啟動總指揮（交由電腦處置將大幅拉長耗時）'
         : inc.tac
           ? TAC.open
             ? ''
@@ -171,8 +171,17 @@ function detailHTML() {
     if (inc.wf) h += wfPanel(inc);
     if (inc.rev) h += detailRevealed(inc, d, fw);
     else {
+      const isDoaPre = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
+      const ohcaPioPre =
+        !isDoaPre && inc.pm && inc.pm.ohca && typeof ohcaStageOf === 'function' && ohcaStageOf(inc) === 'pioneer';
+      if (isDoaPre && typeof portraitDoaHTML === 'function') h += portraitDoaHTML(inc);
+      else if (inc.pm && inc.pm.ohca && typeof portraitOhcaHTML === 'function') h += portraitOhcaHTML(inc);
+      else if (inc.k === 'birth' && typeof portraitBirthHTML === 'function') h += portraitBirthHTML(inc);
+      else if ((d.cls === '救護' || (inc.pm && inc.pm.cc !== undefined)) && typeof portraitEmsHTML === 'function')
+        h += portraitEmsHTML(inc);
+      if (typeof dNurseTriage === 'function') h += dNurseTriage(inc);
       if (inc.tcert && typeof portraitTcertHTML === 'function') h += portraitTcertHTML(inc);
-      if (inc.pio > 0 && typeof portraitPioneerHTML === 'function') h += portraitPioneerHTML(inc);
+      if (inc.pio > 0 && !ohcaPioPre && typeof portraitPioneerHTML === 'function') h += portraitPioneerHTML(inc);
       if (inc.epa > 0 && typeof portraitEpaHTML === 'function') h += portraitEpaHTML(inc, inc.tac);
       h += logHTML(inc);
     }
@@ -250,13 +259,21 @@ function dutyDetailHTML(dy, mm) {
 /** @param {Incident} inc @param {any} d @param {number[]} fw */
 function detailRevealed(inc, d, fw) {
   let h = '';
-  // 立繪卡：明顯死亡（DOA）／OHCA／急產／急救先鋒／T-CERT／毒化隊／防爆 EOD／RTF 特勤／CIT 協同／破門會同
+  // 立繪卡：明顯死亡（DOA）／OHCA 五態／急產／全 EMS 臨床立繪／急救先鋒／T-CERT／毒化隊／防爆 EOD／RTF 特勤／CIT 協同／破門會同
   const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
   const scMeta = typeof TACK !== 'undefined' && TACK[inc.k] ? TACK[inc.k] : null;
+  const isCit =
+    (inc.k === 'dv' || (typeof tacIsCitKind === 'function' && tacIsCitKind(inc.k))) &&
+    typeof portraitCitHTML === 'function';
+  const ohcaPioShown =
+    !isDoa && inc.pm && inc.pm.ohca && typeof ohcaStageOf === 'function' && ohcaStageOf(inc) === 'pioneer';
   if (isDoa && typeof portraitDoaHTML === 'function') h += portraitDoaHTML(inc);
   else if (inc.pm && inc.pm.ohca && typeof portraitOhcaHTML === 'function') h += portraitOhcaHTML(inc);
   else if (inc.k === 'birth' && typeof portraitBirthHTML === 'function') h += portraitBirthHTML(inc);
-  if (inc.pio > 0 && !isDoa && typeof portraitPioneerHTML === 'function') h += portraitPioneerHTML(inc);
+  else if (!isCit && (d.cls === '救護' || (inc.pm && inc.pm.cc !== undefined)) && typeof portraitEmsHTML === 'function')
+    h += portraitEmsHTML(inc);
+  if (inc.pio > 0 && !isDoa && !ohcaPioShown && typeof portraitPioneerHTML === 'function')
+    h += portraitPioneerHTML(inc);
   if (inc.tcert && typeof portraitTcertHTML === 'function') h += portraitTcertHTML(inc);
   // 國軍：救災支援班到場時加上立繪；韌性演習期間外圍警戒由國軍替代部分警力時，加上警戒哨立繪
   if (typeof portraitMilHTML === 'function') {
@@ -275,11 +292,7 @@ function detailRevealed(inc, d, fw) {
   if (inc.epa > 0 && typeof portraitEpaHTML === 'function') h += portraitEpaHTML(inc, inc.tac);
   if (scMeta && scMeta.sc === 'eod' && typeof portraitEodHTML === 'function') h += portraitEodHTML(inc, inc.tac);
   if (scMeta && scMeta.sc === 'rtf' && typeof portraitRtfHTML === 'function') h += portraitRtfHTML(inc, inc.tac);
-  if (
-    (inc.k === 'dv' || (typeof tacIsCitKind === 'function' && tacIsCitKind(inc.k))) &&
-    typeof portraitCitHTML === 'function'
-  )
-    h += portraitCitHTML(inc, inc.tac);
+  if (isCit) h += portraitCitHTML(inc, inc.tac);
   if (inc.k === 'forced' && typeof portraitForcedWitnessHTML === 'function')
     h += portraitForcedWitnessHTML(inc, inc.tac);
   // 階段進度條

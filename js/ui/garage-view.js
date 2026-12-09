@@ -120,6 +120,10 @@ function garagePerfItems(code, cls, st) {
     if (st.cpapOn) tags91.push('CPAP/HFNC');
     if (st.traumaTac) tags91.push('戰術創傷');
     if (st.lucasOn) tags91.push('LUCAS');
+    if (st.coolerOn) tags91.push('保冷箱');
+    if (st.bloodTypeOn) tags91.push('血型卡');
+    if (st.fluidWarmerOn) tags91.push('輸液加溫');
+    if (st.ctrlBoxOn) tags91.push('管藥櫃');
     if (st.warmthLv >= 2) tags91.push('鋁毯');
     out.push(
       '惡化抑制 <b class="mono">-' +
@@ -150,6 +154,10 @@ function garagePerfItems(code, cls, st) {
     if (st.warmthLv >= 3) tags95.push('鋁毯烤燈');
     if (st.traumaTac) tags95.push('戰術創傷');
     if (st.lucasOn) tags95.push('LUCAS');
+    if (st.coolerOn) tags95.push('保冷箱');
+    if (st.bloodTypeOn) tags95.push('血型卡');
+    if (st.fluidWarmerOn) tags95.push('輸液加溫');
+    if (st.ctrlBoxOn) tags95.push('管藥櫃');
     if (st.bloodOn) tags95.push('全血');
     out.push(
       '重症穩定 <b class="mono">-' +
@@ -167,6 +175,10 @@ function garagePerfItems(code, cls, st) {
     if (st.traumaTac) tags99.push('戰術創傷');
     if (st.lucasOn) tags99.push('LUCAS');
     if (st.istatOn) tags99.push('i-STAT');
+    if (st.coolerOn) tags99.push('保冷箱');
+    if (st.bloodTypeOn) tags99.push('血型卡');
+    if (st.fluidWarmerOn) tags99.push('輸液加溫');
+    if (st.ctrlBoxOn) tags99.push('管藥櫃');
     if (st.bloodOn) tags99.push('全血加溫');
     out.push(
       '重症穩定 <b class="mono">-' +

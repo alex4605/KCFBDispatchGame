@@ -201,6 +201,10 @@ document.addEventListener('keydown', (e) => {
     garageTryClose();
     return;
   }
+  if (e.key === 'Escape' && typeof emsTreeOn !== 'undefined' && emsTreeOn) {
+    emsTreeClose();
+    return;
+  }
   if (e.key === 'Escape' && typeof roeOn !== 'undefined' && roeOn) {
     roeClose();
     return;

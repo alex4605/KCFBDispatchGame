@@ -116,13 +116,16 @@ function stepCC(dt) {
     if (cc.disp > 0 && cc.dispOn && dispDone < dispMax && !noAuto) {
       if (inc.req) answer(inc, true, false);
       if (!onScene(inc).length) {
-        if (d.cls === '火警' && !d.wild && !d.road && !(inc.al | 0)) {
-          sendLv(inc, (inc.calls || 1) >= 4 ? 2 : 1);
+        const waitTriage = inc.nurseTriage && inc.nurseTriage.nonUrgent && !inc.nurseTriage.action && S.t - inc.t0 < 18;
+        if (!waitTriage) {
+          if (d.cls === '火警' && !d.wild && !d.road && !(inc.al | 0)) {
+            sendLv(inc, (inc.calls || 1) >= 4 ? 2 : 1);
+            reindex();
+          }
+          auto(inc);
           reindex();
+          dispDone++;
         }
-        auto(inc);
-        reindex();
-        dispDone++;
       } else if (inc.rev && cc.disp >= 2) {
         const fw = fill(inc, 0);
         if (inc.need.some((g, idx) => fw[idx] < g.n)) {
