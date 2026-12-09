@@ -284,7 +284,8 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
             };
   const need = o.need;
   const isHistSpawn = typeof tacIsHistoric === 'function' ? tacIsHistoric({ k }, null) : false;
-  const isTrainSpawn = !!(ov && ov.train);
+  // 訓練與城鎮韌性演習課目不套用歷史性案件自動處置的大幅拉長（演習有固定時段）
+  const isTrainSpawn = !!(ov && (ov.train || ov.drill));
   const rawDur = Math.round(o.dur * DURX * (1 + o.need.reduce((a, g) => a + g.n, 0) / 12));
   const rawLeft = Math.round(
     (o.t || d.t) * TX * (1 + o.need.reduce((a, g) => a + g.n, 0) / 26) * (inCity(c[0], c[1]) ? 1 : 1.45),

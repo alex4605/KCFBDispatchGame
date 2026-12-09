@@ -17,7 +17,9 @@ export type AcctCategoryKey =
   | 'prev'
   | 'civil'
   | 'don'
-  | 'comp';
+  | 'comp'
+  | 'emsTrain'
+  | 'emsLiab';
 
 export interface AcctDayRow {
   day: number;
@@ -55,6 +57,8 @@ export const ACCT_CAT: Readonly<Record<AcctCategoryKey, readonly [string, AcctDi
   civil: ['民力訓練與活動', '支出'],
   don: ['受贈車自籌補貼', '支出'],
   comp: ['因公傷亡賠償／撫卹', '支出'],
+  emsTrain: ['EMT-P 教育訓練', '支出'],
+  emsLiab: ['救護國家賠償', '支出'],
 };
 
 export const ACCT_KEEP = 15;

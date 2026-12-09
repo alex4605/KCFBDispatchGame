@@ -26,6 +26,7 @@ function step0(dt) {
     if (typeof fiDaily === 'function') fiDaily();
     if (typeof civDaily === 'function') civDaily();
     if (typeof lodDaily === 'function') lodDaily();
+    if (typeof emsSkillDaily === 'function') emsSkillDaily();
     if (typeof statsDaily === 'function') statsDaily();
     if (typeof saveAuto === 'function') saveAuto();
   }

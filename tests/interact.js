@@ -2395,18 +2395,24 @@ const emsPhase2Check = (() => {
         (k) => !!VEH_ITEMS[k] && VEH_CLASSES['91'].itemKeys.includes(k) && VEH_CLASSES['95'].itemKeys.includes(k) && VEH_CLASSES['99'].itemKeys.includes(k),
       );
     // 測試未裝配硬體之出廠 91：手動電擊、ECPR 不應給予 ROSC 加成，Midazolam 與 LTOWB 應列入缺件
-    const raw91 = { code: '91', cfg: vehFactoryCfg('91'), vstats: vehEval('91', vehFactoryCfg('91')).stats };
-    const roscNoEquip = emsCaseRoscBonus(critInc, [raw91]);
-    const ordNoEquip = emsAppliedOrders(critInc, [raw91]);
+    const raw91 = { code: '91', tp: true, cfg: vehFactoryCfg('91'), vstats: vehEval('91', vehFactoryCfg('91')).stats };
+    // 可電擊心律 OHCA（VF）：手動電擊／ECPR 的適應症
+    const vfInc = {
+      id: 77004, k: 'cardiac', nm: '到院前心跳停止', addr: '中華一路7號',
+      ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
+      pm: { cc: 19, ohca: 1, ohcaShockable: 1, als: 1 }, log: [],
+    };
+    const roscNoEquip = emsCaseRoscBonus(vfInc, [raw91]);
+    const ordNoEquip = emsAppliedOrders(vfInc, [raw91]);
     const neuroInc = {
       id: 77002, k: 'seizure', nm: '癲癇抽搐', addr: '中華一路5號',
       ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
-      pm: { cc: 4 }, log: [],
+      pm: { cc: 16, als: 1 }, log: [],
     };
     const traumaInc = {
       id: 77003, k: 'majortrauma', nm: '重大創傷大出血', addr: '中山二路9號',
       ax: targetH.x, ay: targetH.y, x: targetH.x, y: targetH.y,
-      pm: { cc: 1 }, log: [],
+      pm: { cc: 73, als: 1 }, log: [],
     };
     const neuroNoBox = emsAppliedOrders(neuroInc, [raw91]);
     const traumaNoBlood = emsAppliedOrders(traumaInc, [raw91]);
@@ -2423,9 +2429,23 @@ const emsPhase2Check = (() => {
       { slot: 'ctrlbox', tier: 'elock', x: 4, y: 1, rot: 0 },
     );
     const upgEv = vehEval('91', upgCfg);
-    const upg91 = { code: '91', cfg: upgCfg, vstats: upgEv.stats };
-    const roscWithEquip = emsCaseRoscBonus(critInc, [upg91]);
-    const ordWithEquip = emsAppliedOrders(critInc, [upg91]);
+    const upg91 = { code: '91', tp: true, cfg: upgCfg, vstats: upgEv.stats };
+    const roscWithEquip = emsCaseRoscBonus(vfInc, [upg91]);
+    const ordWithEquip = emsAppliedOrders(vfInc, [upg91]);
+    // 適應症與 EMT-P 門檻：發燒不得套創傷醫囑、PEA 不得手動電擊、無 EMT-P（含鳳凰義消補位）不得執行 ALS 醫囑
+    const feverOrd = emsAppliedOrders({ k: 'ems', pm: { cc: 3 } }, [upg91]);
+    const peaOrd = emsAppliedOrders({ k: 'cardiac', pm: { cc: 20, ohca: 1, ohcaShockable: 0, als: 1 } }, [upg91]);
+    const amiNoTp = emsAppliedOrders({ k: 'cardiac', pm: { cc: 12, als: 1 } }, [{ code: '91', tp: false, cfg: upgCfg, vstats: upgEv.stats }]);
+    const amiVol = emsAppliedOrders({ k: 'cardiac', pm: { cc: 12, als: 1 } }, [{ code: '91', tp: true, volEms: 1, cfg: upgCfg, vstats: upgEv.stats }]);
+    const indicationOk =
+      !feverOrd.ids.some((id) => ['txa', 'ltowb', 'ketamine', 'efast'].includes(id)) &&
+      !peaOrd.ids.includes('manual_defib') &&
+      peaOrd.ids.includes('epi_ohca') &&
+      amiNoTp.ids.join() === 'aspirin_po' &&
+      amiNoTp.noMedic.includes('Nitroglycerin SL') &&
+      amiVol.ids.join() === 'aspirin_po' &&
+      ordWithEquip.mult <= 1.4 &&
+      roscWithEquip <= 0.2;
     const neuroWithBox = emsAppliedOrders(neuroInc, [upg91]);
     const traumaWithBlood = emsAppliedOrders(traumaInc, [upg91]);
 
@@ -2444,7 +2464,53 @@ const emsPhase2Check = (() => {
       neuroWithBox.orders.includes('Midazolam') &&
       traumaNoBlood.missingEquip.some((m) => m.id === 'ltowb') &&
       traumaWithBlood.orders.includes('LTOWB 低效價全血') &&
-      traumaWithBlood.orders.includes('快速血型定型協同');
+      traumaWithBlood.orders.includes('快速血型定型協同') &&
+      indicationOk;
+
+    // EMT-P 能力值：醫囑負擔拉低目標、教育訓練拉高；能力不足時高風險醫囑易出錯，重度失誤列國賠並扣款
+    const P0 = emsSkillEnsure();
+    const sk0 = P0.skill, tr0 = P0.train, money0 = S.money, err0 = JSON.stringify(P0.err);
+    P0.train = 0;
+    const tgLow = emsSkillTarget();
+    P0.train = 4;
+    const tgHigh = emsSkillTarget();
+    P0.skill = 20;
+    const daySkill0 = P0.skill;
+    const mBefore = S.money;
+    emsSkillDaily();
+    const dailyOk = P0.skill > daySkill0 && S.money === mBefore - EMS_TRAIN_LV[4].cost;
+    const pLow = emsOrderErrP('rocuronium', 20, false);
+    const pHigh = emsOrderErrP('rocuronium', 95, false);
+    const pMd = emsOrderErrP('rocuronium', 20, true);
+    const liabInc = { id: 77010, k: 'cardiac', nm: '重大創傷', addr: '測試路1號', rev: 1, max: 100, left: 50, pm: { cc: 73, als: 1 }, need: [], log: [] };
+    P0.skill = 5;
+    let liabRec = null;
+    for (let i = 0; i < 40 && !(liabRec && liabRec.err && liabRec.err.sev >= 4); i++) {
+      liabInc.emsRating = null;
+      liabInc.id = 77010 + i;
+      const ap = emsAppliedOrders(liabInc, [upg91]);
+      const roll = ap.ids.length ? emsRollOrderErrors(ap.ids) : null;
+      if (roll && roll.sev >= 4) {
+        const scoreBefore = 64;
+        liabRec = { err: roll, scoreBefore };
+        emsApplyOrderError(liabInc, roll);
+      }
+    }
+    const skillOk =
+      tgHigh > tgLow &&
+      dailyOk &&
+      pLow > pHigh &&
+      pMd < pLow &&
+      !!(liabRec && liabRec.err.sev >= 4) &&
+      P0.err.sev >= 1 &&
+      P0.err.paid > 0 &&
+      emsAppliedOrders(liabInc, [upg91]).mult < 1.4 &&
+      hqEmsSkillHTML().includes('data-emstrain="4"') &&
+      emsSkillReqHTML('rocuronium').includes('門檻 85');
+    P0.skill = sk0;
+    P0.train = tr0;
+    P0.err = JSON.parse(err0);
+    S.money = money0;
 
     const chainOk =
       unlocks.every((e) => e === '') &&
@@ -2452,8 +2518,9 @@ const emsPhase2Check = (() => {
       emsProtoHas('ecpr') &&
       emsProtoHas('ri_d50w') &&
       S.money < 20000 &&
-      emsProtoEffects().roscBonus >= 0.25 &&
-      ordWithEquip.mult > ordNoEquip.mult;
+      emsProtoEffects().roscBonus >= 0.2 &&
+      ordWithEquip.mult > ordNoEquip.mult &&
+      skillOk;
 
     emsTreeOpen('manual_defib');
     const modalHtml = $('emsTreeModal').innerHTML;

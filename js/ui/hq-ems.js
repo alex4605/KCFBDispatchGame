@@ -258,6 +258,101 @@ function hqEmsEvalHTML() {
   return h;
 }
 
+/** 本醫囑能力門檻是否高於全市 EMT-P 能力值 */
+function emsSkillShort(id) {
+  if (typeof EMS_ORDER_RISK === 'undefined' || !EMS_ORDER_RISK[id]) return false;
+  return EMS_ORDER_RISK[id][1] > emsSkillEnsure().skill;
+}
+
+/** 科技樹節點詳情：失誤風險與建議能力門檻 */
+function emsSkillReqHTML(id) {
+  if (typeof EMS_ORDER_RISK === 'undefined' || !EMS_ORDER_RISK[id] || !EMS_ORDER_RISK[id][0]) return '';
+  const r = EMS_ORDER_RISK[id];
+  const sk = emsSkillEnsure().skill;
+  const short = r[1] > sk;
+  const sevTxt = ['', '輕微', '輕度', '中度', '重度', '致命'][r[0]];
+  const pct = Math.round(emsOrderErrP(id, sk, false) * 1000) / 10;
+  return (
+    '<div><span>失誤風險／建議 EMT-P 能力門檻</span><b style="color:' +
+    (short ? 'var(--red)' : 'var(--grn)') +
+    '">失誤後果' +
+    sevTxt +
+    (r[0] >= 4 ? '（可能國賠）' : '') +
+    ' · 門檻 ' +
+    r[1] +
+    ' · 目前能力 ' +
+    Math.round(sk) +
+    ' · 每次執行失誤率約 ' +
+    pct +
+    '%' +
+    (short ? '（能力不足：效果打折且容易出錯）' : '') +
+    '</b></div>'
+  );
+}
+
+/** 車隊與 EMT-P 分頁：全市能力值、訓練負擔與教育訓練等級 */
+function hqEmsSkillHTML() {
+  if (typeof emsSkillEnsure !== 'function') return '';
+  const P = emsSkillEnsure();
+  const tg = emsSkillTarget();
+  const bd = emsSkillBurden();
+  const sk = Math.round(P.skill);
+  const col = sk >= 70 ? 'var(--grn)' : sk >= 45 ? 'var(--amb)' : 'var(--red)';
+  const arrow = tg > sk ? '↗' : tg < sk ? '↘' : '→';
+  let shortN = 0;
+  const u = emsProtoEnsure().unlocked;
+  for (const id in EMS_ORDER_RISK) if (u[id] && EMS_ORDER_RISK[id][1] > P.skill) shortN++;
+  let h = '<div class="shopg">EMT-P 能力值與教育訓練</div>';
+  h +=
+    '<div class="ems-skill"><div class="ems-skill-hd"><b style="color:' +
+    col +
+    '">全市 EMT-P 能力值 <span class="mono">' +
+    sk +
+    '</span></b><span class="sub">' +
+    arrow +
+    ' 目標 <span class="mono">' +
+    tg +
+    '</span> · 已核定醫囑訓練負擔 <span class="mono">' +
+    bd +
+    '</span></span></div>' +
+    '<div class="ems-skill-bar"><i style="width:' +
+    sk +
+    '%;background:' +
+    col +
+    '"></i><s style="left:' +
+    tg +
+    '%"></s></div>' +
+    '<div class="sub">核定越多高風險醫囑，維持熟練所需的訓練就越多。能力值低於醫囑門檻時，給藥效果打折且容易出錯，重度失誤將面臨國家賠償。' +
+    (shortN ? ' <b style="color:var(--red)">目前有 ' + shortN + ' 項已核定醫囑的門檻高於能力值。</b>' : '') +
+    '</div>' +
+    '<div class="sub">累計失誤：輕微 ' +
+    P.err.minor +
+    ' · 中度 ' +
+    P.err.mod +
+    ' · <b style="color:var(--red)">國賠 ' +
+    P.err.sev +
+    ' 件（賠償 ' +
+    fmtMoney(P.err.paid) +
+    '）</b></div></div>';
+  h += '<div class="buy hqbuy ems-train">';
+  EMS_TRAIN_LV.forEach((lv, i) => {
+    h +=
+      '<button data-emstrain="' +
+      i +
+      '"' +
+      (P.train === i ? ' class="on"' : '') +
+      '><b>' +
+      emsEsc(lv.n) +
+      '</b> <span class="sub">' +
+      (lv.cost ? '每日 ' + fmtMoney(lv.cost) : '免費') +
+      '</span><br><span class="sub">' +
+      emsEsc(lv.d) +
+      '</span></button>';
+  });
+  h += '</div>';
+  return h;
+}
+
 /** 緊急救護科主視圖（取代原 hqEmsHTML，整合 EMOC、預立醫療指導科技樹入口、五等品質評鑑與車隊人員管理） */
 function hqEmsFullHTML() {
   const eff =
@@ -274,11 +369,15 @@ function hqEmsFullHTML() {
     eff.count +
     ' / ' +
     eff.total +
-    '</b> 項 · 處置效能 +' +
+    '</b> 項 · 處置效能最高 +' +
     Math.round((eff.spdMult - 1) * 100) +
-    '% · OHCA ROSC +' +
+    '% · OHCA ROSC 最高 +' +
     Math.round(eff.roscBonus * 100) +
-    '%</span>' +
+    '%' +
+    (typeof emsSkillEnsure === 'function'
+      ? ' · EMT-P 能力 <b class="mono">' + Math.round(emsSkillEnsure().skill) + '</b>'
+      : '') +
+    '</span>' +
     '</button>';
 
   h += '<div class="ems-seg" role="tablist" aria-label="緊急救護科功能分頁">';
@@ -303,6 +402,7 @@ function hqEmsFullHTML() {
       '<div class="sub" style="margin-bottom:4px">管理救護車輛（91／95／99）增購與各分隊高級救護技術員（EMT-P，全市共 ' +
       tpTot +
       ' 名）招募。</div>';
+    h += hqEmsSkillHTML();
     h += '<div class="shopg">選擇配屬分隊</div>' + hqStationSelectHTML(true);
     h += hqVehGridHTML('ems');
     h += '<div class="shopg">高級救護技術員（EMT-P）招募</div><div class="buy hqbuy">';
@@ -463,6 +563,7 @@ function emsTreeRender() {
       '<button type="button" class="ems-node ' +
       st.state +
       (eqMissing ? ' warn-eq' : '') +
+      (st.state === 'unlocked' && emsSkillShort(n.id) ? ' warn-sk' : '') +
       (isSel ? ' sel' : '') +
       '" style="left:' +
       p.x +
@@ -478,6 +579,7 @@ function emsTreeRender() {
       '<span class="ems-node-st">' +
       stTxt +
       (eqSpec ? ' · 需' + emsEsc(eqSpec.short) : '') +
+      (st.state === 'unlocked' && emsSkillShort(n.id) ? ' · 能力不足' : '') +
       '</span>' +
       '<b class="ems-node-nm">' +
       emsEsc(n.name) +
@@ -577,9 +679,9 @@ function emsTreeRender() {
     '<span class="mono" style="color:var(--amb)">現有經費 ' +
     fmtMoney(S.money) +
     '</span>' +
-    '<span class="sub mono">處置 +' +
+    '<span class="sub mono">處置最高 +' +
     Math.round((eff.spdMult - 1) * 100) +
-    '% · ROSC +' +
+    '% · ROSC 最高 +' +
     Math.round(eff.roscBonus * 100) +
     '%</span>' +
     '<button type="button" data-emstree="close">關閉 Esc</button>' +
@@ -629,6 +731,7 @@ function emsTreeRender() {
         '</b></div>'
       : '') +
     equipHtml +
+    emsSkillReqHTML(selNode.id) +
     '<div><span>實戰效益</span><b style="color:var(--grn)">' +
     emsEsc(selNode.effectLabel) +
     '</b></div>' +

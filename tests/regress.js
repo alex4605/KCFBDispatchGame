@@ -755,7 +755,7 @@ function lint() {
       const initStg = tacHistStageUnits(inc).length;
       const hasGoalUI = tacHistSideHTML(inc).includes('第十關：歷史性案件演習');
       inc.hist.ovTab = 'site';
-      const hasIcsStrip = tacHistSideHTML(inc).includes('全戰區 ICS 關鍵站點狀態');
+      const hasIcsStrip = tacHistSideHTML(inc).includes('ICS 關鍵站點配置');
       inc.hist.ovTab = 'cmd';
       tacHistAutoUpwind(inc, true);
       tacHistBalanceStage(inc, true);
@@ -1751,7 +1751,9 @@ function lint() {
       // 驗證電腦派遣員（stepCC）對電線掉落（powerline）會自動通報電力公司斷電，不再卡死
       const prevCC = Object.assign({}, S.cc);
       S.cc = { disp: 2, nurse: 0, dispOn: 1, nurseOn: 0, t: 0 };
-      const plInc = spawn({ k: 'powerline' });
+      // spawn 抽到無分隊可達的格子會回傳 undefined，重試幾次
+      let plInc = null;
+      for (let t = 0; t < 20 && !plInc; t++) plInc = spawn({ k: 'powerline' });
       let plPow1 = false,
         plDone = false;
       if (plInc) {
@@ -2860,12 +2862,18 @@ function lint() {
             const j = S.inc.indexOf(x);
             if (j >= 0) S.inc.splice(j, 1);
           };
-          const srF = spawn({ k: 'smokerep' });
+          // spawn 抽到無分隊可達的格子時會回傳 undefined，重試幾次避免亂數序列變動造成測試誤判
+          const spawnK = (k) => {
+            let x;
+            for (let t = 0; t < 20 && !x; t++) x = spawn({ k });
+            return x;
+          };
+          const srF = spawnK('smokerep');
           srF.pm = srF.pm || {};
           srF.pm.real = 0;
           srF.rev = 1;
           tacInit(srF);
-          const srR = spawn({ k: 'smokerep' });
+          const srR = spawnK('smokerep');
           srR.pm = srR.pm || {};
           srR.pm.real = 1;
           srR.rev = 1;
@@ -2880,7 +2888,7 @@ function lint() {
           rmInc(srF);
           rmInc(srR);
 
-          const trS = spawn({ k: 'tree' });
+          const trS = spawnK('tree');
           trS.pm = trS.pm || {};
           trS.pm.sc = ['招牌掉下來卡在電線上', '下面是人行道，目前沒有人受傷'];
           trS.rev = 1;
@@ -2984,8 +2992,21 @@ function lint() {
           );
           const citD = portraitCitHTML({ pol: 1, polT: 20 }, { psych: { dvMode: 1, polArrived: 0 } });
           const wit = portraitForcedWitnessHTML({ k: 'forced', pol: 1, polT: 15 }, { sc: { k: 'forced' }, witOK: 0 });
-          const ohcaVf = portraitOhcaHTML({ k: 'cardiac', work: 0, dur: 100, pm: { ohca: 1 } });
-          const ohcaRosc = portraitOhcaHTML({ k: 'cardiac', work: 85, dur: 100, dai: 'cpr', pio: 2, pm: { ohca: 1 } });
+          const ohcaVf = portraitOhcaHTML({
+            k: 'cardiac',
+            rev: 1,
+            work: 10,
+            dur: 100,
+            pm: { ohca: 1, ohcaShockable: 1 },
+          });
+          const ohcaRosc = portraitOhcaHTML({
+            k: 'cardiac',
+            work: 85,
+            dur: 100,
+            dai: 'cpr',
+            pio: 2,
+            pm: { ohca: 1, ohcaRosc: 1 },
+          });
           const birth = portraitBirthHTML({ k: 'birth', work: 70, dur: 100, dai: 'birth' });
           const rtfM = portraitRtfHTML(
             { k: 'terror', pol: 2 },
@@ -3490,7 +3511,7 @@ function lint() {
             !!pickFit(CMD_URG[2], critInc) &&
             !!pickFit(AMB_URG['火警'][1], tenseInc) &&
             !!pickFit(AMB_URG['火警'][2], critInc) &&
-            !!pickFit(AMB_URG['救護'][2], calmInc) &&
+            AMB_URG['救護'][2].length === 0 &&
             !!pickFit(AMB_URG['救助'][2], tenseInc);
 
           // 4) 指揮中心下方輿情區（新聞跑馬燈＋網路即時評論＋收合切換）

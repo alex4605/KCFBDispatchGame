@@ -1011,7 +1011,12 @@ interface GameState {
   /** 歷史性案件結案戰史紀錄（js/tac/tac-hist-ops.js） */
   histLog?: HistLogEntry[];
   /** 緊急救護科預立醫療指導科技樹解鎖狀態（js/sim/ems-proto.js） */
-  emsProto?: { unlocked: Record<string, number> };
+  emsProto?: {
+    unlocked: Record<string, number>;
+    skill?: number;
+    train?: number;
+    err?: { minor: number; mod: number; sev: number; paid: number };
+  };
   /** 救護案件五等品質評價紀錄（js/sim/ems-proto.js） */
   emsEval?: { counts: Record<string, number>; log: any[] };
 }

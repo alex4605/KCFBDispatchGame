@@ -646,7 +646,8 @@ function sdayGrid(cur) {
   }
   SDS = g;
 }
-// 災害解除：道路恢復、義消解編；本次案件全部結案或逾時後才結算（收尾期最多 240 秒）
+// 災害解除：道路恢復、義消解編；本次案件全部結案或逾時後才結算（收尾期上限 SDAY_WRAP_MAX 秒，配合電腦處置工時校正後的長案件）
+const SDAY_WRAP_MAX = 600;
 function sdayEnd() {
   const s = sdayS(),
     cur = s.cur;
@@ -866,6 +867,7 @@ function sdaySpawn(cur, forceK) {
           : SDAY_SMOKE.a,
     );
   } else if (dl) ov.sc = pick(dl);
+  if (cur.k === 'resilience') ov.drill = 1;
   let inc = null;
   for (let t = 0; t < 3 && !inc; t++) inc = spawn({ k, where, ov });
   if (!inc) return null;
@@ -917,7 +919,7 @@ function sdayStep(dt) {
       }
     }
   }
-  if (s.wrap && (S.t - s.wrap.tw > 240 || !S.inc.some((i) => i.sd === s.wrap.id))) sdaySettle();
+  if (s.wrap && (S.t - s.wrap.tw > SDAY_WRAP_MAX || !S.inc.some((i) => i.sd === s.wrap.id))) sdaySettle();
   if (s.sched && S.t >= s.sched.at) sdayBegin();
   const cur = s.cur;
   if (!cur) return;
