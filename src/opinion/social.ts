@@ -93,7 +93,16 @@ export function opPickCivicComments(
     usedIdx.add(idx);
     usedCats.add(item.cat);
     const [src, user] = opPickUserForCat(item.cat, `cu|${day}|${slot}|${idx}`, usedUsers);
-    out.push({ src, user, mood: item.mood || 'neu', text: item.text, incId: 0, civic: 1, cat: item.cat });
+    out.push({
+      src,
+      user,
+      mood: item.mood || 'neu',
+      text: item.text,
+      incId: 0,
+      civic: 1,
+      cat: item.cat,
+      ...(item.style ? { style: item.style } : {}),
+    });
   }
   for (let i = 0; i < n && out.length < count; i++) {
     const idx = (start + i * step) % n;
@@ -101,7 +110,16 @@ export function opPickCivicComments(
     usedIdx.add(idx);
     const item = pool[idx];
     const [src, user] = opPickUserForCat(item.cat, `cu2|${day}|${slot}|${idx}`, usedUsers);
-    out.push({ src, user, mood: item.mood || 'neu', text: item.text, incId: 0, civic: 1, cat: item.cat });
+    out.push({
+      src,
+      user,
+      mood: item.mood || 'neu',
+      text: item.text,
+      incId: 0,
+      civic: 1,
+      cat: item.cat,
+      ...(item.style ? { style: item.style } : {}),
+    });
   }
   return out;
 }

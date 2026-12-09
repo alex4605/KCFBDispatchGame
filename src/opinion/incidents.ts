@@ -472,9 +472,10 @@ export function opIncidentComment(item: OpActiveItem, slot: number, idx: number,
     const composed = opComposeIncidentText(item, ad, nm, `cmp|${inc.id}|${slot}|${idx}`);
     if (composed) text = composed;
   }
-  if (opIsSerious(k, item.kind, nm)) text = opStripKao(text);
+  const serious = opIsSerious(k, item.kind, nm);
+  if (serious) text = opStripKao(text);
   const [src, user] = opPickUserForCat('fire', `c|${inc.id}|${idx}|${slot}`, usedUsers);
-  return { src, user, mood, text, incId: inc.id };
+  return { src, user, mood, text, incId: inc.id, ...(serious ? { style: 'serious' as const } : {}) };
 }
 
 /** 依特殊日整備狀態（開設應變中心／預置機具／細胞廣播預警）產生對應新聞跑馬燈 */
@@ -483,12 +484,25 @@ export function opSdayPrepNews(sday: OpSdayInfo | null, newsSlot: number): OpHea
   const p = sday.prep;
   const out: OpHeadline[] = [];
   const nm = sday.name;
+  const isQuake = sday.k === 'quake';
+  const isRes = sday.k === 'resilience';
 
+  // 地震屬突發災害，不可出現「來襲前」「提早進駐」「預置」等事前預測字眼；演習則不用「來襲」
   if (p.eoc) {
-    const eocPool = [
-      `「${nm}」來襲，市府開設災害應變中心，各局處人員進駐`,
-      `「${nm}」警戒升級，災害應變中心提高開設層級，消防與工務人員 24 小時輪值`,
-    ];
+    const eocPool = isQuake
+      ? [
+          `「${nm}」發生後，市府緊急開設災害應變中心，各局處人員立即進駐搶災`,
+          `強震過後災害應變中心緊急開設，消防、工務與特搜人員全力投入勘災搶救`,
+        ]
+      : isRes
+        ? [
+            `「${nm}」啟動，市府開設聯合應變中心，軍警消與各局處人員進駐演練`,
+            `配合「${nm}」，聯合應變中心同步開設，協調市區防空疏散與救護演訓`,
+          ]
+        : [
+            `「${nm}」來襲，市府開設災害應變中心，各局處人員進駐`,
+            `「${nm}」警戒升級，災害應變中心提高開設層級，消防與工務人員 24 小時輪值`,
+          ];
     out.push({
       tag: '應變開設',
       lv: 'warn',
@@ -511,19 +525,20 @@ export function opSdayPrepNews(sday: OpSdayInfo | null, newsSlot: number): OpHea
 
   if (preItems.length) {
     const summary = preItems.slice(0, 2).join('、');
-    const prePool = [
-      `「${nm}」來襲前，消防局已預先部署${summary}`,
-      `${summary}已預置到熱點，「${nm}」一有災情可就近出動`,
-    ];
+    const prePool = isQuake
+      ? [`「${nm}」發生後，消防局緊急動員${summary}馳援各受災點`, `強震後${summary}已緊急出動，加速搶救受困民眾`]
+      : isRes
+        ? [`配合「${nm}」，現場已部署${summary}投入聯防演練`, `${summary}已就定位，配合「${nm}」展開市區實兵演訓`]
+        : [`「${nm}」來襲前，消防局已預先部署${summary}`, `${summary}已預置到熱點，「${nm}」一有災情可就近出動`];
     out.push({
-      tag: '機具預置',
+      tag: isQuake ? '緊急動員' : isRes ? '演訓部署' : '機具預置',
       lv: 'info',
       sdayPrepPost: 1,
       text: prePool[opHash(`prep_eq|${sday.k}|${preItems.length}|${newsSlot}`) % prePool.length],
     });
   }
 
-  if (p.warn && out.length < 2) {
+  if (p.warn && !isQuake && out.length < 2) {
     out.push({
       tag: '細胞廣播',
       lv: 'warn',
@@ -541,8 +556,9 @@ export function opSdayPrepComments(sday: OpSdayInfo | null, slot: number, usedUs
   const p = sday.prep;
   const out: OpComment[] = [];
   const nm = sday.name;
+  const isQuake = sday.k === 'quake';
 
-  if (p.warn) {
+  if (p.warn && !isQuake) {
     const warnPool = [
       `剛剛手機突然「逼逼逼」炸出「${nm}」細胞廣播預警，整間辦公室十幾個人同時原地彈起來 Σ( ° △ °|||)`,
       `差點把手上珍奶噴到螢幕上！國家級細胞廣播一響心臟直接漏跳三拍，原來是提醒「${nm}」要小心 = =`,
@@ -562,12 +578,17 @@ export function opSdayPrepComments(sday: OpSdayInfo | null, slot: number, usedUs
   }
 
   if (p.vol) {
-    const volPool = [
-      `接到「${nm}」義消待命編組通知！雨衣、頭燈跟無線電全塞進裝備袋了，希望今晚平安沒事不用出動 (ง •̀_•́)ง`,
-      `今晚跟分隊義消弟兄一起進駐待命，泡麵跟熱薑茶都備好了，最好坐冷板凳到天亮都不用出動 (´▽｀)`,
-      `剛完成「${nm}」義消編組報到，車輛跟器材都點檢過了，大家沒事就待在家吧`,
-      `手機一跳義消待命通知，跟家人報備完就回分隊集合，「${nm}」希望平安過去 (ง •̀_•́)ง`,
-    ];
+    const volPool = isQuake
+      ? [
+          `剛搖完手機立刻跳出義消緊急召集通知，抓起頭燈跟裝備袋馬上回分隊報到，希望大家平安`,
+          `強震一過我們分隊義消弟兄都緊急趕回分隊集結，準備隨時支援搜救與查災`,
+        ]
+      : [
+          `接到「${nm}」義消待命編組通知！雨衣、頭燈跟無線電全塞進裝備袋了，希望今晚平安沒事不用出動 (ง •̀_•́)ง`,
+          `今晚跟分隊義消弟兄一起進駐待命，泡麵跟熱薑茶都備好了，最好坐冷板凳到天亮都不用出動 (´▽｀)`,
+          `剛完成「${nm}」義消編組報到，車輛跟器材都點檢過了，大家沒事就待在家吧`,
+          `手機一跳義消待命通知，跟家人報備完就回分隊集合，「${nm}」希望平安過去 (ง •̀_•́)ง`,
+        ];
     const [src, user] = opPickUserForCat('vol', `pvol_u|${sday.k}|${slot}`, usedUsers);
     out.push({
       src,
@@ -578,6 +599,7 @@ export function opSdayPrepComments(sday: OpSdayInfo | null, slot: number, usedUs
       sdayPrepPost: 1,
       volPost: 1,
       sdayPost: 1,
+      ...(isQuake ? { style: 'serious' as const } : {}),
     });
   }
 
@@ -595,23 +617,32 @@ export function opSdayPrepComments(sday: OpSdayInfo | null, slot: number, usedUs
   );
   if (out.length < 2 && (hasPreEquip || p.eoc)) {
     const eqPool: string[] = [];
-    if (p.boat) {
-      eqPool.push('剛騎車經過低窪路口看到抽水機跟橡皮艇已經先拖來停好了，提早預置真的安心很多 (´▽｀)');
-    }
-    if (p.usar) {
-      eqPool.push('路過特搜分隊看到重型搜救器材車都整裝好了，看來這次有提早準備');
-    }
-    if (p.wf_water || p.wf_heli || p.wf_crew) {
-      eqPool.push('剛看到山邊已經架起移動水囊跟聯防裝備，聽說直升機也提前駐點了，防災動作超快！');
-    }
-    if (p.power || p.care) {
-      eqPool.push('新聞說電力搶修班先待命了，家裡有用呼吸器的也有人先打電話關心，這點滿細心的');
-    }
-    if (p.res_med || p.res_opfor || p.res_civ) {
-      eqPool.push('剛看到民防團跟戰備急救站帳篷都搭起來了，這次演習整備看起來超認真！');
-    }
-    if (p.eoc) {
-      eqPool.push(`剛剛經過市府看到災害應變中心燈火通明，為了「${nm}」全部人員都進駐加班了，辛苦大家 QQ`);
+    if (isQuake) {
+      if (p.usar) {
+        eqPool.push('強震剛過就看到特搜大隊的重型搜救器材車整裝衝出門，動作超快，辛苦了');
+      }
+      if (p.eoc) {
+        eqPool.push('剛經過市府看到災害應變中心已經緊急燈火通明，各單位人員馬上趕回來開設搶災');
+      }
+    } else {
+      if (p.boat) {
+        eqPool.push('剛騎車經過低窪路口看到抽水機跟橡皮艇已經先拖來停好了，提早預置真的安心很多 (´▽｀)');
+      }
+      if (p.usar) {
+        eqPool.push('路過特搜分隊看到重型搜救器材車都整裝好了，看來這次有提早準備');
+      }
+      if (p.wf_water || p.wf_heli || p.wf_crew) {
+        eqPool.push('剛看到山邊已經架起移動水囊跟聯防裝備，聽說直升機也提前駐點了，防災動作超快！');
+      }
+      if (p.power || p.care) {
+        eqPool.push('新聞說電力搶修班先待命了，家裡有用呼吸器的也有人先打電話關心，這點滿細心的');
+      }
+      if (p.res_med || p.res_opfor || p.res_civ) {
+        eqPool.push('剛看到民防團跟戰備急救站帳篷都搭起來了，這次演習整備看起來超認真！');
+      }
+      if (p.eoc) {
+        eqPool.push(`剛剛經過市府看到災害應變中心燈火通明，為了「${nm}」全部人員都進駐加班了，辛苦大家 QQ`);
+      }
     }
     if (eqPool.length) {
       const [src, user] = opPickUserForCat('fire', `peq_u|${sday.k}|${slot}`, usedUsers);
@@ -623,6 +654,7 @@ export function opSdayPrepComments(sday: OpSdayInfo | null, slot: number, usedUs
         incId: 0,
         sdayPrepPost: 1,
         sdayPost: 1,
+        ...(isQuake ? { style: 'serious' as const } : {}),
       });
     }
   }
@@ -639,12 +671,12 @@ export function opResilienceNews(sday: OpSdayInfo | null, newsSlot: number): OpH
         {
           tag: '國軍動態',
           lv: 'info',
-          text: `「${nm}」期間，國軍裝甲車與憲兵進駐港都交通樞紐，演練關鍵設施防護`,
+          text: `「${nm}」期間，國軍雲豹甲車、悍馬車隊與憲兵快反連進駐港都交通樞紐，演練關鍵設施防護`,
         },
         {
           tag: '軍警消聯防',
           lv: 'info',
-          text: `「${nm}」結合後備教召，國軍、警察與消防在市區演練城鎮防衛與大量傷患救護`,
+          text: `「${nm}」結合後備旅教召實兵，國軍、警察與消防在市區演練城鎮防衛與大量傷患救護`,
         },
         {
           tag: '演習管制',
@@ -654,14 +686,29 @@ export function opResilienceNews(sday: OpSdayInfo | null, newsSlot: number): OpH
         {
           tag: '國軍動態',
           lv: 'info',
-          text: `國軍機動車隊開上港都主要幹道參加「${nm}」聯防演練，不少路人停下來拍照`,
+          text: `國軍機動車隊與化兵偵消車開上港都主幹道參加「${nm}」聯防演練，不少市民在騎樓搶拍`,
+        },
+        {
+          tag: '後備教召',
+          lv: 'info',
+          text: `本梯次港都後備教召員全副武裝投入「${nm}」要點防護與路口管制，實戰化操演獲現場民眾肯定`,
+        },
+        {
+          tag: '國軍動態',
+          lv: 'info',
+          text: `軍警消於市區開設聯合前進指揮所，特勤警力、消防特搜與國軍官兵同框演練吸引路人目光`,
         },
       ]
     : [
         {
           tag: '國軍動態',
           lv: 'info',
-          text: `「${nm}」即將登場，國軍與後備教召部隊已完成編組，屆時會在市區幹道演練`,
+          text: `「${nm}」即將登場，國軍裝甲與後備教召部隊已完成編組，屆時會在市區幹道實兵演練`,
+        },
+        {
+          tag: '後備教召',
+          lv: 'info',
+          text: `配合「${nm}」，港都後備教召部隊完成裝備領用與行軍整備，將進駐各關鍵路口`,
         },
         {
           tag: '演習提醒',
@@ -736,7 +783,8 @@ export function opSdayComment(sday: OpSdayInfo, slot: number, usedUsers?: Set<st
       resilience: [
         `提醒大家等一下有「${nm}」，別在路上聽到防空警報嚇到以為外星人來了 XD`,
         `我朋友這週剛好去教召，結果直接撞上「${nm}」，聽說等一下要配合實兵演練整個超硬派 = =`,
-        `剛看到新聞說等一下有國軍車隊配合「${nm}」進駐幹道，午餐先提早買好免得管制卡在路上！`,
+        `教召報到剛領完新式抗彈頭盔跟戰術背心，班長說待會要直接上街參加「${nm}」，這梯也太精實了吧 (ง •̀_•́)ง`,
+        `剛看到新聞說等一下有國軍雲豹甲車跟悍馬車隊配合「${nm}」進駐幹道，午餐先提早買好免得管制卡在路上！`,
         `等一下「${nm}」會發手機簡訊跟拉防空警報，先跟家裡長輩說一聲免得嚇到，路上也要記得停車 (´▽｀)`,
       ],
       outage: [
@@ -764,8 +812,9 @@ export function opSdayComment(sday: OpSdayInfo, slot: number, usedUsers?: Set<st
       ],
       resilience: [
         `倒數幾分鐘「${nm}」就要開始了，大家記得先把手邊飲料放穩，等下防空警報大響不要嚇到打翻 XD`,
-        `巷口已經看到警車、消防車跟國軍弟兄就位準備「${nm}」了，待會聽到警報千萬要乖乖靠邊停車！`,
-        `剛滑到教召朋友報平安說已經全副武裝就定位，「${nm}」這次陣仗超正式，國軍辛苦了 (ง •̀_•́)ง`,
+        `巷口已經看到警車、消防車跟國軍弟兄就位準備「${nm}」了，全套新式裝備站一排超帥，待會聽到警報記得靠邊停！`,
+        `剛滑到教召朋友報平安說已經全副武裝就定位，「${nm}」這次陣仗超正式，教召弟兄跟國軍辛苦了 (ง •̀_•́)ง`,
+        `剛在路口看到特勤員警、消防特搜跟憲兵重機正在校對「${nm}」交管動線，那個裝備氣場真的帥到不行 (´▽｀)`,
         `「${nm}」即將登場，手機靜音也沒用喔，先做好心理準備迎接國家級警報聲 = =`,
       ],
       outage: [
@@ -804,13 +853,16 @@ export function opSdayComment(sday: OpSdayInfo, slot: number, usedUsers?: Set<st
       ],
       resilience: [
         '剛教召報到換上迷彩服，沒想到直接搭上城鎮韌性演習實兵演練，教召弟兄全上緊發條，這趟超充實 (ง •̀_•́)ง',
-        '買個便當走出巷口一轉頭，整排國軍官兵跟裝甲軍車開在市區大馬路上，一時還以為穿越到電影現場 Σ( ° △ °|||)',
+        '買個便當走出巷口一轉頭，整排國軍官兵跟雲豹裝甲車開在市區大馬路上，一時還以為穿越到電影現場 Σ( ° △ °|||)',
         '防空警報都響徹雲霄了，剛剛居然還看到一台機車沒停車照衝路口，下秒直接被員警攔下來開單勸導 = =',
-        '近距離看到國軍、警察跟消防員聯合演練，全套戰術背心跟新裝備看起來超帥超專業！國軍跟警消辛苦了 (´▽｀)',
+        '近距離看到國軍、警察跟消防員聯合演練，全套戰術背心跟新式頭盔看起來超帥超專業！國軍跟警消辛苦了 (´▽｀)',
+        '教召休息五分鐘偷滑手機報平安！這梯新發的模組化戰術背心跟抗彈板穿起來超紮實，操完城鎮演練整個汗流浹背 XD',
+        '在騎樓躲防空警報，剛好看到特勤員警全黑防彈裝具配警用重機俐落開道，旁邊消防特搜整排橘黑救援服超有氣勢！',
         '剛剛防空警報突然大響，我手一抖差點把熱湯打翻在褲子上，趕快進騎樓配合演習 XD',
-        '朋友這梯去教召剛傳訊息說正頂著大太陽在外面配合演習執勤，全副武裝真的太硬派，國軍辛苦了 QQ',
+        '朋友這梯去教召剛傳訊息說正頂著大太陽在外面配合演習守關鍵路口，全副武裝真的太硬派，教召弟兄辛苦了 QQ',
         '在騎樓躲防空警報看到有人還想偷溜過馬路沒在停車，旁邊警察直接吹哨衝上去攔停，這張罰單夠吃幾百份雞排了 = =',
-        '第一次在市區主幹道這麼近看到國軍機動部隊跟特搜消防一起作業，裝備整整齊齊 (ง •̀_•́)ง',
+        '第一次在市區主幹道這麼近看到國軍悍馬車隊、憲兵快反連跟消防特搜一起作業，裝備整整齊齊帥到不行 (ง •̀_•́)ง',
+        '剛在路口看到消防局重型救援車跟國軍化兵偵消車並排待命，還有特搜員身上的熱顯像儀跟新裝備，專業度直接拉滿！',
         `剛剛「${nm}」簡訊整間辦公室十幾支手機同時狂叫，心臟差點漏跳三拍，外頭大馬路瞬間清空超震撼！`,
         '天這麼熱看到警察、消防跟國軍弟兄全部穿著厚重裝備在街頭認真演練，由衷敬佩，大家真的辛苦了 T_T',
       ],
@@ -835,22 +887,29 @@ export function opSdayComment(sday: OpSdayInfo, slot: number, usedUsers?: Set<st
   const step = sday.k === 'resilience' && !isWarn ? 3 : 1;
   const idx = (opHash(`sd|${sday.k}|${isWarn ? (near ? 'wn' : 'we') : 'act'}|${slot}`) + variant * step) % pool.length;
   const [src, user] = opPickUserForCat('fire', `sday|${sday.k}|${slot}|${variant}`, usedUsers);
+  const text = pool[idx];
   const resMood: OpMood =
-    sday.k === 'resilience' && /辛苦|帥|專業|敬佩|充實/.test(pool[idx])
+    sday.k === 'resilience' && /辛苦|帥|專業|敬佩|充實|精實|氣勢/.test(text)
       ? 'pos'
       : sday.active
         ? 'urg'
         : near
           ? 'urg'
           : 'neu';
+  const resStyle =
+    sday.k === 'resilience'
+      ? /裝備|戰術|頭盔|帥|雲豹|悍馬|氣勢/.test(text)
+        ? ('sighting' as const)
+        : ('drill' as const)
+      : undefined;
   return {
     src,
     user,
     mood: resMood,
-    text: pool[idx],
+    text,
     incId: 0,
     sdayPost: 1,
-    ...(sday.k === 'resilience' ? { resiliencePost: 1 as const } : {}),
+    ...(sday.k === 'resilience' ? { resiliencePost: 1 as const, style: resStyle } : {}),
   };
 }
 

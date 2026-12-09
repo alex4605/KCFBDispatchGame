@@ -1538,6 +1538,173 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
     tod: 'all',
     text: '問家裡長輩為什麼冰箱永遠塞到門快關不起來還說沒東西吃？我先去旁邊冷靜，這題無解 = =',
   },
+  // ===== 祭品文（發雞排／珍奶／飲料／鹽酥雞） =====
+  {
+    cat: 'culture',
+    mood: 'pos',
+    tod: 'evening',
+    style: 'offering',
+    text: '【祭品】今晚港都主場如果逆轉封王，明天中午在文化中心門口發 100 份雞排加微糖珍奶，說到做到不刪文！',
+  },
+  {
+    cat: 'econ',
+    mood: 'pos',
+    tod: 'day',
+    style: 'offering',
+    text: '立個祭品文：今天收盤要是翻紅站回整數關卡，樓下前 30 位推文我一人請一杯手搖飲，絕不烙跑 XD',
+  },
+  {
+    cat: 'life',
+    mood: 'pos',
+    tod: 'morning',
+    style: 'offering',
+    text: '【祭品文】我剛洗完車，如果今天一整天港都沒下半滴雨，下班在巷口請大家 50 杯古早味紅茶 (ง •̀_•́)ง',
+  },
+  {
+    cat: 'culture',
+    mood: 'pos',
+    tod: 'all',
+    style: 'offering',
+    text: '明天中午搶演唱會門票！如果奇蹟搶到搖滾區，我直接買五十份鹽酥雞放公司茶水間請客，幫集氣 ><',
+  },
+  // ===== 做夢文（夢到內幕／醒來什麼都忘了） =====
+  {
+    cat: 'livelihood',
+    mood: 'neu',
+    tod: 'night',
+    style: 'dream',
+    text: '昨天半夜做了一個很長的夢，夢到港邊那間排隊兩小時的拉麵店湯頭其實是某大廠高湯包調的…啊醒來就忘了 = =',
+  },
+  {
+    cat: 'econ',
+    mood: 'neu',
+    tod: 'day',
+    style: 'dream',
+    text: '午休趴著睡覺夢到我們這棟商辦今年年終會多發半個月，醒來一看信箱只有加班排班表 QQ',
+  },
+  {
+    cat: 'livelihood',
+    mood: 'neu',
+    tod: 'evening',
+    style: 'dream',
+    text: '我剛剛夢到巷口新開那間生意爆好的鹹酥雞，老闆其實是老街排隊名店的前大弟子出來自己開的，純屬夢境如有雷同請別告我 XD',
+  },
+  {
+    cat: 'tech',
+    mood: 'neu',
+    tod: 'night',
+    style: 'dream',
+    text: '睡前做夢夢到下個月記憶體跟硬碟又要集體調漲兩成，醒來手刀去逛網拍結果發現錢包早就空了 orz',
+  },
+  // ===== 創作文（超展開／唬爛感滿滿） =====
+  {
+    cat: 'traffic',
+    mood: 'neu',
+    tod: 'morning',
+    style: 'fiction',
+    text: '剛剛騎車等 99 秒紅燈，旁邊阿伯從機車前踏板拿出整組手沖壺跟濾杯，在綠燈亮起那一秒剛好沖完一口乾掉，我全程看呆 = =',
+  },
+  {
+    cat: 'culture',
+    mood: 'pos',
+    tod: 'day',
+    style: 'fiction',
+    text: '在公園看象棋阿伯下棋，對面坐一個說自己是歐洲冠軍的外國人，阿伯邊喝青草茶邊走了三步，對方直接站起來鞠躬拜師 XD',
+  },
+  {
+    cat: 'debate',
+    mood: 'neu',
+    tod: 'evening',
+    style: 'fiction',
+    text: '剛去吃小火鍋，隔壁桌大哥把整鍋芋頭全部撈起來拿去飲料機加牛奶打成芋頭牛奶，整間店瞬間安靜五秒 Σ( ° △ °|||)',
+  },
+  {
+    cat: 'life',
+    mood: 'neu',
+    tod: 'night',
+    style: 'fiction',
+    text: '半夜在超商遇到一隻橘貓自己叼著百元鈔走到櫃檯前盯著罐頭，店員還真的幫牠找零放進項圈小袋子裡，這什麼港都奇景',
+  },
+  // ===== 業配文（此地無銀三百兩／葉佩雯） =====
+  {
+    cat: 'life',
+    mood: 'pos',
+    tod: 'all',
+    style: 'ad',
+    text: '純分享絕對不是業配！但我最近換了這款除濕機之後港都自然捲居然乖乖服貼，現在官網還有優惠，連結我放留言區喔 (´▽｀)',
+  },
+  {
+    cat: 'livelihood',
+    mood: 'pos',
+    tod: 'evening',
+    style: 'ad',
+    text: '本來對巷口新開的這間深夜丼飯沒什麼期待，結果一吃驚為天人、肉量多到滿出來！純粹真心推薦非業配，報我名字還送溏心蛋喔',
+  },
+  {
+    cat: 'tech',
+    mood: 'pos',
+    tod: 'night',
+    style: 'ad',
+    text: '換了這把靜音機械鍵盤之後半夜打遊戲室友再也沒來敲門，手感像在摸雲朵一樣！絕對沒收錢，順便分享我的 85 折折扣碼 XD',
+  },
+  {
+    cat: 'life',
+    mood: 'pos',
+    tod: 'day',
+    style: 'ad',
+    text: '身為港都通勤族真的推爆這款冰感防曬噴霧，騎車三十分鐘完全不黏膩，現在買二送一超划算，真心分享非葉佩雯！',
+  },
+  // ===== 通靈文（線索極少、叫網友憑空通靈找歌／找店／找片） =====
+  {
+    cat: 'culture',
+    mood: 'neu',
+    tod: 'night',
+    style: 'psychic',
+    text: '請問各位大神，我記得有一首歌副歌一直「喵喵喵」還是「登登登」，前奏很輕快，有人知道是哪一首嗎 QQ',
+  },
+  {
+    cat: 'culture',
+    mood: 'neu',
+    tod: 'evening',
+    style: 'psychic',
+    text: '求神一部以前看過的電影！主角好像穿深色外套、最後在雨中跑很快，片名兩個字還是四個字忘了，拜託各位 ><',
+  },
+  {
+    cat: 'livelihood',
+    mood: 'neu',
+    tod: 'day',
+    style: 'psychic',
+    text: '請問港都有一間超好吃的麵線，在某個大路口轉角、招牌好像是紅色或黃色、老闆戴眼鏡，有人知道在哪嗎？',
+  },
+  {
+    cat: 'livelihood',
+    mood: 'neu',
+    tod: 'all',
+    style: 'psychic',
+    text: '問一個小時候常吃的零食，包裝好像藍藍的、咬起來脆脆鹹鹹的、以前雜貨店有賣，現在突然好想吃有人知道叫什麼嗎 = =',
+  },
+  {
+    cat: 'culture',
+    mood: 'neu',
+    tod: 'day',
+    style: 'psychic',
+    text: '急問！剛剛在捷運站聽到一首超好聽的歌，歌詞只記得「喔喔喔」跟鼓聲很重，請問歌名是什麼？',
+  },
+  // ===== 街頭讚嘆警消裝備帥氣與專業 =====
+  {
+    cat: 'traffic',
+    mood: 'pos',
+    tod: 'day',
+    style: 'sighting',
+    text: '剛在路口停紅燈旁邊剛好停一台歐規重型消防車，近看車身器材架排得跟模型一樣整齊，消防員全套新式頭盔跟反光消防衣超帥 (´▽｀)',
+  },
+  {
+    cat: 'life',
+    mood: 'pos',
+    tod: 'evening',
+    style: 'sighting',
+    text: '傍晚在市區看到特勤警車跟員警全套戰術背心巡邏，裝備俐落又有氣場，忍不住多看了兩眼，警消弟兄真的超帥超專業！',
+  },
 ];
 
 /** 媒體關係良好時偶爾出現的網友正面口碑留言 */
@@ -1548,6 +1715,7 @@ export const OP_MEDIA_GOOD_COMMENTS: readonly string[] = [
   '我們社區上週剛裝完消防局宣導的住警器，昨天隔壁忘記關火立刻逼逼叫救了一家子，超實用 (・ω・)ノ',
   '今年消防局拍的防災短片也太有梗了吧 XD 笑完竟然真的把滅火器口訣背起來了',
   '剛看到媒體介紹我們的特搜隊裝備跟訓練，感覺裝備越來越齊全，住在這裡安心很多！',
+  '前陣子近距離看到消防特搜跟警方聯合演練，新式頭盔、熱顯像儀跟戰術背心帥到像電影劇照，專業度拉滿！',
 ];
 
 /** 義消規模與活躍度提升後，社群中偶爾出現的義消日常分享貼文 */

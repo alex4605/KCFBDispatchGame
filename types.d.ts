@@ -1693,7 +1693,15 @@ declare const OPINION: {
 declare const OP_USERS: ReadonlyArray<readonly [string, string]>;
 declare const OP_USERS_BY_CAT: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>>;
 declare const OP_CIVIC_NEWS: ReadonlyArray<{ tag: string; cat: string; tod: string; text: string }>;
-declare const OP_CIVIC_COMMENTS: ReadonlyArray<{ cat: string; mood: string; tod: string; text: string }>;
+declare const OP_CIVIC_COMMENTS: ReadonlyArray<{
+  cat: string;
+  mood: string;
+  tod: string;
+  style?: string;
+  text: string;
+}>;
+declare const OP_REPLY_POOLS: Record<string, readonly string[]>;
+declare function opPickReply(tgt: Record<string, any>, activeIds: ReadonlySet<number>, seed: string): string;
 declare const OP_MEDIA_GOOD_NEWS: ReadonlyArray<{ tag: string; lv: string; text: string }>;
 declare const OP_MEDIA_GOOD_COMMENTS: readonly string[];
 declare const OP_VOL_NEWS: ReadonlyArray<{ tag: string; lv: string; text: string }>;

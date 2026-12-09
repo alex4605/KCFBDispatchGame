@@ -321,11 +321,247 @@ export function opWeeklyComment(
   };
 }
 
-// ===== 滾動留言動態 =====
+// ===== 滾動留言動態與適配性回文庫 =====
 
-const REPLY_CIVIC = ['樓上 +1', '這我', '真的，每次都這樣', '笑死，太真實', '我以為只有我這樣', '推'];
-const REPLY_LIVE = ['我也在附近，還在處理', '剛經過，車還停在那邊', '求後續', '附近的人注意安全', '路口有警察在指揮'];
-const REPLY_DONE = ['已經通了', '剛經過車都撤了，應該沒事了', '路已經恢復通行了', '更新：已經處理完了'];
+/** 依貼文類型、平台文化與語氣嚴肅度分層的回文庫（確保不對嚴肅／哀傷貼文刷梗） */
+export const OP_REPLY_POOLS = {
+  // 嚴肅／重大災情／家屬致謝／派遣批評（嚴禁玩梗、顏文字、創作文質疑）
+  seriousLive: [
+    '附近的人注意安全',
+    '希望大家都平安',
+    '經過的記得讓出車道',
+    '剛查報案系統顯示還在處理中',
+    '剛經過，車還停在那邊',
+    '拜託一切平安',
+  ],
+  seriousDone: ['平安就好', '希望傷者早日康復', '辛苦第一線人員了', '還好有及時處置'],
+  seriousIncDone: ['平安就好', '已經通了，希望傷者沒事', '查報案系統已經結案了', '辛苦第一線人員了'],
+  familyThanks: [
+    '平安就好，辛苦救護跟消防人員了',
+    '看到家人平安真的很感動',
+    '祝福早日康復，救護員真的辛苦了',
+    '還好有及時處置，一生平安',
+  ],
+  severe: ['剛報平安了，大家小心安全', '我們這邊也平安，沒事別出門', '先確認瓦斯跟逃生通道', '希望所有人都平安'],
+  critique: [
+    '同感，這波調度真的要檢討',
+    '人手跟車輛感覺真的很吃緊',
+    '剛查報案系統同時好幾件，分隊應該都派空了',
+    '希望能把人力跟裝備補齊',
+  ],
+
+  // 一般進行中／已結案案件直擊
+  live: [
+    '我也在附近，還在處理',
+    '剛經過，車還停在那邊',
+    '剛查報案系統上面已經跳出來了',
+    '求後續',
+    '附近的人注意安全',
+    '路口有警察在指揮',
+    '圖勒？現場很大嗎',
+    '沒圖沒真相（誤）經過小心',
+  ],
+  done: ['已經通了', '剛經過車都撤了，應該沒事了', '路已經恢復通行了', '更新：已經處理完了', '剛查報案系統已經結案了'],
+
+  // 多樣化貼文類型專屬回文
+  offering: [
+    '卡祭品',
+    '先卡祭品等兌現',
+    '卡祭品＋1，已截圖存證',
+    '朝聖，說到做到別刪文喔',
+    '媽我在這，領祭品算我一份',
+    '神串留名，坐等發放地點',
+    '不能只有我看到，已幫你備份',
+  ],
+  dream: [
+    '這夢做得也太詳細了吧',
+    '記者快來抄，夢境細節太真實',
+    '醒醒吧你沒有夢到',
+    '這個夢我好像也做過，確實',
+    '夢裡什麼都有 XD',
+    '留友看，這篇感覺會爆',
+  ],
+  fiction: [
+    '這是創作文吧？',
+    '沒圖沒真相',
+    '圖勒？',
+    '創作文給過，文筆不錯',
+    '不能只有我看到，這劇情太扯',
+    '神串留名，我就靜靜看你編',
+  ],
+  ad: [
+    '可惡被燒到了',
+    '本來想嘴業配結果還是被燒到',
+    '被燒到了，先存起來再說',
+    '業配味都飄出來了，葉佩雯你好',
+    '沒圖沒真相，發票拿出來看看',
+    '留友看，這業配寫得算自然',
+    '雀食.jpg 差點就信了',
+    '不能只有我看到這個業配',
+  ],
+  psychic: [
+    '你是要我通靈嗎，線索也太少了吧',
+    '要我通靈喔，至少多給幾個字吧',
+    '通靈大師請上線，這題太難了',
+    '太多都長這樣了，觀落陰都找不到',
+    '這線索是要通靈王才答得出來',
+    '笑死，每次這種通靈文都還是有人神得到',
+  ],
+  psychicSong: [
+    '你是要我通靈嗎，太多歌都這樣了',
+    '要我通靈喔，用文字哼歌誰聽得出來啦',
+    '通靈大師請上線，我光看字完全唱不出來',
+    '太多歌副歌都這樣了，你不如錄一段哼的',
+    '這線索是要通靈王才答得出來',
+  ],
+  sighting: [
+    '同感，今天在路口看到裝備超帥',
+    '確實，現場看超有氣勢',
+    '雀食.jpg 裝備更新很有感',
+    '圖勒？好想看近照',
+    '沒圖沒真相，快補照片！',
+    '剛路過也有看到，真的帥',
+  ],
+  drill: [
+    '同感，這梯實兵演練很紮實',
+    '確實，剛在騎樓看到大家都很配合',
+    '雀食.jpg 陣仗超正式',
+    '圖勒？現場看一定很震撼',
+    '國軍跟警消辛苦了',
+  ],
+  drillPre: [
+    '感謝提醒，馬上跟家裡長輩說一聲',
+    '同感，上次手機防空警報大響真的嚇到',
+    '確實，等一下先不要出門卡在路上',
+    '收到，先把手邊飲料放穩 XD',
+  ],
+  drillReservist: [
+    '朝聖教召硬漢，大熱天辛苦了',
+    '這梯教召撞到實兵演練也太精實，辛苦了',
+    '同感，今年教召裝備看起來紮實很多',
+    '確實，教召弟兄辛苦了',
+    '大太陽底下全副武裝真的硬派',
+  ],
+
+  // 一般日常吐槽（依平台適配）
+  civicCommon: [
+    '樓上 +1',
+    '這我',
+    '同感',
+    '確實',
+    '雀食.jpg',
+    '真的，每次都這樣',
+    '笑死，太真實',
+    '不能只有我看到',
+    '留友看',
+    '鴿子封包，我現在才看到',
+  ],
+  pttExtra: ['專業五樓', '推簽名檔', '低調推', '專業推', '推'],
+  forumExtra: ['電梯向下', '神串留名', '朝聖', '媽我在這', '留友看'],
+  newsSocialExtra: ['記者快來抄', '圖勒？', '沒圖沒真相', '不能只有我看到'],
+} as const;
+
+/** 判斷一則留言是否屬於嚴肅／敏感語境（不可刷梗、不可用創作文或電梯向下等輕浮回文） */
+export function opIsSeriousComment(tgt: OpComment): boolean {
+  if (tgt.style === 'serious') return true;
+  if (tgt.resiliencePost || tgt.style === 'drill' || tgt.style === 'sighting') return false;
+  if (tgt.severePost || tgt.quakeFlood || tgt.familyThanks || tgt.dispatchIssue) return true;
+  if (tgt.mood === 'neg') return true;
+  return /OHCA|倒地|壓胸|輕生|家暴|爆裂物|身亡|殉職|報平安|捐款|延誤/.test(tgt.text);
+}
+
+/** 依貼文類型、平台來源與嚴肅度選出最適配的回文（零 rng 消耗） */
+export function opPickReply(tgt: OpComment, activeIds: ReadonlySet<number>, seed: string): string {
+  const h = opHash(seed);
+  const src = String(tgt.src || '');
+  const txt = String(tgt.text || '');
+  const isPtt = /^PTT/.test(src);
+  const isForum = /^巴哈|^Dcard/.test(src);
+  const isNewsSocial = /爆料公社|在地社團|新聞直播間/.test(src);
+
+  // 1) 嚴肅／家屬致謝／重大災害／批評貼文：嚴格使用尊重或務實回文
+  if (tgt.familyThanks) {
+    const p = OP_REPLY_POOLS.familyThanks;
+    return p[h % p.length];
+  }
+  if (tgt.severePost || tgt.quakeFlood) {
+    const p = OP_REPLY_POOLS.severe;
+    return p[h % p.length];
+  }
+  if (tgt.dispatchIssue || tgt.mood === 'neg') {
+    const p = OP_REPLY_POOLS.critique;
+    return p[h % p.length];
+  }
+  if (tgt.incId) {
+    const live = activeIds.has(tgt.incId);
+    if (opIsSeriousComment(tgt)) {
+      const p = live ? OP_REPLY_POOLS.seriousLive : OP_REPLY_POOLS.seriousIncDone;
+      return p[h % p.length];
+    }
+    const p = live ? OP_REPLY_POOLS.live : OP_REPLY_POOLS.done;
+    return p[h % p.length];
+  }
+  if (opIsSeriousComment(tgt)) {
+    const p = OP_REPLY_POOLS.seriousDone;
+    return p[h % p.length];
+  }
+
+  // 2) 特定貼文類型（祭品／做夢／創作／業配／通靈／裝備讚嘆／教召）＋對應平台用語
+  const st = tgt.style || (tgt.resiliencePost ? 'drill' : tgt.sighting || tgt.rareWorkPost ? 'sighting' : 'normal');
+  let base: readonly string[];
+  switch (st) {
+    case 'offering':
+      base = isPtt ? [...OP_REPLY_POOLS.offering, '低調推', '專業五樓'] : OP_REPLY_POOLS.offering;
+      break;
+    case 'dream':
+      base = isPtt
+        ? [...OP_REPLY_POOLS.dream, '低調推', '專業推', '推簽名檔', '專業五樓']
+        : isForum
+          ? [...OP_REPLY_POOLS.dream, '電梯向下']
+          : OP_REPLY_POOLS.dream;
+      break;
+    case 'fiction':
+      base = isForum
+        ? [...OP_REPLY_POOLS.fiction, '電梯向下']
+        : isPtt
+          ? [...OP_REPLY_POOLS.fiction, '專業五樓', '推簽名檔']
+          : OP_REPLY_POOLS.fiction;
+      break;
+    case 'ad':
+      base = isForum ? [...OP_REPLY_POOLS.ad, '電梯向下'] : OP_REPLY_POOLS.ad;
+      break;
+    case 'psychic': {
+      const pPool = /歌|副歌|歌詞/.test(txt) ? OP_REPLY_POOLS.psychicSong : OP_REPLY_POOLS.psychic;
+      base = isPtt ? [...pPool, '專業五樓'] : isForum ? [...pPool, '電梯向下'] : pPool;
+      break;
+    }
+    case 'sighting':
+      base = isPtt ? [...OP_REPLY_POOLS.sighting, '專業推', '專業五樓', '推簽名檔'] : OP_REPLY_POOLS.sighting;
+      break;
+    case 'drill': {
+      const dPool = /教召/.test(txt)
+        ? OP_REPLY_POOLS.drillReservist
+        : /等一下|待會|倒數|即將/.test(txt)
+          ? OP_REPLY_POOLS.drillPre
+          : OP_REPLY_POOLS.drill;
+      base = isPtt ? [...dPool, '專業推', '專業五樓', '低調推'] : dPool;
+      break;
+    }
+    default: {
+      // 一般日常／吐槽：依發文平台混入對應社群用語
+      const extra = isPtt
+        ? OP_REPLY_POOLS.pttExtra
+        : isForum
+          ? OP_REPLY_POOLS.forumExtra
+          : isNewsSocial
+            ? OP_REPLY_POOLS.newsSocialExtra
+            : [];
+      base = extra.length ? [...OP_REPLY_POOLS.civicCommon, ...extra] : OP_REPLY_POOLS.civicCommon;
+      break;
+    }
+  }
+  return base[h % base.length];
+}
 
 function cardKey(c: OpComment): string {
   return c.text;
@@ -358,13 +594,12 @@ export function opFeedAdvance(
   const replyable = store.feed.filter((c) => c.replies.length < 2);
   if ((r < 3 || !pick) && replyable.length) {
     const tgt = replyable[opHash(`fdt|${step}|${day}`) % replyable.length];
-    const pool = tgt.incId ? (activeIds.has(tgt.incId) ? REPLY_LIVE : REPLY_DONE) : REPLY_CIVIC;
     const used = new Set<string>([tgt.user, ...tgt.replies.map((x) => x.user), ...store.feed.map((x) => x.user)]);
     let [, user] = opPickUserForCat(tgt.cat || (tgt.incId ? 'fire' : 'life'), `fdr|${step}|${day}`, used);
     if (user === tgt.user || store.feed.some((c) => c.user === user)) {
       [, user] = opPickUserForCat('__all', `fdr2|${step}|${day}`, used);
     }
-    const text = pool[opHash(`fdp|${step}|${day}`) % pool.length];
+    const text = opPickReply(tgt, activeIds, `fdp|${step}|${day}`);
     if (!tgt.replies.some((x) => x.text === text)) {
       tgt.replies.push({ user, text });
       return;

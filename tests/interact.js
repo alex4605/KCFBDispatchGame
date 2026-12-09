@@ -1836,6 +1836,75 @@ const opinionCheck = (() => {
     const composeOk = composed.size >= 3;
     S.inc = [];
 
+    // 7.6) 多樣化貼文類型（祭品／做夢／創作／業配／通靈／裝備讚嘆）與回文適配性驗證（含平台隔離與嚴肅貼文不刷梗）
+    const styleCnt = {};
+    for (const c of OP_CIVIC_COMMENTS) {
+      if (c.style) styleCnt[c.style] = (styleCnt[c.style] || 0) + 1;
+    }
+    const postStyleOk =
+      (styleCnt.offering || 0) >= 4 &&
+      (styleCnt.dream || 0) >= 4 &&
+      (styleCnt.fiction || 0) >= 4 &&
+      (styleCnt.ad || 0) >= 4 &&
+      (styleCnt.psychic || 0) >= 4 &&
+      (styleCnt.sighting || 0) >= 2;
+
+    const sampleReplies = (tgt, activeIds, n = 40) => {
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(opPickReply(tgt, activeIds, 'rm|' + i));
+      return out;
+    };
+    const emptyAct = new Set();
+    const oneAct = new Set([99001]);
+    const JOKE_RE = /創作文|業配|葉佩雯|電梯向下|雀食|推簽名檔|專業五樓|笑死|媽我在這|雞排/;
+    const seriousReplies = [
+      ...sampleReplies({ src: 'PTT 港都板', user: 'a', mood: 'pos', text: '謝謝救護員把家人救回來', incId: 0, familyThanks: 1 }, emptyAct),
+      ...sampleReplies({ src: 'Threads', user: 'b', mood: 'urg', text: '剛剛報平安了大家還好嗎', incId: 0, severePost: 1 }, emptyAct),
+      ...sampleReplies({ src: 'PTT 港都板', user: 'c', mood: 'neg', text: '現場好像少了雲梯車', incId: 99001, dispatchIssue: 1 }, oneAct),
+      ...sampleReplies({ src: 'PTT 港都板', user: 'd', mood: 'urg', text: '中山路有人 OHCA 倒地救護員在壓胸', incId: 99001, style: 'serious' }, oneAct),
+    ];
+    const seriousGuardOk = seriousReplies.every((r) => !JOKE_RE.test(r));
+
+    const pttReps = sampleReplies({ src: 'PTT 八卦板', user: 'u1', mood: 'neu', text: '南部粽才是王道', incId: 0 }, emptyAct);
+    const threadsReps = sampleReplies({ src: 'Threads', user: 'u2', mood: 'neu', text: '南部粽才是王道', incId: 0 }, emptyAct);
+    const bahaReps = sampleReplies({ src: '巴哈場外', user: 'u3', mood: 'neu', text: '南部粽才是王道', incId: 0 }, emptyAct);
+    const platformMatchOk =
+      pttReps.some((r) => /專業五樓|推簽名檔|低調推|專業推/.test(r)) &&
+      threadsReps.every((r) => !/專業五樓|推簽名檔|電梯向下/.test(r)) &&
+      bahaReps.some((r) => /電梯向下|神串留名|朝聖/.test(r)) &&
+      threadsReps.some((r) => /確實|雀食\\.jpg|同感|留友看|鴿子封包/.test(r));
+
+    const offReps = sampleReplies({ src: 'PTT 棒球板', user: 'u4', mood: 'pos', text: '祭品紅茶', incId: 0, style: 'offering' }, emptyAct);
+    const drmReps = sampleReplies({ src: 'PTT 八卦板', user: 'u5', mood: 'neu', text: '夢到內幕', incId: 0, style: 'dream' }, emptyAct);
+    const ficReps = sampleReplies({ src: 'Dcard 閒聊', user: 'u6', mood: 'neu', text: '超扯故事', incId: 0, style: 'fiction' }, emptyAct);
+    const adReps = sampleReplies({ src: 'Threads', user: 'u7', mood: 'pos', text: '非業配分享', incId: 0, style: 'ad' }, emptyAct);
+    const psySongReps = sampleReplies({ src: 'PTT 港都板', user: 'u8', mood: 'neu', text: '有一首歌副歌一直喵喵喵', incId: 0, style: 'psychic' }, emptyAct);
+    const psyShopReps = sampleReplies({ src: 'Threads', user: 'u8b', mood: 'neu', text: '港都有一間紅色招牌的麵線', incId: 0, style: 'psychic' }, emptyAct);
+    const sgtReps = sampleReplies({ src: 'Threads', user: 'u9', mood: 'pos', text: '裝備超帥', incId: 0, style: 'sighting' }, emptyAct);
+    const liveIncReps = sampleReplies({ src: '港都爆料公社', user: 'u10', mood: 'neu', text: '中山路消防車停路邊', incId: 99001 }, oneAct);
+    const styleReplyOk =
+      offReps.some((r) => /卡祭品/.test(r)) &&
+      offReps.every((r) => !/雞排/.test(r)) &&
+      drmReps.some((r) => /低調推|記者快來抄|夢/.test(r)) &&
+      ficReps.some((r) => /這是創作文吧|沒圖沒真相|圖勒/.test(r)) &&
+      adReps.some((r) => /被燒到/.test(r)) &&
+      adReps.some((r) => /業配|葉佩雯|留友看/.test(r)) &&
+      psySongReps.some((r) => /你是要我通靈嗎，太多歌都這樣了/.test(r)) &&
+      psyShopReps.some((r) => /你是要我通靈嗎/.test(r)) &&
+      psyShopReps.every((r) => !/太多歌/.test(r)) &&
+      sgtReps.some((r) => /同感|確實|雀食\\.jpg|圖勒|沒圖沒真相|專業推/.test(r)) &&
+      liveIncReps.some((r) => /查報案系統/.test(r));
+
+    // 地震不可出現「提早進駐」「來襲前」「預置」「提早準備」「提早防備」
+    S.sday.cur = { k: 'quake', lv: 1, t0: S.t - 60, prep: { eoc: 1, usar: 1, vol: 1, warn: 1 } };
+    const qPrepHl = opinionHeadlines();
+    const qPrepCm = opinionComments();
+    const qPrepAll = qPrepHl.map((h) => h.text).concat(qPrepCm.map((c) => c.text)).join(' | ');
+    const quakeNoPreDeployOk = !/提早進駐|提早準備|提早防備|來襲前|預置|預先部署/.test(qPrepAll);
+    S.sday.cur = null;
+
+    const replyMatchOk = seriousGuardOk && platformMatchOk && styleReplyOk && quakeNoPreDeployOk;
+
     // 8) DOM 更新與收合展開正常無錯
     opinionUpdate();
     opinionToggle();
@@ -1878,6 +1947,8 @@ const opinionCheck = (() => {
         dispatchGapOk &&
         seriousKaoOk &&
         composeOk &&
+        postStyleOk &&
+        replyMatchOk &&
         toggledOff &&
         toggledOn,
       newsPool: OP_CIVIC_NEWS.length,
@@ -1926,6 +1997,8 @@ const opinionCheck = (() => {
       dispatchGapOk,
       seriousKaoOk,
       composeOk,
+      postStyleOk,
+      replyMatchOk,
       toggledOff,
       toggledOn,
     };
