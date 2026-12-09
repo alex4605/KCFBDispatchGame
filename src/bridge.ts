@@ -146,6 +146,8 @@ import {
   opinionNewsHTML,
   opinionReset,
   opinionStatusLevel,
+  OP_REPLY_POOLS,
+  opPickReply,
   opinionToggle,
   opinionUpdate,
   registerOpinionHost,
@@ -315,6 +317,8 @@ const READONLY_EXPORTS: Record<string, unknown> = {
   opinionFeedTick,
   opinionUpdate,
   opinionToggle,
+  OP_REPLY_POOLS,
+  opPickReply,
   registerOpinionHost,
 };
 

@@ -16,10 +16,14 @@ export interface OpCivicNewsItem {
   readonly text: string;
 }
 
+export type OpPostStyle =
+  'normal' | 'offering' | 'dream' | 'fiction' | 'ad' | 'psychic' | 'sighting' | 'drill' | 'serious';
+
 export interface OpCivicCommentItem {
   readonly cat: Exclude<OpCatKey, 'vol' | 'fire'>;
   readonly mood: 'neu' | 'pos';
   readonly tod: OpTimeOfDay | 'all';
+  readonly style?: OpPostStyle;
   readonly text: string;
 }
 
@@ -236,6 +240,7 @@ export interface OpComment {
   sighting?: 1;
   dispatchIssue?: 1;
   weekly?: 1;
+  style?: OpPostStyle;
 }
 
 export interface OpOverdispatchInfo {

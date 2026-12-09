@@ -10,6 +10,7 @@ import {
 } from './corpus-comments';
 import { OP_CIVIC_NEWS, OP_MEDIA_GOOD_NEWS, OP_SEASON_NEWS, OP_VOL_NEWS } from './corpus-news';
 import {
+  OP_REPLY_POOLS,
   opDispatchIssue,
   opDispatchIssueComment,
   opDispatchIssueNews,
@@ -17,6 +18,7 @@ import {
   opFeedFill,
   opFeedStep,
   opFollowUpNews,
+  opPickReply,
   opWeeklyComment,
   opWeeklyNews,
 } from './feed';
@@ -134,6 +136,8 @@ export {
   opBusyCrewComment,
   opNewStationNews,
   opNewStationComment,
+  OP_REPLY_POOLS,
+  opPickReply,
   registerOpinionHost,
 };
 
@@ -331,7 +335,7 @@ export function opinionHeadlines(): OpHeadline[] {
         lv: 'crit',
         text: sdayNewsMap[st.sday.k] || `「${st.sday.name}」應變中心開設，各分隊加派人手，沒事別往危險區域跑`,
       });
-    } else if (st.sday.warn) {
+    } else if (st.sday.warn && st.sday.k !== 'quake') {
       const near = st.sday.approach >= 0.55;
       const warnText =
         st.sday.k === 'resilience'
@@ -359,7 +363,7 @@ export function opinionHeadlines(): OpHeadline[] {
     for (const ph of sdayPrepHeadlines) {
       fireItems.push(ph);
     }
-    if (st.sday.warn && st.sday.approach >= 0.7 && fireItems.length < 3) {
+    if (st.sday.warn && st.sday.k !== 'quake' && st.sday.approach >= 0.7 && fireItems.length < 3) {
       const extraApproachMap: Record<string, string> = {
         typhoon: `「${st.sday.name}」倒數逼近，市場蔬菜跟泡麵被搶購一空，抽水機與沙包陸續送往低窪區`,
         rain: `「${st.sday.name}」雨帶即將壓境，地下道與低窪路段加強巡查，積水路段千萬別硬闖`,
