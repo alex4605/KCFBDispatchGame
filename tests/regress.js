@@ -1751,7 +1751,9 @@ function lint() {
       // 驗證電腦派遣員（stepCC）對電線掉落（powerline）會自動通報電力公司斷電，不再卡死
       const prevCC = Object.assign({}, S.cc);
       S.cc = { disp: 2, nurse: 0, dispOn: 1, nurseOn: 0, t: 0 };
-      const plInc = spawn({ k: 'powerline' });
+      // spawn 抽到無分隊可達的格子會回傳 undefined，重試幾次
+      let plInc = null;
+      for (let t = 0; t < 20 && !plInc; t++) plInc = spawn({ k: 'powerline' });
       let plPow1 = false,
         plDone = false;
       if (plInc) {

@@ -1395,136 +1395,298 @@ function emsProtoEffects() {
   };
 }
 
-/** 依現場救護車硬體實際配備計算本案 OHCA ROSC 加成（硬體未配齊之預立醫囑不生效） */
-function emsCaseRoscBonus(inc, unitsOpt) {
-  const u = emsProtoEnsure().unlocked;
-  const units = Array.isArray(unitsOpt) ? unitsOpt : typeof onScene === 'function' && inc ? onScene(inc) : [];
-  let rosc = 0;
-  for (const n of EMS_PROTO_TREE) {
-    if (!u[n.id] || !n.bonus || !n.bonus.rosc) continue;
-    if (n.reqEquip && !emsCaseHasEquip(inc, n.reqEquip, units)) continue;
-    rosc += n.bonus.rosc;
+// ═══════════════════════════════════════════════════════════════
+// 預立醫囑適應症：病況標籤 → 醫囑（取代關鍵字粗分類，避免「發燒」被當燒燙傷、「血壓」被當壓砸傷）
+// ═══════════════════════════════════════════════════════════════
+
+/** MED 印象診斷 → 病況標籤（OHCA 另依心律／ROSC 狀態加標籤） */
+const EMS_MED_TAGS = {
+  低血糖症: ['hypogly', 'altered'],
+  腸胃炎併脫水: ['gi'],
+  發熱待查: ['fever'],
+  小兒發熱待查: ['fever'],
+  氣喘急性發作: ['asthma'],
+  食物過敏: ['allergy'],
+  疑似闌尾炎: ['gi', 'pain'],
+  疑似輸尿管結石: ['pain'],
+  衰弱與脫水: ['gi'],
+  酒精中毒: ['alcohol', 'altered'],
+  單純外傷: ['minorTrauma'],
+  疑似急性心肌梗塞: ['acs'],
+  疑似急性冠心症: ['acs'],
+  疑似急性腦中風: ['stroke'],
+  尿毒症併意識改變: ['hyperk', 'brady', 'altered'],
+  急性肺水腫: ['pulmEdema'],
+  癲癇重積待評估: ['seizure', 'rsi'],
+  上消化道出血併休克前期: ['medBleed', 'shock', 'gi'],
+  過敏性休克: ['anaphylaxis', 'shock'],
+  急性精神症狀: ['agitation'],
+  精神狀態改變: ['agitation'],
+  足月待產: ['ob'],
+  到院前分娩: ['ob'],
+  疑似一氧化碳中毒: ['toxInhal'],
+  頭部外傷: ['minorTrauma'],
+  四肢外傷: ['minorTrauma'],
+  疑似氣胸: ['chest'],
+  頸椎揮鞭損傷: ['minorTrauma', 'pain'],
+  單純擦挫傷: ['minorTrauma'],
+  輕微擦挫傷: ['minorTrauma'],
+  蜂螫併過敏反應: ['anaphylaxis'],
+  藥物過敏反應: ['anaphylaxis'],
+  疑似硫化氫中毒: ['toxInhal', 'altered', 'rsi'],
+  血管迷走性暈厥: ['syncope'],
+  姿勢性低血壓: ['syncope'],
+  暈厥待查: ['syncope'],
+  疑似敗血症: ['sepsis', 'fever', 'altered'],
+  疑似吸入性肺炎: ['pneumonia'],
+  跌倒併橫紋肌溶解待排除: ['minorTrauma', 'pain'],
+  意識改變待查: ['altered'],
+  四肢擦挫傷併踝扭傷: ['minorTrauma', 'pain'],
+  踝關節扭傷: ['minorTrauma', 'pain'],
+  疑似股骨骨折: ['fracture', 'fractureMajor', 'pain'],
+  疑似髖部骨折: ['fracture', 'pain'],
+  完全性呼吸道異物梗塞: ['airway'],
+  熱痙攣: ['heat'],
+  疑似熱衰竭: ['heat', 'altered'],
+  疑似子宮外孕破裂: ['medBleed', 'shock', 'ob'],
+  過度換氣症候群: ['hypervent'],
+  自傷後傷口處置: ['minorTrauma'],
+  輕度失溫: ['hypotherm'],
+  疑似鴉片類藥物過量: ['opioid', 'altered'],
+  動物咬傷: ['minorTrauma'],
+  二度燙傷: ['burn', 'pain'],
+  電擊傷: ['burn', 'arrhythmia'],
+  酒精中毒併輕微外傷: ['alcohol', 'agitation', 'minorTrauma'],
+  多重創傷: ['traumaMajor', 'fracture', 'fractureMajor', 'hemorrhage', 'rsi'],
+  胸部鈍挫傷併休克前期: ['traumaMajor', 'chest', 'chestShock', 'hemorrhage', 'shock'],
+  壓砸傷併出血性休克: ['traumaMajor', 'crush', 'hemorrhage', 'shock', 'hyperk'],
+};
+
+/** 病況標籤 → 預立醫囑分科（決定吃哪一項分科加成） */
+const EMS_TAG_CAT = {
+  acs: 'cardiac',
+  brady: 'cardiac',
+  svt: 'cardiac',
+  arrhythmia: 'cardiac',
+  shock: 'cardiac',
+  pulmEdema: 'cardiac',
+  asthma: 'resp',
+  anaphylaxis: 'resp',
+  allergy: 'resp',
+  airway: 'resp',
+  pneumonia: 'resp',
+  toxInhal: 'resp',
+  rsi: 'resp',
+  traumaMajor: 'trauma',
+  fracture: 'trauma',
+  fractureMajor: 'trauma',
+  hemorrhage: 'trauma',
+  medBleed: 'trauma',
+  chest: 'trauma',
+  chestShock: 'trauma',
+  crush: 'trauma',
+  burn: 'trauma',
+  pain: 'trauma',
+  traumaArrest: 'trauma',
+  stroke: 'stroke',
+  seizure: 'neuro',
+  hypogly: 'neuro',
+  opioid: 'neuro',
+  agitation: 'neuro',
+  altered: 'neuro',
+  hyperk: 'neuro',
+  ohca: 'cardiac',
+  shockable: 'cardiac',
+  rosc: 'cardiac',
+  crit: 'cardiac',
+};
+
+/**
+ * 預立醫囑適應症：tags 任一符合才給；minLv 為最低病況等級；bls 為中級救護技術員即可執行（其餘須 EMT-P）
+ * @type {Record<string, { tags: string[], minLv?: number, bls?: boolean }>}
+ */
+const EMS_ORDER_IND = {
+  epi_ohca: { tags: ['ohca'] },
+  amio_arr: { tags: ['shockable'] },
+  manual_defib: { tags: ['shockable'] },
+  ecpr: { tags: ['shockable'] },
+  norepi: { tags: ['rosc', 'sepsis'], minLv: 1 },
+  vent_train: { tags: ['ohca', 'rsi'] },
+  rocuronium: { tags: ['rsi'], minLv: 1 },
+  stemi_read: { tags: ['acs'] },
+  aspirin_po: { tags: ['acs'], bls: true },
+  ntg_sl: { tags: ['acs', 'pulmEdema'] },
+  prasugrel: { tags: ['acs'], minLv: 1 },
+  atropine_iv: { tags: ['brady'] },
+  adenosine_iv: { tags: ['svt'] },
+  sync_cardio: { tags: ['arrhythmia', 'svt'], minLv: 1 },
+  tcp: { tags: ['brady'], minLv: 1 },
+  magnesium_sulfate: { tags: ['asthma', 'arrhythmia'] },
+  rush_pocus: { tags: ['shock'], minLv: 1 },
+  combivent: { tags: ['asthma', 'pneumonia'] },
+  epi_im: { tags: ['anaphylaxis'] },
+  dexamethasone: { tags: ['asthma', 'anaphylaxis', 'allergy'] },
+  cpap_bipap: { tags: ['pulmEdema', 'pneumonia'] },
+  hfnc: { tags: ['pulmEdema', 'pneumonia', 'toxInhal'] },
+  blue_pocus: { tags: ['pulmEdema', 'pneumonia', 'chest'] },
+  efast: { tags: ['traumaMajor', 'chest'] },
+  txa: { tags: ['hemorrhage', 'traumaArrest'], minLv: 1 },
+  needle_decomp: { tags: ['chest', 'traumaArrest'], minLv: 1 },
+  finger_decomp: { tags: ['chestShock', 'traumaArrest'], minLv: 1 },
+  ltowb: { tags: ['hemorrhage', 'medBleed', 'traumaArrest'], minLv: 1 },
+  calcium_gluconate: { tags: ['hyperk'] },
+  ri_d50w: { tags: ['hyperk'] },
+  tramadol: { tags: ['fracture', 'pain'] },
+  ketamine: { tags: ['fractureMajor', 'traumaMajor', 'burn', 'crush'], minLv: 1 },
+  pfc_care: { tags: ['traumaMajor', 'crush', 'burn'], minLv: 1 },
+  acetaminophen: { tags: ['fever', 'pain', 'burn'] },
+  d50w_gluc: { tags: ['hypogly', 'altered'] },
+  naloxone: { tags: ['opioid'] },
+  midazolam: { tags: ['seizure', 'agitation'] },
+  haloperidol: { tags: ['agitation'] },
+  alteplase: { tags: ['stroke'], minLv: 1 },
+  metoclopramide: { tags: ['gi'] },
+  abx_steward: { tags: ['sepsis'] },
+  prehosp_md: { tags: ['crit'] },
+};
+
+/** 單案預立醫囑處置加成上限、系統訓練加成上限與 ROSC 加成上限 */
+const EMS_ORDER_SPD_CAP = 0.25;
+const EMS_SYS_SPD_CAP = 0.15;
+const EMS_ROSC_CAP = 0.2;
+
+/** 無 MED 診斷時的保守分類（整詞比對，不再用「燒／壓／傷」單字） */
+/** @type {Array<[RegExp, string]>} */
+const EMS_TAG_FALLBACK = [
+  [/心肌梗塞|胸痛|冠心症/, 'acs'],
+  [/中風|偏癱|口齒不清/, 'stroke'],
+  [/氣喘|哮喘/, 'asthma'],
+  [/過敏性休克|蜂螫/, 'anaphylaxis'],
+  [/肺水腫/, 'pulmEdema'],
+  [/異物梗塞|噎/, 'airway'],
+  [/癲癇|抽搐/, 'seizure'],
+  [/低血糖/, 'hypogly'],
+  [/藥物過量|鴉片/, 'opioid'],
+  [/燒燙傷|燙傷|燒傷/, 'burn'],
+  [/骨折/, 'fracture'],
+  [/壓砸|重物壓/, 'crush'],
+  [/大出血|出血性休克/, 'hemorrhage'],
+  [/氣胸/, 'chest'],
+  [/敗血/, 'sepsis'],
+  [/發燒|高燒|發熱/, 'fever'],
+  [/嘔吐|腹痛|腸胃/, 'gi'],
+  [/躁動|精神|情緒激動/, 'agitation'],
+  [/一氧化碳|硫化氫|中毒/, 'toxInhal'],
+];
+
+/** 依 MED 診斷與 OHCA 狀態推定病況等級與標籤（零 rng() 呼叫） */
+function emsCaseTags(inc) {
+  /** @type {Set<string>} */
+  const tags = new Set();
+  if (!inc || !inc.pm) return { lv: 0, tags, dead: false };
+  const pm = inc.pm;
+  const M = pm.cc !== undefined && typeof MED !== 'undefined' ? MED[pm.cc] : null;
+  const Kd = typeof KIND !== 'undefined' ? KIND[inc.k] : null;
+  const dead = !!(pm.dead || (M && M.dead && /明顯死亡/.test(M.imp || '')) || inc.k === 'doa' || inc.k === 'doacrime');
+  let lv = M ? M.lv || 0 : (Kd && Kd.lv) || 0;
+  if (pm.als && lv < 1) lv = 1;
+  if (dead) return { lv: 0, tags, dead: true };
+  if (pm.ohca) {
+    lv = 2;
+    tags.add('ohca');
+    if (pm.ohcaShockable) tags.add('shockable');
+    if (pm.ohcaRosc) tags.add('rosc');
+    if (inc.k === 'traumaohca' || (M && /創傷/.test(M.imp || ''))) tags.add('traumaArrest');
+  } else if (M && EMS_MED_TAGS[M.imp]) {
+    for (const t of EMS_MED_TAGS[M.imp]) tags.add(t);
+  } else {
+    const txt = (M ? M.n + ' ' + M.imp : '') + ' ' + (inc.nm || '') + ' ' + (Kd ? Kd.n || '' : '');
+    for (const [re, t] of EMS_TAG_FALLBACK) if (re.test(txt)) tags.add(t);
   }
-  return rosc;
+  if (lv >= 1 || (typeof isEmsCritical === 'function' && isEmsCritical(inc))) tags.add('crit');
+  return { lv, tags, dead };
 }
 
-/** 依救護案件類型與現場車輛硬體計算本案實際生效的預立醫囑、缺件清單與處置倍率（零 rng() 呼叫） */
+/** 現場是否有可執行預立醫囑的 EMT-P（鳳凰義消補位之三人編組不算，車上並無高級救護技術員） */
+function emsCaseHasParamedic(units) {
+  return units.some(
+    (u) => (u.code === '91' || u.code === '95' || u.code === '99') && u.tp && !u.volEms && u.st !== 'idle',
+  );
+}
+
+/** 單一醫囑節點對本案的加成：取符合標籤所屬分科之最大分科加成，否則退回節點 spd */
+function emsOrderGain(n, matched) {
+  const b = n.bonus || {};
+  let g = 0;
+  for (const t of matched) {
+    const c = EMS_TAG_CAT[t];
+    if (c && b[c]) g = Math.max(g, b[c]);
+  }
+  if (!g) g = b.spd || 0.02;
+  return g;
+}
+
+/** 依現場救護車硬體與 EMT-P 實際配置計算本案 OHCA ROSC 加成（未符適應症、缺硬體或無 EMT-P 皆不生效） */
+function emsCaseRoscBonus(inc, unitsOpt) {
+  const ap = emsAppliedOrders(inc, unitsOpt);
+  return ap.rosc;
+}
+
+/** 依救護案件病況、現場硬體與 EMT-P 計算本案實際生效的預立醫囑、缺件清單與處置倍率（零 rng() 呼叫） */
 function emsAppliedOrders(inc, unitsOpt) {
-  if (!inc || !inc.pm) return { orders: [], missingEquip: [], mult: 1 };
+  const empty = { orders: [], ids: [], missingEquip: [], noMedic: [], mult: 1, rosc: 0, qual: 0, tags: [], lv: 0 };
+  if (!inc || !inc.pm) return empty;
   const units = Array.isArray(unitsOpt) ? unitsOpt : typeof onScene === 'function' ? onScene(inc) : [];
-  const M = inc.pm.cc !== undefined && typeof MED !== 'undefined' ? MED[inc.pm.cc] : null;
-  const txt = ((M ? M.n + ' ' + M.imp + ' ' + M.f : '') + ' ' + (inc.nm || '') + ' ' + (inc.k || '')).toLowerCase();
+  const ct = emsCaseTags(inc);
+  if (ct.dead) return Object.assign({}, empty, { lv: 0 });
+  const unlocked = emsProtoEnsure().unlocked;
+  const medic = emsCaseHasParamedic(units);
   /** @type {string[]} */
   const orders = [];
   /** @type {string[]} */
-  const seen = [];
+  const ids = [];
   /** @type {Array<{ id: string, name: string, equip: string }>} */
   const missingEquip = [];
   /** @type {string[]} */
-  const seenMiss = [];
+  const noMedic = [];
   let extra = 0;
+  let rosc = 0;
+  let qual = 0;
 
-  const add = (id, bonus) => {
-    if (!emsProtoHas(id) || seen.includes(id)) return;
-    const n = emsProtoNode(id);
-    if (!n) return;
+  for (const n of EMS_PROTO_TREE) {
+    const ind = EMS_ORDER_IND[n.id];
+    if (!ind || !unlocked[n.id]) continue;
+    if ((ind.minLv || 0) > ct.lv) continue;
+    const matched = ind.tags.filter((t) => ct.tags.has(t));
+    if (!matched.length) continue;
     if (n.reqEquip && !emsCaseHasEquip(inc, n.reqEquip, units)) {
-      if (!seenMiss.includes(id)) {
-        seenMiss.push(id);
-        const eq = EMS_EQUIP_REQS[n.reqEquip];
-        missingEquip.push({ id: n.id, name: n.name, equip: eq ? eq.short : n.reqEquip });
-      }
-      return;
+      const eq = EMS_EQUIP_REQS[n.reqEquip];
+      missingEquip.push({ id: n.id, name: n.name, equip: eq ? eq.short : n.reqEquip });
+      continue;
     }
-    seen.push(id);
+    if (!ind.bls && !medic) {
+      noMedic.push(n.name);
+      continue;
+    }
+    ids.push(n.id);
     orders.push(n.name);
-    if (bonus) extra += bonus;
-  };
-
-  if (inc.pm.ohca) {
-    add('epi_ohca', 0);
-    if (inc.pm.ohcaShockable) add('amio_arr', 0);
-    add('manual_defib', 0.04);
-    add('tcp', 0.02);
-    add('calcium_gluconate', 0.02);
-    add('ri_d50w', 0.03);
-    add('rocuronium', 0.03);
-    add('vent_train', 0.03);
-    add('norepi', 0.03);
-    add('ecpr', 0.06);
-  } else {
-    const isTrauma = /創傷|骨折|出血|車禍|墜落|燒|刀|割|傷|壓|坍|氣胸|trauma|mva|fall/.test(txt);
-    const isCardiac = /胸痛|心肌|冠心|心律|心悸|休克|血壓|肺水腫|緩脈/.test(txt);
-    const isResp = /喘|呼吸|氣喘|過敏|缺氧|copd|嗆|肺水腫|哮/.test(txt);
-    const isStroke = /中風|偏癱|口齒|腦出血|意識不清/.test(txt);
-    const isNeuro = /抽搐|癲癇|昏迷|中毒|藥物|過量|酒|精神|躁動|血糖|低血|譫妄/.test(txt);
-    const isGi = /吐|暈|腹痛|發燒|高燒|敗血/.test(txt);
-
-    if (isCardiac) {
-      add('stemi_read', 0.03);
-      add('aspirin_po', 0.04);
-      add('ntg_sl', 0.06);
-      add('prasugrel', 0.05);
-      add('atropine_iv', 0.03);
-      add('adenosine_iv', 0.04);
-      add('sync_cardio', 0.06);
-      add('tcp', 0.05);
-      add('magnesium_sulfate', 0.03);
-      add('rush_pocus', 0.05);
-      add('norepi', 0.05);
-    }
-    if (isResp) {
-      add('combivent', 0.06);
-      add('epi_im', 0.05);
-      add('dexamethasone', 0.04);
-      add('cpap_bipap', 0.06);
-      add('hfnc', 0.06);
-      add('blue_pocus', 0.05);
-      add('magnesium_sulfate', 0.04);
-      add('rocuronium', 0.04);
-      add('vent_train', 0.05);
-    }
-    if (isTrauma) {
-      add('efast', 0.05);
-      add('txa', 0.06);
-      add('needle_decomp', 0.05);
-      add('finger_decomp', 0.06);
-      add('calcium_gluconate', 0.03);
-      add('ri_d50w', 0.04);
-      add('ltowb', 0.09);
-      add('tramadol', 0.04);
-      add('ketamine', 0.06);
-      add('pfc_care', 0.06);
-      add('acetaminophen', 0.02);
-    }
-    if (isStroke) {
-      add('d50w_gluc', 0.03);
-      add('alteplase', 0.1);
-    }
-    if (isNeuro) {
-      add('d50w_gluc', 0.04);
-      add('naloxone', 0.05);
-      add('atropine_iv', 0.03);
-      add('midazolam', 0.06);
-      add('haloperidol', 0.05);
-      add('magnesium_sulfate', 0.03);
-      add('calcium_gluconate', 0.03);
-      add('ketamine', 0.04);
-    }
-    if (isGi) {
-      add('metoclopramide', 0.03);
-      add('acetaminophen', 0.03);
-      add('abx_steward', 0.04);
-    }
-    if (!orders.length && emsProtoHas('acetaminophen')) add('acetaminophen', 0.02);
-    if (emsProtoHas('prehosp_md') && typeof isEmsCritical === 'function' && isEmsCritical(inc)) {
-      add('prehosp_md', 0.05);
-    }
+    extra += emsOrderGain(n, matched);
+    if (ct.tags.has('ohca') && n.bonus && n.bonus.rosc) rosc += n.bonus.rosc;
+    qual += (n.bonus && n.bonus.qual) || 0;
   }
 
+  // 輸注全血時同步補鈣（大量輸血檸檬酸鹽螯合）
+  if (ids.includes('ltowb') && unlocked.calcium_gluconate && !ids.includes('calcium_gluconate') && medic) {
+    const n = emsProtoNode('calcium_gluconate');
+    if (n) {
+      ids.push(n.id);
+      orders.push(n.name);
+      extra += 0.02;
+    }
+  }
   // 快速血型試劑卡與 LTOWB 全血輸注協同加成
   if (
-    seen.includes('ltowb') &&
+    ids.includes('ltowb') &&
     units.some(
       (u) =>
         (u.vstats && u.vstats.bloodTypeOn) ||
@@ -1537,16 +1699,28 @@ function emsAppliedOrders(inc, unitsOpt) {
     orders.push('快速血型定型協同');
   }
 
-  // 全體非硬體門檻之基礎節點速度加成（僅計入無硬體限制或現場已備齊硬體者，避免未帶器材仍獲加成）
-  let baseSpd = 0;
-  const unlocked = emsProtoEnsure().unlocked;
-  for (const n of EMS_PROTO_TREE) {
-    if (!unlocked[n.id] || !n.bonus || !n.bonus.spd) continue;
-    if (n.reqEquip && !emsCaseHasEquip(inc, n.reqEquip, units)) continue;
-    baseSpd += n.bonus.spd;
+  // 系統面訓練（診斷學、藥理學、管制藥品、冷鏈等非給藥節點）：須有 EMT-P 到場才發揮
+  let sys = 0;
+  if (medic) {
+    for (const n of EMS_PROTO_TREE) {
+      if (EMS_ORDER_IND[n.id] || !unlocked[n.id] || !n.bonus) continue;
+      if (n.reqEquip && !emsCaseHasEquip(inc, n.reqEquip, units)) continue;
+      sys += n.bonus.spd || 0;
+      qual += n.bonus.qual || 0;
+    }
   }
 
-  return { orders, missingEquip, mult: 1 + baseSpd + extra };
+  return {
+    orders,
+    ids,
+    missingEquip,
+    noMedic,
+    mult: 1 + Math.min(EMS_SYS_SPD_CAP, sys) + Math.min(EMS_ORDER_SPD_CAP, extra),
+    rosc: Math.min(EMS_ROSC_CAP, rosc),
+    qual,
+    tags: Array.from(ct.tags),
+    lv: ct.lv,
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1611,7 +1785,6 @@ function emsEvaluateCase(inc, ok, opt) {
   const units = typeof onScene === 'function' ? onScene(inc) : [];
   const hasAls = units.some((u) => (u.code === '91' || u.code === '95' || u.code === '99') && u.tp);
   const applied = emsAppliedOrders(inc, units);
-  const eff = emsProtoEffects();
 
   let hospName = '';
   if (typeof hospFor === 'function') {
@@ -1687,18 +1860,20 @@ function emsEvaluateCase(inc, ok, opt) {
       }
     }
 
+    // 對症套用預立醫囑：依病況等級給分（不因開出醫囑數量灌分）
     if (applied.orders.length) {
-      const ordBonus = Math.min(10, applied.orders.length * 3);
-      score += ordBonus;
-      factors.push('套用預立醫療指導：' + applied.orders.slice(0, 3).join('、'));
+      score += applied.lv >= 2 ? 8 : applied.lv >= 1 ? 6 : 3;
+      factors.push('對症套用預立醫療指導：' + applied.orders.slice(0, 3).join('、'));
+    }
+    if (applied.noMedic && applied.noMedic.length) {
+      factors.push('已核定「' + applied.noMedic[0] + '」但現場無 EMT-P，依規定不得執行');
     }
     if (applied.missingEquip && applied.missingEquip.length) {
       const m0 = applied.missingEquip[0];
       factors.push('已核定「' + m0.name + '」但到場救護車未裝配「' + m0.equip + '」未能啟動');
     }
-    if (eff.qualBonus > 0) {
-      score += Math.min(8, Math.round(eff.qualBonus * 0.4));
-    }
+    // 品質加成：僅計本案實際發揮的訓練與醫囑節點
+    if (applied.qual > 0) score += Math.min(6, Math.round(applied.qual * 0.3));
   }
 
   score = Math.max(0, Math.min(100, Math.round(score)));
