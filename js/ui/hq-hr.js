@@ -1,0 +1,165 @@
+// 局本部 · 人事室：員額編制、勤休制度、士氣與超勤加班費
+'use strict';
+
+function hrEsc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] || c);
+}
+
+/** 政策按鈕列 */
+function hrPolicyRow(title, key, table, cur, costOf) {
+  let h = '<div class="shopg">' + title + '</div><div class="buy hqbuy ems-train">';
+  for (const k in table) {
+    const o = table[k];
+    const on = String(cur) === String(k);
+    h +=
+      '<button data-hrpol="' +
+      key +
+      ':' +
+      k +
+      '"' +
+      (on ? ' class="on"' : '') +
+      '><b>' +
+      hrEsc(o.n) +
+      '</b>' +
+      (costOf ? ' <span class="sub">' + costOf(k) + '</span>' : '') +
+      '<br><span class="sub">' +
+      hrEsc(o.d) +
+      '</span></button>';
+  }
+  return h + '</div>';
+}
+
+/** 試算：若改用指定政策，每週勤務時數與每日超勤費 */
+function hrSimulate(key, val) {
+  const H = hrEnsure();
+  const save = { rot: H.rot, rest: H.rest, ot: H.ot };
+  if (key === 'rest') H.rest = Number(val);
+  else H[key] = val;
+  const wk = hrWeekHours();
+  const cost = Math.round(hrTotals().staff * hrOtPerDay() * HR_OT_RATE * (HR_OT[H.ot] || HR_OT.full).pay);
+  H.rot = save.rot;
+  H.rest = save.rest;
+  H.ot = save.ot;
+  return { wk, cost };
+}
+
+function hqHrHTML() {
+  const H = hrEnsure();
+  const T = hrTotals();
+  const M = hrMoraleTarget();
+  const mo = Math.round(H.morale);
+  const col = mo >= 65 ? 'var(--grn)' : mo >= 45 ? 'var(--amb)' : 'var(--red)';
+  const arrow = M.t > mo ? '↗' : M.t < mo ? '↘' : '→';
+  const wk = hrWeekHours();
+  const otDay = Math.round(T.staff * hrOtPerDay() * HR_OT_RATE * (HR_OT[H.ot] || HR_OT.full).pay);
+  const P = M.parts;
+  const part = (n, v) => (Math.round(v) ? n + ' ' + (v > 0 ? '+' : '') + Math.round(v) : '');
+  const why = [
+    part('勤務疲勞', P.fat),
+    part('加班費政策', P.pay),
+    part('缺員', P.under),
+    part('召回頻繁', P.recall),
+    part('欠發加班費', P.short),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  let h = '<div class="shopg">全市員額</div>';
+  h +=
+    '<div class="ems-skill"><div class="sub">編制 <b class="mono">' +
+    T.auth +
+    '</b> 人 · 現員 <b class="mono">' +
+    T.staff +
+    '</b> 人（' +
+    (T.auth ? Math.round((T.staff / T.auth) * 100) : 100) +
+    '%）· 本日當班 <b class="mono">' +
+    T.on +
+    '</b> 人 · 消防學校受訓中 <b class="mono">' +
+    T.pipe +
+    '</b> 人</div>' +
+    '<div class="sub">每週勤務 <b class="mono">' +
+    Math.round(wk) +
+    '</b> 小時（法定 40）· 預估每日超勤加班費 <b class="mono">' +
+    fmtMoney(otDay) +
+    '</b>（基本薪資由市府人事預算支應）</div></div>';
+  h +=
+    '<div class="ems-skill"><div class="ems-skill-hd"><b style="color:' +
+    col +
+    '">基層士氣 <span class="mono">' +
+    mo +
+    '</span></b><span class="sub">' +
+    arrow +
+    ' 目標 <span class="mono">' +
+    M.t +
+    '</span>' +
+    (why ? '（' + hrEsc(why) + '）' : '') +
+    '</span></div>' +
+    '<div class="ems-skill-bar"><i style="width:' +
+    mo +
+    '%;background:' +
+    col +
+    '"></i><s style="left:' +
+    M.t +
+    '%"></s></div>' +
+    '<div class="sub">士氣影響現場作業效率（每點 ±0.2%）、請假人數；低於 50 時救護給藥失誤與出勤車禍風險上升，且開始有人離職。</div></div>';
+  h += hrPolicyRow('輪休模式', 'rot', HR_ROT, H.rot, (k) => {
+    const r = hrSimulate('rot', k);
+    return '週 ' + Math.round(r.wk) + 'h · 每日 ' + fmtMoney(r.cost);
+  });
+  h += hrPolicyRow('勤中作息（勤務／休息）', 'rest', HR_REST, H.rest, (k) => {
+    const r = hrSimulate('rest', k);
+    return '週 ' + Math.round(r.wk) + 'h · 每日 ' + fmtMoney(r.cost);
+  });
+  h += hrPolicyRow('超勤加班費', 'ot', HR_OT, H.ot, (k) => '每日 ' + fmtMoney(hrSimulate('ot', k).cost));
+  h +=
+    '<div class="sub" style="margin:4px 0 8px">出勤時先動用清醒的當班人員；不足時喚醒勤中休息人員（延遲約 ' +
+    HR_DELAY_WAKE +
+    ' 秒），再不足則召回休假人員（延遲約 ' +
+    HR_DELAY_RECALL +
+    ' 秒、另計召回加班費），仍不足則該車無法出勤。</div>';
+  h +=
+    '<div class="shopg">各分隊人力</div><table class="hr-tbl"><tr><th>分隊</th><th>編制</th><th>現員</th><th>當班</th><th>清醒</th><th>可召回</th><th>出勤中</th></tr>';
+  for (let si = 0; si < S.nst; si++) {
+    const sh = hrShift(si);
+    const dep = hrDeployed(si);
+    const low = sh.staff < sh.auth * 0.8;
+    const busy = dep > sh.on;
+    h +=
+      '<tr><td>' +
+      hrEsc(SPOT[si] ? SPOT[si].n : '#' + si) +
+      '</td><td class="mono">' +
+      sh.auth +
+      '</td><td class="mono"' +
+      (low ? ' style="color:var(--red)"' : '') +
+      '>' +
+      sh.staff +
+      '</td><td class="mono">' +
+      sh.on +
+      '</td><td class="mono">' +
+      sh.awake +
+      '</td><td class="mono">' +
+      sh.recallCap +
+      '</td><td class="mono"' +
+      (busy ? ' style="color:var(--amb)"' : '') +
+      '>' +
+      dep +
+      '</td></tr>';
+  }
+  h += '</table>';
+  if (H.log.length) {
+    h += '<div class="shopg">人事日誌</div>';
+    for (const r of H.log)
+      h +=
+        '<div class="sub">第 ' +
+        r.day +
+        ' 天 · 超勤費 ' +
+        fmtMoney(r.ot) +
+        (r.short ? '（<b style="color:var(--red)">欠發</b>）' : '') +
+        ' · 士氣 ' +
+        Math.round(r.morale) +
+        (r.quit ? ' · <b style="color:var(--red)">離職 ' + r.quit + '</b>' : '') +
+        (r.hired ? ' · 招募 ' + r.hired : '') +
+        (r.arrived ? ' · 結訓分發 ' + r.arrived : '') +
+        '</div>';
+  }
+  return h;
+}

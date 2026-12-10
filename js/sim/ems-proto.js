@@ -1861,6 +1861,7 @@ function emsOrderErrP(id, skill, withMd) {
   const gap = r[1] - skill;
   let p = r[0] * 0.02 * (gap > 0 ? 1 + gap / 10 : Math.max(0.1, 1 + gap / 25));
   if (withMd) p *= 0.5;
+  if (typeof hrErrMult === 'function') p *= hrErrMult();
   return Math.min(0.6, p);
 }
 

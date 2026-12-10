@@ -178,6 +178,7 @@ function lodBuildReport(c) {
           rep: 4,
           hide: false,
           tone: 'law',
+          mor: 6,
           desc: '比照最高標準特卹並全面公開缺失與改善時程；耗費最高，但大幅凝聚基層士氣與社會信任。',
         },
         {
@@ -211,6 +212,7 @@ function lodBuildReport(c) {
           rep: -6,
           hide: true,
           tone: 'risk',
+          mor: -8,
           desc: '大幅壓低預算支出，但重創基層士氣與評鑑、激化媒體批評，且必留下高風險舊案。',
         },
       ]
@@ -246,6 +248,7 @@ function lodBuildReport(c) {
           rep: -3,
           hide: faults >= 1,
           tone: 'risk',
+          mor: -4,
           desc: '節省經費且低調處理，但影響同仁士氣與媒體觀感；若有指揮缺失恐遭吹哨爆料。',
         },
       ];
@@ -278,6 +281,7 @@ function lodDecide(id, optKey, autoReason) {
     S.rep = Math.max(0, S.rep + opt.rep);
     if (S.rep <= 0) S.over = true;
   }
+  if (opt.mor && typeof hrMorale === 'function') hrMorale(opt.mor);
   if (opt.hide && typeof hazEnsure === 'function') {
     const H = hazEnsure();
     if (H && Array.isArray(H.old)) {
@@ -315,6 +319,7 @@ function lodDecide(id, optKey, autoReason) {
     '」（支出 ' +
     fmtMoney(opt.cost) +
     (opt.rep ? '・評鑑 ' + (opt.rep > 0 ? '+' : '') + opt.rep : '') +
+    (opt.mor ? '・士氣 ' + (opt.mor > 0 ? '+' : '') + opt.mor : '') +
     (relMsgs.length ? '・' + relMsgs.join('、') : '') +
     '）';
   return true;

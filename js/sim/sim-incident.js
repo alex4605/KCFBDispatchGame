@@ -428,6 +428,7 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
     if ((kCls === '救護' || inc.pm.cc !== undefined) && onScene(inc).some((u) => onDuty(u) && isAmb(u) && u.volEms)) {
       vMul *= 1.3;
     }
+    if (typeof hrWorkMult === 'function') vMul *= hrWorkMult();
     if ((kCls === '救護' || inc.pm.cc !== undefined) && typeof emsAppliedOrders === 'function') {
       const ord = emsAppliedOrders(inc);
       if (ord.mult !== 1) vMul *= ord.mult;

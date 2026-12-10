@@ -19,7 +19,9 @@ export type AcctCategoryKey =
   | 'don'
   | 'comp'
   | 'emsTrain'
-  | 'emsLiab';
+  | 'emsLiab'
+  | 'ot'
+  | 'hire';
 
 export interface AcctDayRow {
   day: number;
@@ -59,6 +61,8 @@ export const ACCT_CAT: Readonly<Record<AcctCategoryKey, readonly [string, AcctDi
   comp: ['因公傷亡賠償／撫卹', '支出'],
   emsTrain: ['EMT-P 教育訓練', '支出'],
   emsLiab: ['救護國家賠償', '支出'],
+  ot: ['超勤加班費', '支出'],
+  hire: ['新進人員訓練', '支出'],
 };
 
 export const ACCT_KEEP = 15;

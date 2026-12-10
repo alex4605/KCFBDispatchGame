@@ -438,3 +438,4 @@ kbd{display:inline-block;padding:1px 6px;border-radius:4px;background:var(--pnl3
 .ems-skill-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
 .ems-skill-bar s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#fff;opacity:.75}
 .ems-train button.on{outline:2px solid var(--blu);outline-offset:-2px}
+.hr-tbl{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 8px}.hr-tbl th,.hr-tbl td{padding:2px 6px;text-align:right;border-bottom:1px solid rgba(255,255,255,.06)}.hr-tbl th:first-child,.hr-tbl td:first-child{text-align:left}

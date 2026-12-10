@@ -94,6 +94,7 @@ const MAIN_CLICK = [
   'emsnode',
   'emsunlock',
   'emstrain',
+  'hrpol',
   'emsevalf',
   'geartab',
   'resctab',
@@ -173,6 +174,13 @@ function handleHqClick(D) {
   if (D.emsnode) {
     if (typeof emsTreeSel !== 'undefined') emsTreeSel = D.emsnode;
     if (typeof emsTreeRender === 'function') emsTreeRender();
+    return true;
+  }
+  if (D.hrpol) {
+    const [k, v] = String(D.hrpol).split(':');
+    if (typeof hrSetPolicy === 'function') hrSetPolicy(k, v);
+    dirty();
+    ui();
     return true;
   }
   if (D.emstrain !== undefined) {
@@ -523,6 +531,7 @@ function handleHqClick(D) {
       addU(i, '警');
       // 鄉間分隊另配越野警備車；其餘車輛由局庫增購或待民間捐贈充實
       if (SABS[SPOT[i].n] || SABSN[SPOT[i].n]) addU(i, '43');
+      if (typeof hrOnNewStation === 'function') hrOnNewStation(i);
       const nb = mcvBrigades();
       msg =
         '已成立 ' +

@@ -27,6 +27,7 @@ function step0(dt) {
     if (typeof civDaily === 'function') civDaily();
     if (typeof lodDaily === 'function') lodDaily();
     if (typeof emsSkillDaily === 'function') emsSkillDaily();
+    if (typeof hrDaily === 'function') hrDaily();
     if (typeof statsDaily === 'function') statsDaily();
     if (typeof saveAuto === 'function') saveAuto();
   }
@@ -49,6 +50,7 @@ function step0(dt) {
     S.dspawn = 130 + rng() * 80;
   }
   if (typeof sdayStep === 'function') sdayStep(dt);
+  if (typeof hrStep === 'function') hrStep(dt);
   if (typeof trafficStep === 'function') trafficStep(dt);
   for (const u of S.units) stepUnit(u, dt);
   if (S.units.some((u) => u.gone)) {

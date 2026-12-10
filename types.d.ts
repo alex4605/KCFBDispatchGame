@@ -805,6 +805,13 @@ interface GameState {
   /** 地圖種子 */
   seed?: number;
   /** 危險物品管理科：列管場所、檢查紀錄、罰鍰累計 */
+  hr?: {
+    rot: string; rest: number; ot: string; morale: number;
+    st: Array<{ auth: number; staff: number }>;
+    pipe: Array<{ si: number; n: number; day: number }>;
+    attrAcc: number; recallH: number; short: number;
+    log: Array<{ day: number; ot: number; short: number; morale: number; quit: number; arrived: number; hired: number }>;
+  };
   hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number;
     /** 待裁示兩難事項（lobby 關說、grace 寬限） */
     dlg?: { id: number; t: string; site: number; fine: number; txt: string; day: number; who?: string }[];

@@ -470,6 +470,7 @@ function suggested(inc) {
 }
 function crewUp(u, mode) {
   u._eq = null;
+  if (typeof hrDirty === 'function') hrDirty();
   u.volEms = 0;
   if (!isAmb(u)) {
     u.mode = null;
@@ -512,6 +513,7 @@ function crewUp(u, mode) {
 }
 function crewDown(u) {
   u._eq = null;
+  if (typeof hrDirty === 'function') hrDirty();
   u.mode = null;
   u.tp = false;
   u.crew = 0;
@@ -526,6 +528,12 @@ function send(inc, u, mode) {
       ' 無法進場（' +
       (isBig(u.code) ? '大型車受巷弄或山區道路限制' : isBoat(u.code) ? '無水域或道路可通達' : '無可行路線') +
       '）';
+    return false;
+  }
+  // 人力：清醒人員立即出動；不足時喚醒勤中休息人員或召回休假人員（延遲出勤），再不足則無法出勤
+  const hc = typeof hrCheck === 'function' ? hrCheck(u, mode === 'ALS') : { ok: true, delay: 0, tier: 0 };
+  if (!hc.ok) {
+    msg = (SPOT[u.si] ? SPOT[u.si].n + '分隊' : u.cs) + '人力不足，' + u.cs + ' 無法出勤（當班與可召回人員皆已出勤）';
     return false;
   }
   if (!crewUp(u, mode)) return false;
@@ -545,6 +553,11 @@ function send(inc, u, mode) {
   u._sigKey = undefined;
   u._sigRepAt = undefined;
   u.lead = LEADC[u.code] && rng() < 0.22;
+  if (hc.delay) {
+    u.turn += hc.delay;
+    if (hc.tier === 2)
+      radio(inc, u.cs, '當班人力已全數出勤，召回休假人員返隊，約 ' + Math.round(u.turn) + ' 秒後出動。');
+  }
   if (u.code === '搜') radio(inc, u.cs, '特搜人員與搜救犬集結中，預計 ' + Math.round(u.turn) + ' 秒後出發。');
   let cnt = 0;
   for (const v of S.units) if (v.inc === inc.id) cnt++;
@@ -574,8 +587,11 @@ function nearest(inc, codes, als, opt) {
     if (u.st !== 'idle' || (codes.indexOf(u.code) < 0 && !arffSub && !(u.usar && codes.indexOf('搜') >= 0))) continue;
     if (!limOK(u, codes, opt, inc)) continue;
     if (als && isAmb(u) && tpFree(u.si) <= 0 && !(typeof civHasPhoenix === 'function' && civHasPhoenix(u.si))) continue;
-    const e = etaTo(u, inc);
+    const hc = typeof hrCheck === 'function' ? hrCheck(u, !!als) : null;
+    if (hc && !hc.ok) continue;
+    let e = etaTo(u, inc);
     if (e === null) continue;
+    if (hc && hc.delay) e += hc.delay;
     // 機場範圍內勤務優先派遣機場消防隊車輛；大量傷患優先派大傷巴士（95）
     const apR = apInc && u.lim === 'arff' ? 0 : 1,
       busR = mci && u.code === '95' ? 0 : 1;

@@ -2637,5 +2637,79 @@ check(
   emsPhase2Check,
 );
 
+const hrCheck12 = (() => {
+  const s3 = createAppSandbox({ seed: 41 });
+  return s3.run(`(() => {
+    const H = hrEnsure();
+    const T0 = hrTotals();
+    const seeded = H.st.length === S.nst && T0.auth > 0 && T0.staff === T0.auth;
+    // 1) 出勤人力分級：清醒→喚醒→召回→不足
+    const si = 0;
+    const pump = S.units.find((u) => u.si === si && u.code === '11');
+    H.st[si].staff = 30;
+    hrDirty();
+    const sh = hrShift(si);
+    const others = S.units.filter((u) => u.si === si && u !== pump);
+    for (const u of others) u.crew = 0;
+    hrDirty();
+    const t0 = hrCheck(pump, false);
+    // 以其他車輛佔用人力，逼出喚醒／召回／不足
+    const filler = others[0];
+    const seat0 = HR_SEATS[filler.code];
+    const tiers = [];
+    for (const k of [sh.awake - 4 + 1, sh.on - 4 + 1, sh.on + sh.recallCap - 4 + 1]) {
+      filler.crew = 1;
+      HR_SEATS[filler.code] = Math.max(0, k);
+      hrDirty();
+      tiers.push(hrCheck(pump, false).tier);
+    }
+    filler.crew = 0;
+    const tierOk = t0.tier === 0 && tiers[0] === 1 && tiers[1] === 2 && tiers[2] === 3;
+    // send() 遇人力不足拒絕出勤
+    const inc = { id: 88001, k: 'fire', nm: '測試', addr: 'x', ax: pump.x, ay: pump.y, x: pump.x + 30, y: pump.y, need: [], pm: {}, log: [] };
+    S.inc.push(inc);
+    reindex();
+    filler.crew = 1;
+    hrDirty();
+    const refused = send(inc, pump) === false && /人力不足/.test(msg);
+    filler.crew = 0;
+    if (seat0 === undefined) delete HR_SEATS[filler.code];
+    else HR_SEATS[filler.code] = seat0;
+    hrDirty();
+    // 2) 政策：勤二休一 20/4 當班人多、超勤費高、士氣目標低
+    H.st[si].staff = H.st[si].auth;
+    const on1 = hrTotals().on;
+    const m1 = hrMoraleTarget().t;
+    const ot1 = hrOtPerDay();
+    hrSetPolicy('rot', 'd2');
+    hrSetPolicy('rest', '4');
+    const on2 = hrTotals().on;
+    const m2 = hrMoraleTarget().t;
+    const ot2 = hrOtPerDay();
+    const policyOk = on2 > on1 && ot2 > ot1 * 2 && m2 < m1 && /勤二休一/.test(msg);
+    // 3) 每日：支付超勤費、士氣下滑、低士氣離職、缺額招募與結訓分發
+    const money0 = S.money = 50000;
+    H.morale = 30;
+    const staff0 = hrTotals().staff;
+    hrDaily();
+    const L = H.log[0];
+    const dailyOk = L.ot > 0 && S.money < money0 && L.quit > 0 && hrTotals().staff < staff0 && L.hired > 0 && H.pipe.length > 0;
+    const day0 = S.day;
+    S.day = day0 + HR_TRAIN_DAYS;
+    const before = hrTotals().staff;
+    hrDaily();
+    const arriveOk = H.log[0].arrived > 0 && hrTotals().staff > before - H.log[0].quit;
+    // 4) 低士氣效應
+    const effOk = hrErrMult() > 1 && hrCrashMult() > 1 && hrWorkMult() < 1;
+    // 5) 人事室分頁
+    hqTab = 'hr';
+    const html = hqHTML();
+    const uiOk = html.includes('基層士氣') && html.includes('data-hrpol="rot:d1"') && html.includes('各分隊人力');
+    return { ok: seeded && tierOk && refused && policyOk && dailyOk && arriveOk && effOk && uiOk,
+      seeded, tierOk, tiers, t0: t0.tier, refused, policyOk, dailyOk, arriveOk, effOk, uiOk };
+  })()`);
+})();
+check('12. 人事室（勤休制度、出勤人力分級、士氣、超勤加班費、離職與招募）', hrCheck12.ok, hrCheck12);
+
 console.log(failCount ? `${failCount} 項失敗（通過 ${passCount} 項）` : `全部 ${passCount} 項互動回歸測試通過`);
 process.exit(failCount ? 1 : 0);
