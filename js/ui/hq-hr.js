@@ -238,7 +238,7 @@ function hqHrCouncilHTML() {
       '）</b><span class="sub">議會關係每日往民意值回歸 ' +
       (pol < pv ? '↗' : pol > pv ? '↘' : '→') +
       '</span></div>' +
-      '<div class="sub">由日常勤務表現累積：結案成功率、迅速結案、受困救出、OHCA 救回加分；案件逾時（重大案件加重）、弊案曝光、救護國賠扣分。' +
+      '<div class="sub">由日常勤務表現累積：結案成功率、重大案件迅速結案、受困救出、OHCA 救回加分；案件逾時（重大案件加重）、弊案曝光、救護國賠扣分。' +
       (last ? '昨日 ' + (last.d > 0 ? '+' : '') + last.d.toFixed(1) + (why ? '（' + hrEsc(why) + '）' : '') : '') +
       '</div></div>';
   }

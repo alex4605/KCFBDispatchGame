@@ -2909,11 +2909,15 @@ const certCheck14 = (() => {
     P0.v = 80;
     hazEnsure().rel.pol = 50;
     hazRelDaily();
-    const polUp = S.hz.rel.pol === 51;
+    const polUp = S.hz.rel.pol === 53; // 差距 30 → 每日拉近一成
     P0.v = 20;
     hazRelDaily();
     const polDown = S.hz.rel.pol === 50;
-    const pubOk = pubDown && pubUp && polUp && polDown;
+    S.hz.rel.pol = 60;
+    P0.v = 59;
+    hazRelDaily();
+    const polMin1 = S.hz.rel.pol === 59;
+    const pubOk = pubDown && pubUp && polUp && polDown && polMin1;
     // 6) 急診壓床延誤：急診滿床時交接變久，分流協調員減半
     const realSnap = emsXSnap;
     emsXSnap = () => ({ hospitals: HOSP.map(() => ({ edPct: 100, resusAvail: 0 })) });

@@ -1,6 +1,6 @@
 // 民意輿情（整體參數 0～100）：市民對消防局的整體觀感，由日常勤務的具體表現累積
 // - 每案：準時結案、受困救出、OHCA 救回加分；逾時、出包扣分（重大案件放大）
-// - 每日：依前一日結案成功率緩慢趨近表現分數；弊案曝光、救護國賠等醜聞直接扣分
+// - 每日：依前一日結案成功率趨近表現分數（成功率 90% → 50、95% → 65、100% → 80）；弊案曝光、救護國賠等醜聞直接扣分
 // - 議會關係每日往民意值回歸（民意 70 → 議會關係慢慢升到 70）
 'use strict';
 
@@ -40,9 +40,9 @@ function pubOnCase(type, inc, pen) {
     return;
   }
   const pm = inc.pm || {};
-  if (pm.ohcaRosc) pubAdd(0.5, 'OHCA 救回');
-  else if ((pm.trap || 0) > 0) pubAdd(0.3 * amp, '受困救出');
-  else if (inc.max > 0 && (inc.left || 0) / inc.max >= 0.45) pubAdd(0.08 * amp, '迅速結案');
+  if (pm.ohcaRosc) pubAdd(0.3, 'OHCA 救回');
+  else if ((pm.trap || 0) > 0) pubAdd(0.12 * amp, '受困救出');
+  else if (Kd.lv && inc.max > 0 && (inc.left || 0) / inc.max >= 0.45) pubAdd(0.05 * amp, '重大案件迅速結案');
 }
 
 /** 民意等級文字 */
@@ -57,8 +57,8 @@ function pubDaily() {
   const row = st && st.days ? st.days.find((d) => d.day === S.day - 1) : null;
   const n = row ? row.ok + row.fail : 0;
   if (n > 0) {
-    const perf = Math.max(0, Math.min(100, 50 + (row.ok / n - 0.85) * 250));
-    const dv = (perf - P.v) * 0.06;
+    const perf = Math.max(0, Math.min(100, 50 + (row.ok / n - 0.9) * 300));
+    const dv = (perf - P.v) * 0.12;
     P.v = Math.max(0, Math.min(100, P.v + dv));
     P.d += dv;
     P.why['結案成功率'] = (P.why['結案成功率'] || 0) + dv;
