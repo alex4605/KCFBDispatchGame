@@ -171,6 +171,33 @@ interface NeedGroup {
 }
 
 /** 案件參數（inc.pm） */
+/** 救護主訴（MED） */
+interface MedCase {
+  lv: number;
+  n: string;
+  a: string;
+  q: string;
+  b: string;
+  f: string;
+  imp: string;
+  bt: number;
+  hr: number;
+  bp: string;
+  sp: number;
+  av: string;
+  dead?: number;
+  /** 分流檢傷：5 極度不緊急、4 稍不緊急 */
+  nu?: number;
+  /** 勸導自行就醫時其實是危急的額外機率 */
+  hid?: number;
+  /** 藏著的危急病況（印象診斷） */
+  hidTo?: string;
+  /** 差分代碼（STEMI 導程、中風腦區、主動脈剝離） */
+  dx?: string;
+  /** 一般救護進線抽中權重 */
+  w?: number;
+}
+
 interface IncidentParams {
   lvl?: number;
   area?: number;

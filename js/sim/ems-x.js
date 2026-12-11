@@ -15,11 +15,11 @@ const EMSX_COORD_COST = 30; // EMOC 分流協調員每日人事費（萬元）
 /** 確保延伸系統狀態 */
 function emsXEnsure() {
   if (!S.emsX || typeof S.emsX !== 'object')
-    S.emsX = { ref: 0, refLog: [], coord: 0, offload: 0, offN: 0, stress: 10, psy: 'none', tor: 0 };
+    S.emsX = { ref: 0, refLog: [], coord: 0, offload: 0, offN: 0, stress: 10, psy: 'cism', tor: 0 };
   const X = S.emsX;
   if (!Array.isArray(X.refLog)) X.refLog = [];
   if (typeof X.ref !== 'number') X.ref = 0;
-  if (!EMSX_PSY[X.psy]) X.psy = 'none';
+  if (!EMSX_PSY[X.psy]) X.psy = 'cism'; // 同儕支持每日 15 萬，預設開辦
   if (typeof X.stress !== 'number') X.stress = 10;
   return X;
 }

@@ -799,12 +799,20 @@ function handleIncidentClick(inc, D) {
         nt.action = 'escalated';
         inc.pm.als = true;
         S.rep -= 3;
+        // 藏著的危急病況浮現（例如頭暈其實是小腦中風）：改判主訴
+        const M0 = inc.pm.cc !== undefined ? MED[inc.pm.cc] : null;
+        const hi = M0 && M0.hidTo && typeof medIdxByImp === 'function' ? medIdxByImp(M0.hidTo) : -1;
+        if (hi >= 0) inc.pm.cc = hi;
+        const hidTxt = hi >= 0 ? '，疑似' + MED[hi].imp.replace(/^疑似/, '') : '';
         inc.log.push({
           w: '台',
-          s: '（分流護理師）複評時病患症狀加劇且伴隨胸悶頭暈，已立即中止勸導並請求儘速派遣救護車！',
+          s:
+            '（分流護理師）複評時病患症狀加劇' +
+            (hidTxt || '且伴隨胸悶頭暈') +
+            '，已立即中止勸導並請求儘速派遣救護車！',
           t: T,
         });
-        msg = '分流複評警示：' + (inc.nm || KIND[inc.k].n) + ' 症狀惡化，仍須派遣救護車！（評鑑 -3）';
+        msg = '分流複評警示：' + (inc.nm || KIND[inc.k].n) + ' 症狀惡化' + hidTxt + '，仍須派遣救護車！（評鑑 -3）';
       } else {
         const g = repGain(0.9);
         S.score += 45;

@@ -13,7 +13,8 @@ function pubEnsure() {
   if (typeof P.v !== 'number') P.v = PUB_START;
   if (!P.why || typeof P.why !== 'object') P.why = {};
   if (!Array.isArray(P.hist)) P.hist = [];
-  if (!PUB_SPK[P.spk]) P.spk = 0;
+  // 專責發言人每日僅 4 萬、效果明顯，預設開設（舊存檔保留原選擇）
+  if (!PUB_SPK[P.spk]) P.spk = 1;
   if (!(P.rum >= 0)) P.rum = 0;
   return P;
 }

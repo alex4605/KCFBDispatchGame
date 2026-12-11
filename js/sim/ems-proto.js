@@ -1466,6 +1466,45 @@ const EMS_MED_TAGS = {
   疑似急性心肌梗塞: ['acs'],
   疑似急性冠心症: ['acs'],
   疑似急性腦中風: ['stroke'],
+  // STEMI 差分：下壁合併右心室梗塞禁 NTG；左主幹病變（aVR）暫緩 P2Y12（可能緊急繞道手術）；主動脈剝離偽裝成 ACS，禁抗血小板與溶栓
+  急性前壁心肌梗塞: ['acs', 'pulmEdema'],
+  急性側壁心肌梗塞: ['acs'],
+  急性下壁心肌梗塞: ['acs', 'brady'],
+  急性下壁合併右心室梗塞: ['acs', 'brady', 'shock', 'rvInf'],
+  '疑似左主幹病變（aVR ST 上升）': ['acs', 'shock', 'lmca'],
+  急性後壁心肌梗塞: ['acs'],
+  疑似主動脈剝離: ['acs', 'pain', 'aortic'],
+  // 中風差分：後循環中風 FAST 陰性，靠 BE-FAST；腦幹、小腦中風易惡化
+  '疑似急性腦中風（大血管阻塞）': ['stroke'],
+  '疑似腦幹（中腦）中風': ['stroke', 'altered'],
+  疑似枕葉中風: ['stroke'],
+  疑似小腦中風: ['stroke', 'gi'],
+  // 不緊急主訴
+  門診檢驗異常待追蹤: [],
+  非緊急就醫交通需求: [],
+  非特異性不適: [],
+  上呼吸道感染: ['fever'],
+  鼻胃管滑脫: [],
+  牙痛: ['pain'],
+  手指小撕裂傷: ['minorTrauma'],
+  慢性處方用罄: [],
+  便秘腹脹: ['gi'],
+  成人輕度發燒: ['fever'],
+  焦慮失眠: [],
+  局部蚊蟲叮咬反應: ['allergy'],
+  '小兒發熱（活動力佳）': ['fever'],
+  '妊娠宮縮（已服安胎藥）': ['ob'],
+  '眩暈待查（周邊或中樞）': ['gi'],
+  '首次癲癇發作（已停止）': ['seizure'],
+  非典型胸悶: [],
+  頭痛待查: ['pain'],
+  小兒急性腸胃炎: ['gi'],
+  跌倒後腰背挫傷: ['minorTrauma', 'pain'],
+  '高血糖（無急性併發症）': [],
+  眼部異物: ['minorTrauma'],
+  '陣發性心悸（已緩解）': [],
+  導尿管阻塞併尿滯留: ['pain'],
+  疑似蜂窩性組織炎: ['fever'],
   尿毒症併意識改變: ['hyperk', 'brady', 'altered'],
   急性肺水腫: ['pulmEdema'],
   癲癇重積待評估: ['seizure', 'rsi'],
@@ -1601,6 +1640,36 @@ const EMS_ORDER_IND = {
   prehosp_md: { tags: ['crit'] },
 };
 
+/**
+ * 差分診斷禁忌：病況標籤 → 不可給的醫囑。現場要能「看出來」（see 任一醫囑已核定且有 EMT-P，或 EMT-P 能力值 ≥ 75）才會避開，
+ * 否則照一般 ACS 流程給藥，結案時有機會釀成嚴重處置失誤
+ * @type {Record<string, { ids: string[], why: string, see: string[], sev: number }>}
+ */
+const EMS_ORDER_CI = {
+  rvInf: { ids: ['ntg_sl'], why: '右心室梗塞依賴前負荷，NTG 會造成嚴重低血壓', see: ['stemi_read'], sev: 4 },
+  lmca: { ids: ['prasugrel'], why: '左主幹病變可能需緊急繞道手術，暫緩 P2Y12 負荷', see: ['stemi_read'], sev: 3 },
+  aortic: {
+    ids: ['aspirin_po', 'prasugrel', 'alteplase'],
+    why: '主動脈剝離偽裝成心肌梗塞，抗血小板會加劇出血',
+    see: ['rush_pocus', 'blue_pocus', 'efast'],
+    sev: 4,
+  },
+};
+
+/** 本案禁忌醫囑與是否看得出來（零 rng() 呼叫） */
+function emsCaseCi(tags, unlocked, medic, skill) {
+  /** @type {Record<string, { why: string, sev: number }>} */
+  const ban = {};
+  let seen = true;
+  for (const t in EMS_ORDER_CI) {
+    if (!tags.has(t)) continue;
+    const c = EMS_ORDER_CI[t];
+    for (const id of c.ids) ban[id] = { why: c.why, sev: c.sev };
+    if (!(medic && (skill >= 75 || c.see.some((id) => unlocked[id])))) seen = false;
+  }
+  return { ban, seen };
+}
+
 /** 單案預立醫囑處置加成上限、系統訓練加成上限與 ROSC 加成上限 */
 const EMS_ORDER_SPD_CAP = 0.25;
 const EMS_SYS_SPD_CAP = 0.15;
@@ -1685,7 +1754,19 @@ function emsCaseRoscBonus(inc, unitsOpt) {
 
 /** 依救護案件病況、現場硬體與 EMT-P 計算本案實際生效的預立醫囑、缺件清單與處置倍率（零 rng() 呼叫） */
 function emsAppliedOrders(inc, unitsOpt) {
-  const empty = { orders: [], ids: [], missingEquip: [], noMedic: [], mult: 1, rosc: 0, qual: 0, tags: [], lv: 0 };
+  const empty = {
+    orders: [],
+    ids: [],
+    missingEquip: [],
+    noMedic: [],
+    mult: 1,
+    rosc: 0,
+    qual: 0,
+    tags: [],
+    lv: 0,
+    held: [],
+    ciGiven: [],
+  };
   if (!inc || !inc.pm) return empty;
   const units = Array.isArray(unitsOpt) ? unitsOpt : typeof onScene === 'function' ? onScene(inc) : [];
   const ct = emsCaseTags(inc);
@@ -1704,6 +1785,11 @@ function emsAppliedOrders(inc, unitsOpt) {
   let extra = 0;
   let rosc = 0;
   let qual = 0;
+  const ci = emsCaseCi(ct.tags, unlocked, medic, skill);
+  /** @type {string[]} */
+  const held = [];
+  /** @type {Array<{ id: string, name: string, sev: number, why: string }>} */
+  const ciGiven = [];
 
   for (const n of EMS_PROTO_TREE) {
     const ind = EMS_ORDER_IND[n.id];
@@ -1718,6 +1804,13 @@ function emsAppliedOrders(inc, unitsOpt) {
     }
     if (!ind.bls && !medic) {
       noMedic.push(n.name);
+      continue;
+    }
+    const ban = ci.ban[n.id];
+    if (ban) {
+      // 看得出差分就避開；看不出來就照一般流程給了（無加成，結案判定失誤）
+      if (ci.seen) held.push(n.name);
+      else ciGiven.push({ id: n.id, name: n.name, sev: ban.sev, why: ban.why });
       continue;
     }
     ids.push(n.id);
@@ -1777,6 +1870,8 @@ function emsAppliedOrders(inc, unitsOpt) {
     qual,
     tags: Array.from(ct.tags),
     lv: ct.lv,
+    held,
+    ciGiven,
   };
 }
 
@@ -2119,8 +2214,17 @@ function emsEvaluateCase(inc, ok, opt) {
     // 品質加成：僅計本案實際發揮的訓練與醫囑節點
     if (applied.qual > 0) score += Math.min(6, Math.round(applied.qual * 0.3));
 
+    // 差分診斷：看出禁忌並避開加分；沒看出來照一般流程給藥，過半機率釀成處置失誤
+    if (applied.held.length) {
+      score += 4;
+      factors.push('依差分診斷避開禁忌：' + applied.held.slice(0, 2).join('、'));
+    }
     // EMT-P 能力不足之給藥／處置失誤
     err = applied.ids.length ? emsRollOrderErrors(applied.ids) : null;
+    if (applied.ciGiven.length && rng() < 0.55) {
+      const c = applied.ciGiven.reduce((a, b) => (b.sev > a.sev ? b : a));
+      if (!err || c.sev >= err.sev) err = { id: c.id, name: c.name + '（禁忌：' + c.why + '）', sev: c.sev };
+    }
     if (err) {
       const P = emsSkillEnsure();
       if (err.sev >= 4) {

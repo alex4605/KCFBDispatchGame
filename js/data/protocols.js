@@ -170,6 +170,7 @@ function phaseMiss(inc) {
   for (const i of req) if (!have.has(i)) return [i];
   return null;
 }
+/** @type {MedCase[]} */
 const MED = [
   {
     lv: 0,

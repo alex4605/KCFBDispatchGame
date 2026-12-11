@@ -8,6 +8,9 @@ function emsPortraitCat(inc) {
   const M = inc.pm && inc.pm.cc !== undefined && typeof MED !== 'undefined' ? MED[inc.pm.cc] : null;
   const txt = ((M && M.n + ' ' + M.f + ' ' + M.imp) || '') + ' ' + (inc.nm || '');
 
+  if (M && M.nu && M.lv === 0) return 'minor';
+  // 差分代碼優先：心肌梗塞的「梗塞」不可被當成呼吸道異物梗塞
+  if (M && M.dx) return /^stroke/.test(M.dx) ? 'stroke' : 'cardiac';
   if (k === 'gyn') return 'gyn';
   if (k === 'burn' || k === 'electro') return 'burn';
   if (
@@ -18,7 +21,7 @@ function emsPortraitCat(inc) {
     /一氧化碳|硫化氫|中毒|過量|蜂螫|過敏|咬傷|酒/.test(txt)
   )
     return 'toxic';
-  if (k === 'choke' || k === 'hypervent' || /梗塞|喘|氣喘|肺炎|氣胸|呼吸|換氣|痰/.test(txt)) return 'resp';
+  if (k === 'choke' || k === 'hypervent' || /異物梗塞|喘|氣喘|肺炎|氣胸|呼吸|換氣|痰/.test(txt)) return 'resp';
   if (k === 'watch' || k === 'polesc' || k === 'polfake' || k === 'polsta') return 'special';
   if (k === 'suicall' || k === 'selfharm' || k === 'psych' || k === 'crisis') return 'psych';
   if (
@@ -36,6 +39,142 @@ function emsPortraitCat(inc) {
   if (k === 'kidfever' || k === 'heat' || k === 'faint' || k === 'clinic' || k === 'ltc') return 'metabolic';
   return 'metabolic';
 }
+
+// 12 導程縮圖：3×4 導程格，ST 上升標紅、對側下降標藍（STEMI 差分）
+const EMS_LEADS = [
+  ['I', 'aVR', 'V1', 'V4'],
+  ['II', 'aVL', 'V2', 'V5'],
+  ['III', 'aVF', 'V3', 'V6'],
+];
+/** @param {string[]} up @param {string[]} dn */
+function emsLeadGridSVG(up, dn) {
+  let h = '';
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 4; c++) {
+      const L = EMS_LEADS[r][c];
+      const x = 6 + c * 21.5;
+      const y = 21 + r * 14.5;
+      const st = up.includes(L) ? 'up' : dn.includes(L) ? 'dn' : '';
+      const col = st === 'up' ? '#f87171' : st === 'dn' ? '#60a5fa' : 'rgba(148,163,184,.55)';
+      const yb = y + 9;
+      // 基線 → QRS → ST 段（上升／下降／平）→ T 波
+      const sy = st === 'up' ? yb - 3.2 : st === 'dn' ? yb + 2.4 : yb;
+      h +=
+        '<rect x="' +
+        x +
+        '" y="' +
+        y +
+        '" width="20" height="13" rx="1.2" fill="' +
+        (st === 'up' ? 'rgba(248,113,113,.14)' : st === 'dn' ? 'rgba(96,165,250,.12)' : 'rgba(15,23,42,.5)') +
+        '"/>' +
+        '<text x="' +
+        (x + 1.2) +
+        '" y="' +
+        (y + 4.6) +
+        '" fill="' +
+        col +
+        '" font-size="3.8" font-family="monospace">' +
+        L +
+        '</text>' +
+        '<path d="M' +
+        (x + 1) +
+        ' ' +
+        yb +
+        ' H' +
+        (x + 6) +
+        ' L' +
+        (x + 7.5) +
+        ' ' +
+        (yb - 5.5) +
+        ' L' +
+        (x + 9) +
+        ' ' +
+        (yb + 2) +
+        ' L' +
+        (x + 10) +
+        ' ' +
+        sy +
+        ' H' +
+        (x + 13) +
+        ' Q' +
+        (x + 15) +
+        ' ' +
+        (sy - 2.5) +
+        ' ' +
+        (x + 17) +
+        ' ' +
+        yb +
+        ' H' +
+        (x + 19) +
+        '" stroke="' +
+        col +
+        '" stroke-width="0.9" fill="none" stroke-linejoin="round"/>';
+    }
+  return h;
+}
+
+/** 腦部側視圖：標出病灶腦區（大腦中動脈、中腦、枕葉、小腦） @param {string} zone */
+function emsBrainSVG(zone) {
+  const Z = {
+    lvo: '<path d="M40 30 C46 26 56 27 60 33 C56 38 47 40 41 37 Z" fill="rgba(248,113,113,.5)" stroke="#fca5a5" stroke-width="0.8"/>',
+    mid: '<ellipse cx="52" cy="45" rx="4" ry="5" fill="rgba(248,113,113,.6)" stroke="#fca5a5" stroke-width="0.8"/>',
+    occ: '<path d="M64 30 C69 33 70 40 66 44 C63 42 61 36 64 30 Z" fill="rgba(248,113,113,.55)" stroke="#fca5a5" stroke-width="0.8"/>',
+    cbl: '<path d="M54 49 C58 46 66 47 67 52 C64 56 57 56 54 53 Z" fill="rgba(248,113,113,.6)" stroke="#fca5a5" stroke-width="0.8"/>',
+  };
+  return (
+    // 大腦（面向左）、腦幹、小腦輪廓
+    '<path d="M30 40 C27 30 35 21 47 21 C60 20 70 28 69 38 C69 44 66 47 62 47 L50 47 C44 48 35 47 30 40 Z" fill="rgba(192,132,252,.14)" stroke="#c084fc" stroke-width="1.2"/>' +
+    '<path d="M50 44 L49 58 M54 44 L54 58" stroke="#c084fc" stroke-width="1" stroke-linecap="round"/>' +
+    '<path d="M55 49 C59 46.5 66 47.5 67 52 C64 55.5 58 55.5 55 53" fill="rgba(192,132,252,.1)" stroke="#c084fc" stroke-width="0.9"/>' +
+    (Z[zone] || '')
+  );
+}
+
+/** 差分立繪：同一分類下依 dx 換成專屬導程分布／腦區圖（覆蓋 lbl、foot、art） */
+const EMS_DX_ART = {
+  stemiAnt: {
+    lbl: 'ANT STEMI',
+    foot: '前壁梗塞・V1–V4 ST↑',
+    art: () => emsLeadGridSVG(['V1', 'V2', 'V3', 'V4'], ['III', 'aVF']),
+  },
+  stemiLat: {
+    lbl: 'LAT STEMI',
+    foot: '側壁梗塞・I aVL V5–V6',
+    art: () => emsLeadGridSVG(['I', 'aVL', 'V5', 'V6'], ['III', 'aVF']),
+  },
+  stemiInf: {
+    lbl: 'INF STEMI',
+    foot: '下壁梗塞・II III aVF',
+    art: () => emsLeadGridSVG(['II', 'III', 'aVF'], ['I', 'aVL']),
+  },
+  stemiRv: {
+    lbl: 'INF+RV · V4R',
+    foot: '右心室梗塞・禁 NTG',
+    // 右側導程 V4R 取代 V4 顯示
+    art: () => emsLeadGridSVG(['II', 'III', 'aVF', 'V4'], ['I', 'aVL']).replace('>V4<', '>V4R<'),
+  },
+  stemiAvr: {
+    lbl: 'aVR ST↑ · LMCA',
+    foot: '左主幹・廣泛 ST↓',
+    art: () => emsLeadGridSVG(['aVR', 'V1'], ['I', 'II', 'III', 'aVF', 'aVL', 'V4', 'V5', 'V6']),
+  },
+  stemiPost: { lbl: 'POST · V7–V9', foot: '後壁梗塞・V1–V3 ST↓', art: () => emsLeadGridSVG([], ['V1', 'V2', 'V3']) },
+  ad: {
+    lbl: 'AORTIC DISSECT',
+    foot: '主動脈剝離・禁抗血小板',
+    art: () =>
+      // 主動脈弓與降主動脈，內膜撕裂假腔
+      '<path d="M34 58 V40 C34 26 60 24 62 38 V60" stroke="#f87171" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M34 58 V40 C34 26 60 24 62 38 V60" stroke="#180c0f" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<path d="M57 30 L61 36 L59 44 L63 52" stroke="#fde68a" stroke-width="1.2" fill="none"/>' +
+      '<text x="20" y="30" fill="#fca5a5" font-size="5" font-family="monospace">R 178</text>' +
+      '<text x="66" y="30" fill="#93c5fd" font-size="5" font-family="monospace">L 138</text>',
+  },
+  strokeLvo: { lbl: 'LVO · NIHSS 18', foot: '大血管阻塞・取栓中心', art: () => emsBrainSVG('lvo') },
+  strokeMid: { lbl: 'MIDBRAIN · CN III', foot: '中腦中風・眼瞼下垂', art: () => emsBrainSVG('mid') },
+  strokeOcc: { lbl: 'BE-FAST · EYES', foot: '枕葉中風・同側偏盲', art: () => emsBrainSVG('occ') },
+  strokeCbl: { lbl: 'BE-FAST · BALANCE', foot: '小腦中風・FAST 陰性', art: () => emsBrainSVG('cbl') },
+};
 
 // 10 種臨床 SVG 圖示與色票設定
 const EMS_PORTRAIT_META = {
@@ -154,6 +293,20 @@ const EMS_PORTRAIT_META = {
       '<path d="M48 22 L65 29 V43 C65 53 57 59 48 63 C39 59 31 53 31 43 V29 Z" fill="rgba(167,139,250,.18)" stroke="#a78bfa" stroke-width="1.4"/>' +
       '<path d="M48 35 C45.5 32.5 42 34 42.5 37.5 C43 40.5 48 44 48 44 C48 44 53 40.5 53.5 37.5 C54 34 50.5 32.5 48 35 Z" fill="#c4b5fd"/>',
   },
+  minor: {
+    lbl: 'TTAS 4–5',
+    foot: '非緊急・可衛教自行就醫',
+    col: '#94a3b8',
+    titleCol: '#cbd5e1',
+    brd: 'rgba(148,163,184,.5)',
+    bg: '#10151c',
+    art:
+      // 檢傷板與平穩心電圖
+      '<rect x="30" y="22" width="36" height="40" rx="3" fill="rgba(148,163,184,.12)" stroke="#94a3b8" stroke-width="1.3"/>' +
+      '<rect x="40" y="19" width="16" height="6" rx="1.5" fill="#475569"/>' +
+      '<path d="M36 33 H60 M36 40 H56 M36 47 H58" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<path d="M34 55 H44 L46 51 L48 58 L50 55 H62" stroke="#5dcaa5" stroke-width="1.3" fill="none" stroke-linejoin="round"/>',
+  },
   special: {
     lbl: 'SOS · ESCORT',
     foot: '特勤轉報／穿戴定位救護',
@@ -176,7 +329,10 @@ function portraitEmsHTML(inc, opt) {
   const d = typeof KIND !== 'undefined' ? KIND[inc.k] : null;
   const M = inc.pm && inc.pm.cc !== undefined && typeof MED !== 'undefined' ? MED[inc.pm.cc] : null;
   const cat = emsPortraitCat(inc);
-  const meta = EMS_PORTRAIT_META[cat] || EMS_PORTRAIT_META.metabolic;
+  const base = EMS_PORTRAIT_META[cat] || EMS_PORTRAIT_META.metabolic;
+  // 差分立繪只在到場評估後顯示（報案時還分不出前壁／下壁、哪個腦區）
+  const dxA = inc.rev && M && M.dx ? EMS_DX_ART[M.dx] : null;
+  const meta = dxA ? Object.assign({}, base, { lbl: dxA.lbl, foot: dxA.foot, art: dxA.art() }) : base;
   const vs = (inc.pm && (inc.pm.vs2 || inc.pm.vs1)) || null;
   const isCrit = typeof isEmsCritical === 'function' ? isEmsCritical(inc) : !!(inc.pm && inc.pm.als);
   const fr = inc.dur ? Math.min(1, (inc.work || 0) / inc.dur) : 0;

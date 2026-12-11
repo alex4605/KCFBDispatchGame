@@ -12,6 +12,7 @@
   "js/data/kinds.js",
   "js/data/kinds-rescue.js",
   "js/data/protocols.js",
+  "js/data/med-extra.js",
   "js/world/world.js",
   "js/world/world-rural.js",
   "js/world/world-north.js",

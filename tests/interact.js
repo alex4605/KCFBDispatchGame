@@ -2251,8 +2251,47 @@ const emsPhase1Check = (() => {
       adviseOk &&
       escOk;
 
+    // 6) 新主訴：極度不緊急 TTAS 5、稍不緊急 TTAS 4 藏危急（頭暈→小腦中風）、STEMI／中風差分立繪與醫囑禁忌
+    const mi = (imp) => medIdxByImp(imp);
+    const mkCc = (imp) => makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi(imp), als: false, ohca: false } });
+    const nu5 = mkCc('門診檢驗異常待追蹤');
+    const nu4 = mkCc('眩暈待查（周邊或中樞）');
+    const ttasOk = nu5.nurseTriage && nu5.nurseTriage.ttas === 5 && nu4.nurseTriage && nu4.nurseTriage.ttas === 4;
+    S.inc = [nu4];
+    nu4.nurseTriage.hiddenCrit = 1;
+    handleIncidentClick(nu4, { ntriage: 'advise' });
+    const hidOk = MED[nu4.pm.cc].imp === '疑似小腦中風' && nu4.log.some((e) => /小腦中風/.test(e.s));
+    const nNu5 = MED.filter((m) => m.nu === 5).length;
+    const nNu4 = MED.filter((m) => m.nu === 4).length;
+    const dxs = MED.filter((m) => m.dx).map((m) => m.dx);
+    const dxArtOk = dxs.every((dx) => {
+      const i = MED.findIndex((m) => m.dx === dx);
+      const inc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: i, als: true } });
+      inc.rev = 1;
+      const h = portraitEmsHTML(inc);
+      return h.includes(EMS_DX_ART[dx].lbl) && h.includes(/^stroke/.test(dx) ? 'EMS stroke' : 'EMS cardiac');
+    });
+    // 右心室梗塞：已核定 NTG、無判讀能力 → 照給（禁忌）；核定 12 導程判讀且 EMT-P 在場 → 避開
+    const Pp = emsSkillEnsure();
+    const unl0 = Object.assign({}, Pp.unlocked);
+    const sk0 = Pp.skill;
+    Pp.skill = 40;
+    const rvInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('急性下壁合併右心室梗塞'), als: true } });
+    const medic = Object.assign({}, amb, { code: '91', tp: 1, volEms: 0, st: 'work' });
+    Pp.unlocked = Object.assign({}, unl0, { ntg_sl: 1 });
+    delete Pp.unlocked.stemi_read;
+    const apA = emsAppliedOrders(rvInc, [medic]);
+    Pp.unlocked.stemi_read = 1;
+    const apB = emsAppliedOrders(rvInc, [medic]);
+    Pp.unlocked = unl0;
+    Pp.skill = sk0;
+    const ciOk =
+      apA.ciGiven.some((c) => c.id === 'ntg_sl') && !apA.ids.includes('ntg_sl') && apB.held.length > 0 && !apB.ciGiven.length;
+    const newCcOk = ttasOk && hidOk && nNu5 >= 10 && nNu4 >= 10 && dxs.length >= 11 && dxArtOk && ciOk;
+
     return {
-      ok: ohcaFiveOk && emsPortraitsOk && blsQuietOk && critPreOk && nurseOk,
+      ok: ohcaFiveOk && emsPortraitsOk && blsQuietOk && critPreOk && nurseOk && newCcOk,
+      newCcOk, ttasOk, hidOk, nNu5, nNu4, nDx: dxs.length, dxArtOk, ciOk,
       ohcaFiveOk,
       emsKindsN: emsKinds.length,
       emsPortraitsOk,
@@ -2946,6 +2985,7 @@ const certCheck14 = (() => {
     S.hr.tpPipe.pop();
     // 5c) 民意輿情：逾時扣分、OHCA 救回加分；議會關係往民意回歸
     const P0 = pubEnsure();
+    P0.spk = 0;
     P0.v = 60;
     pubOnCase('timeout', { k: 'ems', pm: {}, left: 0, max: 100 }, 10);
     const pubDown = pubGet() < 60;

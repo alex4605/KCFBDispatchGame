@@ -160,7 +160,8 @@ function emsPrepTeam(inc, M) {
   const txt = ((M && M.n + ' ' + M.f + ' ' + M.imp) || '') + ' ' + (inc.nm || '');
   if (pm.ohca || pm.ohcaRosc) return '急救室（啟動 OHCA 急救小組）';
   if (inc.k === 'birth' || /分娩|待產/.test(txt)) return '產科急診與新生兒急救小組';
-  if (/冠心|心肌|胸痛|胸悶|剝離|心電圖/.test(txt)) return '急救室（啟動心導管室團隊）';
+  if (/主動脈剝離/.test(txt)) return '急救室（啟動心臟血管外科團隊）';
+  if (/冠心|心肌|胸痛|胸悶|心電圖/.test(txt)) return '急救室（啟動心導管室團隊）';
   if (/中風|無力|口齒|歪斜/.test(txt)) return '急救室（啟動急性腦中風團隊）';
   if (inc.k === 'majortrauma' || /創傷|骨折|氣胸|墜落|大出血/.test(txt)) return '急救室（啟動重大創傷小組）';
   if (inc.k === 'co' || inc.k === 'overdose' || /中毒|過量|過敏|硫化氫/.test(txt)) return '急救室（毒物／急救小組）';
@@ -206,13 +207,16 @@ function evalNurseTriage(inc) {
     (inc.k === 'ems' && !pm.als && !pm.ohca && (!M || M.lv === 0)) || (!!nonUrgKinds[inc.k] && (!M || M.lv === 0));
   if (!eligible) return null;
   const ttas5 =
+    (M && M.nu === 5) ||
     inc.k === 'sport' ||
     inc.k === 'kidfever' ||
     inc.k === 'ltc' ||
     inc.k === 'hypervent' ||
     (M && /擦挫|扭傷|滑脫|過度換氣|發燒/.test(M.n + M.imp));
-  const ttas = ttas5 ? 5 : 4;
-  const hiddenCrit = rng() < (S.cc.nurse >= 2 ? 0.02 : 0.08) ? 1 : 0;
+  const ttas = ttas5 && !(M && M.nu === 4) ? 5 : 4;
+  // 稍不緊急主訴可能藏著危急病況（頭暈其實是小腦中風、首次癲癇、孕婦宮縮早產）；資深護理師較能察覺
+  const hid = (M && M.hid) || 0;
+  const hiddenCrit = rng() < (S.cc.nurse >= 2 ? 0.02 + hid * 0.5 : 0.08 + hid) ? 1 : 0;
   const reason =
     'TTAS 第 ' +
     ttas +
@@ -234,9 +238,18 @@ function evalNurseTriage(inc) {
 function mkMed() {
   const r = rng(),
     tier = r < 0.55 ? 0 : r < 0.86 ? 1 : 2;
-  const pool = MED.filter((m) => m.lv === tier && m.a),
-    m = pick(pool),
-    ci = MED.indexOf(m);
+  // 依權重抽主訴（差分病況權重較低，避免胸痛／中風洗版）
+  const pool = MED.filter((m) => m.lv === tier && m.a);
+  let wr = rng() * pool.reduce((s, x) => s + (x.w || 1), 0);
+  let m = pool[pool.length - 1];
+  for (const x of pool) {
+    wr -= x.w || 1;
+    if (wr < 0) {
+      m = x;
+      break;
+    }
+  }
+  const ci = MED.indexOf(m);
   if (tier === 2)
     return {
       need: [G(['91'], 1, '救護 ALS', 1), GB('manpower', 1)],
