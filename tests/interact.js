@@ -3049,7 +3049,22 @@ const certCheck14 = (() => {
     const c0 = Cc.cnt.r2[0];
     certDaily();
     const lapseOk = Math.abs(Cc.cnt.r2[0] - c0 * 0.7) < 0.01 && Cc.due.r2 === S.day + 7;
-    const econOk = virOk && polBudOk && repFaceOk && burdenOk && paidOk && lapseOk;
+    // 士氣事件：殉職重扣、每日消退，計入士氣目標；分隊越多預算上限越高
+    const He = hrEnsure();
+    He.ev = 0;
+    He.evLog = [];
+    const tA = hrMoraleTarget().t;
+    hrMoraleEv(-8, '同袍殉職');
+    const tB = hrMoraleTarget().t;
+    hrMoraleEv(20, 'x');
+    const evClamp = He.ev === 10;
+    He.ev = -8;
+    hrDaily();
+    const evDecay = Math.abs(He.ev - -6.8) < 0.01;
+    He.ev = 0;
+    const evOk = tA - tB === 8 && evClamp && evDecay && He.evLog.some((e) => e.why === '同袍殉職') && typeof hrMoraleTarget().parts.pub === 'number';
+    const capOk = econBudgetCap(51) === ECON.dailyBudgetCap + 37 * ECON.capPerSt && econBudgetCap(14) === ECON.dailyBudgetCap;
+    const econOk = virOk && polBudOk && repFaceOk && burdenOk && paidOk && lapseOk && evOk && capOk;
     const pub2Ok = winHit && transOk && rumOk && mediaOk && ampOk && referOk && secHtml.includes('data-pubspk="1"') && econOk;
     const pubOk = pubDown && pubUp && polUp && polDown && polMin1 && face0 && facePull && pub2Ok;
     // 6) 急診壓床延誤：急診滿床時交接變久，分流協調員減半
@@ -3086,7 +3101,7 @@ const certCheck14 = (() => {
     const uiOk = tabsOk && sel === SCHOOL_ID && /NAP/.test(ui1) && ui1.includes('data-cert="sel:ff2"') && ui1.includes('INSARAG') && ui1.includes('data-tctab="lv"') &&
       ui2.includes('data-emsx="psy:pro"') && ui2.includes('民意輿情') && ui2.includes('data-hqtab="acct:acct"') && ui3.includes('data-emsx="coord:1"');
     return { ok: initOk && listOk && openOk && awayOk && gradOk && gateOk && openGate && torOk && iftOk && bundleOk && recOk && preOk && tpAwayOk && pubOk && handOk && stOk && morOk && psyOk && uiOk,
-      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, refused, bundleOk, recOk, preOk, tpAwayOk, pubOk, pubDown, pubUp, polUp, polDown, winHit, transOk, rumOk, mediaOk, ampOk, referOk, virOk, polBudOk, repFaceOk, burdenOk, paidOk, lapseOk, fee, bad, good, spk, hiGain, handOk, w1, w2, stOk, morOk, psyOk, uiOk, tabsOk };
+      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, refused, bundleOk, recOk, preOk, tpAwayOk, pubOk, pubDown, pubUp, polUp, polDown, winHit, transOk, rumOk, mediaOk, ampOk, referOk, virOk, polBudOk, repFaceOk, burdenOk, paidOk, lapseOk, evOk, capOk, fee, bad, good, spk, hiGain, handOk, w1, w2, stOk, morOk, psyOk, uiOk, tabsOk };
   })()`);
 })();
 check(

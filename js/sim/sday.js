@@ -692,6 +692,11 @@ function sdaySettle() {
   } else if (denom && rate >= 0.75) rg = repGain(cur.lv ? 3 : 1.5);
   S.money += money;
   acctLog('sday', money);
+  // 撐過災害：表現好全隊有成就感；表現差則挫折（停休命令的辛苦另計）
+  if (typeof hrMoraleEv === 'function' && denom && !cur.man) {
+    if (rate >= 0.9) hrMoraleEv(cur.lv ? 5 : 3, '撐過災害');
+    else if (rate < 0.75) hrMoraleEv(-3, '災害應變挫敗');
+  }
   const r = {
     k: cur.k,
     lv: cur.lv,

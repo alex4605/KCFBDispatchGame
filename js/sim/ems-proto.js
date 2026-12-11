@@ -1947,6 +1947,7 @@ function emsApplyOrderError(inc, err) {
     if (typeof acctLog === 'function') acctLog('emsLiab', -amt);
     S.rep = Math.max(0, S.rep - 3);
     if (typeof pubAdd === 'function') pubAdd(-2, '救護國賠');
+    if (typeof hrMoraleEv === 'function') hrMoraleEv(-2, '救護國賠');
     msg =
       '⚖ 救護國賠：' +
       (inc.addr || '') +

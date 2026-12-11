@@ -855,6 +855,8 @@ interface GameState {
     usarX: number;
     napPipe: Array<{ from: number; to: number; day: number }>;
     usarN: number;
+    ev: number;
+    evLog: { day: number; why: string; d: number }[];
     base: number;
   };
   hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number;

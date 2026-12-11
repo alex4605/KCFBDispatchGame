@@ -531,6 +531,7 @@ function handleHqClick(D) {
       acctLog('veh', -totP);
       const u = addU(shopSt, c, true);
       hqLastBuy = u.id;
+      if (typeof hrMoraleEv === 'function') hrMoraleEv(1, '新車到位');
       msg = '已增購 ' + u.cs + '（' + CODE[c].n + '，-' + fmtMoney(totP) + '）';
       if (typeof hrWant === 'function' && S.hr && S.hr.st[shopSt]) {
         const gap = hrWant(shopSt) - S.hr.st[shopSt].auth;

@@ -58,9 +58,11 @@ const ST = {
 const ECON = {
   startMoney: 1200,
   newStation: 4800,
-  stBonus: 30,
+  stBonus: 45,
   dailyBaseCap: 1000,
   dailyBudgetCap: 2500,
+  // 每多一個分隊，市府預算上限再加（規模越大人事越重，51 隊全蓋滿時上限約 4350）
+  capPerSt: 50,
   emtpHire: 120,
   ccDispHire: 280,
   ccDispUpkeep: 18,

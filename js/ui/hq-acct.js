@@ -62,7 +62,7 @@ function hqAcctHTML() {
     '<div class="sub">日常案件與公務計入評鑑，評鑑越高每日預算越多；市政府每日公務預算基本額度上限 ' +
     fmtMoney(ECON.dailyBaseCap) +
     '、總撥款上限 ' +
-    fmtMoney(ECON.dailyBudgetCap) +
+    fmtMoney(econBudgetCap()) +
     '，親自指揮戰術案件另核發專案獎金。</div>' +
     '</div>';
   // 每日收支（最近 7 日，分科目）

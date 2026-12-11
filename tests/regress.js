@@ -1859,6 +1859,7 @@ function lint() {
         budD1Base: budD1.base,
         budD40Base: budD40.base,
         budD90Gross: budD90.gross,
+        budD90Cap: budD90.cap,
         budD90Capped: budD90.capped,
         lblGenTri,
         lblGenTrt,
@@ -1931,7 +1932,7 @@ function lint() {
         Math.abs(r.newFeatCheck.freq51 - 51 / 14) < 1e-9 &&
         r.newFeatCheck.budD1Base === 320 &&
         r.newFeatCheck.budD40Base === 1000 &&
-        r.newFeatCheck.budD90Gross === 2500 &&
+        r.newFeatCheck.budD90Gross === r.newFeatCheck.budD90Cap &&
         r.newFeatCheck.budD90Capped === true &&
         r.newFeatCheck.lblGenTri === '檢傷區' &&
         r.newFeatCheck.lblGenTrt === '醫療區' &&

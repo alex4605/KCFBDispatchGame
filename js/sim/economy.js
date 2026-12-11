@@ -14,17 +14,24 @@ function econPolFactor() {
   return 0.8 + pol / 250;
 }
 
+/** 每日市府預算上限：基本 2500，分隊每多一個再加 50 @param {number} [nst] */
+function econBudgetCap(nst) {
+  const n = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14);
+  return ECON.dailyBudgetCap + n * (ECON.capPerSt || 0);
+}
+
 function econDailyBudget(day, rep, nst) {
   const d = Math.max(1, day | 0);
   const rawBase = 320 + Math.min(d - 1, 15) * 35 + Math.max(0, d - 16) * 15;
   const base = Math.min(ECON.dailyBaseCap, rawBase);
-  const stBonus = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14) * ECON.stBonus;
+  const extraSt = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14);
+  const stBonus = extraSt * ECON.stBonus;
   const repFac = econRepFactor(rep != null ? rep : S.rep);
   const civFac = typeof civGlobalMetrics === 'function' ? civGlobalMetrics().budgetMul : 1;
   // 議會審議：評鑑換算的預算還要過議會這關（議會關係 50 → ×1.0；0 → ×0.8；100 → ×1.2）
   const polFac = econPolFactor();
   const rawGross = Math.round((base + stBonus) * repFac * civFac * polFac);
-  const cap = ECON.dailyBudgetCap;
+  const cap = econBudgetCap(nst);
   const capped = rawGross > cap;
   const gross = capped ? cap : rawGross;
   const cc = (S && S.cc) || { disp: 1, nurse: 0 };
@@ -413,6 +420,7 @@ function econFinalizeDonation(donId, code, si, cfg) {
     stLbl +
     (copay > 0 ? '，超出預算部分由局庫自籌 ' + fmtMoney(copay) : '，全額由捐贈預算支應') +
     '！';
+  if (typeof hrMoraleEv === 'function') hrMoraleEv(1.5, '民間捐贈新車');
   return { ok: true, unit: u, copay, totCost };
 }
 

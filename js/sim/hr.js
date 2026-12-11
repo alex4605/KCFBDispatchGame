@@ -137,6 +137,8 @@ function hrEnsure() {
       napPipe: [],
       usarN: 0,
       base: 0,
+      ev: 0,
+      evLog: [],
     };
   }
   const H = S.hr;
@@ -154,6 +156,8 @@ function hrEnsure() {
   if (!(H.usarX >= 0 && H.usarX < HR_USAR_X.length)) H.usarX = 0;
   if (!Array.isArray(H.napPipe)) H.napPipe = [];
   if (!(H.usarN >= 0)) H.usarN = 0;
+  if (typeof H.ev !== 'number') H.ev = 0;
+  if (!Array.isArray(H.evLog)) H.evLog = [];
   for (let si = 0; si < S.nst; si++) {
     if (H.st[si]) continue;
     const auth = Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
@@ -298,6 +302,27 @@ function hrDisasterKey() {
   return Math.round((ev.ann || ev.t0 || 0) * 10) + 1;
 }
 
+/**
+ * 士氣事件：殉職、受傷、議會刪減、災害結算、新車到位等日常事件累積成短期士氣加減（每日消退一成五，-15～+10）
+ * @param {number} d @param {string} why
+ */
+function hrMoraleEv(d, why) {
+  const H = hrEnsure();
+  H.ev = Math.max(-15, Math.min(10, Math.round((H.ev + d) * 10) / 10));
+  if (why) {
+    const L = H.evLog[0];
+    if (L && L.day === S.day && L.why === why) L.d = Math.round((L.d + d) * 10) / 10;
+    else H.evLog.unshift({ day: S.day, why, d });
+    if (H.evLog.length > 8) H.evLog.length = 8;
+  }
+}
+
+/** 民意對基層的影響：被罵或被肯定（民意 60 為中性，-4～+3） */
+function hrPubMor() {
+  if (typeof pubGet !== 'function') return 0;
+  return Math.max(-4, Math.min(3, (pubGet() - 60) / 7));
+}
+
 /** 士氣即時增減（事件用） */
 function hrMorale(delta) {
   const H = hrEnsure();
@@ -355,8 +380,10 @@ function hrMoraleTarget() {
   const stop = H.stop ? HR_STOP_MOR : 0;
   const short = H.short ? 8 : 0;
   const psy = typeof emsStressMor === 'function' ? emsStressMor() : 0;
-  const parts = { base: 74, fat: -fat, pay, under: -under, recall: -stop, short: -short, psy: -psy };
-  const t = 74 - fat + pay - under - stop - short - psy;
+  const ev = H.ev || 0;
+  const pub = hrPubMor();
+  const parts = { base: 74, fat: -fat, pay, under: -under, recall: -stop, short: -short, psy: -psy, ev, pub };
+  const t = 74 - fat + pay - under - stop - short - psy + ev + pub;
   return { t: Math.max(5, Math.min(95, Math.round(t))), parts };
 }
 
@@ -386,7 +413,8 @@ function hrDaily() {
     if (pb && typeof acctLog === 'function') acctLog('staffBurden', -pb);
     if (pb < burden) H.short = 1;
   }
-  // 士氣
+  // 士氣（日常事件的短期加減每日消退一成五）
+  H.ev = Math.round(H.ev * 0.85 * 10) / 10;
   const tg = hrMoraleTarget().t;
   H.morale = Math.round((H.morale + (tg - H.morale) * 0.25) * 10) / 10;
   // 離職：士氣低於 50 時按比例累積
@@ -594,6 +622,9 @@ function hrCouncil() {
     }
   }
   const row = { day: S.day, req, asked, approved, cut, pol: Math.round(pol), gap: R.gap };
+  // 議會刪減員額：基層覺得被犧牲；增員核准：補人有望
+  if (cut) hrMoraleEv(-3, '議會刪減員額');
+  else if (approved >= 5) hrMoraleEv(1, '議會核准增員');
   H.cLog.unshift(row);
   if (H.cLog.length > 8) H.cLog.length = 8;
   if (asked || cut)

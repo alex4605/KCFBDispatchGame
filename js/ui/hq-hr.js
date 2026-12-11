@@ -45,6 +45,19 @@ function hrSimulate(key, val) {
   return { wk, cost };
 }
 
+/** 近期影響士氣的事件（殉職、議會刪減、撐過災害…） */
+function hrEvLogHTML(H) {
+  const L = (H.evLog || []).filter((e) => S.day - e.day <= 5);
+  if (!L.length) return '';
+  return (
+    '<div class="sub">近期事件：' +
+    L.slice(0, 5)
+      .map((e) => hrEsc(e.why) + ' ' + (e.d > 0 ? '+' : '') + e.d + '（D' + e.day + '）')
+      .join(' · ') +
+    '</div>'
+  );
+}
+
 function hqHrHTML() {
   const H = hrEnsure();
   const T = hrTotals();
@@ -62,6 +75,8 @@ function hqHrHTML() {
     part('缺員', P.under),
     part('停休命令', P.recall),
     part('欠發加班費', P.short),
+    part('近期事件', P.ev),
+    part('民意觀感', P.pub),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -123,6 +138,7 @@ function hqHrHTML() {
     '"></i><s style="left:' +
     M.t +
     '%"></s></div>' +
+    hrEvLogHTML(H) +
     '<div class="sub">士氣影響現場作業效率（每點 ±0.2%）、請假人數；低於 50 時救護給藥失誤與出勤車禍風險上升，且開始有人離職。</div></div>';
   h += hrPolicyRow('輪休模式', 'rot', HR_ROT, H.rot, (k) => {
     const r = hrSimulate('rot', k);
