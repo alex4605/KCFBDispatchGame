@@ -10,6 +10,13 @@ function emsDxCat(dx) {
   if (/^(al|tx)/.test(dx)) return 'toxic';
   if (/^(ab|gu)/.test(dx)) return 'metabolic';
   if (dx === 'vPe') return 'resp';
+  if (/^ob/.test(dx)) return 'gyn';
+  if (/^(sn|dr)/.test(dx)) return 'toxic';
+  if (dx === 'mdDt') return 'psych';
+  if (dx === 'mdHtn' || dx === 'vAaa') return 'cardiac';
+  if (/^(hs|md)/.test(dx)) return 'metabolic';
+  if (dx === 'hmAvf' || dx === 'bxFall') return 'trauma';
+  if (/^(dv|if|hm|bx)/.test(dx)) return 'resp';
   return 'cardiac';
 }
 
@@ -333,7 +340,7 @@ const EMS_DX_ART = {
   },
   stemiRv: {
     lbl: 'INF+RV · V4R',
-    foot: '右心室梗塞・禁 NTG',
+    foot: '右心室梗塞・低血壓慎用 NTG',
     // 右側導程 V4R 取代 V4 顯示
     art: () => emsLeadGridSVG(['II', 'III', 'aVF', 'V4'], ['I', 'aVL']).replace('>V4<', '>V4R<'),
   },
@@ -342,9 +349,14 @@ const EMS_DX_ART = {
     foot: '左主幹・廣泛 ST↓',
     art: () => emsLeadGridSVG(['aVR', 'V1'], ['I', 'II', 'III', 'aVF', 'aVL', 'V4', 'V5', 'V6']),
   },
+  teleAmi: {
+    lbl: '12-LEAD → 醫指',
+    foot: '醫療指導判讀・急性心肌梗塞',
+    art: () => emsLeadGridSVG([], []),
+  },
   nstemi: {
-    lbl: 'NSTE-ACS ?',
-    foot: '初判・ST 段下降（待複閱）',
+    lbl: 'NSTE-ACS',
+    foot: 'ST 段下降・非 ST 上升',
     art: () => emsLeadGridSVG([], ['V4', 'V5', 'V6', 'I', 'II']),
   },
   stemiPost: { lbl: 'POST · V7–V9', foot: '後壁梗塞・V1–V3 ST↓', art: () => emsLeadGridSVG([], ['V1', 'V2', 'V3']) },
@@ -385,9 +397,9 @@ const EMS_DX_ART = {
     foot: 'T 波深倒置・左前降支狹窄',
     art: () => emsLeadGridSVG([], ['V2', 'V3']),
   },
-  tNonsp: { lbl: 'T WAVE ?', foot: '初判・T 波非特異（待複閱）', art: () => emsLeadGridSVG([], ['V3']) },
+  tNonsp: { lbl: 'T WAVE CHANGE', foot: 'T 波變化・非特異', art: () => emsLeadGridSVG([], ['V3']) },
   arAvb3: { lbl: '3° AVB · ESCAPE', foot: '完全房室阻滯・經皮節律', art: () => emsRhythmSVG('avb') },
-  brSinus: { lbl: 'SINUS BRADY ?', foot: '初判・竇性心搏過緩', art: () => emsRhythmSVG('brady') },
+  brSinus: { lbl: 'SINUS BRADY', foot: '竇性心搏過緩・atropine', art: () => emsRhythmSVG('brady') },
   arJr: { lbl: 'JUNCTIONAL · K+', foot: '交界性心律・高血鉀補鈣', art: () => emsRhythmSVG('jr') },
   arSvt: { lbl: 'SVT 210', foot: '窄 QRS 規則・迷走／adenosine', art: () => emsRhythmSVG('svt') },
   arAfRvr: { lbl: 'AF · RVR 160', foot: '不規則・速率控制', art: () => emsRhythmSVG('afib') },
@@ -396,7 +408,7 @@ const EMS_DX_ART = {
   arWctStable: { lbl: 'WCT · STABLE', foot: '寬 QRS 穩定・藥物或同步電擊', art: () => emsRhythmSVG('wct') },
   arWctUnstable: { lbl: 'WCT · UNSTABLE', foot: '寬 QRS 不穩定・立即同步電擊', art: () => emsRhythmSVG('wct') },
   arWctIrr: { lbl: 'PRE-EXCITED AF', foot: '不規則寬 QRS・禁房室結阻斷', art: () => emsRhythmSVG('wctIrr') },
-  svtAb: { lbl: 'SVT + ABERR ?', foot: '初判・SVT 合併差異傳導', art: () => emsRhythmSVG('wct') },
+  svtAb: { lbl: 'SVT + ABERR', foot: 'SVT 合併差異傳導', art: () => emsRhythmSVG('wct') },
   arPmFail: { lbl: 'PACER · NO CAPTURE', foot: '節律器失效・經皮節律', art: () => emsRhythmSVG('pm') },
   alAna: { lbl: 'ANAPHYLAXIS', foot: '過敏性休克・IM 腎上腺素', art: () => emsBodySVG('skin') + emsBodySVG('lips') },
   alUrt: { lbl: 'URTICARIA', foot: '全身蕁麻疹・觀察呼吸道', art: () => emsBodySVG('skin') },
@@ -406,9 +418,9 @@ const EMS_DX_ART = {
     foot: '錐體外症候群・禁多巴胺阻斷',
     art: () => emsPillSVG('#c084fc', 'METOCLOPRAMIDE'),
   },
-  szRead: { lbl: 'SEIZURE ?', foot: '初判・癲癇發作', art: () => emsBrainSVG('') },
+  szRead: { lbl: 'SEIZURE', foot: '癲癇發作・止痙', art: () => emsBrainSVG('') },
   txBzd: { lbl: 'BZD OD', foot: '苯二氮平類・維持呼吸道', art: () => emsPillSVG('#60a5fa', 'BENZODIAZEPINE') },
-  opRead: { lbl: 'OPIOID ?', foot: '初判・鴉片類過量', art: () => emsPillSVG('#94a3b8', 'OPIOID ?') },
+  opRead: { lbl: 'OPIOID OD', foot: '鴉片類過量・naloxone', art: () => emsPillSVG('#94a3b8', 'OPIOID') },
   txSu: { lbl: 'SU OD · GLU 38', foot: '降血糖藥・反覆低血糖須送醫', art: () => emsPillSVG('#facc15', 'SULFONYLUREA') },
   txCcb: { lbl: 'CCB OD', foot: '鈣離子阻斷劑・補鈣升壓', art: () => emsPillSVG('#f87171', 'CA-BLOCKER') },
   txBb: { lbl: 'BETA-BLOCKER OD', foot: '乙型阻斷劑・低血糖心搏慢', art: () => emsPillSVG('#fb923c', 'BETA-BLOCKER') },
@@ -421,4 +433,51 @@ const EMS_DX_ART = {
   strokeMid: { lbl: 'MIDBRAIN · CN III', foot: '中腦中風・眼瞼下垂', art: () => emsBrainSVG('mid') },
   strokeOcc: { lbl: 'BE-FAST · EYES', foot: '枕葉中風・同側偏盲', art: () => emsBrainSVG('occ') },
   strokeCbl: { lbl: 'BE-FAST · BALANCE', foot: '小腦中風・FAST 陰性', art: () => emsBrainSVG('cbl') },
+  // 特殊差分（med-special.js）與現場判讀代碼
+  obEclampsia: { lbl: 'ECLAMPSIA · 178/114', foot: '子癇・首選硫酸鎂', art: () => emsBrainSVG('') + emsBodySVG('abd') },
+  obPreE: { lbl: 'PRE-ECLAMPSIA', foot: '重度子癲前症・預防抽搐', art: () => emsBodySVG('ruq') },
+  obPph: { lbl: 'PPH · UTERINE ATONY', foot: '產後大出血・子宮按摩', art: () => emsBodySVG('pelvis') },
+  obAbrupt: { lbl: 'ABRUPTION', foot: '胎盤剝離・出血量常被低估', art: () => emsBodySVG('abd') },
+  obLabor: { lbl: 'LABOR', foot: '規律宮縮・產兆', art: () => emsBodySVG('abd') },
+  txOp: {
+    lbl: 'ORGANOPHOSPHATE',
+    foot: '有機磷・大劑量 atropine',
+    art: () => emsPillSVG('#4ade80', 'ORGANOPHOSPHATE'),
+  },
+  txPq: { lbl: 'PARAQUAT', foot: '巴拉刈・避免高濃度氧', art: () => emsPillSVG('#22c55e', 'PARAQUAT') },
+  txUnk: { lbl: 'PESTICIDE ?', foot: '不明農藥・問清種類', art: () => emsPillSVG('#a3e635', 'PESTICIDE') },
+  snHemo: { lbl: 'SNAKE · HEMOTOXIC', foot: '出血性蛇毒・抗出血性血清', art: () => emsBodySVG('legL') },
+  snNeuro: {
+    lbl: 'SNAKE · NEUROTOXIC',
+    foot: '神經性蛇毒・注意呼吸衰竭',
+    art: () => emsBodySVG('legL') + emsBodySVG('airway'),
+  },
+  hsStroke: { lbl: 'HEATSTROKE 41.2°C', foot: '熱射病・立即積極降溫', art: () => emsBrainSVG('') },
+  sepRead: { lbl: 'SEPSIS ?', foot: '敗血症・輸液抗生素', art: () => emsBodySVG('lungs') },
+  dvDcs: { lbl: 'DCS · BENDS', foot: '減壓症・高壓氧中心', art: () => emsBodySVG('shoulder') },
+  dvAge: { lbl: 'AGE · DIVE', foot: '動脈氣體栓塞・禁溶栓', art: () => emsBrainSVG('lvo') },
+  strokeRead: { lbl: 'STROKE ?', foot: '疑似中風・溶栓評估', art: () => emsBrainSVG('lvo') },
+  drEtom: { lbl: 'ETOMIDATE VAPE', foot: '喪屍煙彈・肌躍意識混沌', art: () => emsPillSVG('#c084fc', 'ETOMIDATE') },
+  drMeth: { lbl: 'AMPHETAMINE', foot: '擬交感毒品・BZD 鎮靜', art: () => emsPillSVG('#f472b6', 'METH') },
+  drN2o: { lbl: 'N₂O · B12', foot: '笑氣濫用・脊髓神經病變', art: () => emsPillSVG('#93c5fd', 'NITROUS OXIDE') },
+  psyRead: { lbl: 'PSYCH ?', foot: '急性精神症狀', art: () => emsBrainSVG('') },
+  vAaa: { lbl: 'AAA RUPTURE', foot: '腹主動脈瘤破裂・允許性低血壓', art: () => emsBodySVG('abd') },
+  renalRead: { lbl: 'RENAL COLIC ?', foot: '腰背絞痛・止痛', art: () => emsBodySVG('abdL') },
+  mdHtn: { lbl: 'BP 226/128', foot: '高血壓急症・肺水腫', art: () => emsBodySVG('lungs') },
+  mdThy: { lbl: 'THYROID STORM', foot: '甲狀腺風暴・竇性頻脈', art: () => emsBodySVG('neck') },
+  mdAdrenal: { lbl: 'ADRENAL CRISIS', foot: '腎上腺危象・補充類固醇', art: () => emsPillSVG('#fbbf24', 'STEROID') },
+  mdHhs: { lbl: 'HHS · GLU 820', foot: '高滲狀態・類中風先驗血糖', art: () => emsBrainSVG('lvo') },
+  mdDt: { lbl: 'DELIRIUM TREMENS', foot: '酒精戒斷・BZD 為主', art: () => emsBrainSVG('') },
+  ifMening: {
+    lbl: 'MENINGOCOCCAL · DROPLET',
+    foot: '腦膜炎・飛沫防護・終期消毒',
+    art: () => emsBodySVG('neck') + emsBodySVG('skin'),
+  },
+  ifMeasles: { lbl: 'MEASLES · N95', foot: '麻疹・空氣傳染・終期消毒', art: () => emsBodySVG('skin') },
+  ifTb: { lbl: 'TB · N95', foot: '開放性肺結核・終期消毒', art: () => emsBodySVG('lungs') },
+  hmVent: { lbl: 'HOME VENT ALARM', foot: '居家呼吸器・甦醒球接氣切', art: () => emsBodySVG('airway') },
+  hmTrach: { lbl: 'TRACH OCCLUSION', foot: '氣切管阻塞・抽吸或更換', art: () => emsBodySVG('airway') },
+  hmAvf: { lbl: 'AV FISTULA BLEED', foot: '洗腎廔管破裂・直接加壓', art: () => emsBodySVG('wrist') },
+  bxFall: { lbl: 'BARIATRIC · 190 KG', foot: '重量級病患・加派搬運人力', art: () => emsBodySVG('pelvis') },
+  bxResp: { lbl: 'BARIATRIC · 230 KG', foot: '重量級病患・雲梯車吊掛', art: () => emsBodySVG('lungs') },
 };

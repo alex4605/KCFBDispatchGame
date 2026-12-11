@@ -259,7 +259,7 @@ function dMedRescue(inc, d) {
         sdx.f +
         '</div><div><b>主懷疑</b>' +
         sdx.imp +
-        (sdx.mis ? ' <span class="sub">（EMT 初判，待 TP 複閱）</span>' : '') +
+        (sdx.note ? ' <span class="sub">（' + sdx.note + '）</span>' : '') +
         '</div></div>';
       const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
       if (isDoa) {
@@ -463,7 +463,7 @@ function dExternal(inc) {
         : '<span class="tag" style="background:var(--grn)">毒化災應變隊已到場</span>';
   if (EPA_K(inc.k) && !inc.epa)
     h += '<span class="sub">建議呼叫毒化災應變隊（集結約 5～8 分鐘，精通化物辨識、止漏與除污）</span>';
-  if (Kx.defl && !inc.defl) h += '<button data-defl="1">轉報' + Kx.defl + '</button>';
+  if (Kx.defl && !inc.defl && !inc.train) h += '<button data-defl="1">轉報' + Kx.defl + '</button>';
   if (Kx.police) h += '<span class="sub">本案由警方轉報，現場已有警力</span>';
   if (inc.rev && Kx.pol && inc.pol < 2) {
     const citPre = typeof tacIsCitKind === 'function' && tacIsCitKind(inc.k);

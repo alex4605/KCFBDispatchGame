@@ -146,6 +146,8 @@ interface Duty {
   left: number;
   rep?: number;
   sc?: number;
+  /** 駐點期間低機率轉成的案件：[案類, 機率] */
+  ev?: [string, number, string?] | null;
   unit: number | null;
   x: number;
   y: number;
@@ -196,6 +198,8 @@ interface MedCase {
   dx?: string;
   /** 一般救護進線抽中權重 */
   w?: number;
+  /** 重量級病患：1 加派搬運人力、2 加派雲梯車 */
+  crew?: number;
 }
 
 interface IncidentParams {

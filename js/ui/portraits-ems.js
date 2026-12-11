@@ -204,15 +204,16 @@ function portraitEmsHTML(inc, opt) {
   const cat = emsPortraitCat(inc);
   const base = EMS_PORTRAIT_META[cat] || EMS_PORTRAIT_META.metabolic;
   // 差分立繪只在到場評估後顯示（報案時還分不出前壁／下壁、哪個腦區）
-  // TP（EMT-P）複閱前顯示現場初判，可能誤讀（例如下壁梗塞沒加做 V4R）
+  // 現場判讀：EMT-P 未開設判讀複訓、或只有 EMT-2（上傳醫療指導）時，顯示的是現場判讀結果（可能判錯，不透露）
   const rd = inc.rev && M && M.dx && typeof emsDxRead === 'function' ? emsDxRead(inc) : null;
+  const sd = inc.rev && M ? emsShownDx(inc) : null;
   const shown = rd ? rd.read : M && M.dx;
   const dxA = inc.rev && shown ? EMS_DX_ART[shown] : null;
-  const misNow = !!(rd && rd.read !== rd.dx);
+  const SRC_FOOT = { tele: '已上傳醫療指導判讀', tp: 'EMT-P 判讀・未開設複訓', emt: 'EMT 現場判讀' };
   const meta = dxA
     ? Object.assign({}, base, {
         lbl: dxA.lbl,
-        foot: misNow ? '現場初判・待 TP 複閱' : rd && rd.rev ? 'TP 複閱更正・' + dxA.foot : dxA.foot,
+        foot: rd && rd.src ? SRC_FOOT[rd.src] : dxA.foot,
         art: dxA.art(),
       })
     : base;
@@ -220,12 +221,7 @@ function portraitEmsHTML(inc, opt) {
   const isCrit = typeof isEmsCritical === 'function' ? isEmsCritical(inc) : !!(inc.pm && inc.pm.als);
   const fr = inc.dur ? Math.min(1, (inc.work || 0) / inc.dur) : 0;
 
-  const title =
-    inc.rev && M
-      ? misNow
-        ? '初判：' + (EMS_DX_READ_N[rd.read] || M.imp) + '（待 TP 複閱）'
-        : M.imp || M.n
-      : inc.nm || (d ? d.n : '緊急救護');
+  const title = inc.rev && M ? sd.imp || M.n : inc.nm || (d ? d.n : '緊急救護');
   const badge = !inc.rev
     ? isCrit
       ? '<span style="color:#fbbf24;font-weight:600">⚠ 研判危急個案（建議配置 ALS 救護車）</span>'
@@ -240,9 +236,7 @@ function portraitEmsHTML(inc, opt) {
 
   const subText =
     inc.rev && M
-      ? misNow
-        ? '主訴：' + M.n + ' · 現場初判：' + emsShownDx(inc).f + '（EMT 判讀，尚未經 TP 複閱）。'
-        : '主訴：' + M.n + ' · 發現：' + M.f + '。'
+      ? '主訴：' + M.n + ' · 發現：' + sd.f + (sd.note ? '（' + sd.note + '）' : '') + '。'
       : '依報案線索啟動救護處置流程，到場後回傳生命徵象並評估送醫醫院。';
 
   const subCode = vs

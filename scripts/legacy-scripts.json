@@ -14,6 +14,7 @@
   "js/data/protocols.js",
   "js/data/med-extra.js",
   "js/data/med-medical.js",
+  "js/data/med-special.js",
   "js/data/kinds-unclear.js",
   "js/world/world.js",
   "js/world/world-rural.js",

@@ -573,19 +573,19 @@ const EMS_PROTO_TREE = [
   },
   {
     id: 'stemi_read',
-    name: '心肌梗塞判讀 (12-Lead)',
+    name: '12 導程判讀複訓 (12-Lead)',
     dose: '12 導程即時上傳・STEMI 與等價型快速辨識',
     indication:
       '疑似急性冠心症（ACS）胸痛、冒冷汗、上腹痛或無痛性心肌缺血個案，於接觸病患 10 分鐘內完成 12 導程心電圖判讀並啟動重度醫院心導管室（D2B）。',
     contra:
-      '下壁心肌梗塞（II/III/aVF ST 上升）須加做右側 V4R 排除右心室梗塞，以免誤給 NTG 導致嚴重低血壓；同步鑑別主動脈剝離。',
+      '未開設複訓時 EMT-P 可能判錯 STEMI 類型（下壁未加做 V4R、aVR 左主幹或後壁當成一般缺血、Wellens 當成胸痛已緩解）；現場只有 EMT-2 時改上傳醫療指導醫師群組判讀。',
     branch: '診斷學門',
     col: 2,
     row: 4.5,
     prereqs: ['basic_diag'],
     cost: 260,
     effectLabel: '心肌梗塞處置 +6% · 解鎖 Aspirin / NTG / Prasugrel',
-    desc: '訓練 EMT-P 獨立判讀 ST 段上升、Sgarbossa 準則與後壁／右心室梗塞，提早通報心導管團隊備妥導管室並開啟冠心症用藥線。',
+    desc: 'EMT-P 定期複訓 12 導程判讀：ST 段上升分型、Sgarbossa 準則、後壁與右心室梗塞、Wellens，現場判讀正確才能避開差分禁忌並提早通報心導管團隊。',
     bonus: { cardiac: 0.06, qual: 3 },
   },
   {
@@ -767,14 +767,14 @@ const EMS_PROTO_TREE = [
     indication:
       '疑似急性冠心症缺血性胸痛（SBP ≥ 100 mmHg）及急性心因性肺水腫伴高血壓危象，藉擴張靜脈迅速降低心臟前負荷。',
     contra:
-      '低血壓（SBP < 90–100 mmHg）、下壁合併右心室梗塞（V4R ST 上升）、24 小時內用 Sildenafil／Vardenafil 或 48 小時內用 Tadalafil 絕對禁用。',
+      '低血壓（SBP < 90 mmHg）、24 小時內用 Sildenafil／Vardenafil 或 48 小時內用 Tadalafil 禁用；右心室梗塞非絕對禁忌，血行動力學穩定時可謹慎給予並備妥輸液，合併低血壓則不可給。',
     branch: '心肌梗塞處置',
     col: 3,
     row: 2.6,
     prereqs: ['stemi_read'],
     cost: 200,
     effectLabel: '心胸危急處置 +7% · 救護評鑑 +2',
-    desc: '給藥前確認 12 導程心電圖排除右心室梗塞並複測血壓，舌下給予硝酸甘油可有效緩解心肌缺血胸痛並協同 CPAP 減輕肺水腫。',
+    desc: '給藥前加做右側導程評估右心室梗塞並複測血壓，舌下給予硝酸甘油可有效緩解心肌缺血胸痛並協同 CPAP 減輕肺水腫；現場只有 EMT-2 時，經醫療指導醫師群組判讀後依流程協助給予。',
     bonus: { cardiac: 0.07, qual: 2 },
   },
   {
@@ -1500,6 +1500,20 @@ const EMS_TAG_CAT = {
   shockable: 'cardiac',
   rosc: 'cardiac',
   crit: 'cardiac',
+  eclampsia: 'neuro',
+  opPest: 'neuro',
+  paraquat: 'resp',
+  snHemo: 'trauma',
+  snNeuro: 'resp',
+  heatstroke: 'neuro',
+  dcs: 'resp',
+  age: 'stroke',
+  sympath: 'neuro',
+  thyroid: 'cardiac',
+  adrenal: 'cardiac',
+  hhs: 'neuro',
+  withdrawal: 'neuro',
+  infx: 'resp',
 };
 
 /**
@@ -1518,15 +1532,15 @@ const EMS_ORDER_IND = {
   aspirin_po: { tags: ['acs'], bls: true },
   ntg_sl: { tags: ['acs', 'pulmEdema'] },
   prasugrel: { tags: ['acs'], minLv: 1 },
-  atropine_iv: { tags: ['brady'] },
+  atropine_iv: { tags: ['brady', 'opPest'] },
   adenosine_iv: { tags: ['svt'] },
   sync_cardio: { tags: ['arrhythmia', 'svt'], minLv: 1 },
   tcp: { tags: ['brady'], minLv: 1 },
-  magnesium_sulfate: { tags: ['asthma', 'arrhythmia'] },
+  magnesium_sulfate: { tags: ['asthma', 'arrhythmia', 'eclampsia'] },
   rush_pocus: { tags: ['shock'], minLv: 1 },
   combivent: { tags: ['asthma', 'pneumonia'] },
   epi_im: { tags: ['anaphylaxis'] },
-  dexamethasone: { tags: ['asthma', 'anaphylaxis', 'allergy', 'croup'] },
+  dexamethasone: { tags: ['asthma', 'anaphylaxis', 'allergy', 'croup', 'adrenal'] },
   cpap_bipap: { tags: ['pulmEdema', 'pneumonia'] },
   hfnc: { tags: ['pulmEdema', 'pneumonia', 'toxInhal'] },
   blue_pocus: { tags: ['pulmEdema', 'pneumonia', 'chest'] },
@@ -1649,7 +1663,7 @@ function emsAppliedOrders(inc, unitsOpt) {
     ciGiven: [],
     misHeld: [],
     missed: [],
-    read: { dx: '', read: '', mis: false, rev: false, need: [] },
+    read: { dx: '', read: '', mis: false, rev: false, need: [], src: '' },
     peds: false,
   };
   if (!inc || !inc.pm) return empty;
@@ -1672,7 +1686,7 @@ function emsAppliedOrders(inc, unitsOpt) {
   let qual = 0;
   const rd = emsDxRead(inc, units);
   const readTags = rd.read !== rd.dx && EMS_DX_READ_TAGS[rd.read] ? new Set(EMS_DX_READ_TAGS[rd.read]) : ct.tags;
-  const ci = emsCaseCi(ct.tags, readTags);
+  const ci = emsCaseCi(ct.tags, readTags, emsCaseSbp(inc));
   /** @type {string[]} */
   const held = [];
   /** @type {string[]} */
@@ -1697,7 +1711,9 @@ function emsAppliedOrders(inc, unitsOpt) {
       missingEquip.push({ id: n.id, name: n.name, equip: eq ? eq.short : n.reqEquip });
       continue;
     }
-    if (!ind.bls && !medic) {
+    // 只有 EMT-2 時：醫療指導醫師群組判讀為急性心肌梗塞後，依流程協助給予 NTG
+    const teleNtg = n.id === 'ntg_sl' && rd.src === 'tele';
+    if (!ind.bls && !medic && !teleNtg) {
       noMedic.push(n.name);
       continue;
     }
@@ -2123,20 +2139,34 @@ function emsEvaluateCase(inc, ok, opt) {
       score += 4;
       factors.push('依差分診斷避開禁忌：' + applied.held.slice(0, 2).join('、'));
     }
-    // 12 導程初判：TP 複閱更正加分；沒複閱、沿用誤讀則扣分
+    // 現場判讀：已開設判讀複訓的 EMT-P 判讀正確加分；未複訓判錯扣分；只有 EMT-2 時交醫療指導醫師群組判讀
     const rd = applied.read;
     if (rd.mis && rd.rev) {
       score += 3;
-      factors.push('TP 複閱 12 導程，更正現場初判（原判「' + (EMS_DX_READ_N[EMS_DX_MISREAD[rd.dx][0]] || '') + '」）');
-    } else if (rd.mis) {
+      factors.push(
+        'EMT-P 完成判讀複訓，正確判讀（避免誤判為「' + (EMS_DX_READ_N[EMS_DX_MISREAD[rd.dx][0]] || '') + '」）',
+      );
+    } else if (rd.read !== rd.dx && rd.src !== 'tele') {
       score -= 3;
-      factors.push('現場初判為「' + (EMS_DX_READ_N[rd.read] || rd.read) + '」，未經 TP 複閱，院方判讀後更正');
-    }
+      factors.push(
+        (rd.src === 'tp' ? 'EMT-P 未經判讀複訓' : '現場 EMT') +
+          '判讀為「' +
+          (EMS_DX_READ_N[rd.read] || rd.read) +
+          '」，到院後醫師更正',
+      );
+    } else if (rd.src === 'tele') factors.push('現場無 EMT-P，12 導程上傳醫療指導醫師群組判讀為急性心肌梗塞');
     if (applied.misHeld.length) factors.push('誤判禁忌而暫緩：' + applied.misHeld.slice(0, 2).join('、'));
     if (applied.missed.length) {
       score -= 4;
       factors.push('依初判處置，漏給：' + applied.missed.slice(0, 2).join('、'));
     }
+    // 傳染病：升級防護、救護車終期消毒；潛水傷害：改送高壓氧中心
+    const dn = EMS_DX_DOWN[rd.dx];
+    if (dn && rd.read !== rd.dx && /^if/.test(rd.dx)) {
+      score -= 3;
+      factors.push('未及早辨識傳染病，救護人員未升級防護而暴露（需追蹤與預防性投藥）');
+    } else if (dn && rd.read !== rd.dx) factors.push('未及時辨識潛水傷害，到院後再轉送高壓氧中心');
+    else if (dn) factors.push((/^if/.test(rd.dx) ? '升級防護（N95／隔離衣），' : '') + dn[1]);
     // 小兒差分：PHPLS／PALS 持證比例（小兒評估三角、身長色帶給藥）
     if (applied.peds) {
       const cov = emsPedsCov(units);

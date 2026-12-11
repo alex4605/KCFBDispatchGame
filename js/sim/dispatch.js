@@ -19,6 +19,7 @@ function spawnDuty() {
     dur: t.d,
     rep: t.rep || 2,
     sc: t.sc || 50,
+    ev: t.ev || null,
     x: c[0],
     y: c[1],
     ax: a[0],

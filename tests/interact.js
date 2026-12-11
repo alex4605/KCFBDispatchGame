@@ -2270,12 +2270,12 @@ const emsPhase1Check = (() => {
       inc.rev = 1;
       const h = portraitEmsHTML(inc);
       const cat = emsDxCat(dx);
-      // TP 複閱前顯示現場初判（可能誤讀成其他差分）
+      // 未開設判讀複訓時顯示現場判讀（可能判錯）與判讀來源
       const rd = emsDxRead(inc);
       return (
         h.includes(EMS_DX_ART[rd.read].lbl) &&
         h.includes('EMS ' + cat + ' ') &&
-        (rd.read === dx || h.includes('待 TP 複閱'))
+        (!rd.src || h.includes(EMS_DX_SRC_N[rd.src]))
       );
     });
     // 右心室梗塞：已核定 NTG、無判讀能力 → 照給（禁忌）；核定 12 導程判讀且 EMT-P 在場 → 避開
@@ -2283,7 +2283,7 @@ const emsPhase1Check = (() => {
     const unl0 = Object.assign({}, Pp.unlocked);
     const sk0 = Pp.skill;
     Pp.skill = 40;
-    const rvInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('急性下壁合併右心室梗塞'), als: true } });
+    const rvInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('急性下壁合併右心室梗塞'), als: true, ohca: false } });
     const medic = Object.assign({}, amb, { code: '91', tp: 1, volEms: 0, st: 'work' });
     Pp.unlocked = Object.assign({}, unl0, { ntg_sl: 1 });
     delete Pp.unlocked.stemi_read;
@@ -2294,34 +2294,52 @@ const emsPhase1Check = (() => {
     while (emsIdHash(okId, 7) < 0.6) okId++;
     rvInc.id = misId;
     const apA = emsAppliedOrders(rvInc, [medic]);
-    const shownA = emsShownDx(rvInc);
+    const shownA = emsShownDx(rvInc, [medic]);
     Pp.unlocked.stemi_read = 1;
     const apB = emsAppliedOrders(rvInc, [medic]);
     delete Pp.unlocked.stemi_read;
     rvInc.id = okId;
     const apC = emsAppliedOrders(rvInc, [medic]);
-    // 下壁梗塞誤讀成右心室梗塞：NTG 白白暫緩
-    const infInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('急性下壁心肌梗塞'), als: true } });
+    // 下壁梗塞誤讀成右心室梗塞、但血壓穩定：右心室梗塞非絕對禁忌，NTG 照給
+    const infInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('急性下壁心肌梗塞'), als: true, ohca: false } });
     infInc.id = 1;
     while (emsIdHash(infInc.id, 7) >= 0.15) infInc.id++;
     const apD = emsAppliedOrders(infInc, [medic]);
+    // 只有 EMT-2：12 導程上傳醫療指導醫師群組，判斷為急性心肌梗塞，依流程協助給 NTG（右心室梗塞合併低血壓 → 禁忌照給）
+    const emt2 = Object.assign({}, amb, { code: '91', tp: 0, volEms: 0, st: 'work' });
+    rvInc.id = misId;
+    const apT = emsAppliedOrders(rvInc, [emt2]);
+    const shownE = emsShownDx(Object.assign({}, rvInc));
+    // 右心室梗塞但現場血壓穩定：NTG 可謹慎給予
+    rvInc.pm.vs1 = { bp: '126/80', hr: 70, sp: 96, bt: 36.5, av: 'A' };
+    Pp.unlocked.stemi_read = 1;
+    const apF = emsAppliedOrders(rvInc, [medic]);
+    delete rvInc.pm.vs1;
     Pp.unlocked = unl0;
     Pp.skill = sk0;
     const ciOk =
       apA.read.mis &&
       !apA.read.rev &&
+      apA.read.src === 'tp' &&
       apA.ciGiven.some((c) => c.id === 'ntg_sl') &&
       !apA.ids.includes('ntg_sl') &&
       shownA.mis &&
       /下壁/.test(shownA.imp) &&
       !/右心室/.test(shownA.imp) &&
+      /EMT-P/.test(shownA.note) &&
       apB.read.rev &&
       apB.held.length > 0 &&
       !apB.ciGiven.length &&
       !apC.read.mis &&
       apC.held.length > 0 &&
-      apD.misHeld.length > 0 &&
-      !apD.ciGiven.length;
+      !apD.misHeld.length &&
+      apD.ids.includes('ntg_sl') &&
+      apT.read.src === 'tele' &&
+      apT.read.read === 'teleAmi' &&
+      apT.ciGiven.some((c) => c.id === 'ntg_sl') &&
+      /醫療指導/.test(shownE.imp + shownE.f) &&
+      apF.ids.includes('ntg_sl') &&
+      !apF.ciGiven.length;
     // 7) 創傷／小兒差分、專屬案類接主訴、報案講不清楚（小朋友報案、惡作劇、SWATTING、謊報病情）
     const nTr = MED.filter((m) => /^tr/.test(m.dx || '')).length;
     const nPeds = MED.filter((m) => /^p/.test(m.dx || '')).length;
@@ -2367,7 +2385,7 @@ const emsPhase1Check = (() => {
       return id;
     };
     const medIncOf = (imp, id) => {
-      const x = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi(imp), als: true } });
+      const x = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi(imp), als: true, ohca: false } });
       x.id = id;
       return x;
     };
@@ -2385,6 +2403,16 @@ const emsPhase1Check = (() => {
     Pp.unlocked.basic_diag = 1;
     const apP2 = emsAppliedOrders(preInc, [medic]);
     const apN2 = emsAppliedOrders(anaInc, [medic]);
+    // 特殊差分：子癇誤判癲癇漏給硫酸鎂、巴拉刈誤判照給高濃度氧、高滲狀態誤判中風照給溶栓
+    Object.assign(Pp.unlocked, { magnesium_sulfate: 1, hfnc: 1, alteplase: 1 });
+    delete Pp.unlocked.basic_diag;
+    const eclInc = medIncOf('子癇（妊娠高血壓併抽搐）', idFor('obEclampsia', true));
+    const apEc = emsAppliedOrders(eclInc, [medic]);
+    const apPq = emsAppliedOrders(medIncOf('巴拉刈中毒', idFor('txPq', true)), [medic]);
+    const apHh = emsAppliedOrders(medIncOf('高血糖高滲狀態', idFor('mdHhs', true)), [medic]);
+    Pp.unlocked.basic_diag = 1;
+    const apEc2 = emsAppliedOrders(eclInc, [medic]);
+    const apHh2 = emsAppliedOrders(medIncOf('高血糖高滲狀態', idFor('mdHhs', true)), [medic]);
     Pp.unlocked = unl1;
     Pp.skill = sk1;
     const medDxOk =
@@ -2397,6 +2425,44 @@ const emsPhase1Check = (() => {
       !apN.ids.includes('epi_im') &&
       apN2.ids.includes('epi_im') &&
       apE.ciGiven.some((c) => c.id === 'haloperidol');
+    const bxInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('重量級病患呼吸衰竭'), als: true, ohca: false } });
+    const bx1 = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('重量級病患跌倒無法起身'), als: false, ohca: false } });
+    const msInc = medIncOf('疑似麻疹', 1);
+    const ciOf = (imp, rd) => emsCaseCi(new Set(EMS_MED_TAGS[imp]), new Set(EMS_DX_READ_TAGS[rd]), 120);
+    const ciPq = ciOf('巴拉刈中毒', 'txUnk');
+    const ciHh = ciOf('高血糖高滲狀態', 'strokeRead');
+    const specOk =
+      apEc.missed.length > 0 &&
+      !apEc.ids.includes('magnesium_sulfate') &&
+      apEc2.ids.includes('magnesium_sulfate') &&
+      apPq.read.read === 'txUnk' &&
+      ciPq.hfnc.real &&
+      !ciPq.hfnc.seen &&
+      apHh.read.read === 'strokeRead' &&
+      ciHh.alteplase.real &&
+      !ciHh.alteplase.seen &&
+      ciHh.alteplase.sev === 4 &&
+      apHh2.read.read === 'mdHhs' &&
+      bxInc.need.some((g) => g.k === 'aerial') &&
+      bx1.need.some((g) => g.k === 'manpower') &&
+      emsCaseDownWait(msInc) > 0 &&
+      emsCaseDownWait(eclInc) === 0;
+    // 電梯受困：預設轉電梯公司，內有急病才由消防破門＋救護；演唱會改消防車煙火駐點
+    let liftSp = null,
+      liftN = null;
+    for (let i = 0; i < 40 && !(liftSp && liftN); i++) {
+      const L = makeInc('lift', cPos.c, cPos.a, 'city', true, mkProbe());
+      if (L.pm.special) liftSp = L;
+      else liftN = L;
+    }
+    const liftOk =
+      KIND.lift.defl === '電梯公司' &&
+      !!liftSp &&
+      !!liftN &&
+      liftSp.need.some((g) => g.k === 'ems') &&
+      liftSp.pm.cc !== undefined &&
+      !liftN.need.some((g) => g.k === 'ems');
+    const dutyOk = DUTY.some((t) => t.ev && KIND[t.ev[0]] && t.ev[2]) && !DUTY.some((t) => /救護站/.test(t.n));
     const ph = CERT_BY.phpls;
     const pedInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('哮吼（中重度）') } });
     const phplsOk =
@@ -2405,11 +2471,11 @@ const emsPhase1Check = (() => {
       ph.fx.some((f) => certFxHit(f, pedInc, KIND[pedInc.k])) &&
       !ph.fx.some((f) => certFxHit(f, preInc, KIND[preInc.k]));
     const newCcOk2 = nTr >= 10 && nPeds >= 10 && kindCcOk && unclearOk;
-    const newCcOk = newCcOk2 && ttasOk && hidOk && nNu5 >= 10 && nNu4 >= 10 && dxs.length >= 11 && dxArtOk && ciOk && medDxOk && phplsOk;
+    const newCcOk = newCcOk2 && ttasOk && hidOk && nNu5 >= 10 && nNu4 >= 10 && dxs.length >= 11 && dxArtOk && ciOk && medDxOk && phplsOk && specOk && liftOk && dutyOk;
 
     return {
       ok: ohcaFiveOk && emsPortraitsOk && blsQuietOk && critPreOk && nurseOk && newCcOk,
-      newCcOk, nTr, nPeds, kindCcOk, kidHidOk, kidRevOk, prDisgOk, prRevOk, prClosed, swOk, kidCbOk, ttasOk, hidOk, nNu5, nNu4, nDx: dxs.length, dxArtOk, ciOk, nMedDx, medDxOk, phplsOk,
+      newCcOk, nTr, nPeds, kindCcOk, kidHidOk, kidRevOk, prDisgOk, prRevOk, prClosed, swOk, kidCbOk, ttasOk, hidOk, nNu5, nNu4, nDx: dxs.length, dxArtOk, ciOk, nMedDx, medDxOk, phplsOk, specOk, liftOk, dutyOk,
       ohcaFiveOk,
       emsKindsN: emsKinds.length,
       emsPortraitsOk,
