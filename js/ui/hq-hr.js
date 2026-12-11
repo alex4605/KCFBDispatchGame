@@ -87,6 +87,13 @@ function hqHrHTML() {
     '）· 預估每日超勤加班費 <b class="mono">' +
     fmtMoney(otDay) +
     '</b>（本薪由市府人事預算支應）</div>' +
+    '<div class="sub">市府人事補助基準 <b class="mono">' +
+    H.base +
+    '</b> 人；超出部分每人每日局內負擔 ' +
+    HR_STAFF_DAY +
+    ' 萬（裝備、保險、訓練攤提），目前每日 <b class="mono">' +
+    fmtMoney(hrBurden()) +
+    '</b>。新購車輛、新設分隊需要的人力越多，固定支出越高。</div>' +
     '<div class="sub">基層收入＝本薪＋超勤，隊員期待在不少領超勤的前提下盡量休息：16/8 帳面合法但同時上班的人少、超勤領不滿；勤二休一、20/4 超勤領滿但過勞。局方則希望消化超勤與補休時數：省錢，對議會也好交代（目前議會觀感 ' +
     (hrCouncilFace() >= 0 ? '+' : '') +
     hrCouncilFace().toFixed(1) +
@@ -262,7 +269,14 @@ function hqHrCouncilHTML() {
       Math.abs(hrCouncilFace()).toFixed(1) +
       '（帳面超勤 ' +
       Math.round(hrReportedOtWk()) +
-      ' 小時／週的交代）。</div><div class="sub">由日常勤務表現累積：結案成功率、重大案件迅速結案、受困救出、OHCA 救回加分；案件逾時（重大案件加重）、弊案曝光、救護國賠扣分。' +
+      ' 小時／週的交代）' +
+      (hazRepFace() >= 0 ? ' + ' : ' − ') +
+      Math.abs(hazRepFace()).toFixed(1) +
+      '（評鑑 ' +
+      Math.round(S.rep) +
+      ' 的帳面成績）。議會關係也決定市府預算的議會審議係數（×' +
+      econPolFactor().toFixed(2) +
+      '）。</div><div class="sub">由日常勤務表現累積：結案成功率、重大案件迅速結案、受困救出、OHCA 救回加分；案件逾時（重大案件加重）、弊案曝光、救護國賠扣分。' +
       (last ? '昨日 ' + (last.d > 0 ? '+' : '') + last.d.toFixed(1) + (why ? '（' + hrEsc(why) + '）' : '') : '') +
       '</div></div>';
   }

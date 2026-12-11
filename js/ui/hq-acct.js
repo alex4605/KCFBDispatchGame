@@ -35,6 +35,11 @@ function hqAcctHTML() {
     '）</b>×' +
     nextB.repFac.toFixed(2) +
     '</div>' +
+    '<div><b>議會審議係數（議會關係 ' +
+    Math.round(S.hz && S.hz.rel ? S.hz.rel.pol : 50) +
+    '）</b>×' +
+    (nextB.polFac || 1).toFixed(2) +
+    '</div>' +
     '<div><b>民力關係係數（總隊 ' +
     (typeof civGlobalMetrics === 'function' ? civGlobalMetrics().rel : 50) +
     '）</b><span style="color:' +

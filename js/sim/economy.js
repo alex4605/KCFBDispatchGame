@@ -8,6 +8,12 @@ function econRepFactor(rep) {
   return Math.max(0.55, 1 - (100 - r) * 0.009);
 }
 
+/** 議會核准倍率：市府預算分配須經議會審議 */
+function econPolFactor() {
+  const pol = S && S.hz && S.hz.rel ? S.hz.rel.pol : 50;
+  return 0.8 + pol / 250;
+}
+
 function econDailyBudget(day, rep, nst) {
   const d = Math.max(1, day | 0);
   const rawBase = 320 + Math.min(d - 1, 15) * 35 + Math.max(0, d - 16) * 15;
@@ -15,7 +21,9 @@ function econDailyBudget(day, rep, nst) {
   const stBonus = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14) * ECON.stBonus;
   const repFac = econRepFactor(rep != null ? rep : S.rep);
   const civFac = typeof civGlobalMetrics === 'function' ? civGlobalMetrics().budgetMul : 1;
-  const rawGross = Math.round((base + stBonus) * repFac * civFac);
+  // 議會審議：評鑑換算的預算還要過議會這關（議會關係 50 → ×1.0；0 → ×0.8；100 → ×1.2）
+  const polFac = econPolFactor();
+  const rawGross = Math.round((base + stBonus) * repFac * civFac * polFac);
   const cap = ECON.dailyBudgetCap;
   const capped = rawGross > cap;
   const gross = capped ? cap : rawGross;
@@ -29,6 +37,7 @@ function econDailyBudget(day, rep, nst) {
     stBonus,
     repFac,
     civFac,
+    polFac,
     rawGross,
     gross,
     cap,
@@ -67,6 +76,7 @@ function econDailyTick() {
     rep: Math.round(S.rep),
     repFac: +b.repFac.toFixed(2),
     civFac: +(b.civFac || 1).toFixed(2),
+    polFac: +(b.polFac || 1).toFixed(2),
   });
   if (S.budgetLog.length > 10) S.budgetLog.length = 10;
   const gotDon = econTryDonate(false, true);

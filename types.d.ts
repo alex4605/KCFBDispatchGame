@@ -305,8 +305,9 @@ interface GameState {
     open: Record<string, number>;
     tgt: Record<string, number>;
     cnt: Record<string, number[]>;
+    due?: Record<string, number>;
     pipe: Array<{ id: string; si: number; day: number; rec?: number }>;
-    last: { day: number; grad: number; sent: number; spend: number; pay: number; lapse: number } | null;
+    last: { day: number; grad: number; sent: number; spend: number; pay: number; lapse: number; refresh?: number } | null;
   };
   /** 民意輿情（0～100）與每日紀錄 */
   pub?: {
@@ -337,6 +338,7 @@ interface GameState {
     rep: number;
     repFac: number;
     civFac?: number;
+    polFac?: number;
   }>;
   maCredit: number;
   crashCd: number;
@@ -843,7 +845,7 @@ interface GameState {
     st: Array<{ auth: number; staff: number }>;
     pipe: Array<{ si: number; n: number; day: number }>;
     attrAcc: number; recallH: number; short: number;
-    log: Array<{ day: number; ot: number; short: number; morale: number; quit: number; arrived: number; hired: number; tpGrad?: number; tpSent?: number; napSent?: number; napGrad?: number; stop?: number }>;
+    log: Array<{ day: number; ot: number; burden?: number; short: number; morale: number; quit: number; arrived: number; hired: number; tpGrad?: number; tpSent?: number; napSent?: number; napGrad?: number; stop?: number }>;
     req: string;
     cLog: Array<{ day: number; req: string; asked: number; approved: number; cut: number; pol: number; gap: number }>;
     emtp: string;
@@ -853,6 +855,7 @@ interface GameState {
     usarX: number;
     napPipe: Array<{ from: number; to: number; day: number }>;
     usarN: number;
+    base: number;
   };
   hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number;
     /** 待裁示兩難事項（lobby 關說、grace 寬限） */
@@ -1799,6 +1802,7 @@ declare function opinionEvent(
   inc: Incident | Record<string, any> | null | undefined,
   extra?: { pen?: number; rg?: number; [key: string]: any } | null,
 ): void;
+declare function opinionViral(k: string, inc?: Incident | Record<string, any> | null): void;
 declare function opinionHeadlines(): Array<Record<string, any>>;
 declare function opinionComments(slotOverride?: number): Array<Record<string, any>>;
 declare function opinionFeedTick(): Array<Record<string, any>>;

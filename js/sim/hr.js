@@ -50,7 +50,8 @@ const HR_OT = {
     d: '不發加班費改給補休：零經費、帳面超勤時數減半，但隊員少了超勤收入，請假人數 +6%',
   },
 };
-const HR_OT_RATE = 0.04; // 超勤每人每小時（萬元）
+const HR_OT_RATE = 0.07; // 超勤每人每小時（萬元，含勞健保與退撫提撥）
+const HR_STAFF_DAY = 1.2; // 超出市府人事補助基準的員額：每人每日局內負擔（裝備、保險、訓練攤提，萬元）
 const HR_DELAY_WAKE = 2; // 動用勤中休息人員：喚醒著裝延遲（秒）
 const HR_DELAY_RECALL = 12; // 停休命令返隊人員：補位出勤延遲（秒）
 const HR_OT_WANT = 30; // 隊員理想的每週超勤時數：領滿超勤又不至於過勞
@@ -135,6 +136,7 @@ function hrEnsure() {
       usarX: 0,
       napPipe: [],
       usarN: 0,
+      base: 0,
     };
   }
   const H = S.hr;
@@ -156,6 +158,12 @@ function hrEnsure() {
     if (H.st[si]) continue;
     const auth = Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
     H.st[si] = { auth, staff: auth };
+  }
+  // 市府人事補助基準：開局（或舊存檔首次載入）的員額；超出部分由局內預算負擔
+  if (!(H.base > 0)) {
+    let n = 0;
+    for (const s of H.st) if (s) n += s.auth;
+    H.base = n;
   }
   return H;
 }
@@ -370,6 +378,14 @@ function hrDaily() {
     S.money -= paid;
     if (paid && typeof acctLog === 'function') acctLog('ot', -paid);
   }
+  // 人事負擔：超出市府補助基準的員額由局內負擔（規模越大固定支出越高）
+  const burden = hrBurden();
+  if (burden > 0) {
+    const pb = Math.min(burden, Math.max(0, Math.floor(S.money)));
+    S.money -= pb;
+    if (pb && typeof acctLog === 'function') acctLog('staffBurden', -pb);
+    if (pb < burden) H.short = 1;
+  }
   // 士氣
   const tg = hrMoraleTarget().t;
   H.morale = Math.round((H.morale + (tg - H.morale) * 0.25) * 10) / 10;
@@ -435,6 +451,7 @@ function hrDaily() {
   H.log.unshift({
     day: S.day,
     ot: paid,
+    burden,
     short: H.short,
     morale: H.morale,
     quit,
@@ -468,6 +485,14 @@ function hrSetPolicy(key, val) {
     HR_OT[H.ot].n +
     '」，預估每日超勤費 ' +
     fmtMoney(Math.round(hrTotals().staff * hrOtPerDay() * HR_OT_RATE * HR_OT[H.ot].pay));
+}
+
+/** 每日人事負擔（萬元）：員額超出市府補助基準的部分 */
+function hrBurden() {
+  const H = hrEnsure();
+  let auth = 0;
+  for (const s of H.st) if (s) auth += s.staff;
+  return Math.round(Math.max(0, auth - H.base) * HR_STAFF_DAY);
 }
 
 /** 士氣對作業速度的影響（士氣 70 為基準，±0.2%／點） */

@@ -23,6 +23,7 @@ function certEnsure() {
   if (!C.tgt || typeof C.tgt !== 'object') C.tgt = {};
   if (!C.cnt || typeof C.cnt !== 'object') C.cnt = {};
   if (!Array.isArray(C.pipe)) C.pipe = [];
+  if (!C.due || typeof C.due !== 'object') C.due = {};
   return C;
 }
 
@@ -174,6 +175,16 @@ function certAway(si) {
   return n;
 }
 
+/** 證照效期屆滿時的複訓費（全體持證者 × 初訓費六成） */
+function certRefreshFee(id) {
+  const c = CERT_BY[id];
+  const C = certEnsure();
+  if (!c || !C.cnt[id]) return 0;
+  let n = 0;
+  for (let si = 0; si < S.nst; si++) n += C.cnt[id][si] || 0;
+  return Math.round(n * (c.cost || 0) * 0.6);
+}
+
 /** 今日開班名額（含消防教官加成） */
 function certCap() {
   return CERT_CAP_BASE + Math.round(CERT_CAP_INST * certCityFrac('inst'));
@@ -201,23 +212,31 @@ function certDaily() {
     }
     return false;
   });
-  // 複訓：有送訓目標者付複訓費維持，停辦或經費不足則逐日逾期
+  // 複訓（證照效期屆滿）：每個效期週期一次付清全體持證者的複訓費（初訓費六成）；
+  // 停辦或經費不足則三成持證者逾期失效，一週後再試
+  let refresh = 0;
   for (const c of CERTS) {
     if (!c.renew || !C.cnt[c.id]) continue;
     let n = 0;
     for (let si = 0; si < S.nst; si++) n += C.cnt[c.id][si] || 0;
     if (n <= 0) continue;
-    const fee = Math.round(((n * (c.cost || 0)) / c.renew) * 10) / 10;
+    if (!(C.due[c.id] > 0)) C.due[c.id] = S.day + c.renew;
+    if (S.day < C.due[c.id]) continue;
+    const fee = certRefreshFee(c.id);
     if ((C.tgt[c.id] || 0) > 0 && S.money >= fee) {
       S.money -= fee;
       spend += fee;
-    } else
+      refresh += fee;
+      C.due[c.id] = S.day + c.renew;
+    } else {
       for (let si = 0; si < S.nst; si++) {
         const v = C.cnt[c.id][si] || 0;
-        const d = v / c.renew;
+        const d = v * 0.3;
         C.cnt[c.id][si] = Math.max(0, v - d);
         lapse += d;
       }
+      C.due[c.id] = S.day + 7;
+    }
   }
   // 送訓：各課程輪流各派一名（每日起點輪替），直到課程名額或全校名額用完；每名挑「目標差距」最大的分隊
   let cap = certCap();
@@ -281,7 +300,15 @@ function certDaily() {
     S.money -= pay;
     if (typeof acctLog === 'function') acctLog('certPay', -pay);
   }
-  C.last = { day: S.day, grad, sent, spend: Math.round(spend), pay, lapse: Math.round(lapse) };
+  C.last = {
+    day: S.day,
+    grad,
+    sent,
+    spend: Math.round(spend),
+    pay,
+    lapse: Math.round(lapse),
+    refresh: Math.round(refresh),
+  };
   certDirty();
   return C.last;
 }

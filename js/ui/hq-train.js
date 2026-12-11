@@ -116,7 +116,15 @@ function certDetailHTML(c) {
       '、' +
       (c.days || 0) +
       ' 天' +
-      (c.renew ? ' · 每 ' + c.renew + ' 天複訓，停辦後逐日逾期失效' : '') +
+      (c.renew
+        ? ' · 效期 ' +
+          c.renew +
+          ' 天' +
+          (C.due[c.id] > 0
+            ? '，第 ' + C.due[c.id] + ' 天屆滿需付複訓費 ' + fmtMoney(certRefreshFee(c.id))
+            : '，屆滿時一次付清全體持證者複訓費（初訓費六成）') +
+          '；停辦或付不出則三成持證者失效'
+        : '') +
       '</div>';
   }
   // 各分隊持證比例

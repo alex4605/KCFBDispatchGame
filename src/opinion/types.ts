@@ -97,6 +97,15 @@ export interface OpOpinionStore {
   newsKey: string;
   feedKey: string;
   built: boolean;
+  /** 現場畫面／謠言被拍下轉傳（民意扣分事件的可見版本） */
+  viral?: OpViralEntry[];
+}
+
+export interface OpViralEntry {
+  k: string;
+  t: number;
+  addr: string;
+  name: string;
 }
 
 export interface OpSdayInfo {
@@ -292,6 +301,7 @@ export interface OpGameStateLike {
   hz?: {
     rel?: { med?: number };
   };
+  pub?: { v?: number };
   civ?: {
     baseBuilt?: boolean | number;
     sectors?: Record<

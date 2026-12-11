@@ -113,6 +113,7 @@ function pubRumor(inc, B) {
   const k = (PUB_SPK[P.spk] || PUB_SPK[0]).rum;
   P.rum++;
   pubAdd(-1.2 * k, '謠言流傳');
+  if (typeof opinionViral === 'function') opinionViral('rumor', inc);
   if (S.hz && S.hz.rel) S.hz.rel.med = Math.max(0, S.hz.rel.med - Math.max(1, Math.round(2 * k)));
   const nm = (KIND[inc.k] && KIND[inc.k].n) || '重大案件';
   const txt = rng() < 0.5 ? '傷亡人數被誇大轉傳' : '「消防隊見死不救」的剪輯影片被轉傳';
@@ -141,6 +142,7 @@ function pubTacStep(inc, B, dt) {
       P.win = 0;
       P.nWin++;
       pubAdd(-0.8, '窗口火煙未射水');
+      if (typeof opinionViral === 'function') opinionViral('win', inc);
       tacEvt(inc, B, 'warn', '圍觀民眾直播窗口冒火：「消防車到了怎麼還不射水？」民意下滑');
     }
   }
@@ -165,6 +167,7 @@ function pubTacStep(inc, B, dt) {
       if (cv.pubT >= PUB_CIV_T) {
         cv.pubHit = 1;
         pubAdd(-0.7, '臨窗呼救久候');
+        if (typeof opinionViral === 'function') opinionViral('civ', inc);
         tacEvt(inc, B, 'warn', '民眾在窗邊揮手呼救的畫面被拍下轉傳，民意下滑');
       }
     }
@@ -178,6 +181,7 @@ function pubTacStep(inc, B, dt) {
       P.rest = 0;
       P.nRest++;
       pubAdd(-0.6, '現場人員閒置觀感');
+      if (typeof opinionViral === 'function') opinionViral('rest', inc);
       tacEvt(inc, B, 'warn', '網路流傳「現場一堆消防員在休息」的照片，民意下滑');
     }
   }
@@ -185,7 +189,10 @@ function pubTacStep(inc, B, dt) {
 
 /** 認定非緊急、轉報農業動保處：部分民眾不能接受（中機率扣民意） */
 function pubOnRefer(kind) {
-  if (rng() < 0.35) pubAdd(kind === 'animal' ? -0.5 : -0.4, kind === 'animal' ? '轉報動保處' : '認定非緊急');
+  if (rng() < 0.35) {
+    pubAdd(kind === 'animal' ? -0.5 : -0.4, kind === 'animal' ? '轉報動保處' : '認定非緊急');
+    if (typeof opinionViral === 'function') opinionViral('refer', null);
+  }
 }
 
 /** 秘書室：設定發言人政策 */

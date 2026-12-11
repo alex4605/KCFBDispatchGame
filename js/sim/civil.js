@@ -503,7 +503,8 @@ function civAdjPolMed(polDelta, medDelta) {
   if (typeof hazRel !== 'function') return '';
   const parts = [];
   if (polDelta) parts.push(hazRel('pol', polDelta));
-  if (medDelta) parts.push(hazRel('med', medDelta));
+  // 媒體信任以事件驅動、互動不頻繁：民力日常事件對媒體的影響減半（至少 1 點）
+  if (medDelta) parts.push(hazRel('med', Math.sign(medDelta) * Math.max(1, Math.round(Math.abs(medDelta) / 2))));
   return parts.join('、');
 }
 

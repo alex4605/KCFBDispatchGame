@@ -27,7 +27,9 @@ export type AcctCategoryKey =
   | 'maint'
   | 'train'
   | 'certPay'
-  | 'psy';
+  | 'psy'
+  | 'pub'
+  | 'staffBurden';
 
 export interface AcctDayRow {
   day: number;
@@ -75,6 +77,8 @@ export const ACCT_CAT: Readonly<Record<AcctCategoryKey, readonly [string, AcctDi
   train: ['證照訓練與複訓', '支出'],
   certPay: ['證照專業加給', '支出'],
   psy: ['心理支持方案', '支出'],
+  pub: ['新聞發言人', '支出'],
+  staffBurden: ['人事負擔（裝備、保險、訓練攤提）', '支出'],
 };
 
 export const ACCT_KEEP = 15;

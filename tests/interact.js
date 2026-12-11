@@ -1488,6 +1488,8 @@ const opinionCheck = (() => {
     // 4) 媒體關係連動：關係佳偶爾出現消防局正面報導與口碑，關係差時降為 0
     S.inc = [];
     S.rep = 85;
+    // 輿情是民意的可見版本：民意 75 時正面口碑才會出現
+    pubEnsure().v = 75;
     S.hz = S.hz || { rel: {} };
     S.hz.rel = S.hz.rel || {};
     S.hz.rel.med = 90;
@@ -3007,7 +3009,48 @@ const certCheck14 = (() => {
     for (let i = 0; i < 40; i++) pubOnRefer(i % 2 ? 'animal' : 'nonemg');
     const referOk = pubGet() < 60 && pubGet() > 60 - 40 * 0.5;
     const secHtml = (hqTab = 'sec', hqHTML());
-    const pub2Ok = winHit && transOk && rumOk && mediaOk && ampOk && referOk && secHtml.includes('data-pubspk="1"');
+    // 5e) 輿情是民意的可見版本：現場畫面被轉傳時社群出現負面貼文
+    opinionViral('win', { addr: '測試路1號', nm: '火警' });
+    const virOk = opinionComments().some((c) => c.mood === 'neg' && /射水|灑水/.test(c.text));
+    // 5f) 評鑑 → 議會交代、預算 × 議會審議係數
+    S.hz.rel.pol = 100;
+    const bHi = econDailyBudget(10, 100, S.nst);
+    S.hz.rel.pol = 0;
+    const bLo = econDailyBudget(10, 100, S.nst);
+    S.hz.rel.pol = 50;
+    const polBudOk = bHi.polFac.toFixed(2) === '1.20' && bLo.polFac.toFixed(2) === '0.80' && bHi.gross > bLo.gross;
+    const rep0 = S.rep;
+    S.rep = 300;
+    const fHi = hazRepFace();
+    S.rep = 40;
+    const fLo = hazRepFace();
+    S.rep = rep0;
+    const repFaceOk = fHi === 5 && fLo < 0;
+    // 5g) 人事負擔：超出市府補助基準的現員每人每日負擔
+    const Hh = hrEnsure();
+    const bz0 = hrBurden();
+    Hh.st[0].staff += 10;
+    const bz1 = hrBurden();
+    Hh.st[0].staff -= 10;
+    const burdenOk = bz1 - bz0 === Math.round(10 * HR_STAFF_DAY) || (bz0 === 0 && bz1 === Math.round(Math.max(0, hrTotals().staff + 10 - Hh.base) * HR_STAFF_DAY));
+    // 5h) 證照效期屆滿：一次付清全體持證者複訓費；付不出則三成失效
+    const Cc = certEnsure();
+    Cc.open.r2 = 1;
+    Cc.tgt.r2 = 2;
+    Cc.cnt.r2 = [10];
+    Cc.due.r2 = S.day;
+    S.money = 100000;
+    const fee = certRefreshFee('r2');
+    const mny0 = S.money;
+    certDaily();
+    const paidOk = fee > 0 && Cc.due.r2 === S.day + CERT_BY.r2.renew && S.cert.last.refresh === fee && mny0 - S.money >= fee;
+    Cc.due.r2 = S.day;
+    Cc.tgt.r2 = 0;
+    const c0 = Cc.cnt.r2[0];
+    certDaily();
+    const lapseOk = Math.abs(Cc.cnt.r2[0] - c0 * 0.7) < 0.01 && Cc.due.r2 === S.day + 7;
+    const econOk = virOk && polBudOk && repFaceOk && burdenOk && paidOk && lapseOk;
+    const pub2Ok = winHit && transOk && rumOk && mediaOk && ampOk && referOk && secHtml.includes('data-pubspk="1"') && econOk;
     const pubOk = pubDown && pubUp && polUp && polDown && polMin1 && face0 && facePull && pub2Ok;
     // 6) 急診壓床延誤：急診滿床時交接變久，分流協調員減半
     const realSnap = emsXSnap;
@@ -3043,7 +3086,7 @@ const certCheck14 = (() => {
     const uiOk = tabsOk && sel === SCHOOL_ID && /NAP/.test(ui1) && ui1.includes('data-cert="sel:ff2"') && ui1.includes('INSARAG') && ui1.includes('data-tctab="lv"') &&
       ui2.includes('data-emsx="psy:pro"') && ui2.includes('民意輿情') && ui2.includes('data-hqtab="acct:acct"') && ui3.includes('data-emsx="coord:1"');
     return { ok: initOk && listOk && openOk && awayOk && gradOk && gateOk && openGate && torOk && iftOk && bundleOk && recOk && preOk && tpAwayOk && pubOk && handOk && stOk && morOk && psyOk && uiOk,
-      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, refused, bundleOk, recOk, preOk, tpAwayOk, pubOk, pubDown, pubUp, polUp, polDown, winHit, transOk, rumOk, mediaOk, ampOk, referOk, bad, good, spk, hiGain, handOk, w1, w2, stOk, morOk, psyOk, uiOk, tabsOk };
+      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, refused, bundleOk, recOk, preOk, tpAwayOk, pubOk, pubDown, pubUp, polUp, polDown, winHit, transOk, rumOk, mediaOk, ampOk, referOk, virOk, polBudOk, repFaceOk, burdenOk, paidOk, lapseOk, fee, bad, good, spk, hiGain, handOk, w1, w2, stOk, morOk, psyOk, uiOk, tabsOk };
   })()`);
 })();
 check(
