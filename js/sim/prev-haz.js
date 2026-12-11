@@ -175,7 +175,10 @@ function hazRelDaily() {
   }
   // 緩慢回歸：議會關係回歸民意值（民意 70 → 議會慢慢升到 70），媒體信任回歸中性
   for (const k of ['pol', 'med']) {
-    const tgt = k === 'pol' && typeof pubGet === 'function' ? Math.round(pubGet()) : 50;
+    const tgt =
+      k === 'pol' && typeof pubGet === 'function'
+        ? Math.round(pubGet() + (typeof hrCouncilFace === 'function' ? hrCouncilFace() : 0))
+        : 50;
     const gap = tgt - r[k];
     // 議會：每日拉近差距一成（至少 1 點）；媒體：每日 1 點
     const step = k === 'pol' ? Math.max(1, Math.round(Math.abs(gap) * 0.1)) : 1;

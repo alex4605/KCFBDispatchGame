@@ -2657,14 +2657,25 @@ const hrCheck12 = (() => {
     const filler = others[0];
     const seat0 = HR_SEATS[filler.code];
     const tiers = [];
-    for (const k of [sh.awake - 4 + 1, sh.on - 4 + 1, sh.on + sh.recallCap - 4 + 1]) {
+    for (const k of [sh.awake - 4 + 1, sh.on - 4 + 1]) {
       filler.crew = 1;
       HR_SEATS[filler.code] = Math.max(0, k);
       hrDirty();
       tiers.push(hrCheck(pump, false).tier);
     }
+    // 平時不召回：當班不足即無法出勤；停休命令只能在災害時下達，返隊人員補位（tier 2），災害解除自動撤銷
+    const noDisaster = hrStopOrder(1) === false && !H.stop;
+    sdayS().cur = { id: 99, k: 'typhoon', lv: 0, t0: S.t, t1: S.t + 999, st: {}, prep: {} };
+    const stopOn = hrStopOrder(1) && H.stop === 1 && hrShift(si).stopX > 0;
+    hrDirty();
+    tiers.push(hrCheck(pump, false).tier);
+    sdayS().cur = null;
+    hrStep(0.1);
+    const stopOff = H.stop === 0;
+    hrDirty();
+    tiers.push(hrCheck(pump, false).tier);
     filler.crew = 0;
-    const tierOk = t0.tier === 0 && tiers[0] === 1 && tiers[1] === 2 && tiers[2] === 3;
+    const tierOk = t0.tier === 0 && tiers[0] === 1 && tiers[1] === 3 && tiers[2] === 2 && tiers[3] === 3 && noDisaster && stopOn && stopOff && !HR_REST[6];
     // send() 遇人力不足拒絕出勤
     const inc = { id: 88001, k: 'fire', nm: '測試', addr: 'x', ax: pump.x, ay: pump.y, x: pump.x + 30, y: pump.y, need: [], pm: {}, log: [] };
     S.inc.push(inc);
@@ -2686,7 +2697,20 @@ const hrCheck12 = (() => {
     const on2 = hrTotals().on;
     const m2 = hrMoraleTarget().t;
     const ot2 = hrOtPerDay();
-    const policyOk = on2 > on1 && ot2 > ot1 * 2 && m2 < m1 && /勤二休一/.test(msg);
+    const face2 = hrCouncilFace();
+    // 16/8：超勤領不滿（士氣扣在收入）但議會好交代；勤二休一 20/4：收入滿但過勞、議會觀感差
+    hrSetPolicy('rot', 'd1');
+    hrSetPolicy('rest', '8');
+    const P1 = hrMoraleTarget().parts;
+    const face1 = hrCouncilFace();
+    hrSetPolicy('ot', 'comp');
+    const faceC = hrCouncilFace();
+    hrSetPolicy('ot', 'full');
+    hrSetPolicy('rot', 'd2');
+    hrSetPolicy('rest', '4');
+    const P2 = hrMoraleTarget().parts;
+    const otModelOk = P1.pay < 0 && P1.fat === 0 && P2.pay > 0 && P2.fat < -10 && face1 > 0 && face2 < 0 && faceC >= face1;
+    const policyOk = on2 > on1 && ot2 > ot1 * 2 && m2 < m1 && /勤二休一/.test(msg) && otModelOk;
     // 3) 每日：支付超勤費、士氣下滑、低士氣離職、缺額招募與結訓分發
     const money0 = S.money = 50000;
     H.morale = 30;
@@ -2729,18 +2753,37 @@ const hrCheck12 = (() => {
     S.day += HR_EMTP_DAYS;
     const r2 = hrEmtpDaily();
     const emtpOk = sentOk && r2.grad === HR_EMTP_SEATS && S.tp.reduce((a, b) => a + b, 0) === tp0 + HR_EMTP_SEATS;
+    // EMT-P 由分隊現員報考：受訓期間計入離開勤務
+    H.tpPipe.push({ si: 3, day: S.day + 5 });
+    const away3 = certAway(3);
+    H.tpPipe.pop();
+    const tpAwayOk = away3 === certAway(3) + 1;
+    // 特搜擴編：一般分隊轉調（編制、現員各減一）→ NAP 訓練 → 編入特搜；NAP 持證＝特搜現員
+    const us = hrUsarSts();
+    const napBase = certCnt('nap', us[0]) === H.st[us[0]].staff && certCnt('nap', 0) === (us.includes(0) ? H.st[0].staff : 0);
+    const tot0 = hrTotals();
+    const usStaff0 = us.reduce((a, i) => a + H.st[i].staff, 0);
+    hrSetPlan('usar', '1');
+    const u1 = hrUsarDaily();
+    const midT = hrTotals();
+    S.day += HR_NAP_DAYS;
+    const u2 = hrUsarDaily();
+    const usStaff1 = us.reduce((a, i) => a + H.st[i].staff, 0);
+    const usarOk = us.length === 2 && napBase && u1.sent === 2 && midT.staff === tot0.staff - 2 && midT.auth === tot0.auth - 2 && u2.grad === 2 && usStaff1 === usStaff0 + 2 && H.usarN === 2 && hrUsarFrac() > 0;
     hqTab = 'ems';
     hqEmsTab = 'ops';
     const emsHtml = hqEmsHTML();
     CERT_SEL = 'emtp';
     const trHtml = hqTrainHTML();
-    const emtpUiOk = trHtml.includes('data-hrplan="emtp:p25"') && emsHtml.includes('data-hqtab="train"') && !emsHtml.includes('data-hire');
+    CERT_SEL = 'nap';
+    const napHtml = hqTrainHTML();
+    const emtpUiOk = napHtml.includes('data-hrplan="usar:3"') && trHtml.includes('data-hrplan="emtp:p25"') && emsHtml.includes('data-hqtab="train"') && !emsHtml.includes('data-hire');
     // 5) 人事室分頁
     hqTab = 'hr';
     const html = hqHTML();
     const uiOk = html.includes('基層士氣') && html.includes('data-hrpol="rot:d1"') && html.includes('各分隊人力') && html.includes('data-hrplan="req:plus"') && emtpUiOk;
-    return { ok: seeded && tierOk && refused && policyOk && dailyOk && arriveOk && effOk && uiOk && councilOk && emtpOk,
-      councilOk, c1, c2, c3, emtpOk, r1, r2,
+    return { ok: seeded && tierOk && refused && policyOk && dailyOk && arriveOk && effOk && uiOk && councilOk && emtpOk && tpAwayOk && usarOk,
+      councilOk, c1, c2, c3, emtpOk, r1, r2, tpAwayOk, usarOk, napBase, u1, u2, otModelOk, P1, P2, face1, face2, faceC, noDisaster, stopOn, stopOff,
       seeded, tierOk, tiers, t0: t0.tier, refused, policyOk, dailyOk, arriveOk, effOk, uiOk };
   })()`);
 })();
@@ -2893,10 +2936,11 @@ const certCheck14 = (() => {
     S.tp[0] = 5;
     certDirty();
     const bundleOk = certCnt('acls', 0) === 5 && certCnt('ettc', 0) === 5 && certCnt('phtls', 0) >= 5 && certCnt('tecc', 0) >= 5 && certOpened('acls');
-    const recOk = CERT_BY.arff.rec && CERT_BY.nap.rec && CERT_BY.emtp.rec && !CERT_BY.dro && !CERT_BY.aer;
+    const recOk = CERT_BY.arff.rec && CERT_BY.nap.usar && CERT_BY.emtp.rec && !CERT_BY.dro && !CERT_BY.aer;
     const preOk = ['pfa', 'nrp', 'cit'].every((id) => CERT_BY[id].pre.join() === 'emt2' && CERT_BY[id].col === 2) && CERT_BY.pfa.n === 'PFA';
     S.hr.tpPipe.push({ si: 0, day: S.day + 5 });
-    const tpAwayOk = certAway(0) === S.cert.pipe.filter((p) => p.si === 0 && !p.rec).length;
+    // EMT-P 由分隊現員報考：受訓期間離開勤務；ARFF（民航局特考）不抽調
+    const tpAwayOk = certAway(0) === S.cert.pipe.filter((p) => p.si === 0 && !p.rec).length + 1;
     S.hr.tpPipe.pop();
     // 5c) 民意輿情：逾時扣分、OHCA 救回加分；議會關係往民意回歸
     const P0 = pubEnsure();
@@ -2906,6 +2950,9 @@ const certCheck14 = (() => {
     const pv0 = pubGet();
     pubOnCase('close', { k: 'ems', pm: { ohcaRosc: 1 }, left: 50, max: 100 }, 0);
     const pubUp = pubGet() > pv0;
+    // 議會觀感歸零（勤一休一 20/4 全額給付：帳面超勤 30 小時）
+    hrSetPolicy('rest', '4');
+    const face0 = hrCouncilFace() === 0;
     P0.v = 80;
     hazEnsure().rel.pol = 50;
     hazRelDaily();
@@ -2917,7 +2964,9 @@ const certCheck14 = (() => {
     P0.v = 59;
     hazRelDaily();
     const polMin1 = S.hz.rel.pol === 59;
-    const pubOk = pubDown && pubUp && polUp && polDown && polMin1;
+    hrSetPolicy('rest', '8');
+    const facePull = hrCouncilFace() > 0;
+    const pubOk = pubDown && pubUp && polUp && polDown && polMin1 && face0 && facePull;
     // 6) 急診壓床延誤：急診滿床時交接變久，分流協調員減半
     const realSnap = emsXSnap;
     emsXSnap = () => ({ hospitals: HOSP.map(() => ({ edPct: 100, resusAvail: 0 })) });

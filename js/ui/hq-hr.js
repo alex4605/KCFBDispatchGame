@@ -58,9 +58,9 @@ function hqHrHTML() {
   const part = (n, v) => (Math.round(v) ? n + ' ' + (v > 0 ? '+' : '') + Math.round(v) : '');
   const why = [
     part('勤務疲勞', P.fat),
-    part('加班費政策', P.pay),
+    part('超勤收入', P.pay),
     part('缺員', P.under),
-    part('召回頻繁', P.recall),
+    part('停休命令', P.recall),
     part('欠發加班費', P.short),
   ]
     .filter(Boolean)
@@ -80,9 +80,23 @@ function hqHrHTML() {
     '</b> 人</div>' +
     '<div class="sub">每週勤務 <b class="mono">' +
     Math.round(wk) +
-    '</b> 小時（法定 40）· 預估每日超勤加班費 <b class="mono">' +
+    '</b> 小時（法定 40）· 隊員實領超勤 <b class="mono">' +
+    Math.round(hrPaidOtWk()) +
+    '</b> 小時／週（理想 ' +
+    HR_OT_WANT +
+    '）· 預估每日超勤加班費 <b class="mono">' +
     fmtMoney(otDay) +
-    '</b>（基本薪資由市府人事預算支應）</div></div>';
+    '</b>（本薪由市府人事預算支應）</div>' +
+    '<div class="sub">基層收入＝本薪＋超勤，隊員期待在不少領超勤的前提下盡量休息：16/8 帳面合法但同時上班的人少、超勤領不滿；勤二休一、20/4 超勤領滿但過勞。局方則希望消化超勤與補休時數：省錢，對議會也好交代（目前議會觀感 ' +
+    (hrCouncilFace() >= 0 ? '+' : '') +
+    hrCouncilFace().toFixed(1) +
+    '）。</div>' +
+    (H.stop
+      ? '<div class="sub" style="color:var(--amb)"><b>停休命令中</b>：全體休假人員返隊，返隊時數計超勤，士氣 −' +
+        HR_STOP_MOR +
+        '，災害解除自動撤銷。</div>'
+      : '') +
+    '</div>';
   h +=
     '<div class="ems-skill"><div class="ems-skill-hd"><b style="color:' +
     col +
@@ -115,9 +129,9 @@ function hqHrHTML() {
   h +=
     '<div class="sub" style="margin:4px 0 8px">出勤時先動用清醒的當班人員；不足時喚醒勤中休息人員（延遲約 ' +
     HR_DELAY_WAKE +
-    ' 秒），再不足則召回休假人員（延遲約 ' +
+    ' 秒），仍不足則該車無法出勤。平時不召回休假人員；只有災害預警或災害期間可於災害管理科下達停休命令，全體返隊（補位延遲約 ' +
     HR_DELAY_RECALL +
-    ' 秒、另計召回加班費），仍不足則該車無法出勤。</div>';
+    ' 秒、返隊時數計超勤）。送訓、EMT-P 受訓、公務勤務與防火宣導都會佔用分隊人力。</div>';
   if (typeof emsXEnsure === 'function') {
     const X = emsXEnsure();
     const st = Math.round(X.stress);
@@ -138,7 +152,7 @@ function hqHrHTML() {
   }
   h += hqHrCouncilHTML();
   h +=
-    '<div class="shopg">各分隊人力</div><table class="hr-tbl"><tr><th>分隊</th><th>需求</th><th>編制</th><th>現員</th><th>當班</th><th>清醒</th><th>可召回</th><th>出勤中</th></tr>';
+    '<div class="shopg">各分隊人力</div><table class="hr-tbl"><tr><th>分隊</th><th>需求</th><th>編制</th><th>現員</th><th>當班</th><th>清醒</th><th>外出</th><th>出勤中</th></tr>';
   for (let si = 0; si < S.nst; si++) {
     const sh = hrShift(si);
     const dep = hrDeployed(si);
@@ -163,7 +177,7 @@ function hqHrHTML() {
       '</td><td class="mono">' +
       sh.awake +
       '</td><td class="mono">' +
-      sh.recallCap +
+      sh.away +
       '</td><td class="mono"' +
       (busy ? ' style="color:var(--amb)"' : '') +
       '>' +
@@ -185,8 +199,11 @@ function hqHrHTML() {
         (r.quit ? ' · <b style="color:var(--red)">離職 ' + r.quit + '</b>' : '') +
         (r.hired ? ' · 招募 ' + r.hired : '') +
         (r.arrived ? ' · 結訓分發 ' + r.arrived : '') +
-        (r.tpSent ? ' · EMT-P 特考錄取 ' + r.tpSent : '') +
+        (r.tpSent ? ' · EMT-P 送考 ' + r.tpSent : '') +
         (r.tpGrad ? ' · EMT-P 結訓 ' + r.tpGrad : '') +
+        (r.napSent ? ' · 轉調特搜 ' + r.napSent : '') +
+        (r.napGrad ? ' · NAP 結訓 ' + r.napGrad : '') +
+        (r.stop ? ' · <b style="color:var(--amb)">停休命令</b>' : '') +
         '</div>';
   }
   return h;
@@ -238,7 +255,14 @@ function hqHrCouncilHTML() {
       '）</b><span class="sub">議會關係每日往民意值回歸 ' +
       (pol < pv ? '↗' : pol > pv ? '↘' : '→') +
       '</span></div>' +
-      '<div class="sub">由日常勤務表現累積：結案成功率、重大案件迅速結案、受困救出、OHCA 救回加分；案件逾時（重大案件加重）、弊案曝光、救護國賠扣分。' +
+      '<div class="sub">議會關係回歸目標＝民意 ' +
+      pv +
+      ' ' +
+      (hrCouncilFace() >= 0 ? '+ ' : '− ') +
+      Math.abs(hrCouncilFace()).toFixed(1) +
+      '（帳面超勤 ' +
+      Math.round(hrReportedOtWk()) +
+      ' 小時／週的交代）。</div><div class="sub">由日常勤務表現累積：結案成功率、重大案件迅速結案、受困救出、OHCA 救回加分；案件逾時（重大案件加重）、弊案曝光、救護國賠扣分。' +
       (last ? '昨日 ' + (last.d > 0 ? '+' : '') + last.d.toFixed(1) + (why ? '（' + hrEsc(why) + '）' : '') : '') +
       '</div></div>';
   }
@@ -299,13 +323,13 @@ function hqEmtpPolicyHTML(si) {
     (staff ? Math.round((tot / staff) * 100) : 0) +
     '%）· 目標 ' +
     tgt +
-    ' · 特考到職中 ' +
+    ' · 受訓中（離開分隊）' +
     inTrain +
     ' · 本分隊 ' +
     (S.tp[si] || 0) +
-    ' 名。EMT-P 為另行特考招募的特殊職系（不抽調現有人力），考取即同時完成 PHTLS、ACLS、TECC、ETTC。每名招考與養成 ' +
+    ' 名。EMT-P 為另行特考的特殊職系，由分隊現員報考，受訓期間離開分隊勤務、結訓回原分隊；考取即同時完成 PHTLS、ACLS、TECC、ETTC。每名養成 ' +
     fmtMoney(HR_EMTP_COST) +
-    '、到職 ' +
+    '、受訓 ' +
     HR_EMTP_DAYS +
     ' 天，每日最多錄取 ' +
     HR_EMTP_SEATS +

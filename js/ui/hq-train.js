@@ -6,7 +6,7 @@ let CERT_SEL = 'ff2';
 
 /** 節點狀態：init 初任、open 已開辦、avail 可開辦、lock 鎖定 */
 function certState(c) {
-  if (c.init || c.id === 'emtp' || (c.inP && c.pool === 'tp')) return 'init';
+  if (c.init || c.usar || c.id === 'emtp' || (c.inP && c.pool === 'tp')) return 'init';
   if (certOpened(c.id)) return 'open';
   return certMissing(c.id).length ? 'lock' : 'avail';
 }
@@ -57,6 +57,8 @@ function certDetailHTML(c) {
   if (c.eff) h += '<div style="margin-bottom:6px">效果：<b>' + hrEsc(c.eff) + '</b>（依分隊持證比例）</div>';
   if (c.id === 'emtp') {
     h += typeof hqEmtpPolicyHTML === 'function' ? hqEmtpPolicyHTML(hqEnsureSt()) : '';
+  } else if (c.usar) {
+    h += hqUsarXHTML();
   } else if (st === 'avail' || st === 'lock') {
     h +=
       '<div class="sub">' +
@@ -191,4 +193,34 @@ function certClick(v) {
     const e = certOpen(id);
     if (e) msg = e;
   } else if (act === 'tgt') certSetTgt(id, +lv);
+}
+
+/** NAP 節點：特搜擴編政策（由一般分隊轉調） */
+function hqUsarXHTML() {
+  const H = hrEnsure();
+  let h = '<div class="shopg">特搜擴編（由一般分隊轉調）</div><div class="buy hqbuy ems-train">';
+  HR_USAR_X.forEach((n, i) => {
+    h +=
+      '<button data-hrplan="usar:' +
+      i +
+      '"' +
+      (H.usarX === i ? ' class="on"' : '') +
+      '><b>' +
+      (n ? '+' + n + ' 人' : '不擴編') +
+      '</b><br><span class="sub">' +
+      (n ? fmtMoney(n * HR_NAP_COST) : '維持現有編制') +
+      '</span></button>';
+  });
+  h += '</div>';
+  h +=
+    '<div class="sub">已轉調 ' +
+    H.usarN +
+    ' 人 · NAP 訓練中 ' +
+    H.napPipe.length +
+    ' 人 · 特搜集結加快 ' +
+    Math.round(35 * hrUsarFrac()) +
+    '%。每日最多抽調 2 人，從人力最充裕（現員超過需求 85%）的一般分隊轉出，原分隊編制與現員各減一；訓練 ' +
+    HR_NAP_DAYS +
+    ' 天後編入特一、特二。</div>';
+  return h;
 }

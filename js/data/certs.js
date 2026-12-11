@@ -17,6 +17,7 @@
  * @property {number} [days] 受訓天數（離開勤務；特考類為招考到職天數）
  * @property {boolean} [rec] 另行特考招募（不抽調現有人力，不佔消防學校名額）
  * @property {boolean} [inP] EMT-P 養成內含（EMT-P 人員自動持有）
+ * @property {boolean} [usar] 特搜分隊全員持有；一般分隊經特搜擴編轉調取得
  * @property {number} [seats] 每日開班名額
  * @property {number} [renew] 複訓週期（天）；未維持複訓時持證逐日失效
  * @property {number} [pay] 每名持證人員專業加給（萬元／日）
@@ -141,7 +142,7 @@ const CERTS = [
   {
     id: 'arff',
     n: 'ARFF',
-    full: '機場消防救援（NFPA 1003，特考招募）',
+    full: '機場消防救援（NFPA 1003，民航局特考）',
     rec: true,
     cat: 'fire',
     col: 2,
@@ -153,7 +154,7 @@ const CERTS = [
     renew: 120,
     pay: 0.02,
     fx: [{ k: '^(airlanding|aircraft)$', w: 0.18 }],
-    d: '機場消防隊另行招考的專責人員：航空器火災、乘客疏散與泡沫覆蓋作業。不抽調現有人力。',
+    d: '民航局另行特殊招考的機場消防專責人員：航空器火災、乘客疏散與泡沫覆蓋作業。屬民航體系，不抽調本局分隊人力。',
     eff: '航空器事故 +18%',
   },
   {
@@ -341,21 +342,16 @@ const CERTS = [
   {
     id: 'nap',
     n: 'NAP',
-    full: '國家搜救隊認證（NAP，比照 INSARAG IEC，特考招募）',
-    rec: true,
+    full: '國家搜救隊認證（NAP，比照 INSARAG IEC，特搜專責）',
+    usar: true,
     cat: 'resc',
     col: 4,
     pre: ['r3', 'coll'],
-    open: 600,
-    cost: 24,
-    days: 10,
-    seats: 3,
-    renew: 180,
     pay: 0.04,
     fx: [{ k: '^(collapse|gasblast|dustexp|derail|airlanding|terror)$', w: 0.12 }],
     tac: { resc: 0.08 },
-    d: '內政部消防署在地 USAR 隊伍認證：特搜隊依國際搜救顧問團標準編組、後勤與自主運作。特搜隊集結時間縮短。另行招考專責特搜人員，不抽調現有人力。',
-    eff: '大型倒塌救援 +12%，特搜集結最多快 35%',
+    d: '內政部消防署在地 USAR 隊伍認證：特一、特二全員持有。特搜要擴編只能由一般分隊轉調人員受 NAP 訓練（原分隊編制與現員各減一），擴編越多特搜集結越快。',
+    eff: '大型倒塌救援 +12%（特搜分隊），擴編滿額特搜集結快 35%',
   },
 
   // ═══ 水域 ═══
@@ -483,12 +479,12 @@ const CERTS = [
   {
     id: 'emtp',
     n: 'EMT-P',
-    full: '高級救護技術員（1280 小時，特考招募）',
+    full: '高級救護技術員（1280 小時，另行特考）',
     cat: 'ems',
     col: 2,
     pre: ['emt2'],
     rec: true,
-    d: '另行招考的特殊職系，改變分隊人員能力編制：考取 EMT-P 同時完成 PHTLS、ACLS、TECC、ETTC。依 EMT-P 比例政策招考（每名 40 萬、10 天到職，不抽調現有人力），各分隊 EMT-P 人數就是 ALS 量能。',
+    d: '另行招考的特殊職系，改變分隊人員能力編制：考取 EMT-P 同時完成 PHTLS、ACLS、TECC、ETTC。依 EMT-P 比例政策由分隊現員報考（每名 40 萬、受訓 10 天期間離開分隊勤務），結訓回原分隊，各分隊 EMT-P 人數就是 ALS 量能。',
     eff: 'ALS 編組、預立醫囑；內含 PHTLS／ACLS／TECC／ETTC',
   },
   {

@@ -530,10 +530,10 @@ function send(inc, u, mode) {
       '）';
     return false;
   }
-  // 人力：清醒人員立即出動；不足時喚醒勤中休息人員或召回休假人員（延遲出勤），再不足則無法出勤
+  // 人力：清醒人員立即出動；不足時喚醒勤中休息人員（停休命令期間另有返隊人員補位），再不足則無法出勤
   const hc = typeof hrCheck === 'function' ? hrCheck(u, mode === 'ALS') : { ok: true, delay: 0, tier: 0 };
   if (!hc.ok) {
-    msg = (SPOT[u.si] ? SPOT[u.si].n + '分隊' : u.cs) + '人力不足，' + u.cs + ' 無法出勤（當班與可召回人員皆已出勤）';
+    msg = (SPOT[u.si] ? SPOT[u.si].n + '分隊' : u.cs) + '人力不足，' + u.cs + ' 無法出勤（當班人員皆已出勤）';
     return false;
   }
   // 車況：備用車與停駛車不派遣；老舊車出勤前可能故障送修
@@ -571,7 +571,7 @@ function send(inc, u, mode) {
   if (hc.delay) {
     u.turn += hc.delay;
     if (hc.tier === 2)
-      radio(inc, u.cs, '當班人力已全數出勤，召回休假人員返隊，約 ' + Math.round(u.turn) + ' 秒後出動。');
+      radio(inc, u.cs, '當班人力已全數出勤，由停休返隊人員補位，約 ' + Math.round(u.turn) + ' 秒後出動。');
   }
   if (u.code === '搜') radio(inc, u.cs, '特搜人員與搜救犬集結中，預計 ' + Math.round(u.turn) + ' 秒後出發。');
   let cnt = 0;

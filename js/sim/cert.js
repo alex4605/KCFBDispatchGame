@@ -42,6 +42,8 @@ function certCnt(id, si) {
   const c = CERT_BY[id];
   if (!c) return 0;
   if (id === 'emtp') return (S.tp && S.tp[si]) || 0;
+  // NAP：特搜分隊全員持證，一般分隊人員須轉調特搜（擴編）才取得
+  if (c.usar) return SPOT[si] && /^特/.test(SPOT[si].n) ? certStaff(si) : 0;
   if (c.init && c.pool !== 'tp') return certStaff(si);
   const tp = (S.tp && S.tp[si]) || 0;
   if (c.inP && c.pool === 'tp') return tp;
@@ -112,7 +114,7 @@ function certTotal(id) {
 function certOpened(id) {
   const c = CERT_BY[id];
   if (!c) return false;
-  return !!(c.init || id === 'emtp' || (c.inP && c.pool === 'tp') || certEnsure().open[id]);
+  return !!(c.init || c.usar || id === 'emtp' || (c.inP && c.pool === 'tp') || certEnsure().open[id]);
 }
 
 /** 可否開辦：前置證照均已開辦 */
@@ -152,7 +154,7 @@ function certOpen(id) {
 /** 設定送訓目標等級（0 停辦～3 全面） */
 function certSetTgt(id, lv) {
   const c = CERT_BY[id];
-  if (!c || !certOpened(id) || (c.init && c.pool !== 'tp') || id === 'emtp') return;
+  if (!c || !certOpened(id) || (c.init && c.pool !== 'tp') || c.usar || id === 'emtp') return;
   const C = certEnsure();
   C.tgt[id] = Math.max(0, Math.min(CERT_TGT.length - 1, lv | 0));
   const t = CERT_TGT[C.tgt[id]];
@@ -163,11 +165,12 @@ function certSetTgt(id, lv) {
     (t.r ? '（全市持證 ' + Math.round(t.r * 100) + '%）' : '，停止送訓' + (c.renew ? '，持證者將逐漸逾期失效' : ''));
 }
 
-/** 分隊受訓中（離開勤務）人數：證照課程＋EMT-P 養成 */
+/** 分隊受訓中（離開勤務）人數：證照課程＋EMT-P 特考養成（由分隊現員報考，受訓期間離開勤務） */
 function certAway(si) {
   let n = 0;
-  // 特考招募（EMT-P、ARFF、NAP）不抽調現有人力
+  // ARFF 為民航局另行招考，不抽調分隊人力
   if (S.cert && Array.isArray(S.cert.pipe)) for (const p of S.cert.pipe) if (p.si === si && !p.rec) n++;
+  if (S.hr && Array.isArray(S.hr.tpPipe)) for (const p of S.hr.tpPipe) if (p.si === si) n++;
   return n;
 }
 
@@ -344,8 +347,8 @@ function certCaseF(id, units, bonus) {
 
 /** 特搜集結時間倍率（NAP 認證） */
 function certNapTurn(u) {
-  if (!certOpened('nap') || typeof u.si !== 'number' || u.si < 0 || u.si >= S.nst) return 1;
-  return 1 - 0.35 * certFrac('nap', u.si);
+  if (typeof u.si !== 'number' || u.si < 0 || u.si >= S.nst || typeof hrUsarFrac !== 'function') return 1;
+  return 1 - 0.35 * hrUsarFrac();
 }
 
 /** 出勤車禍機率倍率（安全官） */

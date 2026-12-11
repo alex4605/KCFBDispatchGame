@@ -31,20 +31,34 @@ const HR_ROT = {
 };
 /** 勤中作息：24 小時勤務日內的勤務／休息時數 */
 const HR_REST = {
-  4: { n: '20/4', d: '勤務 20 小時、休息 4 小時：隨時可出勤人力最多，但疲勞最重、超勤費最高' },
-  6: { n: '18/6', d: '勤務 18 小時、休息 6 小時' },
-  8: { n: '16/8', d: '勤務 16 小時、休息 8 小時：休息中人員出勤需喚醒著裝，疲勞最輕' },
+  4: { n: '20/4', d: '勤務 20 小時、休息 4 小時：隨時可出勤人力最多、超勤領得滿，但疲勞最重、局內超勤費最高' },
+  8: {
+    n: '16/8',
+    d: '勤務 16 小時、休息 8 小時：法規上每日當班人力足夠，但同時上班的人少、超勤領不滿；局內省錢，對議會也好交代',
+  },
 };
 /** 超勤加班費政策 */
 const HR_OT = {
-  full: { n: '全額給付', pay: 1, mor: 5, leave: 0, d: '依實際超勤時數全額發給，士氣 +5' },
-  cap: { n: '設定上限', pay: 0.6, mor: -8, leave: 0, d: '超過上限時數不給付，省 40% 經費但士氣 -8' },
-  comp: { n: '改發補休', pay: 0, mor: -2, leave: 0.06, d: '不發加班費改給補休：零經費，但請假人數 +6%' },
+  full: { n: '全額給付', pay: 1, mor: 0, rep: 1, leave: 0, d: '依實際超勤時數全額發給，隊員領得到超勤收入' },
+  cap: { n: '設定上限', pay: 0.6, mor: -2, rep: 0.6, leave: 0, d: '超過上限時數不給付：省 40% 經費，超勤收入縮水' },
+  comp: {
+    n: '改發補休',
+    pay: 0,
+    mor: 6,
+    rep: 0.5,
+    leave: 0.06,
+    d: '不發加班費改給補休：零經費、帳面超勤時數減半，但隊員少了超勤收入，請假人數 +6%',
+  },
 };
 const HR_OT_RATE = 0.04; // 超勤每人每小時（萬元）
 const HR_DELAY_WAKE = 2; // 動用勤中休息人員：喚醒著裝延遲（秒）
-const HR_DELAY_RECALL = 12; // 召回休假人員：返隊延遲（秒）
-const HR_RECALL_K = 0.5; // 休假人員最多可召回比例
+const HR_DELAY_RECALL = 12; // 停休命令返隊人員：補位出勤延遲（秒）
+const HR_OT_WANT = 30; // 隊員理想的每週超勤時數：領滿超勤又不至於過勞
+const HR_FAT_WK = 56; // 每週勤務超過此時數開始累積疲勞
+const HR_STOP_MOR = 6; // 停休命令期間士氣壓力
+const HR_USAR_X = [0, 6, 12, 18]; // 特搜擴編等級：由一般分隊轉調人數
+const HR_NAP_DAYS = 10; // NAP 特搜訓練天數
+const HR_NAP_COST = 24; // 每名轉調特搜人員訓練費（萬元）
 const HR_AUTH_K = 2.2; // 編制：分隊車輛座位數 × 2.2（兩班輪替＋請假預備）
 const HR_TRAIN_DAYS = 4; // 新進人員消防學校受訓天數
 const HR_HIRE_COST = 6; // 每名新進人員訓練費（萬元）
@@ -85,7 +99,8 @@ function hrNeed(u, als) {
 
 /** 出勤中車輛實際佔用人數 */
 function hrSeatsOf(u) {
-  if (!u.crew) return 0;
+  // 公務勤務（檢查、宣導、演練）出車同樣佔用分隊人力
+  if (!u.crew) return u.duty ? HR_SEATS[u.code] || 2 : 0;
   if (typeof isAmb === 'function' && isAmb(u)) return Math.max(0, u.crew - (u.volEms ? 1 : 0));
   return HR_SEATS[u.code] || 2;
 }
@@ -115,6 +130,11 @@ function hrEnsure() {
       cLog: [],
       emtp: 'keep',
       tpPipe: [],
+      stop: 0,
+      stopFor: 0,
+      usarX: 0,
+      napPipe: [],
+      usarN: 0,
     };
   }
   const H = S.hr;
@@ -125,6 +145,13 @@ function hrEnsure() {
   if (!Array.isArray(H.cLog)) H.cLog = [];
   if (!HR_EMTP[H.emtp]) H.emtp = 'keep';
   if (!Array.isArray(H.tpPipe)) H.tpPipe = [];
+  // 舊存檔：18/6 已移除，改為 20/4
+  if (!HR_REST[H.rest]) H.rest = H.rest === 6 ? 4 : 8;
+  if (!H.stop) H.stop = 0;
+  if (!H.stopFor) H.stopFor = 0;
+  if (!(H.usarX >= 0 && H.usarX < HR_USAR_X.length)) H.usarX = 0;
+  if (!Array.isArray(H.napPipe)) H.napPipe = [];
+  if (!(H.usarN >= 0)) H.usarN = 0;
   for (let si = 0; si < S.nst; si++) {
     if (H.st[si]) continue;
     const auth = Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
@@ -147,18 +174,49 @@ function hrLeaveFrac() {
   return 0.04 + Math.max(0, 60 - H.morale) * 0.004 + ot.leave;
 }
 
-/** 分隊當班狀態：當班人數、清醒可立即出勤人數、可召回人數 */
+/** 公務勤務與防火宣導佔用人數：執行中的勤務車組員、宣導活動頭兩天由最近分隊派 2 人 */
+function hrDutyAway(si) {
+  let n = 0;
+  if (typeof fiEnsure === 'function' && typeof FI_ACT === 'object') {
+    const F = fiEnsure();
+    for (const f of F.fx || []) {
+      const A = FI_ACT[f.a];
+      if (!A || S.day >= f.until - A.d + 2) continue;
+      if (hrNearSt(f.x, f.y) === si) n += 2;
+    }
+  }
+  return n;
+}
+
+/** 距離座標最近的一般分隊（特搜、機場除外） */
+function hrNearSt(x, y) {
+  let bi = 0,
+    bd = Infinity;
+  for (let si = 0; si < S.nst; si++) {
+    const p = SPOT[si];
+    if (!p || SFIX[p.n]) continue;
+    const d = (p.x[0] - x) ** 2 + (p.x[1] - y) ** 2;
+    if (d < bd) {
+      bd = d;
+      bi = si;
+    }
+  }
+  return bi;
+}
+
+/** 分隊當班狀態：當班人數、清醒可立即出勤人數；停休命令期間全員返隊（stopX 為返隊的非當班人數） */
 function hrShift(si) {
   const H = hrEnsure();
   const s = H.st[si] || { auth: 0, staff: 0 };
   const rot = HR_ROT[H.rot] || HR_ROT.d1;
-  // 送訓人員（證照課程）離開勤務；特考招募不佔現有人力，依輪班比例分攤到當班與輪休
-  const away = typeof certAway === 'function' ? certAway(si) : 0;
-  const shift = Math.floor(Math.max(0, s.staff - away) * rot.r);
-  const on = Math.max(0, Math.floor(shift * (1 - hrLeaveFrac())));
-  const awake = Math.floor((on * (24 - H.rest)) / 24);
-  const recallCap = Math.floor(Math.max(0, s.staff - away - shift) * HR_RECALL_K);
-  return { on, awake, recallCap, staff: s.staff, auth: s.auth };
+  // 送訓（證照課程、EMT-P 特考、NAP 特搜訓練）與宣導勤務人員離開分隊勤務
+  const away = (typeof certAway === 'function' ? certAway(si) : 0) + hrDutyAway(si);
+  const avail = Math.max(0, s.staff - away);
+  const shift = Math.floor(avail * rot.r);
+  const norm = Math.max(0, Math.floor(shift * (1 - hrLeaveFrac())));
+  const on = H.stop ? avail : norm;
+  const awake = Math.floor((norm * (24 - H.rest)) / 24);
+  return { on, awake, recallCap: 0, stopX: on - norm, away, staff: s.staff, auth: s.auth };
 }
 
 /** 各分隊出勤中佔用人數 */
@@ -184,8 +242,8 @@ function hrCheck(u, als) {
   const sh = hrShift(u.si);
   const need = hrDeployed(u.si) + hrNeed(u, als);
   if (need <= sh.awake) return { ok: true, delay: 0, tier: 0 };
-  if (need <= sh.on) return { ok: true, delay: HR_DELAY_WAKE, tier: 1 };
-  if (need <= sh.on + sh.recallCap) return { ok: true, delay: HR_DELAY_RECALL, tier: 2 };
+  if (need <= sh.on - sh.stopX) return { ok: true, delay: HR_DELAY_WAKE, tier: 1 };
+  if (need <= sh.on) return { ok: true, delay: HR_DELAY_RECALL, tier: 2 };
   return { ok: false, delay: 0, tier: 3 };
 }
 
@@ -201,16 +259,35 @@ function hrOtPerDay() {
   return Math.max(0, hrWeekHours() - 40) / 7;
 }
 
-/** 每 tick：累計召回人員的加班時數 */
+/** 每 tick：停休命令期間返隊人員的加班時數；災害解除自動復休 */
 function hrStep(dt) {
   hrDirty();
   const H = hrEnsure();
-  let extra = 0;
-  for (let si = 0; si < S.nst; si++) {
-    const over = hrDeployed(si) - hrShift(si).on;
-    if (over > 0) extra += over;
+  if (!H.stop) return;
+  if (!hrDisaster()) {
+    H.stop = 0;
+    hrDirty();
+    msg = '災害解除，停休命令撤銷，返隊人員恢復輪休';
+    return;
   }
+  let extra = 0;
+  for (let si = 0; si < S.nst; si++) extra += hrShift(si).stopX;
   if (extra > 0) H.recallH += (extra * dt * 24) / (typeof DAY_LEN === 'number' ? DAY_LEN : 360);
+}
+
+/** 目前災害（預警或進行中）；停休命令只能在此時下達 */
+function hrDisaster() {
+  const s = S.sday;
+  if (!s) return null;
+  const ev = s.cur || (s.sched && !s.sched.hide ? s.sched : null);
+  return ev || null;
+}
+
+/** 災害識別碼：預警與進行中視為同一場（以預警時刻為準） */
+function hrDisasterKey() {
+  const ev = hrDisaster();
+  if (!ev) return 0;
+  return Math.round((ev.ann || ev.t0 || 0) * 10) + 1;
 }
 
 /** 士氣即時增減（事件用） */
@@ -237,19 +314,41 @@ function hrTotals() {
   return { auth, staff, on, pipe };
 }
 
-/** 士氣趨近目標與組成（供 UI 顯示） */
+/** 每週實領超勤時數（依加班費政策折算） */
+function hrPaidOtWk() {
+  const H = hrEnsure();
+  return Math.max(0, hrWeekHours() - 40) * (HR_OT[H.ot] || HR_OT.full).pay;
+}
+
+/** 局方對議會報告的每週超勤時數：補休可沖銷一半帳面時數 */
+function hrReportedOtWk() {
+  const H = hrEnsure();
+  return Math.max(0, hrWeekHours() - 40) * (HR_OT[H.ot] || HR_OT.full).rep;
+}
+
+/** 議會觀感（交代）：帳面超勤少＝「有照顧隊員健康權」，超勤多則被質詢；加在議會關係回歸目標上 */
+function hrCouncilFace() {
+  return Math.max(-8, Math.min(6, (HR_OT_WANT - hrReportedOtWk()) / 2.5));
+}
+
+/**
+ * 士氣趨近目標與組成（供 UI 顯示）
+ * 基層薪資＝本薪＋超勤：理想是領滿超勤又能休息。超勤收入不足（16/8、上限、補休）與過勞（勤二休一、20/4）都扣士氣
+ */
 function hrMoraleTarget() {
   const H = hrEnsure();
   const T = hrTotals();
   const ot = HR_OT[H.ot] || HR_OT.full;
-  const fat = Math.max(0, hrWeekHours() - 50) * 0.6;
+  const fat = Math.max(0, hrWeekHours() - HR_FAT_WK) * 0.5;
+  const inc = Math.min(1.2, hrPaidOtWk() / HR_OT_WANT);
+  const pay = (inc - 1) * 18 + ot.mor;
   const fill = T.auth ? T.staff / T.auth : 1;
   const under = fill < 0.9 ? (0.9 - fill) * 60 : 0;
-  const recall = T.staff ? Math.min(15, (H.recallH / T.staff) * 8) : 0;
+  const stop = H.stop ? HR_STOP_MOR : 0;
   const short = H.short ? 8 : 0;
   const psy = typeof emsStressMor === 'function' ? emsStressMor() : 0;
-  const parts = { base: 70, fat: -fat, pay: ot.mor, under: -under, recall: -recall, short: -short, psy: -psy };
-  const t = 70 - fat + ot.mor - under - recall - short - psy;
+  const parts = { base: 74, fat: -fat, pay, under: -under, recall: -stop, short: -short, psy: -psy };
+  const t = 74 - fat + pay - under - stop - short - psy;
   return { t: Math.max(5, Math.min(95, Math.round(t))), parts };
 }
 
@@ -312,6 +411,8 @@ function hrDaily() {
   if (S.day % HR_COUNCIL_DAYS === 0) hrCouncil();
   // EMT-P 養成：依緊急救護科比例政策送訓、結訓、發專業加給
   const tpR = hrEmtpDaily();
+  // 特搜擴編：一般分隊人員轉調受 NAP 訓練
+  const napR = hrUsarDaily();
   // 招募：補足編制缺額（每日梯次上限依分隊數）
   let quota = Math.max(2, Math.ceil(S.nst * 0.3));
   let hired = 0;
@@ -341,6 +442,9 @@ function hrDaily() {
     hired,
     tpGrad: tpR.grad,
     tpSent: tpR.sent,
+    napSent: napR.sent,
+    napGrad: napR.grad,
+    stop: H.stop ? 1 : 0,
   });
   if (H.log.length > 10) H.log.length = 10;
   H.recallH = 0;
@@ -541,9 +645,104 @@ function hrEmtpDaily() {
   return { grad, sent, pay };
 }
 
+/** 特搜分隊（特一、特二） */
+function hrUsarSts() {
+  const a = [];
+  for (let si = 0; si < S.nst; si++) if (SPOT[si] && /^特/.test(SPOT[si].n)) a.push(si);
+  return a;
+}
+
+/** 每日：特搜擴編，由人力最充裕的一般分隊轉調（原分隊編制與現員各 -1），NAP 訓練結訓後編入特搜 */
+function hrUsarDaily() {
+  const H = hrEnsure();
+  let grad = 0,
+    sent = 0;
+  H.napPipe = H.napPipe.filter((p) => {
+    if (p.day > S.day) return true;
+    const s = H.st[p.to];
+    if (s) {
+      s.auth++;
+      s.staff++;
+      H.usarN++;
+      grad++;
+    }
+    return false;
+  });
+  const us = hrUsarSts();
+  const want = HR_USAR_X[H.usarX] || 0;
+  for (let k = 0; k < 2 && us.length && H.usarN + H.napPipe.length < want; k++) {
+    let bi = -1,
+      br = 0.85;
+    for (let si = 0; si < S.nst; si++) {
+      const s = H.st[si];
+      if (!s || !SPOT[si] || SFIX[SPOT[si].n] || s.staff <= 6) continue;
+      const r = s.staff / Math.max(1, hrWant(si));
+      if (r > br) {
+        br = r;
+        bi = si;
+      }
+    }
+    if (bi < 0 || S.money < HR_NAP_COST) break;
+    S.money -= HR_NAP_COST;
+    if (typeof acctLog === 'function') acctLog('train', -HR_NAP_COST);
+    const s = H.st[bi];
+    s.staff--;
+    s.auth--;
+    if (S.tp && S.tp[bi] > s.staff) S.tp[bi] = s.staff;
+    const to = us[(H.usarN + H.napPipe.length) % us.length];
+    H.napPipe.push({ from: bi, to, day: S.day + HR_NAP_DAYS });
+    sent++;
+  }
+  return { grad, sent };
+}
+
+/** 特搜擴編進度（0～1，供 NAP 集結加成） */
+function hrUsarFrac() {
+  const H = hrEnsure();
+  return Math.min(1, H.usarN / HR_USAR_X[HR_USAR_X.length - 1]);
+}
+
+/** 停休命令：只能在災害預警或進行中下達；on=1 下達、0 不下達（或撤銷） */
+function hrStopOrder(on) {
+  const H = hrEnsure();
+  if (on && !hrDisaster()) {
+    msg = '停休命令只能在災害預警或災害期間下達';
+    return false;
+  }
+  H.stopFor = hrDisasterKey();
+  if (!!H.stop === !!on) return true;
+  H.stop = on ? 1 : 0;
+  hrDirty();
+  let x = 0;
+  for (let si = 0; si < S.nst; si++) x += hrShift(si).stopX;
+  msg = on
+    ? '已下達停休命令：全體休假人員返隊待命，各分隊增加 ' +
+      x +
+      ' 人可出勤；返隊時數全額計超勤，士氣承壓，災害解除自動撤銷'
+    : '不下達停休命令：維持正常輪休';
+  return true;
+}
+
 /** 員額提案與 EMT-P 政策設定 */
 function hrSetPlan(key, val) {
   const H = hrEnsure();
+  if (key === 'stop') {
+    hrStopOrder(val === '1');
+    return;
+  }
+  if (key === 'usar' && HR_USAR_X[Number(val)] !== undefined) {
+    H.usarX = Number(val);
+    const w = HR_USAR_X[H.usarX];
+    const left = Math.max(0, w - H.usarN - H.napPipe.length);
+    msg =
+      '特搜擴編目標：轉調 ' +
+      w +
+      ' 人' +
+      (left
+        ? '，還需由一般分隊抽調 ' + left + ' 人（每名 ' + fmtMoney(HR_NAP_COST) + '、NAP 訓練 ' + HR_NAP_DAYS + ' 天）'
+        : '');
+    return;
+  }
   if (key === 'req' && HR_REQ[val]) {
     H.req = val;
     const R = hrReqAmount(val);
