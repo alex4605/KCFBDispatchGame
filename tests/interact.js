@@ -2748,5 +2748,92 @@ check(
   hrCheck12,
 );
 
+const fleetCheck13 = (() => {
+  const s4 = createAppSandbox({ seed: 43 });
+  return s4.run(`(() => {
+    // 1) 收納系統：救護艙三階（塑膠玻璃收納格→快拆式裝備袋→裝備攜行箱），各車系皆有收納升級
+    const stowNames = VEH_BODY.stow_ems.order.map((k) => VEH_BODY.stow_ems.tiers[k].n).join('>');
+    const namesOk = stowNames === '塑膠玻璃收納格>快拆式裝備袋>裝備攜行箱';
+    const allHave = Object.values(VEH_CLASSES).every((c) => c.noGrid || !!c.stowKey);
+    const cfg = vehFactoryCfg('91', false);
+    const g0 = vehGrid('91', cfg.body);
+    cfg.body.stow_ems = 'case';
+    const g2 = vehGrid('91', cfg.body);
+    const ev = vehEval('91', cfg);
+    // 裝滿全部救護器材：出廠格數放不下、攜行箱可以
+    // 大傷巴士裝滿全部救護器材（各取最小規格）：出廠 6×4 放不下、攜行箱 7×5 可以
+    const full = { body: vehFactoryCfg('95', false).body, items: [] };
+    for (const sk of VEH_CLASSES['95'].itemKeys) {
+      const tks = VEH_ITEMS[sk].order.filter((k) => k !== 'none' && vehTierAllowed('95', sk, k));
+      if (!tks.length) continue;
+      const area = (k) => VEH_ITEMS[sk].tiers[k].gw * VEH_ITEMS[sk].tiers[k].gh;
+      const tk = tks.reduce((m, k) => (area(k) < area(m) ? k : m), tks[0]);
+      full.items.push({ slot: sk, tier: tk, x: -1, y: -1, rot: 0 });
+    }
+    const packBase = vehAutoPack('95', full);
+    full.body.stow_ems = 'case';
+    const packCase = vehAutoPack('95', full);
+    const evFull = vehEval('95', full);
+    const stowOk = namesOk && allHave && g0.w === 5 && g0.h === 3 && g2.w === 6 && g2.h === 4 &&
+      ev.gridW === 6 && ev.totalSlots === 24 && !packBase && packCase && !evFull.outOfBounds.length;
+    // 2) 車況：開局依車號分歧、出勤磨耗、低車況故障、停駛不派遣
+    fleetEnsure();
+    const amb = S.units.find((u) => u.code === '91' && fleetCounted(u));
+    const ensureOk = S.units.filter(fleetCounted).every((u) => u.cond >= 55 && u.cond <= 100);
+    amb.cond = 60;
+    fleetWear(amb);
+    const wearOk = amb.cond === 59 && amb.runs === 1;
+    amb.cond = 5;
+    const stopOk = !fleetCanRun(amb) && fleetBreakP({ cond: 30 }) > 0 && fleetBreakP({ cond: 80 }) === 0 && fleetCrashMult(amb) > 1;
+    // 3) 大修延役（效益遞減）、汰換新車
+    S.money = 50000;
+    const I1 = fleetOvhInfo(amb);
+    fleetAct('ovh', amb.id);
+    const ovh1 = amb.cond === I1.cap && amb.st === 'oos' && amb.oosReason === '大修延役';
+    amb.st = 'idle';
+    amb.cond = 5;
+    const I2 = fleetOvhInfo(amb);
+    const ovhOk = ovh1 && I2.cap < I1.cap;
+    fleetAct('replace', amb.id);
+    const replOk = amb.cond === 100 && amb.runs === 0 && amb.ovh === 0;
+    amb.st = 'idle';
+    amb.oosReason = '';
+    // 4) 備用車：不派遣、不佔人力；同型車送修時自動頂替，修復後退回備用
+    const si = amb.si;
+    const r = addU(si, '91');
+    fleetInit(r);
+    fleetAct('rsv', r.id);
+    hrDirty();
+    const seatsBefore = hrStationSeats(si);
+    const rsvOk = r.rsv === 1 && !fleetCanRun(r) && !hrCounted(r);
+    amb.st = 'oos';
+    amb.oosT = 50;
+    amb.oosReason = '故障送修';
+    fleetStep(1.1);
+    const subOk = r.rsv === 2 && r.sub === amb.id && fleetCanRun(r);
+    amb.st = 'idle';
+    amb.oosReason = '';
+    fleetStep(1.1);
+    const backOk = r.rsv === 1;
+    // 5) 每日維護費入帳、復歸鍵不能跳過送修
+    const m0 = S.money;
+    const cost = fleetDaily();
+    const maintOk = cost > 0 && S.money === m0 - cost;
+    amb.st = 'oos';
+    amb.oosReason = '故障送修';
+    const panelOk = !unitHTML(amb, false).includes('data-ret=') && unitHTML(amb, false).includes('data-flt="replace:');
+    hqTab = 'rescue';
+    hqRescTab = 'fleet';
+    const hqOk = hqRescueHTML().includes('車隊車況');
+    return { ok: stowOk && ensureOk && wearOk && stopOk && ovhOk && replOk && rsvOk && subOk && backOk && maintOk && panelOk && hqOk,
+      stowOk, namesOk, allHave, packBase, packCase, ensureOk, wearOk, stopOk, ovhOk, replOk, rsvOk, subOk, backOk, maintOk, panelOk, hqOk, seatsBefore };
+  })()`);
+})();
+check(
+  '13. 車體收納系統（器材櫃擴充）與車隊生命週期（車況、故障、停駛、大修延役、汰換、備用車、維護費）',
+  fleetCheck13.ok,
+  fleetCheck13,
+);
+
 console.log(failCount ? `${failCount} 項失敗（通過 ${passCount} 項）` : `全部 ${passCount} 項互動回歸測試通過`);
 process.exit(failCount ? 1 : 0);

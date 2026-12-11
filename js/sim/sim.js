@@ -28,6 +28,7 @@ function step0(dt) {
     if (typeof lodDaily === 'function') lodDaily();
     if (typeof emsSkillDaily === 'function') emsSkillDaily();
     if (typeof hrDaily === 'function') hrDaily();
+    if (typeof fleetDaily === 'function') fleetDaily();
     if (typeof statsDaily === 'function') statsDaily();
     if (typeof saveAuto === 'function') saveAuto();
   }
@@ -51,6 +52,7 @@ function step0(dt) {
   }
   if (typeof sdayStep === 'function') sdayStep(dt);
   if (typeof hrStep === 'function') hrStep(dt);
+  if (typeof fleetStep === 'function') fleetStep(dt);
   if (typeof trafficStep === 'function') trafficStep(dt);
   for (const u of S.units) stepUnit(u, dt);
   if (S.units.some((u) => u.gone)) {
@@ -156,6 +158,7 @@ function stepUnit(u, dt) {
   if (u.st === 'oos') {
     u.oosT -= dt;
     if (u.oosT <= 0) {
+      if (u.oosReason === '例行保養' && typeof fleetService === 'function') fleetService(u);
       u.st = 'idle';
       u.oosT = 0;
       u.oosReason = '';

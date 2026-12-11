@@ -295,6 +295,7 @@ interface GameState {
   donations: any[];
   donDone: any[];
   crashLog: any[];
+  fleetLast?: number;
   budgetLog: Array<{
     day: number;
     gross: number;
@@ -1634,6 +1635,18 @@ declare function cmdPaletteToggle(): void;
 
 // sim/traffic.ts
 interface Unit {
+  /** 車況（0–100） */
+  cond?: number;
+  /** 累計出勤次數 */
+  runs?: number;
+  /** 配發日（遊戲日） */
+  born?: number;
+  /** 大修次數 */
+  ovh?: number;
+  /** 備用車：1 備用、2 頂替中 */
+  rsv?: number;
+  /** 頂替的原車 id */
+  sub?: number | null;
   /** 戰略路況壅塞等級（0 順暢、1 車多緩行、2 嚴重塞車） */
   jam?: number;
   /** 路口號誌狀態（0 順行、1 鳴笛路口減速確認／停電警示、2 車陣卡線受阻／未鳴笛停等紅燈） */

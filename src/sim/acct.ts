@@ -23,7 +23,8 @@ export type AcctCategoryKey =
   | 'ot'
   | 'hire'
   | 'emtpTrain'
-  | 'emtpPay';
+  | 'emtpPay'
+  | 'maint';
 
 export interface AcctDayRow {
   day: number;
@@ -67,6 +68,7 @@ export const ACCT_CAT: Readonly<Record<AcctCategoryKey, readonly [string, AcctDi
   hire: ['新進人員訓練', '支出'],
   emtpTrain: ['EMT-P 養成訓練', '支出'],
   emtpPay: ['EMT-P 專業加給', '支出'],
+  maint: ['車輛維護保養', '支出'],
 };
 
 export const ACCT_KEEP = 15;

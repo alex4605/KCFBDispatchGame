@@ -536,7 +536,14 @@ function send(inc, u, mode) {
     msg = (SPOT[u.si] ? SPOT[u.si].n + '分隊' : u.cs) + '人力不足，' + u.cs + ' 無法出勤（當班與可召回人員皆已出勤）';
     return false;
   }
+  // 車況：備用車與停駛車不派遣；老舊車出勤前可能故障送修
+  if (typeof fleetCanRun === 'function' && !fleetCanRun(u)) {
+    msg = u.cs + (u.rsv === 1 ? ' 為備用車，未排入派遣' : ' 車況過差停駛中，須大修或汰換');
+    return false;
+  }
+  if (typeof fleetBreak === 'function' && fleetBreak(u)) return false;
   if (!crewUp(u, mode)) return false;
+  if (typeof fleetWear === 'function') fleetWear(u);
   u.path = p;
   orientUnitToPath(u, p);
   u.st = 'go';
@@ -587,6 +594,7 @@ function nearest(inc, codes, als, opt) {
     if (u.st !== 'idle' || (codes.indexOf(u.code) < 0 && !arffSub && !(u.usar && codes.indexOf('搜') >= 0))) continue;
     if (!limOK(u, codes, opt, inc)) continue;
     if (als && isAmb(u) && tpFree(u.si) <= 0 && !(typeof civHasPhoenix === 'function' && civHasPhoenix(u.si))) continue;
+    if (typeof fleetCanRun === 'function' && !fleetCanRun(u)) continue;
     const hc = typeof hrCheck === 'function' ? hrCheck(u, !!als) : null;
     if (hc && !hc.ok) continue;
     let e = etaTo(u, inc);

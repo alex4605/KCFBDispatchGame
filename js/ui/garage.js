@@ -172,13 +172,13 @@ function garagePlaceAt(gx, gy) {
   if (!it) return;
   const d = vehItemDim(it.slot, it.tier, it.rot);
   if (!d.w || !d.h) return;
-  const cx = Math.max(0, Math.min(cls.gridW - d.w, gx));
-  const cy = Math.max(0, Math.min(cls.gridH - d.h, gy));
-  if (vehCanPlace(code, GAR.draft.items, it.slot, it.tier, cx, cy, it.rot, it.slot)) {
+  const cx = Math.max(0, Math.min(vehGrid(code, GAR.draft.body).w - d.w, gx));
+  const cy = Math.max(0, Math.min(vehGrid(code, GAR.draft.body).h - d.h, gy));
+  if (vehCanPlace(code, GAR.draft.items, it.slot, it.tier, cx, cy, it.rot, it.slot, GAR.draft.body)) {
     it.x = cx;
     it.y = cy;
     GAR.notice = '';
-  } else if (vehCanPlace(code, GAR.draft.items, it.slot, it.tier, gx, gy, it.rot, it.slot)) {
+  } else if (vehCanPlace(code, GAR.draft.items, it.slot, it.tier, gx, gy, it.rot, it.slot, GAR.draft.body)) {
     it.x = gx;
     it.y = gy;
     GAR.notice = '';
@@ -209,15 +209,15 @@ function garageRotateSel() {
     return;
   }
   const d1 = vehItemDim(it.slot, it.tier, nr);
-  const cx = Math.max(0, Math.min(cls.gridW - d1.w, it.x));
-  const cy = Math.max(0, Math.min(cls.gridH - d1.h, it.y));
-  if (vehCanPlace(code, GAR.draft.items, it.slot, it.tier, cx, cy, nr, it.slot)) {
+  const cx = Math.max(0, Math.min(vehGrid(code, GAR.draft.body).w - d1.w, it.x));
+  const cy = Math.max(0, Math.min(vehGrid(code, GAR.draft.body).h - d1.h, it.y));
+  if (vehCanPlace(code, GAR.draft.items, it.slot, it.tier, cx, cy, nr, it.slot, GAR.draft.body)) {
     it.x = cx;
     it.y = cy;
     it.rot = nr;
     GAR.notice = '';
   } else {
-    const sp = vehFindSpot(code, GAR.draft.items, it.slot, it.tier, nr, it.slot);
+    const sp = vehFindSpot(code, GAR.draft.items, it.slot, it.tier, nr, it.slot, GAR.draft.body);
     if (sp && sp.rot === nr) {
       it.x = sp.x;
       it.y = sp.y;
@@ -244,12 +244,16 @@ function garageSetItemTier(slot, tier) {
   if (idx >= 0) {
     const it = GAR.draft.items[idx];
     it.tier = tier;
-    if (it.x >= 0 && it.y >= 0 && vehCanPlace(code, GAR.draft.items, slot, tier, it.x, it.y, it.rot, slot)) {
+    if (
+      it.x >= 0 &&
+      it.y >= 0 &&
+      vehCanPlace(code, GAR.draft.items, slot, tier, it.x, it.y, it.rot, slot, GAR.draft.body)
+    ) {
       GAR.selSlot = slot;
       GAR.notice = '';
       return;
     }
-    const sp = vehFindSpot(code, GAR.draft.items, slot, tier, it.rot, slot);
+    const sp = vehFindSpot(code, GAR.draft.items, slot, tier, it.rot, slot, GAR.draft.body);
     if (sp) {
       it.x = sp.x;
       it.y = sp.y;
@@ -263,7 +267,7 @@ function garageSetItemTier(slot, tier) {
       GAR.notice = '器材櫃空間不足，已移至暫放區，請重新排位或精簡其他器材';
     }
   } else {
-    const sp = vehFindSpot(code, GAR.draft.items, slot, tier, 0, null);
+    const sp = vehFindSpot(code, GAR.draft.items, slot, tier, 0, null, GAR.draft.body);
     const ni = sp ? { slot, tier, x: sp.x, y: sp.y, rot: sp.rot } : { slot, tier, x: -1, y: -1, rot: 0 };
     GAR.draft.items.push(ni);
     GAR.selSlot = slot;
@@ -548,6 +552,12 @@ function garageRender() {
       } else if (td && td.reqFoam && cls.bodyKeys.includes('foam') && GAR.draft.body.foam === 'none') {
         GAR.notice = '提示：' + td.n + ' 須先加裝「車載泡沫系統」或「CAFS 泡沫系統」方可套用';
       } else GAR.notice = '';
+      // 收納系統降階：超出邊界的器材自動重新排櫃
+      if (cls.stowKey === fld) {
+        const ev = vehEval(code, GAR.draft);
+        if (ev && ev.outOfBounds.length && !vehAutoPack(code, GAR.draft))
+          GAR.notice = '提示：收納空間縮小，部分器材放不下，請卸下或改小型器材';
+      }
       GAR.prevLv0 = false;
       garageRender();
       return;

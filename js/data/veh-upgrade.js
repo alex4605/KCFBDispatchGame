@@ -75,7 +75,7 @@ function vehNormalizeCfg(code, raw) {
         const firstValid =
           VEH_ITEMS[sk].order.find((t) => t !== 'none' && vehTierAllowed(code, sk, t)) || VEH_ITEMS[sk].order[0];
         const t = fi ? fi.tier : firstValid;
-        const sp = vehFindSpot(code, out.items, sk, t, 0, null);
+        const sp = vehFindSpot(code, out.items, sk, t, 0, null, out.body);
         out.items.push(
           sp ? { slot: sk, tier: t, x: sp.x, y: sp.y, rot: sp.rot } : { slot: sk, tier: t, x: -1, y: -1, rot: 0 },
         );
@@ -85,28 +85,30 @@ function vehNormalizeCfg(code, raw) {
   return out;
 }
 
-function vehFindSpot(code, items, slot, tier, prefRot, ignoreSlot) {
+function vehFindSpot(code, items, slot, tier, prefRot, ignoreSlot, body) {
   const cls = VEH_CLASSES[code];
   if (!cls || cls.noGrid) return null;
+  const G = vehGrid(code, body);
   const rots = prefRot ? [1, 0] : [0, 1];
   for (const rot of rots) {
     const d = vehItemDim(slot, tier, rot);
     if (!d.w || !d.h) return { x: -1, y: -1, rot: 0 };
-    for (let y = 0; y <= cls.gridH - d.h; y++) {
-      for (let x = 0; x <= cls.gridW - d.w; x++) {
-        if (vehCanPlace(code, items, slot, tier, x, y, rot, ignoreSlot)) return { x, y, rot };
+    for (let y = 0; y <= G.h - d.h; y++) {
+      for (let x = 0; x <= G.w - d.w; x++) {
+        if (vehCanPlace(code, items, slot, tier, x, y, rot, ignoreSlot, body)) return { x, y, rot };
       }
     }
   }
   return null;
 }
 
-function vehCanPlace(code, items, slot, tier, x, y, rot, ignoreSlot) {
+function vehCanPlace(code, items, slot, tier, x, y, rot, ignoreSlot, body) {
   const cls = VEH_CLASSES[code];
   if (!cls || cls.noGrid) return false;
   const d = vehItemDim(slot, tier, rot);
   if (!d.w || !d.h) return true;
-  if (x < 0 || y < 0 || x + d.w > cls.gridW || y + d.h > cls.gridH) return false;
+  const G = vehGrid(code, body);
+  if (x < 0 || y < 0 || x + d.w > G.w || y + d.h > G.h) return false;
   for (const it of items) {
     if (it.slot === ignoreSlot || it.x < 0 || it.y < 0) continue;
     const od = vehItemDim(it.slot, it.tier, it.rot);
@@ -127,7 +129,7 @@ function vehAutoPack(code, cfg) {
   const placed = [];
   let allOk = true;
   for (const it of list) {
-    const sp = vehFindSpot(code, placed, it.slot, it.tier, it.rot, null);
+    const sp = vehFindSpot(code, placed, it.slot, it.tier, it.rot, null, cfg.body);
     if (sp) {
       it.x = sp.x;
       it.y = sp.y;
@@ -164,7 +166,8 @@ function vehEvalLayout(cls, cfg, ch) {
     if (t.reqFoam && cls.bodyKeys.includes('foam') && cfg.body.foam === 'none')
       reqErrors.push(t.n + '須先加裝「車載泡沫系統」或「CAFS 泡沫系統」');
   }
-  const grid = cls.noGrid ? [] : Array.from({ length: cls.gridH }, () => Array(cls.gridW).fill(null));
+  const G = vehGrid(cls.code, cfg.body);
+  const grid = cls.noGrid ? [] : Array.from({ length: G.h }, () => Array(G.w).fill(null));
   const overlaps = [],
     outOfBounds = [],
     unplaced = [],
@@ -184,7 +187,7 @@ function vehEvalLayout(cls, cfg, ch) {
         unplaced.push(it.slot);
         continue;
       }
-      if (it.x + d.w > cls.gridW || it.y + d.h > cls.gridH) {
+      if (it.x + d.w > G.w || it.y + d.h > G.h) {
         outOfBounds.push(it.slot);
         continue;
       }
@@ -536,9 +539,9 @@ function vehEval(code, cfg) {
     overPower,
     pSave: ch.pSave || 0,
     usedSlots: lay.usedSlots,
-    totalSlots: cls.noGrid ? 0 : cls.gridW * cls.gridH,
-    gridW: cls.gridW,
-    gridH: cls.gridH,
+    totalSlots: cls.noGrid ? 0 : lay.grid.length * (lay.grid[0] ? lay.grid[0].length : 0),
+    gridW: lay.grid[0] ? lay.grid[0].length : 0,
+    gridH: lay.grid.length,
     grid: lay.grid,
     overlaps: lay.overlaps,
     outOfBounds: lay.outOfBounds,

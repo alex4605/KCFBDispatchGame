@@ -262,6 +262,8 @@ function unitHTML(u, inRoster) {
     (inc ? ' · 執行 ' + KIND[inc.k].n + ' ' + esc(inc.addr) : '') +
     (dy ? ' · ' + dy.n : '') +
     '</div>';
+  if (typeof fleetLineHTML === 'function' && typeof fleetCounted === 'function' && fleetCounted(u))
+    h += '<div class="sub">' + fleetLineHTML(u) + '</div>';
   if (u.donor) h += '<div class="sub" style="color:var(--amb)">🎁 受贈銘牌：' + esc(u.donor) + ' 敬贈</div>';
   if (CODE[u.code].cap) h += '<div class="sub">水箱 ' + Math.round(u.tank) + ' / ' + CODE[u.code].cap + ' L</div>';
   if (typeof vehSummaryTags === 'function' && vehSupports(u.code)) {
@@ -289,7 +291,10 @@ function unitHTML(u, inRoster) {
       ? '<button data-garage="u:' + u.id + '">局本部改裝</button>'
       : '') +
     (u.st === 'idle' ? '<button data-oos="' + u.id + '">報停</button>' : '') +
-    (u.st === 'oos' ? '<button data-ret="' + u.id + '">復歸</button>' : '') +
+    (u.st === 'oos' && !u.gone && (!u.oosReason || u.oosReason === '例行保養')
+      ? '<button data-ret="' + u.id + '">復歸</button>'
+      : '') +
+    (typeof fleetBtnHTML === 'function' && (u.st === 'idle' || u.st === 'oos') ? fleetBtnHTML(u) : '') +
     (inRoster
       ? '<button data-ucenter="' + u.id + '">在地圖定位</button><button data-ruc="1">收起詳情</button>'
       : '<button data-uc="1">關閉</button>') +

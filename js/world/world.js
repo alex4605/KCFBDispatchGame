@@ -834,6 +834,8 @@ function addU(si, code, useTpl) {
   );
   if (code === '警') u.pv = PV_KEYS[(si + S.units.filter((x) => x.si === si && x.code === '警').length) % 3]; // 警備車外型（民車加警示燈），各分隊輪流配置
   if (typeof vehInitUnit === 'function' && vehSupports(code)) vehInitUnit(u, !!useTpl, false);
+  // 開局車隊由 fleetEnsure 依車號推算車齡；之後新增的車輛（採購、新分隊、受贈）為新車
+  if (S.t > 0 && typeof fleetInit === 'function') fleetInit(u);
   S.units.push(u);
   return u;
 }

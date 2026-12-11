@@ -863,6 +863,7 @@ function hqRescueHTML() {
     '<button data-garage="tpl:11" class="hqgarbtn"><span class="hqgar-t">🔧 局本部車輛改裝中心</span><span class="hqgar-s">全 20 車系出廠範本・車體升級・2D 器材櫃網格客製</span></button>';
   h += '<div class="shopg">選擇配屬分隊</div>' + hqStationSelectHTML(false);
   h += hqVehGridHTML('rescue');
+  if (typeof fleetSummaryHTML === 'function') h += fleetSummaryHTML();
   return h;
 }
 

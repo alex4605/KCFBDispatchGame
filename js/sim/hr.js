@@ -72,7 +72,9 @@ let HR_DEP = null;
 
 /** 是否計入本市分隊人力（跨縣市支援、訓練、臨時、義消車輛不計） */
 function hrCounted(u) {
-  return !!u && !u.ma && !u.temp && !u.trainee && !u.vol && !u.gone && typeof u.si === 'number' && u.si >= 0;
+  return (
+    !!u && !u.ma && !u.temp && !u.trainee && !u.vol && !u.gone && u.rsv !== 1 && typeof u.si === 'number' && u.si >= 0
+  );
 }
 
 /** 出勤所需人數：救護車依編組模式（ALS 三人、大傷巴士多一人），其餘依車種 */
