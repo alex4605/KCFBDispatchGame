@@ -742,7 +742,7 @@ function closeIncident(inc, i) {
   const Kd = KIND[inc.k];
   if (typeof emsStressOnClose === 'function') emsStressOnClose(inc);
   let rg = 0,
-    tail = '';
+    tail = typeof unclearCloseTail === 'function' ? unclearCloseTail(inc) : '';
   if (inc.pm.ohca) {
     if (inc.dai === 'cpr') {
       S.score += 90;

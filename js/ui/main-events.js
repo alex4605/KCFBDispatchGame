@@ -50,6 +50,7 @@ const MAIN_CLICK = [
   'dai',
   'defl',
   'ntriage',
+  'cb',
   'stand',
   'abdrill',
   'tac',
@@ -786,6 +787,23 @@ function handleIncidentClick(inc, D) {
       release(inc, 0);
       S.inc.splice(S.inc.indexOf(inc), 1);
       if (sel === inc.id) sel = null;
+    }
+    dirty();
+    return;
+  }
+  if (D.cb && typeof unclearCanCallback === 'function' && unclearCanCallback(inc)) {
+    const r = unclearCallback(inc);
+    msg = r.msg;
+    if (r.closePrank) {
+      // 證實惡作劇：免派車結案
+      const g = repGain(0.6);
+      S.score += 20;
+      S.solved++;
+      if (typeof statsRecord === 'function') statsRecord(inc, 1, g);
+      release(inc, 0);
+      S.inc.splice(S.inc.indexOf(inc), 1);
+      if (sel === inc.id) sel = null;
+      msg += '（評鑑 +' + g.toFixed(1) + '）';
     }
     dirty();
     return;

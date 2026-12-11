@@ -150,6 +150,8 @@ function isEmsCritical(inc) {
   const pm = inc.pm || {};
   if (inc.k === 'doa' || inc.k === 'doacrime' || pm.dead || d.fake || pm.fake) return false;
   if (pm.ohca || pm.ohcaRosc || pm.als) return true;
+  // 小朋友說不清楚：到場或回撥前看不出嚴重度
+  if (pm.unk && !inc.rev) return false;
   if (pm.cc !== undefined && MED[pm.cc] && MED[pm.cc].lv >= 1) return true;
   if ((d.lv || 0) >= 1) return true;
   return inc.k === 'birth' || inc.k === 'choke' || inc.k === 'gyn' || inc.k === 'electro' || inc.k === 'overdose';
@@ -175,6 +177,8 @@ function evalNurseTriage(inc) {
   const d = KIND[inc.k];
   const pm = inc.pm || {};
   if (!d || d.police || d.pol || d.fake || pm.fake || pm.dead || inc.k === 'doa' || inc.k === 'doacrime') return null;
+  // 惡作劇／謊報不給護理師檢傷；小朋友報案要回撥確認病況後才能檢傷
+  if (d.prank || (d.call && !pm.cbOk)) return null;
   const M = pm.cc !== undefined ? MED[pm.cc] : null;
   if (isEmsCritical(inc)) {
     inc.nurseTriage = {
@@ -462,6 +466,11 @@ function mkLog(k, d, inc) {
     add = (w, s, f) => L.push(Object.assign({ w, s, t: L.length * 2.4 }, f || {})),
     p = inc.pm;
   if (!d.police) add('台', '119 消防隊，請說您的位置和狀況。');
+  // 報案講不清楚（小朋友報案、惡作劇、SWATTING、謊報病情）
+  if (d.call && typeof unclearLog === 'function') {
+    unclearLog(inc, d, add);
+    return calmPass(L, d, inc);
+  }
   if (d.fire) {
     add(
       '民',

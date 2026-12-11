@@ -537,12 +537,26 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     return Math.max(1, Math.min(24, n));
   })();
   if (d.dlgm) {
-    const sc2 = pick(d.dlgm);
+    // 報案對話第 5 欄為權重（差分變體較罕見，預設 1）
+    let wr = rng() * d.dlgm.reduce((s, x) => s + (x[4] || 1), 0);
+    let sc2 = d.dlgm[d.dlgm.length - 1];
+    for (const x of d.dlgm) {
+      wr -= x[4] || 1;
+      if (wr < 0) {
+        sc2 = x;
+        break;
+      }
+    }
     inc.pm.sc = sc2;
     if (sc2[2] >= 0) {
       inc.pm.cc = sc2[2];
       inc.pm.als = MED[sc2[2]].lv >= 1;
       inc.pm.ohca = MED[sc2[2]].lv === 2;
+      // 主訴屬危急（如大血管阻塞中風、張力性氣胸）而派遣編組只有 BLS 時，升級為 ALS 救護車
+      if (inc.pm.als && !inc.need.some((g) => g.als)) {
+        const gi = inc.need.findIndex((g) => g.k === 'ems');
+        if (gi >= 0) inc.need[gi] = mkGroup('ems', inc.need[gi].n, 1, inc.need[gi].items);
+      }
       if (MED[sc2[2]].dead) {
         inc.pm.dead = 1;
         inc.pm.als = false;
@@ -562,7 +576,7 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     inc.pm.cc = ci2;
     inc.pm.als = M2.lv >= 1;
     inc.pm.ohca = M2.lv === 2;
-  }
+  } else if (d.call && typeof unclearSpawn === 'function') unclearSpawn(inc, d);
   if (ov) {
     if (ov.sc) inc.pm.sc = ov.sc;
     if (ov.nm) inc.nm = ov.nm;

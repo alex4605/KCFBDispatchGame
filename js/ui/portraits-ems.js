@@ -8,9 +8,10 @@ function emsPortraitCat(inc) {
   const M = inc.pm && inc.pm.cc !== undefined && typeof MED !== 'undefined' ? MED[inc.pm.cc] : null;
   const txt = ((M && M.n + ' ' + M.f + ' ' + M.imp) || '') + ' ' + (inc.nm || '');
 
-  if (M && M.nu && M.lv === 0) return 'minor';
   // 差分代碼優先：心肌梗塞的「梗塞」不可被當成呼吸道異物梗塞
-  if (M && M.dx) return /^stroke/.test(M.dx) ? 'stroke' : 'cardiac';
+  if (M && M.dx)
+    return /^stroke/.test(M.dx) ? 'stroke' : /^tr/.test(M.dx) ? 'trauma' : /^p/.test(M.dx) ? 'peds' : 'cardiac';
+  if (M && M.nu && M.lv === 0) return 'minor';
   if (k === 'gyn') return 'gyn';
   if (k === 'burn' || k === 'electro') return 'burn';
   if (
@@ -130,6 +131,61 @@ function emsBrainSVG(zone) {
   );
 }
 
+/**
+ * 人形俯視圖：標出致命部位（創傷）或小兒病灶（小兒加 Broselow 體重色帶）
+ * @param {string} zone @param {boolean} [child]
+ */
+function emsBodySVG(zone, child) {
+  // 小兒頭身比較大
+  const hr = child ? 7.5 : 5.5;
+  const Z = {
+    head: '<circle cx="48" cy="' + (child ? 27 : 26) + '" r="' + (hr + 0.5) + '" fill="rgba(248,113,113,.55)"/>',
+    neck: '<rect x="45" y="' + (child ? 34 : 31) + '" width="6" height="5" fill="rgba(248,113,113,.7)"/>',
+    chestR: '<path d="M40 38 H48 V48 H40 Z" fill="rgba(248,113,113,.6)"/>',
+    chestL: '<path d="M48 38 H56 V48 H48 Z" fill="rgba(248,113,113,.6)"/>',
+    lungs: '<path d="M40 38 H56 V48 H40 Z" fill="rgba(56,189,248,.5)"/>',
+    airway: '<rect x="46" y="' + (child ? 33 : 31) + '" width="4" height="8" fill="rgba(56,189,248,.75)"/>',
+    abdL: '<circle cx="53" cy="50" r="3.5" fill="rgba(248,113,113,.6)"/>',
+    abd: '<path d="M41 48 H55 V56 H41 Z" fill="rgba(251,191,36,.45)"/>',
+    pelvis: '<path d="M40 55 H56 L53 60 H43 Z" fill="rgba(248,113,113,.6)"/>',
+    wrist: '<circle cx="31" cy="57" r="2.6" fill="rgba(251,146,60,.75)"/>',
+    shoulder: '<circle cx="38" cy="38" r="3" fill="rgba(251,146,60,.75)"/>',
+    bruise:
+      '<circle cx="42" cy="44" r="1.6" fill="#a78bfa"/><circle cx="54" cy="50" r="1.8" fill="#facc15"/><circle cx="37" cy="47" r="1.4" fill="#a78bfa"/><circle cx="57" cy="42" r="1.4" fill="#84cc16"/>',
+  };
+  const hy = child ? 27 : 26;
+  const body =
+    '<circle cx="48" cy="' +
+    hy +
+    '" r="' +
+    hr +
+    '" fill="rgba(148,163,184,.14)" stroke="#94a3b8" stroke-width="1.1"/>' +
+    '<path d="M40 ' +
+    (child ? 36 : 33) +
+    ' H56 L57 58 H39 Z" fill="rgba(148,163,184,.12)" stroke="#94a3b8" stroke-width="1.1" stroke-linejoin="round"/>' +
+    '<path d="M40 37 L32 56 M56 37 L64 56 M43 58 L42 ' +
+    (child ? 63 : 64) +
+    ' M53 58 L54 ' +
+    (child ? 63 : 64) +
+    '" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>';
+  // Broselow 體重色帶（小兒依身長換算體重給藥）
+  const tape = child
+    ? ['#ec4899', '#f43f5e', '#a855f7', '#eab308', '#f8fafc', '#3b82f6', '#f97316', '#22c55e']
+        .map(
+          (c, i) =>
+            '<rect x="' +
+            (72 + (i % 2) * 7) +
+            '" y="' +
+            (22 + Math.floor(i / 2) * 9) +
+            '" width="6" height="8" rx="1" fill="' +
+            c +
+            '" opacity=".8"/>',
+        )
+        .join('')
+    : '';
+  return body + (Z[zone] || '') + tape;
+}
+
 /** 差分立繪：同一分類下依 dx 換成專屬導程分布／腦區圖（覆蓋 lbl、foot、art） */
 const EMS_DX_ART = {
   stemiAnt: {
@@ -170,6 +226,26 @@ const EMS_DX_ART = {
       '<text x="20" y="30" fill="#fca5a5" font-size="5" font-family="monospace">R 178</text>' +
       '<text x="66" y="30" fill="#93c5fd" font-size="5" font-family="monospace">L 138</text>',
   },
+  trTension: { lbl: 'TENSION PTX', foot: '張力性氣胸・針刺減壓', art: () => emsBodySVG('chestR') },
+  trPelvis: { lbl: 'PELVIC FX', foot: '骨盆骨折・骨盆帶固定', art: () => emsBodySVG('pelvis') },
+  trAbd: { lbl: 'SPLEEN · FAST+', foot: '脾臟破裂・腹內出血', art: () => emsBodySVG('abdL') },
+  trEdh: { lbl: 'EDH · LUCID', foot: '硬腦膜外血腫・清醒期後惡化', art: () => emsBodySVG('head') },
+  trSdh: { lbl: 'SDH · ANTICOAG', foot: '硬腦膜下出血・抗凝血', art: () => emsBodySVG('head') },
+  trSpine: { lbl: 'C-SPINE · NEURO', foot: '脊髓損傷・神經性休克', art: () => emsBodySVG('neck') },
+  trFlail: { lbl: 'FLAIL CHEST', foot: '連枷胸・矛盾呼吸', art: () => emsBodySVG('chestL') },
+  trHeadMinor: { lbl: 'HEAD · ANTICOAG', foot: '頭部撞擊・延遲出血風險', art: () => emsBodySVG('head') },
+  trWrist: { lbl: 'WRIST FX', foot: '手腕骨折・副木固定', art: () => emsBodySVG('wrist') },
+  trShoulder: { lbl: 'SHOULDER DISLOC', foot: '肩關節脫臼・懸吊固定', art: () => emsBodySVG('shoulder') },
+  pCroup: { lbl: 'PEDS · CROUP', foot: '哮吼・吸氣喘鳴', art: () => emsBodySVG('airway', true) },
+  pEpi: { lbl: 'PEDS · EPIGLOTTIS', foot: '會厭炎・勿刺激勿壓舌', art: () => emsBodySVG('airway', true) },
+  pBronch: { lbl: 'PEDS · RSV', foot: '細支氣管炎・呼吸窘迫', art: () => emsBodySVG('lungs', true) },
+  pIntus: { lbl: 'PEDS · INTUSS', foot: '腸套疊・果醬樣血便', art: () => emsBodySVG('abd', true) },
+  pDehyd: { lbl: 'PEDS · SHOCK', foot: '脫水休克・回填延長', art: () => emsBodySVG('abd', true) },
+  pDka: { lbl: 'PEDS · DKA', foot: '酮酸血症・深大呼吸', art: () => emsBodySVG('lungs', true) },
+  pBattery: { lbl: 'PEDS · BATTERY', foot: '吞入鈕扣電池・2 小時內', art: () => emsBodySVG('airway', true) },
+  pNat: { lbl: 'PEDS · NAT', foot: '疑似兒虐・責任通報', art: () => emsBodySVG('bruise', true) },
+  pFebSz: { lbl: 'PEDS · FEB SZ', foot: '熱性痙攣・已停止', art: () => emsBodySVG('head', true) },
+  pBrue: { lbl: 'PEDS · BRUE', foot: '嬰兒短暫不明事件', art: () => emsBodySVG('lungs', true) },
   strokeLvo: { lbl: 'LVO · NIHSS 18', foot: '大血管阻塞・取栓中心', art: () => emsBrainSVG('lvo') },
   strokeMid: { lbl: 'MIDBRAIN · CN III', foot: '中腦中風・眼瞼下垂', art: () => emsBrainSVG('mid') },
   strokeOcc: { lbl: 'BE-FAST · EYES', foot: '枕葉中風・同側偏盲', art: () => emsBrainSVG('occ') },
@@ -306,6 +382,15 @@ const EMS_PORTRAIT_META = {
       '<rect x="40" y="19" width="16" height="6" rx="1.5" fill="#475569"/>' +
       '<path d="M36 33 H60 M36 40 H56 M36 47 H58" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>' +
       '<path d="M34 55 H44 L46 51 L48 58 L50 55 H62" stroke="#5dcaa5" stroke-width="1.3" fill="none" stroke-linejoin="round"/>',
+  },
+  peds: {
+    lbl: 'PEDS · PALS',
+    foot: '小兒急症・體重換算給藥',
+    col: '#facc15',
+    titleCol: '#fde68a',
+    brd: 'rgba(250,204,21,.55)',
+    bg: '#1a170a',
+    art: emsBodySVG('', true),
   },
   special: {
     lbl: 'SOS · ESCORT',

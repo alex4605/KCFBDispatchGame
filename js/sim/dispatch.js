@@ -304,6 +304,7 @@ function reveal(inc, u) {
     );
   }
   if (inc.pol === 0 && !inc.train && polNeedsAuto(inc)) callPol(inc);
+  if (d.call && typeof unclearReveal === 'function' && unclearReveal(inc, u)) return;
   if (d.fake) {
     radio(
       inc,

@@ -2236,7 +2236,7 @@ const emsPhase1Check = (() => {
     handleIncidentClick(nonUrg, { ntriage: 'advise' });
     const adviseOk = !S.inc.includes(nonUrg) && S.nurseSaved === 1;
 
-    const escInc = makeInc('kidfever', cPos.c, cPos.a, 'city', true, mkProbe());
+    const escInc = makeInc('kidfever', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: medIdxByImp('發熱待查'), als: false } });
     S.inc = [escInc];
     escInc.nurseTriage.hiddenCrit = 1;
     handleIncidentClick(escInc, { ntriage: 'advise' });
@@ -2269,7 +2269,8 @@ const emsPhase1Check = (() => {
       const inc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: i, als: true } });
       inc.rev = 1;
       const h = portraitEmsHTML(inc);
-      return h.includes(EMS_DX_ART[dx].lbl) && h.includes(/^stroke/.test(dx) ? 'EMS stroke' : 'EMS cardiac');
+      const cat = /^stroke/.test(dx) ? 'stroke' : /^tr/.test(dx) ? 'trauma' : /^p/.test(dx) ? 'peds' : 'cardiac';
+      return h.includes(EMS_DX_ART[dx].lbl) && h.includes('EMS ' + cat + ' ');
     });
     // 右心室梗塞：已核定 NTG、無判讀能力 → 照給（禁忌）；核定 12 導程判讀且 EMT-P 在場 → 避開
     const Pp = emsSkillEnsure();
@@ -2287,11 +2288,48 @@ const emsPhase1Check = (() => {
     Pp.skill = sk0;
     const ciOk =
       apA.ciGiven.some((c) => c.id === 'ntg_sl') && !apA.ids.includes('ntg_sl') && apB.held.length > 0 && !apB.ciGiven.length;
-    const newCcOk = ttasOk && hidOk && nNu5 >= 10 && nNu4 >= 10 && dxs.length >= 11 && dxArtOk && ciOk;
+    // 7) 創傷／小兒差分、專屬案類接主訴、報案講不清楚（小朋友報案、惡作劇、SWATTING、謊報病情）
+    const nTr = MED.filter((m) => /^tr/.test(m.dx || '')).length;
+    const nPeds = MED.filter((m) => /^p/.test(m.dx || '')).length;
+    const strokeK = makeInc('stroke', cPos.c, cPos.a, 'city', true, mkProbe());
+    const kindCcOk = strokeK.pm.cc !== undefined && isEmsCritical(strokeK) && strokeK.need.some((g) => g.als);
+    const kid = makeInc('kidcall', cPos.c, cPos.a, 'city', true, mkProbe(), {
+      pm: { cc: mi('疑似急性腦中風'), alsH: 1, unk: 1, als: false },
+    });
+    const kidHidOk = !isEmsCritical(kid) && !kid.nurseTriage && kid.log.some((e) => /小朋友/.test(e.s)) && kid.addrAt >= 9;
+    const blsU = Object.assign({}, amb, { tp: 0, cs: '測試91', inc: kid.id, st: 'work', x: kid.ax, y: kid.ay });
+    S.inc = [kid];
+    S.ix.m.set(kid.id, [blsU]);
+    reveal(kid, blsU);
+    const kidRevOk = !!kid.req && kid.req.als === 1 && kid.pm.als === true && isEmsCritical(kid);
+    const pr = makeInc('prank', cPos.c, cPos.a, 'city', true, mkProbe());
+    const prDisgOk = pr.nm !== KIND.prank.n && KIND.prank.disguise.includes(pr.nm);
+    reveal(pr, blsU);
+    const prRevOk = pr.nm === KIND.prank.n && emsEvaluateCase(pr, 1) === null;
+    S.ix.m.delete(kid.id);
+    let prClosed = false;
+    for (let i = 0; i < 20 && !prClosed; i++) {
+      const p2 = makeInc('prank', cPos.c, cPos.a, 'city', true, mkProbe());
+      S.inc = [p2];
+      handleIncidentClick(p2, { cb: 1 });
+      prClosed = !S.inc.includes(p2);
+    }
+    const sw = makeInc('swat', cPos.c, cPos.a, 'city', true, mkProbe());
+    const swCb = unclearCallback(sw);
+    const swOk = isEmsCritical(sw) && /網路電話/.test(swCb.msg) && !swCb.closePrank && sw.log.some((e) => /網路電話/.test(e.s));
+    let kidCbOk = false;
+    for (let i = 0; i < 20 && !kidCbOk; i++) {
+      const k2 = makeInc('kidcall', cPos.c, cPos.a, 'city', true, mkProbe());
+      unclearCallback(k2);
+      kidCbOk = k2.pm.cbOk === 1 && !k2.pm.unk;
+    }
+    const unclearOk = kidHidOk && kidRevOk && prDisgOk && prRevOk && prClosed && swOk && kidCbOk;
+    const newCcOk2 = nTr >= 10 && nPeds >= 10 && kindCcOk && unclearOk;
+    const newCcOk = newCcOk2 && ttasOk && hidOk && nNu5 >= 10 && nNu4 >= 10 && dxs.length >= 11 && dxArtOk && ciOk;
 
     return {
       ok: ohcaFiveOk && emsPortraitsOk && blsQuietOk && critPreOk && nurseOk && newCcOk,
-      newCcOk, ttasOk, hidOk, nNu5, nNu4, nDx: dxs.length, dxArtOk, ciOk,
+      newCcOk, nTr, nPeds, kindCcOk, kidHidOk, kidRevOk, prDisgOk, prRevOk, prClosed, swOk, kidCbOk, ttasOk, hidOk, nNu5, nNu4, nDx: dxs.length, dxArtOk, ciOk,
       ohcaFiveOk,
       emsKindsN: emsKinds.length,
       emsPortraitsOk,

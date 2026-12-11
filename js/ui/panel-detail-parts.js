@@ -343,6 +343,17 @@ function dMedRescue(inc, d) {
   }
   return h;
 }
+/** 回撥查證卡（報案講不清楚：小朋友報案、疑似惡作劇或謊報） */
+function dCallback(inc) {
+  if (typeof unclearCanCallback !== 'function' || !unclearCanCallback(inc)) return '';
+  return (
+    '<div class="card" style="margin:6px 0;padding:8px 10px;border:1px solid rgba(148,163,184,.5);background:rgba(20,26,34,.85)">' +
+    '<div style="color:#cbd5e1;font-weight:700;font-size:12px">📞 報案內容不清楚</div>' +
+    '<div class="sub" style="margin:3px 0 6px">報案人講不清楚、斷線或可疑時，可回撥查證（耗時 12 秒）：可能有大人接聽說明病況、家長證實是惡作劇，也可能無人接聽或無法回撥。真的小朋友報案和惡作劇聽起來很像，寧可錯派也不要漏派。</div>' +
+    '<button data-cb="1">回撥查證</button></div>'
+  );
+}
+
 function dNurseTriage(inc) {
   const nt = inc && inc.nurseTriage;
   if (!nt || inc.rev) return '';

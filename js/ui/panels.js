@@ -259,7 +259,7 @@ function unitHTML(u, inRoster) {
         ' 人' +
         (u.volEms ? '（🦅鳳凰義消第三人協勤·Scoop & Run）' : u.tp ? '、EMT-P 隨車' : '、無 EMT-P')
       : '') +
-    (inc ? ' · 執行 ' + KIND[inc.k].n + ' ' + esc(inc.addr) : '') +
+    (inc ? ' · 執行 ' + (inc.nm || KIND[inc.k].n) + ' ' + esc(inc.addr) : '') +
     (dy ? ' · ' + dy.n : '') +
     '</div>';
   if (typeof fleetLineHTML === 'function' && typeof fleetCounted === 'function' && fleetCounted(u))

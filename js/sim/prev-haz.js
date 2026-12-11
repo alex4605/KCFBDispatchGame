@@ -598,7 +598,7 @@ function hazInspDone(d) {
     hazLog(s, '檢查合格（合規 ' + Math.round(s.comp * 100) + '%）');
     return;
   }
-  // 業者向檢查人員送禮（不論檢查結果）
+  // 業者向檢查人員送禮（不論檢查結果，檢查照常進行）
   if (!re && !s.demo && rng() < 0.04 && hazDlgOK()) {
     hazDlg(
       'gift',
@@ -608,7 +608,7 @@ function hazInspDone(d) {
         pick(['中秋禮盒與商品禮券', '高級茶葉禮盒', '餐廳招待券', '加油禮券']) +
         '給檢查人員，表示「只是一點心意，以後還請多多關照」',
     );
-    return;
+    // 送禮另案處理，檢查結果照常判定
   }
   if (re) {
     if (rng() < 0.85) {

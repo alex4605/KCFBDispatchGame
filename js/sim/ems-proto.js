@@ -1505,6 +1505,28 @@ const EMS_MED_TAGS = {
   '陣發性心悸（已緩解）': [],
   導尿管阻塞併尿滯留: ['pain'],
   疑似蜂窩性組織炎: ['fever'],
+  // 創傷差分
+  張力性氣胸: ['traumaMajor', 'chest', 'chestShock', 'shock'],
+  骨盆骨折併出血性休克: ['traumaMajor', 'fracture', 'fractureMajor', 'hemorrhage', 'shock'],
+  疑似脾臟破裂腹內出血: ['traumaMajor', 'hemorrhage', 'shock'],
+  疑似硬腦膜外血腫: ['traumaMajor', 'altered', 'rsi'],
+  疑似硬腦膜下出血: ['altered'],
+  '疑似頸椎脊髓損傷（神經性休克）': ['traumaMajor', 'fracture', 'shock'],
+  連枷胸: ['traumaMajor', 'chest', 'pain'],
+  '頭部撞擊（服用抗凝血劑）': ['minorTrauma'],
+  疑似手腕骨折: ['fracture', 'pain'],
+  疑似肩關節脫臼: ['pain'],
+  // 小兒差分
+  '哮吼（中重度）': ['airway', 'croup'],
+  疑似急性會厭炎: ['airway', 'fever'],
+  細支氣管炎併呼吸窘迫: ['pneumonia'],
+  疑似腸套疊: ['gi', 'pain'],
+  小兒脫水併休克前期: ['gi', 'shock'],
+  疑似小兒糖尿病酮酸血症: ['altered', 'gi'],
+  疑似吞入鈕扣電池: [],
+  '疑似兒虐（非意外傷害）': ['minorTrauma', 'nat'],
+  '熱性痙攣（單純型，已停止）': ['fever', 'seizure'],
+  '嬰兒短暫不明事件（BRUE）': [],
   尿毒症併意識改變: ['hyperk', 'brady', 'altered'],
   急性肺水腫: ['pulmEdema'],
   癲癇重積待評估: ['seizure', 'rsi'],
@@ -1564,6 +1586,7 @@ const EMS_TAG_CAT = {
   anaphylaxis: 'resp',
   allergy: 'resp',
   airway: 'resp',
+  croup: 'resp',
   pneumonia: 'resp',
   toxInhal: 'resp',
   rsi: 'resp',
@@ -1615,7 +1638,7 @@ const EMS_ORDER_IND = {
   rush_pocus: { tags: ['shock'], minLv: 1 },
   combivent: { tags: ['asthma', 'pneumonia'] },
   epi_im: { tags: ['anaphylaxis'] },
-  dexamethasone: { tags: ['asthma', 'anaphylaxis', 'allergy'] },
+  dexamethasone: { tags: ['asthma', 'anaphylaxis', 'allergy', 'croup'] },
   cpap_bipap: { tags: ['pulmEdema', 'pneumonia'] },
   hfnc: { tags: ['pulmEdema', 'pneumonia', 'toxInhal'] },
   blue_pocus: { tags: ['pulmEdema', 'pneumonia', 'chest'] },
@@ -2112,7 +2135,7 @@ function emsEvaluateCase(inc, ok, opt) {
   if (!inc || inc.train) return null;
   const Kd = typeof KIND !== 'undefined' ? KIND[inc.k] : null;
   const isEms = (Kd && Kd.cls === '救護') || (inc.pm && (inc.pm.cc !== undefined || inc.pm.ohca));
-  if (!isEms) return null;
+  if (!isEms || (Kd && Kd.prank)) return null;
   if (inc.emsRating) return inc.emsRating;
 
   const opts = opt || {};
@@ -2215,6 +2238,10 @@ function emsEvaluateCase(inc, ok, opt) {
     if (applied.qual > 0) score += Math.min(6, Math.round(applied.qual * 0.3));
 
     // 差分診斷：看出禁忌並避開加分；沒看出來照一般流程給藥，過半機率釀成處置失誤
+    if (applied.tags.includes('nat')) {
+      score += 4;
+      factors.push('傷勢與說法不符，依兒少權益保障法 24 小時內完成責任通報');
+    }
     if (applied.held.length) {
       score += 4;
       factors.push('依差分診斷避開禁忌：' + applied.held.slice(0, 2).join('、'));
