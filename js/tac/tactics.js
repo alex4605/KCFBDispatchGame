@@ -343,6 +343,7 @@ function tacIncident0(inc, dt, first, flow) {
   tacBvStep(inc, B, dt);
   tacTrafStep(inc, B, dt);
   tacVicMove(inc, B, dt);
+  if (typeof pubTacStep === 'function') pubTacStep(inc, B, dt);
   if (typeof tacMobCivStep === 'function') tacMobCivStep(inc, B, dt);
   tacRelayStep(inc, B);
   tacSdbStep(inc, B);

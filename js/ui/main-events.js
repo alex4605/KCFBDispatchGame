@@ -55,6 +55,7 @@ const MAIN_CLICK = [
   'tac',
   'buy',
   'hrplan',
+  'pubspk',
   'flt',
   'tctab',
   'cert',
@@ -505,6 +506,12 @@ function handleHqClick(D) {
     }
     return true;
   }
+  if (D.pubspk !== undefined) {
+    if (typeof pubSetSpk === 'function') pubSetSpk(D.pubspk);
+    dirty();
+    ui();
+    return true;
+  }
   if (D.hrplan) {
     const [k, v] = String(D.hrplan).split(':');
     if (typeof hrSetPlan === 'function') hrSetPlan(k, v);
@@ -773,6 +780,7 @@ function handleIncidentClick(inc, D) {
       S.score += 30;
       S.solved++;
       msg = '已轉報' + ag + '受理：' + KIND[inc.k].n + ' ' + inc.addr + '（評鑑 +' + g.toFixed(1) + '）';
+      if (typeof pubOnRefer === 'function') pubOnRefer(/動保|農業/.test(ag) ? 'animal' : 'nonemg');
       if (typeof statsRecord === 'function') statsRecord(inc, 1, g);
       release(inc, 0);
       S.inc.splice(S.inc.indexOf(inc), 1);
@@ -801,6 +809,7 @@ function handleIncidentClick(inc, D) {
         S.score += 45;
         S.solved++;
         S.nurseSaved = (S.nurseSaved || 0) + 1;
+        if (typeof pubOnRefer === 'function') pubOnRefer('nonemg');
         msg =
           '分流護理師衛教結案：' +
           (inc.nm || KIND[inc.k].n) +

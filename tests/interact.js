@@ -2966,7 +2966,49 @@ const certCheck14 = (() => {
     const polMin1 = S.hz.rel.pol === 59;
     hrSetPolicy('rest', '8');
     const facePull = hrCouncilFace() > 0;
-    const pubOk = pubDown && pubUp && polUp && polDown && polMin1 && face0 && facePull;
+    // 5d) 民意不一定尊重專業：窗口火煙未過渡射水、臨窗呼救、休息組過多、重大案件未開聯訪處（謠言）
+    hazEnsure().rel.med = 50;
+    P0.v = 60;
+    const cells = [{ h: 0.5, s: 0.6 }, { h: 0, s: 0 }];
+    const fB = { L: { N: [{ c: 0, wins: ['n'] }] }, bf: 0, F: 2, W: 1, cells, sq: [{ task: 'idle' }], civs: [{ state: 'window' }], st: {} };
+    const fInc = { id: 77001, k: 'mci', pm: {} };
+    for (let i = 0; i < 70; i++) pubTacStep(fInc, fB, 1);
+    const winHit = fB.pubT.nWin === 1 && fB.civs[0].pubHit === 1 && pubGet() < 60;
+    fB.sq[0].task = 'trans';
+    const nw = fB.pubT.nWin;
+    for (let i = 0; i < 70; i++) pubTacStep(fInc, fB, 1);
+    const transOk = fB.pubT.nWin === nw;
+    const rumOk = fB.pubT.nRum >= 1 && S.hz.rel.med < 50 && /謠言/.test(fB.ev.map((e) => e.s).join());
+    const med1 = S.hz.rel.med;
+    const fB2 = { L: { N: [] }, bf: 0, F: 1, W: 1, cells: [{ h: 0, s: 0 }], sq: [{ task: 'idle' }], st: { media: 1 } };
+    for (let i = 0; i < 200; i++) pubTacStep(fInc, fB2, 1);
+    const mediaOk = !fB2.pubT.nRum && S.hz.rel.med === med1;
+    // 媒體放大：關係差時壞消息放大；發言人政策減輕
+    S.hz.rel.med = 20;
+    P0.v = 60;
+    pubAdd(-1, 't');
+    const bad = 60 - pubGet();
+    S.hz.rel.med = 80;
+    P0.v = 60;
+    pubAdd(-1, 't');
+    const good = 60 - pubGet();
+    pubSetSpk('1');
+    P0.v = 60;
+    pubAdd(-1, 't');
+    const spk = 60 - pubGet();
+    pubSetSpk('0');
+    // 期待落差：民意高時加分遞減
+    P0.v = 95;
+    pubAdd(1, 't');
+    const hiGain = pubGet() - 95;
+    const ampOk = bad > 1.2 && good < 0.8 && spk < good && hiGain < 0.2;
+    // 轉報動保處／認定非緊急：約三成五機率扣民意
+    P0.v = 60;
+    for (let i = 0; i < 40; i++) pubOnRefer(i % 2 ? 'animal' : 'nonemg');
+    const referOk = pubGet() < 60 && pubGet() > 60 - 40 * 0.5;
+    const secHtml = (hqTab = 'sec', hqHTML());
+    const pub2Ok = winHit && transOk && rumOk && mediaOk && ampOk && referOk && secHtml.includes('data-pubspk="1"');
+    const pubOk = pubDown && pubUp && polUp && polDown && polMin1 && face0 && facePull && pub2Ok;
     // 6) 急診壓床延誤：急診滿床時交接變久，分流協調員減半
     const realSnap = emsXSnap;
     emsXSnap = () => ({ hospitals: HOSP.map(() => ({ edPct: 100, resusAvail: 0 })) });
@@ -3001,7 +3043,7 @@ const certCheck14 = (() => {
     const uiOk = tabsOk && sel === SCHOOL_ID && /NAP/.test(ui1) && ui1.includes('data-cert="sel:ff2"') && ui1.includes('INSARAG') && ui1.includes('data-tctab="lv"') &&
       ui2.includes('data-emsx="psy:pro"') && ui2.includes('民意輿情') && ui2.includes('data-hqtab="acct:acct"') && ui3.includes('data-emsx="coord:1"');
     return { ok: initOk && listOk && openOk && awayOk && gradOk && gateOk && openGate && torOk && iftOk && bundleOk && recOk && preOk && tpAwayOk && pubOk && handOk && stOk && morOk && psyOk && uiOk,
-      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, refused, bundleOk, recOk, preOk, tpAwayOk, pubOk, pubDown, pubUp, polUp, polDown, handOk, w1, w2, stOk, morOk, psyOk, uiOk, tabsOk };
+      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, refused, bundleOk, recOk, preOk, tpAwayOk, pubOk, pubDown, pubUp, polUp, polDown, winHit, transOk, rumOk, mediaOk, ampOk, referOk, bad, good, spk, hiGain, handOk, w1, w2, stOk, morOk, psyOk, uiOk, tabsOk };
   })()`);
 })();
 check(

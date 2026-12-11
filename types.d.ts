@@ -314,6 +314,8 @@ interface GameState {
     d: number;
     why: Record<string, number>;
     hist: Array<{ day: number; v: number; d: number; why: Record<string, number> }>;
+    spk?: number;
+    rum?: number;
   };
   emsX?: {
     ref: number;

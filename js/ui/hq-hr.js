@@ -234,7 +234,7 @@ function hqHrCouncilHTML() {
     '"></i><s style="left:30%"></s><s style="left:70%"></s></div>' +
     '<div class="sub">新購車輛需要的人力不會自動增加編制，須每 ' +
     HR_COUNCIL_DAYS +
-    ' 天送議會審議。議會關係 30 以下不核准且刪減三成出缺員額，70 以上全額核准。' +
+    ' 天送議會審議。議會關係 25 以下不核准（25～30 保底一成五），30 以下刪減三成出缺員額，70 以上全額核准。' +
     (R.gap ? ' <b style="color:var(--red)">目前全市需求缺口 ' + R.gap + ' 人。</b>' : '') +
     '</div></div>';
   if (typeof pubGet === 'function') {

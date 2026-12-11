@@ -716,6 +716,29 @@ function hqSecHTML() {
     '<div class="sub" style="margin-bottom:6px">公務預算、撥款與保險理賠帳務已移至<b>會計室</b>。維持高評鑑可提高民間捐贈意願（目前日捐贈觸發率約 <b>' +
     donCh +
     '%</b>）。</div>';
+  if (typeof pubSetSpk === 'function') {
+    const P = pubEnsure();
+    h += '<div class="shopg">新聞發言人</div><div class="buy hqbuy ems-train">';
+    for (const k in PUB_SPK) {
+      const o = PUB_SPK[k];
+      h +=
+        '<button data-pubspk="' +
+        k +
+        '"' +
+        (String(P.spk) === k ? ' class="on"' : '') +
+        '><b>' +
+        o.n +
+        '</b> <span class="sub">' +
+        (o.cost ? '每日 ' + fmtMoney(o.cost) : '免費') +
+        '</span><br><span class="sub">' +
+        o.d +
+        '</span></button>';
+    }
+    h +=
+      '</div><div class="sub" style="margin-bottom:6px">重大案件現場開設聯訪處可避免謠言；累計謠言 ' +
+      P.rum +
+      ' 則。媒體關係越差，負面消息對民意的衝擊越大。</div>';
+  }
 
   h +=
     '<div class="shopg">民間／廟宇／企業捐贈意向排程 <span class="sub">（待處理 ' +

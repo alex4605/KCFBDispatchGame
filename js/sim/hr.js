@@ -493,9 +493,10 @@ function hrWant(si) {
   return Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
 }
 
-/** 議會核准比例：議會關係 30 以下不核准、70 以上全額 */
+/** 議會核准比例：關係 30～70 線性、70 以上全額；25～30 保底一成五，25 以下不核准 */
 function hrCouncilFrac(pol) {
-  return Math.max(0, Math.min(1, (pol - 30) / 40));
+  // 議會關係 25 以上至少核准一成五（新購車輛的基本人力很難全數否決），25 以下才全面凍結
+  return Math.max(pol >= 25 ? 0.15 : 0, Math.min(1, (pol - 30) / 40));
 }
 
 /** 目前議會關係（0–100，50 中性） */
