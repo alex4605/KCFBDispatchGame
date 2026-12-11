@@ -3549,23 +3549,8 @@ function lint() {
             polW72 < laneW72 * 0.7 &&
             polL72 < ambDim72[0] &&
             polW72 <= ambDim72[1] * 1.05;
-          const pR72 = scPersonR(72);
-          let topDownDrawOk = true;
-          try {
-            const cvP = document.createElement('canvas');
-            cvP.width = 120;
-            cvP.height = 120;
-            const gP = cvP.getContext('2d');
-            figure(gP, 40, 40, pR72, 'fire', { scba: 1, hose: 1, ang: 0.7 });
-            figure(gP, 60, 40, pR72, 'medic', { moving: 1, gear: 'aid', ang: 1.5 });
-            figure(gP, 80, 40, pR72, 'rescue', { gear: 'cutter', ang: -0.5 });
-            figure(gP, 60, 70, pR72, 'tcert', { gear: 'tcert', ang: 2.1 });
-            stryker(gP, 60, 90, 0.3, 72, true);
-          } catch {
-            topDownDrawOk = false;
-          }
-          const topDownPersonOk =
-            pR72 >= 1 && pR72 <= Math.max(1.1, scPpm(72) * 0.35) && pR72 * 2.2 < polW72 && topDownDrawOk;
+          // 戰略地圖不再畫俯視人員（人員由立繪與戰術模式呈現），只留車輛停放
+          const topDownPersonOk = typeof figure === 'undefined' && typeof stryker === 'undefined';
           _scOnMap = prevScOnMap;
           const arcTest = { p1: [20, 20], d1: [1, 0], d2: [0, 1], R: 0.44, off1: 0.085, off2: 0.085 };
           const a0 = mapEvalCornerArc(arcTest, 0, true),

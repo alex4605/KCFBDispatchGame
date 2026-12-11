@@ -135,22 +135,17 @@ function sceneLayers(inc, g, c, X, Y, x0, x1, y0, y1, nf, onMap) {
   try {
     const d = KIND[inc.k],
       crew = onScene(inc);
-    const work = [],
-      pumpsV = [],
+    const pumpsV = [],
       ambV = [],
-      rescV = [],
       cmdV = [];
     for (const u of crew) {
       if (u.st !== 'work') continue;
-      work.push(u);
       const cd = u.code;
       if (CODE[cd].cap && cd !== '61') pumpsV.push(u);
       if (isAmbCode(cd)) ambV.push(u);
-      if (cd === '71' || cd === '搜') rescV.push(u);
       if (cd === '41') cmdV.push(u);
     }
-    const safeNow = emsSafe(inc),
-      effNow = d.w ? Math.max(0, effLines(inc) - (inc.burst > 0 ? 1 : 0)) : 0,
+    const effNow = d.w ? Math.max(0, effLines(inc) - (inc.burst > 0 ? 1 : 0)) : 0,
       wOK = waterOK(inc);
     const txU = crew.filter((u) => u.st === 'tx' || u.st === 'give' || u.st === 'clean')[0];
     const fx = txU ? txU.x : inc.x,
@@ -162,10 +157,6 @@ function sceneLayers(inc, g, c, X, Y, x0, x1, y0, y1, nf, onMap) {
       cy = Y(inc.y) + c / 2;
     // 災點建物與景物
     scSite(inc, g, d, nf, c, X, Y, cx, cy);
-    // 圍觀民眾
-    scBystanders(inc, g, c, cx, cy);
-    // 傷患
-    scPatients(inc, g, c, cx, cy);
     // 警戒圈 / 擔架動線 / 後送方向
     scCordonRing(g, d, c, cx, cy);
     // 水線部署：供水／中繼水帶、消防栓、攻擊水線
@@ -192,41 +183,23 @@ function sceneLayers(inc, g, c, X, Y, x0, x1, y0, y1, nf, onMap) {
     scPhaseFx(inc, g, c, X, Y, cx, cy);
     // 雲梯架設
     scLadder(g, crew, c, X, Y, cx, cy);
-    // 救護車尾門與擔架裝載
-    scAmbLoading(inc, g, crew, c, X, Y);
     // 警戒帶與三角錐
     scTapeCones(inc, g, c, X, Y);
-    // 受困人員標記
-    scTrapped(inc, g, c, cx, cy, prog);
     // 後送路線
     scTxRoute(g, crew, c, X, Y);
     // 醫院與交接動畫
     if (!onMap) scHospital(g, crew, nf, x0, x1, y0, y1, c, X, Y);
-    // 火場出入口管制
-    scEntryControl(inc, g, d, crew, work, c, X, Y, cx, cy);
-    // 空氣瓶更換站
-    scAirStation(g, crew, c, X, Y);
     // 救護待命區
     scEmsStaging(inc, g, ambV, cmdV, c, X, Y);
     // 後送動線
     scTxPath(inc, g, ambV, c, X, Y, cx, cy);
     // 停車位標線
     scParkingBays(inc, g, crew, wOK, x0, x1, y0, y1, showHyd, c, X, Y, cx, cy);
-    // 救護處置動畫
-    scEmsCare(inc, g, ambV, safeNow, c, cx, cy);
-    // 救助作業動畫
-    scRescueOps(inc, g, rescV, c, cx, cy);
-    // ===== 電力公司：斷電確認後，工程車停靠、人員作業 =====
-    scPowerCrew(inc, g, c, X, Y, cx, cy);
-    // ===== 電力公司：斷電完成後工程車進駐 =====
-    scPowerArrive(inc, g, c, X, Y, cx, cy);
     // ===== 警方人員：依案件性質分層 =====
     scPolice(inc, g, d, c, X, Y, cx, cy);
-    // ===== T-CERT 社區防災士 =====
-    if (typeof scTcert === 'function') scTcert(inc, g, d, c, X, Y, cx, cy);
     // ===== 電力公司工程車與人員（斷電確認後到場） =====
-    scPowerTruck(inc, g, c, X, Y, cx, cy);
-    scEpaTruck(inc, g, c, X, Y, cx, cy);
+    scPowerTruck(inc, g, c, X, Y);
+    scEpaTruck(inc, g, c, X, Y);
     // 照明燈塔
     scLightTower(g, crew, nf, c, X, Y, cx, cy);
     // 視野外車輛的邊緣指標
@@ -235,8 +208,6 @@ function sceneLayers(inc, g, c, X, Y, x0, x1, y0, y1, nf, onMap) {
     scMci(inc, g, d, c, X, Y, cx, cy);
     // ===== 化災：區劃、插旗、除污走廊、A/B/C 級防護 =====
     scHazmat(inc, g, d, crew, fx, fy, c, X, Y, cx, cy);
-    // 人員與現場氛圍（警示光、火星、救助碎屑）
-    drawCrew(g, inc, c, X, Y, cx, cy, inc.rev && inc.ph >= 0 ? phMode(inc.phs[inc.ph]) : 'line');
     sceneFx(g, inc, d, crew, c, cx, cy);
     sceneFx2(g, inc, d, crew, c, X, Y, cx, cy);
     // 空中水柱（畫在車輛與人員之上，避免被遮住）

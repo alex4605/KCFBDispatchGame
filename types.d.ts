@@ -69,6 +69,7 @@ interface Unit {
   off: number;
   wait: number;
   turn: number;
+  turnTier?: number;
   oosT: number;
   oosReason?: string;
   oosAfter?: number;

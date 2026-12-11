@@ -613,6 +613,7 @@ function draw() {
   if (c >= 34) lmkLabels(c, x0, x1, y0, y1);
   if (c < 34) for (const lm of LMK) box(lm.x0, lm.y0, lm.w || 1, lm.h || 1, lm.col, lm.ic, lm.n);
   const hospDrawnU = new Set();
+  ST_TURN_U.clear();
   if (c >= 34) siteOverlay(c, x0, x1, y0, y1, hospDrawnU);
   if (c < 34) HOSP.forEach((h) => box(h.p[0], h.p[1], h.w || 1, h.h || 1, '#1a6bb8', '醫', h.n));
   if (c < 34)
@@ -810,7 +811,7 @@ function draw() {
       _MAP_VEH_VIS.delete(u.id);
       continue;
     }
-    if (hospDrawnU.has(u.id) || (fa >= 1 && liveU.has(u.id))) continue;
+    if (hospDrawnU.has(u.id) || ST_TURN_U.has(u.id) || (fa >= 1 && liveU.has(u.id))) continue;
     const vis = mapUnitVisual(u, c);
     const cx = vis.cx,
       cy = vis.cy,

@@ -560,6 +560,7 @@ function send(inc, u, mode) {
   u._sigKey = undefined;
   u._sigRepAt = undefined;
   u.lead = LEADC[u.code] && rng() < 0.22;
+  u.turnTier = hc.tier || 0; // 分隊出勤動畫：喚醒／召回標示
   if (hc.delay) {
     u.turn += hc.delay;
     if (hc.tier === 2)

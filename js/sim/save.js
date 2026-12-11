@@ -32,6 +32,7 @@ const SAVE_U_SKIP = new Set([
   'off',
   'wait',
   'turn',
+  'turnTier',
   'oosT',
   'oosReason',
   'oosAfter',
