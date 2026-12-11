@@ -550,6 +550,7 @@ function tacSync(inc) {
       vcfg: u.vstats ? Object.assign({}, u.vstats) : null,
       usar: u.usar ? 1 : 0,
       ma: u.ma || null,
+      ck: typeof certTacSq === 'function' ? certTacSq(u, ty) : null,
       als: isAls ? 1 : 0,
       volEms: isPsychEms && u.volEms ? 1 : 0,
       u: u.id,
@@ -826,7 +827,7 @@ function tacStepTime(B, q, ns) {
   const gs = typeof hqGearStats === 'function' ? hqGearStats() : null;
   if (gs && q.ty !== 'robot' && q.ty !== 'ladder' && q.ty !== 'boat')
     t *= q.ty === 'resc' ? gs.rescue.moveMult : gs.fire.moveMult;
-  t *= tacSk(q).t; // 能力分級：菜鳥、義消較慢，特搜較快
+  t *= tacSk(q).t * (q.ck ? q.ck.t : 1); // 能力分級：菜鳥、義消較慢，特搜較快；證照持證比例加成
   if (q.task === 'ritgo') t *= 0.8;
   return t * (1 + (q.fat || 0) * 0.6);
 }

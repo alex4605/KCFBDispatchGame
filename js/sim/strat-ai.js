@@ -5,6 +5,18 @@ function stratAI(dt) {
   stratT -= dt;
   if (stratT > 0) return;
   stratT = 1.2;
+  // 災害進行中：AI 代理下達停休命令（玩家已決定過則不覆寫）
+  if (S.sday && S.sday.cur && typeof hrStopOrder === 'function') {
+    const H = hrEnsure();
+    if (!H.stop && H.stopFor !== hrDisasterKey()) hrStopOrder(1);
+  }
+  // 車隊：待命車況過差時汰換新車（AI 代理維持基本出勤量能）
+  if (typeof fleetAct === 'function')
+    for (const u of S.units)
+      if (u.st === 'idle' && fleetCounted(u) && fleetCond(u) < 22 && S.money > fleetReplaceCost(u) * 3) {
+        fleetAct('replace', u.id);
+        break;
+      }
   for (const inc of S.inc) {
     if (inc.train) continue; // 消防學校訓練案件不由戰略 AI 派遣
     const d = KIND[inc.k];

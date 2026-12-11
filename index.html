@@ -20,6 +20,7 @@
   <span class="chip chip-time"><i>日</i><b id="hDay">1</b><i>時</i><b id="hClock">00:00</b><b id="hHold" class="hhold" hidden title="開啟捐贈／購車／改裝畫面時遊戲自動暫停（可於該畫面切換為時間持續）">⏸ 管理暫停</b></span>
   <span class="chip chip-money"><i>經費</i><b id="hMoney">0萬</b></span>
   <span class="chip chip-rep" title="評鑑累積制：結案與成功的戰術指揮會增加，評鑑越高加得越少；歸零即失去指揮權"><i>評鑑</i><b id="hRep">100</b></span>
+  <span class="chip chip-pub" id="chipPub" title="民意輿情：市民對消防局的整體觀感，隨日常勤務表現變動；議會關係會慢慢回歸到民意值"><i>民意</i><b id="hPub">60</b></span>
   <span class="chip chip-score"><i>分數</i><b id="hScore">0</b></span>
   <span class="chip chip-idle"><i>待命</i><b id="hIdle">0</b></span>
   <span class="chip chip-traffic" id="chipTraffic" title="即時市區車流與壅塞狀態（點擊開關地圖路況疊層）"><i>路況</i><b id="hTraffic">順暢</b></span>
@@ -31,7 +32,7 @@
  <button id="btnSfx" title="音效與警示設定（119 進線、重大事件警報、無線電、現場警笛）">🔊 音效</button>
  <button id="btnMobMenu" class="mob-only" aria-label="更多選單" title="更多功能（名冊、ROE、操作說明、全螢幕）">☰</button>
  <div class="hdr-extra">
-  <button id="btnHQ" title="定位並開啟局本部各局處選單（點選地圖上局本部亦可開啟）">局本部</button>
+  <span class="hq-grp"><button id="btnHQ" title="定位並開啟局本部各局處選單（點選地圖上局本部亦可開啟）">局本部</button><button id="btnTC" title="定位並開啟訓練中心（證照科技樹、特考招募、指揮官訓練關卡）">訓練中心</button></span>
   <button id="btnRoster" title="開啟名冊與各分隊即時車輛燈號">名冊</button>
   <button id="btnRoe" title="開啟作戰規則（ROE）設定中心：快捷戰術方案、泡沫策略、41 自動開站與門控設定">ROE 規則</button>
   <button id="btnHelp" title="開啟快捷鍵與操作速查表（按 ?）">?</button>

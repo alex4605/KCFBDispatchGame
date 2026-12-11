@@ -8,6 +8,9 @@ function emsPortraitCat(inc) {
   const M = inc.pm && inc.pm.cc !== undefined && typeof MED !== 'undefined' ? MED[inc.pm.cc] : null;
   const txt = ((M && M.n + ' ' + M.f + ' ' + M.imp) || '') + ' ' + (inc.nm || '');
 
+  // 差分代碼優先：心肌梗塞的「梗塞」不可被當成呼吸道異物梗塞
+  if (M && M.dx) return emsDxCat(M.dx);
+  if (M && M.nu && M.lv === 0) return 'minor';
   if (k === 'gyn') return 'gyn';
   if (k === 'burn' || k === 'electro') return 'burn';
   if (
@@ -18,7 +21,7 @@ function emsPortraitCat(inc) {
     /一氧化碳|硫化氫|中毒|過量|蜂螫|過敏|咬傷|酒/.test(txt)
   )
     return 'toxic';
-  if (k === 'choke' || k === 'hypervent' || /梗塞|喘|氣喘|肺炎|氣胸|呼吸|換氣|痰/.test(txt)) return 'resp';
+  if (k === 'choke' || k === 'hypervent' || /異物梗塞|喘|氣喘|肺炎|氣胸|呼吸|換氣|痰/.test(txt)) return 'resp';
   if (k === 'watch' || k === 'polesc' || k === 'polfake' || k === 'polsta') return 'special';
   if (k === 'suicall' || k === 'selfharm' || k === 'psych' || k === 'crisis') return 'psych';
   if (
@@ -154,6 +157,29 @@ const EMS_PORTRAIT_META = {
       '<path d="M48 22 L65 29 V43 C65 53 57 59 48 63 C39 59 31 53 31 43 V29 Z" fill="rgba(167,139,250,.18)" stroke="#a78bfa" stroke-width="1.4"/>' +
       '<path d="M48 35 C45.5 32.5 42 34 42.5 37.5 C43 40.5 48 44 48 44 C48 44 53 40.5 53.5 37.5 C54 34 50.5 32.5 48 35 Z" fill="#c4b5fd"/>',
   },
+  minor: {
+    lbl: 'TTAS 4–5',
+    foot: '非緊急・可衛教自行就醫',
+    col: '#94a3b8',
+    titleCol: '#cbd5e1',
+    brd: 'rgba(148,163,184,.5)',
+    bg: '#10151c',
+    art:
+      // 檢傷板與平穩心電圖
+      '<rect x="30" y="22" width="36" height="40" rx="3" fill="rgba(148,163,184,.12)" stroke="#94a3b8" stroke-width="1.3"/>' +
+      '<rect x="40" y="19" width="16" height="6" rx="1.5" fill="#475569"/>' +
+      '<path d="M36 33 H60 M36 40 H56 M36 47 H58" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<path d="M34 55 H44 L46 51 L48 58 L50 55 H62" stroke="#5dcaa5" stroke-width="1.3" fill="none" stroke-linejoin="round"/>',
+  },
+  peds: {
+    lbl: 'PEDS · PALS',
+    foot: '小兒急症・體重換算給藥',
+    col: '#facc15',
+    titleCol: '#fde68a',
+    brd: 'rgba(250,204,21,.55)',
+    bg: '#1a170a',
+    art: emsBodySVG('', true),
+  },
   special: {
     lbl: 'SOS · ESCORT',
     foot: '特勤轉報／穿戴定位救護',
@@ -176,12 +202,26 @@ function portraitEmsHTML(inc, opt) {
   const d = typeof KIND !== 'undefined' ? KIND[inc.k] : null;
   const M = inc.pm && inc.pm.cc !== undefined && typeof MED !== 'undefined' ? MED[inc.pm.cc] : null;
   const cat = emsPortraitCat(inc);
-  const meta = EMS_PORTRAIT_META[cat] || EMS_PORTRAIT_META.metabolic;
+  const base = EMS_PORTRAIT_META[cat] || EMS_PORTRAIT_META.metabolic;
+  // 差分立繪只在到場評估後顯示（報案時還分不出前壁／下壁、哪個腦區）
+  // 現場判讀：EMT-P 未開設判讀複訓、或只有 EMT-2（上傳醫療指導）時，顯示的是現場判讀結果（可能判錯，不透露）
+  const rd = inc.rev && M && M.dx && typeof emsDxRead === 'function' ? emsDxRead(inc) : null;
+  const sd = inc.rev && M ? emsShownDx(inc) : null;
+  const shown = rd ? rd.read : M && M.dx;
+  const dxA = inc.rev && shown ? EMS_DX_ART[shown] : null;
+  const SRC_FOOT = { tele: '已上傳醫療指導判讀', tp: 'EMT-P 判讀・未開設複訓', emt: 'EMT 現場判讀' };
+  const meta = dxA
+    ? Object.assign({}, base, {
+        lbl: dxA.lbl,
+        foot: rd && rd.src ? SRC_FOOT[rd.src] : dxA.foot,
+        art: dxA.art(),
+      })
+    : base;
   const vs = (inc.pm && (inc.pm.vs2 || inc.pm.vs1)) || null;
   const isCrit = typeof isEmsCritical === 'function' ? isEmsCritical(inc) : !!(inc.pm && inc.pm.als);
   const fr = inc.dur ? Math.min(1, (inc.work || 0) / inc.dur) : 0;
 
-  const title = inc.rev && M ? M.imp || M.n : inc.nm || (d ? d.n : '緊急救護');
+  const title = inc.rev && M ? sd.imp || M.n : inc.nm || (d ? d.n : '緊急救護');
   const badge = !inc.rev
     ? isCrit
       ? '<span style="color:#fbbf24;font-weight:600">⚠ 研判危急個案（建議配置 ALS 救護車）</span>'
@@ -196,7 +236,7 @@ function portraitEmsHTML(inc, opt) {
 
   const subText =
     inc.rev && M
-      ? '主訴：' + M.n + ' · 發現：' + M.f + '。'
+      ? '主訴：' + M.n + ' · 發現：' + sd.f + (sd.note ? '（' + sd.note + '）' : '') + '。'
       : '依報案線索啟動救護處置流程，到場後回傳生命徵象並評估送醫醫院。';
 
   const subCode = vs

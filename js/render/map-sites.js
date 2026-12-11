@@ -20,6 +20,14 @@ function siteTruck(x, y, a, L, W, col, u) {
   ctx.fillRect(-L / 2 + L * 0.08, -W * 0.12, L * 0.6, W * 0.24);
   ctx.restore();
 }
+// 出勤準備中（整裝倒數）且畫在車庫內的車輛：大地圖車輛層略過，避免同一台畫兩次
+const ST_TURN_U = new Set();
+// 各車本次整裝倒數的起始秒數（只供畫面算進度，不寫回模擬狀態）
+const ST_TURN0 = new Map();
+// 出勤準備：已派遣、倒數未完且仍停在分隊門口
+function stPrep(s, u) {
+  return u.st === 'go' && u.turn > 0 && Math.abs(u.x - s.x[0]) + Math.abs(u.y - s.x[1]) < 1.5;
+}
 // 分隊：一格。屋舍在後、車庫門朝向臨路側，待命車停在車庫前坪；旗桿與隊名
 // 車庫優先序：主力救災車在前
 const ST_BAY = [
@@ -63,21 +71,33 @@ function stationSite(s, i, c) {
   ctx.fillStyle = '#3a3833';
   ctx.fillRect(-h, -h, c, c); // 場區鋪面
   // 車庫：挑幾台主力車（幫浦、雲梯、救助、救護…依編制優先序）各佔一個車庫，在隊時車頭露出車庫門，出勤時車庫門關上
-  const at = (u) => u.st === 'idle' || u.st === 'oos';
+  const prep = (u) => stPrep(s, u);
+  const at = (u) => u.st === 'idle' || u.st === 'oos' || prep(u);
   const n = Math.max(2, Math.min(4, Math.ceil(us.length / 2))),
     dw = (c * 0.86) / n,
     doorY = -h * 0.92 + c * 0.5;
   const bay = us
     .slice()
-    .sort((a, b) => stBayPri(a) - stBayPri(b) || a.id - b.id)
+    .sort((a, b) => +prep(b) - +prep(a) || stBayPri(a) - stBayPri(b) || a.id - b.id)
     .slice(0, n);
+  // 出勤準備進度：0＝剛派遣，1＝出動；最後 2 秒車輛駛出車庫
+  const prog = (u) => {
+    const t0 = Math.max(ST_TURN0.get(u.id) || 0, u.turn);
+    ST_TURN0.set(u.id, t0);
+    return t0 > 0 ? 1 - u.turn / t0 : 1;
+  };
   const mpx = (dw * 0.72) / 2.5; // 每公尺像素：最寬車（約 2.5 公尺）剛好進車庫門
   bay.forEach((u, k) => {
     if (!at(u)) return;
     const bx = -h * 0.86 + k * dw + dw / 2;
     if (typeof tacVeh === 'function' && typeof tacVehDim === 'function') {
-      const [L, W] = tacVehDim(u.code, mpx, 0, u),
-        out = Math.min(L * 0.4, h - doorY - c * 0.04); // 車頭露出約四成
+      const [L, W] = tacVehDim(u.code, mpx, 0, u);
+      let out = Math.min(L * 0.4, h - doorY - c * 0.04); // 車頭露出約四成
+      if (prep(u)) {
+        ST_TURN_U.add(u.id);
+        prog(u);
+        if (u.turn < 2) out += (1 - u.turn / 2) * (h - doorY + L * 0.2); // 駛出車庫
+      }
       ctx.save();
       ctx.translate(bx, doorY + out - L / 2);
       ctx.rotate(Math.PI / 2);
@@ -102,7 +122,14 @@ function stationSite(s, i, c) {
     const u = bay[k],
       x0 = -h * 0.86 + k * dw + dw * 0.08,
       y0 = doorY - c * 0.06;
-    if (u && at(u)) {
+    if (u && prep(u)) {
+      // 捲門上升（前三成時間捲起）＋門口進度環
+      const p = prog(u),
+        up = Math.min(1, p * 3.3);
+      ctx.fillStyle = '#8a8a84';
+      ctx.fillRect(x0, y0, dw * 0.84, c * 0.06 * (1 - up) + c * 0.015);
+      stPrepRing(-h * 0.86 + k * dw + dw / 2, doorY - c * 0.17, Math.max(5, dw * 0.26), p, u.turnTier || 0, a);
+    } else if (u && at(u)) {
       ctx.fillStyle = '#14120f';
       ctx.fillRect(x0, y0, dw * 0.84, c * 0.015);
     } // 捲門捲起
@@ -165,6 +192,32 @@ function stationSite(s, i, c) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(lb, cx, cy - h - 9.5);
+}
+// 出勤準備進度環：灰底、紅色進度；人力不足時標示喚醒（🛏）或召回（🛵）
+function stPrepRing(x, y, r, p, tier, a) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-a);
+  ctx.fillStyle = 'rgba(10,10,9,.7)';
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 2, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.2)';
+  ctx.lineWidth = Math.max(1.5, r * 0.28);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.stroke();
+  ctx.strokeStyle = tier >= 2 ? '#f59e0b' : '#ff4a3a';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, Math.min(1, p)));
+  ctx.stroke();
+  if (tier >= 1) {
+    ctx.font = Math.max(8, r * 1.1) + 'px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tier >= 2 ? '🛵' : '🛏', 0, 0);
+  }
+  ctx.restore();
 }
 // 醫院：主建物（中庭）、屋頂紅十字、直升機坪、急診車道（救護車排排站交接）與右側停車場（清消／溢流救護車與一般車位）
 function hospSite(H, c, hospDrawnU) {
@@ -535,6 +588,8 @@ function airportSite(c, x0, x1, y0, y1) {
 }
 function siteOverlay(c, x0, x1, y0, y1, hospDrawnU) {
   airportSite(c, x0, x1, y0, y1);
+  if (ST_TURN0.size) for (const u of S.units) if (!(u.turn > 0)) ST_TURN0.delete(u.id);
+  if (ST_TURN0.size > 300) ST_TURN0.clear();
   for (const H of HOSP) {
     if (H.p[0] > x1 + 1 || H.p[0] + (H.w || 1) < x0 - 1 || H.p[1] > y1 + 1 || H.p[1] + (H.h || 1) < y0 - 1) continue;
     hospSite(H, c, hospDrawnU);

@@ -35,6 +35,11 @@ function hqAcctHTML() {
     '）</b>×' +
     nextB.repFac.toFixed(2) +
     '</div>' +
+    '<div><b>議會審議係數（議會關係 ' +
+    Math.round(S.hz && S.hz.rel ? S.hz.rel.pol : 50) +
+    '）</b>×' +
+    (nextB.polFac || 1).toFixed(2) +
+    '</div>' +
     '<div><b>民力關係係數（總隊 ' +
     (typeof civGlobalMetrics === 'function' ? civGlobalMetrics().rel : 50) +
     '）</b><span style="color:' +
@@ -57,7 +62,7 @@ function hqAcctHTML() {
     '<div class="sub">日常案件與公務計入評鑑，評鑑越高每日預算越多；市政府每日公務預算基本額度上限 ' +
     fmtMoney(ECON.dailyBaseCap) +
     '、總撥款上限 ' +
-    fmtMoney(ECON.dailyBudgetCap) +
+    fmtMoney(econBudgetCap()) +
     '，親自指揮戰術案件另核發專案獎金。</div>' +
     '</div>';
   // 每日收支（最近 7 日，分科目）

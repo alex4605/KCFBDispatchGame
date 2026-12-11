@@ -51,6 +51,10 @@ interface VehicleStats {
 
 /** 單一消防／救護／特種車輛（S.units 元素） */
 interface Unit {
+  /** 醫院拒收後改送的醫院索引 */
+  hTo?: number;
+  /** 後送個案須專科處置 */
+  hcrit?: number;
   id: number;
   /** 所屬分隊索引（對應 SPOT[si]） */
   si: number;
@@ -69,6 +73,7 @@ interface Unit {
   off: number;
   wait: number;
   turn: number;
+  turnTier?: number;
   oosT: number;
   oosReason?: string;
   oosAfter?: number;
@@ -141,6 +146,8 @@ interface Duty {
   left: number;
   rep?: number;
   sc?: number;
+  /** 駐點期間低機率轉成的案件：[案類, 機率] */
+  ev?: [string, number, string?] | null;
   unit: number | null;
   x: number;
   y: number;
@@ -166,6 +173,35 @@ interface NeedGroup {
 }
 
 /** 案件參數（inc.pm） */
+/** 救護主訴（MED） */
+interface MedCase {
+  lv: number;
+  n: string;
+  a: string;
+  q: string;
+  b: string;
+  f: string;
+  imp: string;
+  bt: number;
+  hr: number;
+  bp: string;
+  sp: number;
+  av: string;
+  dead?: number;
+  /** 分流檢傷：5 極度不緊急、4 稍不緊急 */
+  nu?: number;
+  /** 勸導自行就醫時其實是危急的額外機率 */
+  hid?: number;
+  /** 藏著的危急病況（印象診斷） */
+  hidTo?: string;
+  /** 差分代碼（STEMI 導程、中風腦區、主動脈剝離） */
+  dx?: string;
+  /** 一般救護進線抽中權重 */
+  w?: number;
+  /** 重量級病患：1 加派搬運人力、2 加派雲梯車 */
+  crew?: number;
+}
+
 interface IncidentParams {
   lvl?: number;
   area?: number;
@@ -295,6 +331,35 @@ interface GameState {
   donations: any[];
   donDone: any[];
   crashLog: any[];
+  fleetLast?: number;
+  cert?: {
+    open: Record<string, number>;
+    tgt: Record<string, number>;
+    cnt: Record<string, number[]>;
+    due?: Record<string, number>;
+    pipe: Array<{ id: string; si: number; day: number; rec?: number }>;
+    last: { day: number; grad: number; sent: number; spend: number; pay: number; lapse: number; refresh?: number } | null;
+  };
+  /** 民意輿情（0～100）與每日紀錄 */
+  pub?: {
+    v: number;
+    d: number;
+    why: Record<string, number>;
+    hist: Array<{ day: number; v: number; d: number; why: Record<string, number> }>;
+    spk?: number;
+    rum?: number;
+  };
+  emsX?: {
+    ref: number;
+    refLog: Array<{ day: number; from: string; to: string; why: string }>;
+    coord: number;
+    offload: number;
+    offN: number;
+    stress: number;
+    psy: string;
+    tor: number;
+    offDay?: number;
+  };
   budgetLog: Array<{
     day: number;
     gross: number;
@@ -304,6 +369,7 @@ interface GameState {
     rep: number;
     repFac: number;
     civFac?: number;
+    polFac?: number;
   }>;
   maCredit: number;
   crashCd: number;
@@ -805,6 +871,25 @@ interface GameState {
   /** 地圖種子 */
   seed?: number;
   /** 危險物品管理科：列管場所、檢查紀錄、罰鍰累計 */
+  hr?: {
+    rot: string; rest: number; ot: string; morale: number;
+    st: Array<{ auth: number; staff: number }>;
+    pipe: Array<{ si: number; n: number; day: number }>;
+    attrAcc: number; recallH: number; short: number;
+    log: Array<{ day: number; ot: number; burden?: number; short: number; morale: number; quit: number; arrived: number; hired: number; tpGrad?: number; tpSent?: number; napSent?: number; napGrad?: number; stop?: number }>;
+    req: string;
+    cLog: Array<{ day: number; req: string; asked: number; approved: number; cut: number; pol: number; gap: number }>;
+    emtp: string;
+    tpPipe: Array<{ si: number; day: number }>;
+    stop: number;
+    stopFor: number;
+    usarX: number;
+    napPipe: Array<{ from: number; to: number; day: number }>;
+    usarN: number;
+    ev: number;
+    evLog: { day: number; why: string; d: number }[];
+    base: number;
+  };
   hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number;
     /** 待裁示兩難事項（lobby 關說、grace 寬限） */
     dlg?: { id: number; t: string; site: number; fine: number; txt: string; day: number; who?: string }[];
@@ -835,6 +920,7 @@ interface FiCase {
   find?: string[];
 }
 interface Incident {
+  /** 院際轉送：起點與目的醫院索引 */
   /** 案名（覆寫 KIND[k].n） */
   n?: string;
   /** 所屬特殊日 ID */
@@ -1623,6 +1709,18 @@ declare function cmdPaletteToggle(): void;
 
 // sim/traffic.ts
 interface Unit {
+  /** 車況（0–100） */
+  cond?: number;
+  /** 累計出勤次數 */
+  runs?: number;
+  /** 配發日（遊戲日） */
+  born?: number;
+  /** 大修次數 */
+  ovh?: number;
+  /** 備用車：1 備用、2 頂替中 */
+  rsv?: number;
+  /** 頂替的原車 id */
+  sub?: number | null;
   /** 戰略路況壅塞等級（0 順暢、1 車多緩行、2 嚴重塞車） */
   jam?: number;
   /** 路口號誌狀態（0 順行、1 鳴笛路口減速確認／停電警示、2 車陣卡線受阻／未鳴笛停等紅燈） */
@@ -1737,6 +1835,7 @@ declare function opinionEvent(
   inc: Incident | Record<string, any> | null | undefined,
   extra?: { pen?: number; rg?: number; [key: string]: any } | null,
 ): void;
+declare function opinionViral(k: string, inc?: Incident | Record<string, any> | null): void;
 declare function opinionHeadlines(): Array<Record<string, any>>;
 declare function opinionComments(slotOverride?: number): Array<Record<string, any>>;
 declare function opinionFeedTick(): Array<Record<string, any>>;

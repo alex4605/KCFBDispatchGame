@@ -537,12 +537,26 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     return Math.max(1, Math.min(24, n));
   })();
   if (d.dlgm) {
-    const sc2 = pick(d.dlgm);
+    // 報案對話第 5 欄為權重（差分變體較罕見，預設 1）
+    let wr = rng() * d.dlgm.reduce((s, x) => s + (x[4] || 1), 0);
+    let sc2 = d.dlgm[d.dlgm.length - 1];
+    for (const x of d.dlgm) {
+      wr -= x[4] || 1;
+      if (wr < 0) {
+        sc2 = x;
+        break;
+      }
+    }
     inc.pm.sc = sc2;
     if (sc2[2] >= 0) {
       inc.pm.cc = sc2[2];
       inc.pm.als = MED[sc2[2]].lv >= 1;
       inc.pm.ohca = MED[sc2[2]].lv === 2;
+      // 主訴屬危急（如大血管阻塞中風、張力性氣胸）而派遣編組只有 BLS 時，升級為 ALS 救護車
+      if (inc.pm.als && !inc.need.some((g) => g.als)) {
+        const gi = inc.need.findIndex((g) => g.k === 'ems');
+        if (gi >= 0) inc.need[gi] = mkGroup('ems', inc.need[gi].n, 1, inc.need[gi].items);
+      }
       if (MED[sc2[2]].dead) {
         inc.pm.dead = 1;
         inc.pm.als = false;
@@ -562,7 +576,7 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     inc.pm.cc = ci2;
     inc.pm.als = M2.lv >= 1;
     inc.pm.ohca = M2.lv === 2;
-  }
+  } else if (d.call && typeof unclearSpawn === 'function') unclearSpawn(inc, d);
   if (ov) {
     if (ov.sc) inc.pm.sc = ov.sc;
     if (ov.nm) inc.nm = ov.nm;
@@ -573,7 +587,14 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
   if (typeof evalNurseTriage === 'function') evalNurseTriage(inc);
   // 戰術指揮會依報案內容調整建物，先選定這次的報案對話
   if (!inc.pm.sc && typeof TAC_VAR !== 'undefined' && TAC_VAR[k] && d.dlg) inc.pm.sc = pick(d.dlg);
-  if (d.defl) inc.pm.special = rng() < 0.4;
+  if (d.defl) inc.pm.special = rng() < (d.spP || 0.4);
+  // 電梯受困且內有急病：消防破門救出＋救護
+  if (inc.pm.special && k === 'lift') {
+    inc.nm = '電梯受困（內有急病）';
+    inc.pm.cc = medIdxByImp(pick(['暈厥待查', '過度換氣症候群', '疑似急性冠心症']));
+    inc.need = inc.need.concat([mkGroup('ems', 1, 0, ['生命徵象監視器（12 導程）', '氧氣與甦醒球'])]);
+    inc.dur = Math.round(inc.dur * 1.2);
+  }
   if (inc.pm.special && (k === 'bee' || k === 'animal')) {
     inc.nm = k === 'bee' ? '蜂螫傷救護' : '動物咬傷救護';
     inc.need = [
@@ -588,6 +609,14 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     inc.dur = Math.round(inc.dur * 1.3);
     inc.pay = Math.round(inc.pay * 2.2);
     inc.pen += 6;
+  }
+  // 重量級病患：救護車人力不足以搬運，加派搬運人力；樓梯無法通過時加派雲梯車吊掛
+  const Mx = inc.pm.cc !== undefined && !inc.pm.dead ? MED[inc.pm.cc] : null;
+  if (Mx && Mx.crew) {
+    inc.need = inc.need.concat([
+      Mx.crew >= 2 ? mkGroup('aerial', 1, 0, ['雲梯與工作平台']) : mkGroup('manpower', 1, 0, ['人力編組']),
+    ]);
+    inc.dur = Math.round(inc.dur * (Mx.crew >= 2 ? 1.5 : 1.3));
   }
   inc.max = inc.left;
   inc.log = mkLog(k, d, inc);

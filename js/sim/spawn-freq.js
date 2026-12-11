@@ -8,6 +8,12 @@
 const KIND_W = {
   // ── 救護（醫療）
   ems: 120,
+  // 報案講不清楚：小朋友報案、惡作劇、謊報病情叫車代步、SWATTING
+  kidcall: 6,
+  kidunres: 3,
+  prank: 5,
+  abuse: 5,
+  swat: 0.5,
   moto: 60,
   homefall: 40,
   ltc: 20,

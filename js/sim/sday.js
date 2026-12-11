@@ -692,6 +692,11 @@ function sdaySettle() {
   } else if (denom && rate >= 0.75) rg = repGain(cur.lv ? 3 : 1.5);
   S.money += money;
   acctLog('sday', money);
+  // 撐過災害：表現好全隊有成就感；表現差則挫折（停休命令的辛苦另計）
+  if (typeof hrMoraleEv === 'function' && denom && !cur.man) {
+    if (rate >= 0.9) hrMoraleEv(cur.lv ? 5 : 3, '撐過災害');
+    else if (rate < 0.75) hrMoraleEv(-3, '災害應變挫敗');
+  }
   const r = {
     k: cur.k,
     lv: cur.lv,
@@ -1219,6 +1224,16 @@ function sdayHQHTML() {
         '</span></button>';
     }
     h += '</div>';
+    if (typeof hrStopOrder === 'function') {
+      const H = hrEnsure(),
+        asked = H.stopFor === hrDisasterKey();
+      h +=
+        '<div class="shopg">停休命令</div><div class="buy hqbuy"><button data-hrplan="stop:1"' +
+        (H.stop ? ' class="on"' : '') +
+        '><b>下達停休命令</b><br><span class="sub">全體休假人員返隊上班，出勤量能大增；返隊時數計超勤，士氣承壓</span></button><button data-hrplan="stop:0"' +
+        (!H.stop && asked ? ' class="on"' : '') +
+        '><b>不下達</b><br><span class="sub">維持正常輪休，省超勤費</span></button></div>';
+    }
   } else
     h +=
       '<div class="sub" style="margin-bottom:4px">目前無災害預警。特殊日約每 10～15 日隨機發生一次（地震無預警）；重大等級於第 20 日後出現。</div>';

@@ -248,6 +248,7 @@ function dMedRescue(inc, d) {
             v.av +
             '</span></div>'
           : '<div class="sub">' + lb + '：尚未測量</div>';
+      const sdx = emsShownDx(inc);
       h += row(v1, '第一組');
       h += row(v2, inc.pm.ohcaRosc ? 'ROSC 回傳' : '第二組');
       h +=
@@ -255,9 +256,10 @@ function dMedRescue(inc, d) {
         '<div><b>主訴</b>' +
         M.n +
         '</div><div><b>主要發現</b>' +
-        M.f +
+        sdx.f +
         '</div><div><b>主懷疑</b>' +
-        M.imp +
+        sdx.imp +
+        (sdx.note ? ' <span class="sub">（' + sdx.note + '）</span>' : '') +
         '</div></div>';
       const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
       if (isDoa) {
@@ -343,6 +345,17 @@ function dMedRescue(inc, d) {
   }
   return h;
 }
+/** 回撥查證卡（報案講不清楚：小朋友報案、疑似惡作劇或謊報） */
+function dCallback(inc) {
+  if (typeof unclearCanCallback !== 'function' || !unclearCanCallback(inc)) return '';
+  return (
+    '<div class="card" style="margin:6px 0;padding:8px 10px;border:1px solid rgba(148,163,184,.5);background:rgba(20,26,34,.85)">' +
+    '<div style="color:#cbd5e1;font-weight:700;font-size:12px">📞 報案內容不清楚</div>' +
+    '<div class="sub" style="margin:3px 0 6px">報案人講不清楚、斷線或可疑時，可回撥查證（耗時 12 秒）：可能有大人接聽說明病況、家長證實是惡作劇，也可能無人接聽或無法回撥。真的小朋友報案和惡作劇聽起來很像，寧可錯派也不要漏派。</div>' +
+    '<button data-cb="1">回撥查證</button></div>'
+  );
+}
+
 function dNurseTriage(inc) {
   const nt = inc && inc.nurseTriage;
   if (!nt || inc.rev) return '';
@@ -450,7 +463,7 @@ function dExternal(inc) {
         : '<span class="tag" style="background:var(--grn)">毒化災應變隊已到場</span>';
   if (EPA_K(inc.k) && !inc.epa)
     h += '<span class="sub">建議呼叫毒化災應變隊（集結約 5～8 分鐘，精通化物辨識、止漏與除污）</span>';
-  if (Kx.defl && !inc.defl) h += '<button data-defl="1">轉報' + Kx.defl + '</button>';
+  if (Kx.defl && !inc.defl && !inc.train) h += '<button data-defl="1">轉報' + Kx.defl + '</button>';
   if (Kx.police) h += '<span class="sub">本案由警方轉報，現場已有警力</span>';
   if (inc.rev && Kx.pol && inc.pol < 2) {
     const citPre = typeof tacIsCitKind === 'function' && tacIsCitKind(inc.k);

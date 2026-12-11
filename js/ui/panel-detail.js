@@ -180,6 +180,7 @@ function detailHTML() {
       else if ((d.cls === '救護' || (inc.pm && inc.pm.cc !== undefined)) && typeof portraitEmsHTML === 'function')
         h += portraitEmsHTML(inc);
       if (typeof dNurseTriage === 'function') h += dNurseTriage(inc);
+      if (typeof dCallback === 'function') h += dCallback(inc);
       if (inc.tcert && typeof portraitTcertHTML === 'function') h += portraitTcertHTML(inc);
       if (inc.pio > 0 && !ohcaPioPre && typeof portraitPioneerHTML === 'function') h += portraitPioneerHTML(inc);
       if (inc.epa > 0 && typeof portraitEpaHTML === 'function') h += portraitEpaHTML(inc, inc.tac);

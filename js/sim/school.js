@@ -570,15 +570,42 @@ function placeSchool() {
   }
 }
 
+/** 訓練中心分頁：cert 證照科技樹、lv 指揮官訓練關卡 */
+let TC_TAB = 'cert';
+
+/** 開啟訓練中心（可指定選取的證照節點） */
+function tcOpen(certSel) {
+  sel = SCHOOL_ID;
+  selU = null;
+  TC_TAB = 'cert';
+  if (certSel && typeof certClick === 'function') certClick(certSel);
+  if (SCHOOL) center({ x: SCHOOL.p[0], y: SCHOOL.p[1] });
+  dirty();
+  ui();
+}
+
 function schoolHTML() {
+  const tabs =
+    '<div class="dh"><b>🎓 訓練中心（楠林消防學校）</b><span class="mono" style="color:var(--amb)">經費 ' +
+    fmtMoney(S.money) +
+    '</span></div>' +
+    '<div class="hqtabs" style="grid-template-columns:1fr 1fr">' +
+    '<button data-tctab="cert"' +
+    (TC_TAB === 'cert' ? ' class="on"' : '') +
+    '>證照科技樹・特考</button><button data-tctab="lv"' +
+    (TC_TAB === 'lv' ? ' class="on"' : '') +
+    '>指揮官訓練關卡</button></div>';
+  if (TC_TAB === 'cert' && typeof hqTrainHTML === 'function') return tabs + hqTrainHTML();
+  return tabs + schoolLvHTML();
+}
+
+function schoolLvHTML() {
   const advDone = TRAIN.pass.slice(3).filter(Boolean).length;
-  let h =
-    '<div class="dh"><b>🎓 消防學校（楠林教育訓練中心）</b></div>' +
-    foldTip(
-      'school',
-      '通過第 1～3 關取得現場指揮權，並解鎖第 4～12 關專項技術、歷史性案件與田埔山域訓練場課程。',
-      '基礎認證（1～3）：滅火搜救、安全指揮與 RIT、高層建築火警。<br>訓練中心專精（4～10）：化災機器人、SWR 急流、高危 RTF、CIT 精神急症、車禍破壞與斷電、局限空間深坑缺氧、歷史性案件雙分區建築倒塌。<br>田埔山域訓練場（11～12）：大量傷病患檢傷與後送、山林建物防護（WUI）。訓練期間暫停新案派發與倒數，不影響評鑑與經費。',
-    );
+  let h = foldTip(
+    'school',
+    '通過第 1～3 關取得現場指揮權，並解鎖第 4～12 關專項技術、歷史性案件與田埔山域訓練場課程。',
+    '基礎認證（1～3）：滅火搜救、安全指揮與 RIT、高層建築火警。<br>訓練中心專精（4～10）：化災機器人、SWR 急流、高危 RTF、CIT 精神急症、車禍破壞與斷電、局限空間深坑缺氧、歷史性案件雙分區建築倒塌。<br>田埔山域訓練場（11～12）：大量傷病患檢傷與後送、山林建物防護（WUI）。訓練期間暫停新案派發與倒數，不影響評鑑與經費。',
+  );
   h += '<div class="hd mt">基礎認證（第 1～3 關・取得現場指揮權）</div>';
   for (let i = 0; i < 3; i++) h += trainCard(i);
   h += '<div class="hd mt">專項戰術與大型指揮演習（第 4～10 關）</div>';

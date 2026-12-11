@@ -104,6 +104,7 @@ function stepIncident(i, dt) {
     S.rep -= inc.pen;
     msg = '逾時：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 -' + inc.pen + '）';
     if (typeof opinionEvent === 'function') opinionEvent('timeout', inc, { pen: inc.pen });
+    if (typeof pubOnCase === 'function') pubOnCase('timeout', inc, inc.pen);
     if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 0);
     if (typeof emsEvaluateCase === 'function') emsEvaluateCase(inc, 0);
     if (typeof statsRecord === 'function') statsRecord(inc, 0, -inc.pen);
@@ -428,6 +429,8 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
     if ((kCls === '救護' || inc.pm.cc !== undefined) && onScene(inc).some((u) => onDuty(u) && isAmb(u) && u.volEms)) {
       vMul *= 1.3;
     }
+    if (typeof hrWorkMult === 'function') vMul *= hrWorkMult();
+    if (typeof certWorkMult === 'function') vMul *= certWorkMult(inc);
     if ((kCls === '救護' || inc.pm.cc !== undefined) && typeof emsAppliedOrders === 'function') {
       const ord = emsAppliedOrders(inc);
       if (ord.mult !== 1) vMul *= ord.mult;
@@ -546,7 +549,9 @@ function stepOhcaState(inc, dt, first) {
       if (rb > 0) pRosc += rb;
     }
     pRosc = Math.min(0.92, pRosc);
-    if (rng() < pRosc) {
+    const roscHit = rng() < pRosc;
+    if (!roscHit && typeof emsTorCheck === 'function' && emsTorCheck(inc, emsList, hasPio)) return;
+    if (roscHit) {
       const M = inc.pm.cc !== undefined ? MED[inc.pm.cc] : null;
       const rv =
         typeof vsRosc === 'function' ? vsRosc(M) : { bt: '35.8', hr: 86, bp: '108/68', sp: 95, etco2: 38, av: 'P' };
@@ -599,7 +604,8 @@ function medReports(inc, nm, first) {
             inc.pm.vs1.av +
             '。',
         );
-        radio(inc, first.cs, '主要發現：' + M.f + '，主懷疑 ' + M.imp + '。');
+        const sd = emsShownDx(inc);
+        radio(inc, first.cs, '主要發現：' + sd.f + '，主懷疑 ' + sd.imp + '。');
       }
     }
     if (nm === '次評處置' && M.lv >= 1 && !emsQuiet) {
@@ -607,7 +613,9 @@ function medReports(inc, nm, first) {
       radio(
         inc,
         first.cs,
-        '危急個案，線上通報急診預告 ' + M.imp + (alsOn ? '，已執行高級處置。' : '，現場無 EMT-P，僅基本處置。'),
+        '危急個案，線上通報急診預告 ' +
+          emsShownDx(inc).imp +
+          (alsOn ? '，已執行高級處置。' : '，現場無 EMT-P，僅基本處置。'),
       );
     }
     if (nm === '車內照護') {
@@ -657,7 +665,7 @@ function medReports(inc, nm, first) {
                   ? 'OHCA 持續 CPR 中（' +
                     (inc.pm.ohcaShockable ? '可電擊心律，已電擊 ' + (inc.pm.ohcaShocks || 0) + ' 次' : '不可電擊心律') +
                     '）'
-                  : M.imp || M.n;
+                  : emsShownDx(inc).imp || M.n;
               const vsStr = vs
                 ? '生命徵象 HR ' +
                   (vs.hr || '0') +
@@ -735,8 +743,9 @@ function stepChatter(inc, Kd, dt, first) {
 // 結案：評鑑、分數、訊息、解除車輛（公務預算採每日撥入，一般結案不另發放現金）
 function closeIncident(inc, i) {
   const Kd = KIND[inc.k];
+  if (typeof emsStressOnClose === 'function') emsStressOnClose(inc);
   let rg = 0,
-    tail = '';
+    tail = typeof unclearCloseTail === 'function' ? unclearCloseTail(inc) : '';
   if (inc.pm.ohca) {
     if (inc.dai === 'cpr') {
       S.score += 90;
@@ -789,6 +798,7 @@ function closeIncident(inc, i) {
   if (emsEval) tail += '；救護評等：' + emsEval.label;
   msg = '結案：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 +' + rg.toFixed(1) + '）' + tail;
   if (typeof opinionEvent === 'function') opinionEvent('close', inc, { rg, tail });
+  if (typeof pubOnCase === 'function') pubOnCase('close', inc, 0);
   if (!inc.train && typeof sfxClear === 'function') sfxClear();
   if (typeof fiOnClose === 'function') fiOnClose(inc);
   if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 1);

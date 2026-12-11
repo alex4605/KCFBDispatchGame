@@ -833,6 +833,7 @@ function tacSquad(inc, B, q, dt, eff) {
       repRelay *
       fireCmd *
       tacSk(q).w *
+      (q.ck ? q.ck.w : 1) *
       tacVisF(q, cl);
   if (inside && q.ty === 'robot' && q.vcfg && q.vcfg.roboSens && B.chem && !B.chemK && cl && (cl.cz || 0) > 0.03) {
     B.chemK = 1;

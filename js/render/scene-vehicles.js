@@ -282,20 +282,5 @@ function scLadder(g, crew, c, X, Y, cx, cy) {
       g.lineTo(px + Math.sin(ang) * c * 0.07, py - Math.cos(ang) * c * 0.07);
       g.stroke();
     }
-    if (ext > 0.9 && c >= 14)
-      figure(g, vx + Math.cos(ang) * len, vy + Math.sin(ang) * len, scPersonR(c, 0.92), 'fire', { ang });
-  }
-}
-function scAmbLoading(inc, g, crew, c, X, Y) {
-  // 救護車尾門與擔架裝載
-  if (inc.rev && inc.ph >= 0 && /搬運|後送|轉交|上車/.test(inc.phs[inc.ph])) {
-    for (const u of crew) {
-      if (u.code !== '91' || u.st !== 'work') continue;
-      const vx = X(u.x + (u.ox || 0)) + c / 2,
-        vy = Y(u.y + (u.oy || 0)) + c / 2;
-      const a = (u.hd || 0) + Math.PI;
-      g.fillStyle = 'rgba(236,234,227,.55)';
-      g.fillRect(vx + Math.cos(a) * c * 0.32 - c * 0.06, vy + Math.sin(a) * c * 0.32 - c * 0.12, c * 0.12, c * 0.24);
-    }
   }
 }

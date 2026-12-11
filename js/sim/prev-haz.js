@@ -132,6 +132,7 @@ function hazExpose(o, how) {
     pen = Math.round(T.pen * hazMedK());
   H.old = H.old.filter((x) => x !== o);
   S.rep -= pen;
+  if (typeof pubAdd === 'function') pubAdd(-3, '弊案曝光');
   hazRel('med', T.med);
   if (T.pol) hazRel('pol', T.pol);
   if (s) {
@@ -172,8 +173,22 @@ function hazRelDaily() {
     S.rep += 1;
     msg = '媒體報導消防局公安稽查成效（評鑑 +1）';
   }
-  // 緩慢回歸中性
-  for (const k of ['pol', 'med']) if (r[k] !== 50) r[k] += r[k] > 50 ? -1 : 1;
+  // 緩慢回歸：議會關係回歸民意值（民意 70 → 議會慢慢升到 70），媒體信任回歸中性
+  for (const k of ['pol', 'med']) {
+    const tgt =
+      k === 'pol' && typeof pubGet === 'function'
+        ? Math.round(pubGet() + (typeof hrCouncilFace === 'function' ? hrCouncilFace() : 0) + hazRepFace())
+        : 50;
+    const gap = tgt - r[k];
+    // 議會：每日拉近差距一成；媒體信任：每日拉近一成二（沒事時回到中立的專業距離）；皆至少 1 點
+    const step = Math.max(1, Math.round(Math.abs(gap) * (k === 'pol' ? 0.1 : 0.12)));
+    if (gap) r[k] += Math.sign(gap) * Math.min(Math.abs(gap), step);
+  }
+}
+/** 評鑑（帳面專業指標）對議會的交代：評鑑係數 ×0.55 → -4、×1.0 → 0、×1.65 → +5 */
+function hazRepFace() {
+  if (typeof econRepFactor !== 'function') return 0;
+  return Math.max(-4, Math.min(5, (econRepFactor(S.rep) - 1) * 8));
 }
 const hazSite = (id) => (S.hz && S.hz.sites.find((s) => s.id === id)) || null;
 const hazRun = () => S.duties.filter((d) => d.haz).length;
@@ -583,7 +598,7 @@ function hazInspDone(d) {
     hazLog(s, '檢查合格（合規 ' + Math.round(s.comp * 100) + '%）');
     return;
   }
-  // 業者向檢查人員送禮（不論檢查結果）
+  // 業者向檢查人員送禮（不論檢查結果，檢查照常進行）
   if (!re && !s.demo && rng() < 0.04 && hazDlgOK()) {
     hazDlg(
       'gift',
@@ -593,7 +608,7 @@ function hazInspDone(d) {
         pick(['中秋禮盒與商品禮券', '高級茶葉禮盒', '餐廳招待券', '加油禮券']) +
         '給檢查人員，表示「只是一點心意，以後還請多多關照」',
     );
-    return;
+    // 送禮另案處理，檢查結果照常判定
   }
   if (re) {
     if (rng() < 0.85) {

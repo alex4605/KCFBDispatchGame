@@ -74,42 +74,12 @@ function scHospital(g, crew, nf, x0, x1, y0, y1, c, X, Y) {
       const u0 = atH[0],
         ux0 = X(u0.x) + c / 2,
         uy0 = Y(u0.y) + c / 2;
-      const tr2 = (S.t * 0.6) % 1;
-      const dx0 = ux0 + (hcx - ux0) * tr2,
-        dy0 = uy0 + (hcy - uy0) * tr2;
-      if (u0.st === 'give') {
-        const ha = Math.atan2(hcy - uy0, hcx - ux0),
-          rH = scPersonR(c);
-        stryker(g, dx0, dy0, ha, c, true);
-        figure(g, dx0 - Math.cos(ha) * rH * 2.4, dy0 - Math.sin(ha) * rH * 2.4, rH, 'medic', {
-          ph: 1,
-          moving: 1,
-          ang: ha,
-        });
-        figure(
-          g,
-          dx0 + Math.cos(ha) * rH * 2.4,
-          dy0 + Math.sin(ha) * rH * 2.4,
-          rH,
-          { coat: '#f2f2ee', leg: '#d8d8d2', stripe: '#7db3e8', helmet: null, skin: '#e6c0a8' },
-          { ph: 3, moving: 1, ang: ha },
-        );
-        if (c >= 17) {
-          g.fillStyle = '#7db3e8';
-          g.font = '600 ' + c * 0.2 + 'px ' + FONT;
-          g.textAlign = 'center';
-          g.fillText('交接中', (ux0 + hcx) / 2, (uy0 + hcy) / 2 - c * 0.35);
-        }
-      } else {
-        figure(g, ux0 + c * 0.24, uy0, scPersonR(c), 'medic', { ph: 2, ang: Math.PI });
-        g.fillStyle = 'rgba(236,234,227,.8)';
-        g.fillRect(ux0 + c * 0.34, uy0 - c * 0.08, c * 0.1, c * 0.16);
-        if (c >= 17) {
-          g.fillStyle = '#9d9a92';
-          g.font = '600 ' + c * 0.2 + 'px ' + FONT;
-          g.textAlign = 'center';
-          g.fillText('整檢補給', ux0, uy0 - c * 0.45);
-        }
+      if (c >= 17) {
+        g.font = '600 ' + c * 0.2 + 'px ' + FONT;
+        g.textAlign = 'center';
+        g.fillStyle = u0.st === 'give' ? '#7db3e8' : '#9d9a92';
+        if (u0.st === 'give') g.fillText('交接中', (ux0 + hcx) / 2, (uy0 + hcy) / 2 - c * 0.35);
+        else g.fillText('整檢補給', ux0, uy0 - c * 0.45);
       }
     }
   }

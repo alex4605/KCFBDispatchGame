@@ -1,96 +1,6 @@
 // 現場畫面：圍觀民眾、傷患、警戒、停車位、照明、抬頭資訊
 // 由 drawScene() 依序呼叫；參數皆為 drawScene 內算好的區域變數
 'use strict';
-function scBystanders(inc, g, c, cx, cy) {
-  // 圍觀民眾（俯視面朝災點）
-  if (inc.rev && (inc.calls || 1) >= 2 && c >= 13) {
-    const nb2 = Math.min(16, 3 + Math.round((inc.calls || 1) * 1.3));
-    const r = scPersonR(c, 0.92);
-    for (let i = 0; i < nb2; i++) {
-      const a = (i / nb2) * TAU + 1.1 + Math.sin(S.t * 0.25 + i) * 0.06;
-      const rr = c * (1.55 + (i % 3) * 0.18);
-      figure(g, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, r, 'civ', { ph: i, ang: a + Math.PI });
-    }
-  }
-}
-function scPatients(inc, g, c, cx, cy) {
-  const ppm = scPpm(c);
-  // 明顯死亡現場：白布覆蓋人形＋鑑識標記（依真實身高 ~1.9m 比例繪製）
-  const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
-  if (inc.rev && isDoa && c >= 10) {
-    const bL = Math.max(5.5, 2.0 * ppm),
-      bW = Math.max(2.2, 0.78 * ppm);
-    g.save();
-    g.translate(cx, cy + bW * 0.35);
-    g.fillStyle = 'rgba(0,0,0,.38)';
-    g.beginPath();
-    g.ellipse(0, bW * 0.18, bL * 0.6, bW * 0.62, 0, 0, TAU);
-    g.fill();
-    // 白布覆蓋輪廓（頭端微隆、腳端收斂）
-    g.fillStyle = '#f1f5f9';
-    scRR(g, -bL / 2, -bW / 2, bL, bW, bW * 0.42);
-    g.fill();
-    g.strokeStyle = '#94a3b8';
-    g.lineWidth = Math.max(0.7, bW * 0.1);
-    g.stroke();
-    // 頭部微隆陰影與布摺線
-    g.fillStyle = '#e2e8f0';
-    g.beginPath();
-    g.arc(-bL * 0.28, 0, bW * 0.34, 0, TAU);
-    g.fill();
-    g.strokeStyle = 'rgba(148,163,184,.7)';
-    g.lineWidth = Math.max(0.6, bW * 0.08);
-    g.beginPath();
-    g.moveTo(-bL * 0.1, -bW * 0.4);
-    g.lineTo(-bL * 0.16, bW * 0.4);
-    g.moveTo(bL * 0.18, -bW * 0.4);
-    g.lineTo(bL * 0.12, bW * 0.4);
-    g.stroke();
-    // 鑑識標牌（01）
-    if (inc.pol === 2 || inc.k === 'doacrime') {
-      g.fillStyle = '#facc15';
-      g.fillRect(bL * 0.46, -bW * 0.78, Math.max(2.2, bW * 0.55), Math.max(2, bW * 0.48));
-      g.strokeStyle = '#854d0e';
-      g.lineWidth = 0.7;
-      g.strokeRect(bL * 0.46, -bW * 0.78, Math.max(2.2, bW * 0.55), Math.max(2, bW * 0.48));
-    }
-    g.restore();
-    if (c >= 16) {
-      const lb = inc.pol === 2 ? '明顯死亡・警方保全' : '明顯死亡（待警保全）';
-      g.font = '600 ' + Math.max(8, c * 0.12) + 'px ' + FONT;
-      const tw = g.measureText(lb).width + c * 0.14;
-      g.fillStyle = 'rgba(15,23,42,.85)';
-      scRR(g, cx - tw / 2, cy - bW * 1.3 - c * 0.16, tw, c * 0.18, c * 0.04);
-      g.fill();
-      g.fillStyle = inc.pol === 2 ? '#fde047' : '#e2e8f0';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(lb, cx, cy - bW * 1.3 - c * 0.07);
-    }
-    return;
-  }
-  // 傷患（俯視倒地人形，約 1.8m）
-  if (inc.rev && inc.pm.trap > 0) {
-    const left = Math.max(0, Math.round(inc.pm.trap * (1 - Math.min(1, inc.work / inc.dur))));
-    const vL = Math.max(4.5, 1.75 * ppm),
-      vW = Math.max(1.8, 0.58 * ppm);
-    for (let i = 0; i < left && i < 6; i++) {
-      const a = (TAU * i) / Math.max(1, left) + 1.7;
-      const px = cx + Math.cos(a) * c * 0.36,
-        py = cy + Math.sin(a) * c * 0.36;
-      g.save();
-      g.translate(px, py);
-      g.rotate(a);
-      g.fillStyle = '#d7b3a6';
-      scRR(g, -vL * 0.45, -vW / 2, vL * 0.9, vW, vW * 0.4);
-      g.fill();
-      g.beginPath();
-      g.arc(-vL * 0.56, 0, vW * 0.52, 0, TAU);
-      g.fill();
-      g.restore();
-    }
-  }
-}
 function scCordonRing(g, d, c, cx, cy) {
   // 警戒圈 / 擔架動線 / 後送方向
 
@@ -125,24 +35,6 @@ function scTapeCones(inc, g, c, X, Y) {
     }
   }
 }
-function scTrapped(inc, g, c, cx, cy, prog) {
-  // 受困人員標記
-  if (inc.rev && inc.pm.trap > 0) {
-    const left = Math.max(0, Math.round(inc.pm.trap * (1 - prog)));
-    for (let i = 0; i < left && i < 6; i++) {
-      const a = (TAU * i) / Math.max(1, left) + S.t * 0.2;
-      const px = cx + Math.cos(a) * c * 0.28,
-        py = cy + Math.sin(a) * c * 0.28;
-      g.fillStyle = ((S.t * 2) | 0) % 2 ? '#ffe08a' : '#ffb347';
-      g.beginPath();
-      g.moveTo(px, py - c * 0.13);
-      g.lineTo(px + c * 0.1, py + c * 0.09);
-      g.lineTo(px - c * 0.1, py + c * 0.09);
-      g.closePath();
-      g.fill();
-    }
-  }
-}
 function scParkingBays(inc, g, crew, wOK, x0, x1, y0, y1, showHyd, c, X, Y, cx, cy) {
   // 停車位標線
   if (inc.pk && inc.pk.arms && c >= 14) {
@@ -169,24 +61,6 @@ function scParkingBays(inc, g, crew, wOK, x0, x1, y0, y1, showHyd, c, X, Y, cx, 
       g.textAlign = 'center';
       g.fillText('集結區', sx, sy - c * 0.66);
     }
-  }
-  // 佔水接管與供水期間，消防栓旁有一名操作人員
-  if (showHyd && (inc.hooked || inc.hook > 0) && c >= 14) {
-    // 站在栓旁操作扳手（不擋住栓體與立管）：地上式站在人行道上栓體旁，地下式站在框線外、蓋子的另一端
-    const HG = mapHydGeom(inc.hy[0], inc.hy[1], c, true),
-      fr = scPersonR(c),
-      sg = HG.ty === 'a' ? 1 : 0,
-      nx = HG.cb ? HG.cb.nx : 0,
-      ny = HG.cb ? HG.cb.ny : 0,
-      off = (HG.ty === 'a' ? Math.max(1.8, 0.4 * HG.s) * 2.2 : Math.max(5, 1.8 * HG.s) * 0.5) + fr * 1.6;
-    figure(
-      g,
-      X(inc.hy[0]) + HG.ox + nx * sg * fr - Math.cos(HG.ang) * off,
-      Y(inc.hy[1]) + HG.oy + ny * sg * fr - Math.sin(HG.ang) * off,
-      fr,
-      'fire',
-      { ph: 2, ang: HG.ang },
-    );
   }
   for (const u of crew) {
     if (u.st !== 'work' || (u.code !== '71' && u.code !== '搜')) continue;

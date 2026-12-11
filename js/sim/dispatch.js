@@ -19,6 +19,7 @@ function spawnDuty() {
     dur: t.d,
     rep: t.rep || 2,
     sc: t.sc || 50,
+    ev: t.ev || null,
     x: c[0],
     y: c[1],
     ax: a[0],
@@ -304,6 +305,7 @@ function reveal(inc, u) {
     );
   }
   if (inc.pol === 0 && !inc.train && polNeedsAuto(inc)) callPol(inc);
+  if (d.call && typeof unclearReveal === 'function' && unclearReveal(inc, u)) return;
   if (d.fake) {
     radio(
       inc,
@@ -470,6 +472,7 @@ function suggested(inc) {
 }
 function crewUp(u, mode) {
   u._eq = null;
+  if (typeof hrDirty === 'function') hrDirty();
   u.volEms = 0;
   if (!isAmb(u)) {
     u.mode = null;
@@ -512,6 +515,7 @@ function crewUp(u, mode) {
 }
 function crewDown(u) {
   u._eq = null;
+  if (typeof hrDirty === 'function') hrDirty();
   u.mode = null;
   u.tp = false;
   u.crew = 0;
@@ -528,13 +532,33 @@ function send(inc, u, mode) {
       '）';
     return false;
   }
+  // 人力：清醒人員立即出動；不足時喚醒勤中休息人員（停休命令期間另有返隊人員補位），再不足則無法出勤
+  const hc = typeof hrCheck === 'function' ? hrCheck(u, mode === 'ALS') : { ok: true, delay: 0, tier: 0 };
+  if (!hc.ok) {
+    msg = (SPOT[u.si] ? SPOT[u.si].n + '分隊' : u.cs) + '人力不足，' + u.cs + ' 無法出勤（當班人員皆已出勤）';
+    return false;
+  }
+  // 車況：備用車與停駛車不派遣；老舊車出勤前可能故障送修
+  if (typeof fleetCanRun === 'function' && !fleetCanRun(u)) {
+    msg = u.cs + (u.rsv === 1 ? ' 為備用車，未排入派遣' : ' 車況過差停駛中，須大修或汰換');
+    return false;
+  }
+  if (typeof fleetBreak === 'function' && fleetBreak(u)) return false;
   if (!crewUp(u, mode)) return false;
+  if (typeof fleetWear === 'function') fleetWear(u);
   u.path = p;
   orientUnitToPath(u, p);
   u.st = 'go';
   u.tsec = undefined;
   u.tsecT = 0;
-  u.turn = u.code === '搜' ? Math.round((26 + rng() * 18) * (u.vstats ? u.vstats.k9Turn || 1 : 1)) : 5 + rng() * 4;
+  u.turn =
+    u.code === '搜'
+      ? Math.round(
+          (26 + rng() * 18) *
+            (u.vstats ? u.vstats.k9Turn || 1 : 1) *
+            (typeof certNapTurn === 'function' ? certNapTurn(u) : 1),
+        )
+      : 5 + rng() * 4;
   u.inc = inc.id;
   u.duty = null;
   u.jam = 0;
@@ -545,6 +569,12 @@ function send(inc, u, mode) {
   u._sigKey = undefined;
   u._sigRepAt = undefined;
   u.lead = LEADC[u.code] && rng() < 0.22;
+  u.turnTier = hc.tier || 0; // 分隊出勤動畫：喚醒／召回標示
+  if (hc.delay) {
+    u.turn += hc.delay;
+    if (hc.tier === 2)
+      radio(inc, u.cs, '當班人力已全數出勤，由停休返隊人員補位，約 ' + Math.round(u.turn) + ' 秒後出動。');
+  }
   if (u.code === '搜') radio(inc, u.cs, '特搜人員與搜救犬集結中，預計 ' + Math.round(u.turn) + ' 秒後出發。');
   let cnt = 0;
   for (const v of S.units) if (v.inc === inc.id) cnt++;
@@ -574,8 +604,12 @@ function nearest(inc, codes, als, opt) {
     if (u.st !== 'idle' || (codes.indexOf(u.code) < 0 && !arffSub && !(u.usar && codes.indexOf('搜') >= 0))) continue;
     if (!limOK(u, codes, opt, inc)) continue;
     if (als && isAmb(u) && tpFree(u.si) <= 0 && !(typeof civHasPhoenix === 'function' && civHasPhoenix(u.si))) continue;
-    const e = etaTo(u, inc);
+    if (typeof fleetCanRun === 'function' && !fleetCanRun(u)) continue;
+    const hc = typeof hrCheck === 'function' ? hrCheck(u, !!als) : null;
+    if (hc && !hc.ok) continue;
+    let e = etaTo(u, inc);
     if (e === null) continue;
+    if (hc && hc.delay) e += hc.delay;
     // 機場範圍內勤務優先派遣機場消防隊車輛；大量傷患優先派大傷巴士（95）
     const apR = apInc && u.lim === 'arff' ? 0 : 1,
       busR = mci && u.code === '95' ? 0 : 1;
@@ -811,8 +845,10 @@ function hospFor(x, y) {
   return { h: b, d: bd };
 }
 function toHosp(u) {
-  const r = hospFor(Math.round(u.x), Math.round(u.y));
-  return { h: r.h, p: r.h ? chase(baseF(r.h, 0), u) : null };
+  // 醫院拒收後改送指定的重度級醫院
+  const dh = typeof emsRedirDest === 'function' ? emsRedirDest(u) : null;
+  const h = dh || hospFor(Math.round(u.x), Math.round(u.y)).h;
+  return { h, p: h ? chase(baseF(h, 0), u) : null };
 }
 function home(u) {
   unpark(u);
@@ -826,6 +862,7 @@ function home(u) {
   u._sigRepAt = undefined;
   u.tsec = undefined;
   u.tsecT = 0;
+  u.hTo = undefined;
   // 跨縣市支援車隊：任務結束直接返回原縣市（離開轄區）
   // 特殊日義消車（民車／警備車）：任務結束就地解散
   if (u.ma || u.vol) {
@@ -887,6 +924,8 @@ function release(inc, ok) {
       u.inc = null;
       unpark(u);
       if (ok && isAmb(u) && KIND[inc.k].carry && !inc.pm.dead) {
+        u.hTo = undefined;
+        u.hcrit = inc.pm.als || inc.pm.ohca || /trauma|stroke|stemi/.test(inc.k) ? 1 : 0;
         const tp = toHosp(u).p;
         if (tp && tp.length) {
           u.path = tp;
@@ -895,7 +934,7 @@ function release(inc, ok) {
           u.turn = 0;
         } else {
           u.path = [];
-          u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+          u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
           u.st = 'give';
           u.turn = 0;
         }

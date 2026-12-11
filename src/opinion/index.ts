@@ -156,6 +156,7 @@ export const OPINION: OpOpinionStore = {
 
 /** 開新局時重置輿情紀錄 */
 export function opinionReset(): void {
+  OPINION.viral = [];
   OPINION.hist.length = 0;
   OPINION.arch.length = 0;
   OPINION.feed.length = 0;
@@ -258,9 +259,11 @@ export function opAnalyzeState(): OpStateAnalysis {
   const recentGoodClose = OPINION.hist.find((h) => h.goodClose && now - h.t <= 240) || null;
   const med = S.hz?.rel && typeof S.hz.rel.med === 'number' ? S.hz.rel.med : null;
   const medVal = med !== null ? med : 60;
-  const lowRep = (S.rep ?? 80) < 58;
-  const lowMed = med !== null && med <= 45;
-  const goodMed = medVal >= 68 && !lowRep && !recentTimeout;
+  // 輿情是民意的可見版本：民意低落時社群一片罵聲；媒體信任低時報導口徑轉負面
+  const pubV = S.pub && typeof S.pub.v === 'number' ? S.pub.v : 60;
+  const lowRep = pubV < 40;
+  const lowMed = med !== null && med <= 30;
+  const goodMed = medVal >= 65 && pubV >= 65 && !lowRep && !recentTimeout;
   const hasMajor = active.some((x) => x.major);
   const hasNotable = active.some((x) => x.notable);
   const severeInc = active.some((x) => {
@@ -458,7 +461,7 @@ export function opinionHeadlines(): OpHeadline[] {
     fireItems.push({
       tag: '地方焦點',
       lv: 'warn',
-      text: '消防勤務評鑑分數下滑，市民抱怨出勤太慢',
+      text: '市民對消防局觀感下滑，網路抱怨出勤太慢、現場處置看不懂',
     });
   } else if (!fireItems.length || (st.mode === 'local' && fireItems.length < 2)) {
     const donItem = opDonationNews(st, newsSlot);
@@ -576,6 +579,10 @@ export function opinionComments(slotOverride?: number): OpComment[] {
     if (rareCard && fireCards.length < 2) fireCards.push(rareCard);
     if (hospCard && fireCards.length < 2) fireCards.push(hospCard);
   }
+
+  // 1.6 現場畫面被拍下轉傳（窗口火煙未射水、臨窗呼救、人員休息、謠言、轉報動保處）
+  const vir = opViralComment(slot, usedUsers);
+  if (vir) fireCards.unshift(vir);
 
   // 2. 進行中案件直擊＋路上真實車輛目擊＋重大災情互助／捐款文
   const daySeed = S.day || 1;
@@ -846,4 +853,45 @@ export function opinionToggle(): void {
   } else if (typeof resize === 'function') {
     resize();
   }
+}
+
+const OP_VIRAL_POOL: Readonly<Record<string, readonly string[]>> = {
+  win: [
+    '直播中：{a}那間窗戶一直冒火，消防車都到了怎麼還不射水？？',
+    '{a}現場好多人在拍，窗戶火都噴出來了，水線還在拉，急死人',
+    '有人知道{a}為什麼消防隊到了還不灑水嗎？看得好焦慮',
+  ],
+  civ: ['{a}有人在窗邊一直揮手喊救命，拜託快點上去救人 QQ', '剛剛經過{a}，樓上窗口有人在呼救，雲梯車到底在哪'],
+  rest: ['{a}現場一堆消防員坐在旁邊休息？裡面不是還在燒嗎', '拍到{a}好多消防員站著沒動，是在等什麼？（不懂就問）'],
+  rumor: [
+    '聽說{a}那邊死了好幾個人，官方怎麼都不說話？',
+    '{a}的影片被剪成「消防隊見死不救」在轉，有沒有人知道實際狀況',
+    '記者都在{a}外面等，消防局連個說明都沒有，難怪謠言滿天飛',
+  ],
+  refer: ['打 119 說家裡有蛇，結果叫我自己找動保處？？消防局不是什麼都管嗎', '119 說我這個不算緊急不派車…真的很無言'],
+};
+
+/** 記錄現場畫面被轉傳（由民意模組在扣分時呼叫） */
+export function opinionViral(k: string, inc?: OpIncidentLike | null): void {
+  const S = opRuntime().S;
+  const list = OPINION.viral || (OPINION.viral = []);
+  list.unshift({
+    k,
+    t: S?.t || 0,
+    addr: inc ? opShortAddr(inc.addr, true) : '',
+    name: inc?.nm || '',
+  });
+  if (list.length > 8) list.length = 8;
+}
+
+/** 最近 200 秒內被轉傳的現場畫面，產出一則負面貼文 */
+function opViralComment(slot: number, usedUsers: Set<string>): OpComment | null {
+  const S = opRuntime().S;
+  const now = S?.t || 0;
+  const v = (OPINION.viral || []).find((x) => now - x.t <= 200);
+  if (!v) return null;
+  const pool = OP_VIRAL_POOL[v.k] || OP_VIRAL_POOL.rumor;
+  const text = pool[opHash(`vir|${v.t}|${slot}`) % pool.length].replace(/\{a\}/g, v.addr || '現場');
+  const [src, user] = opPickUserForCat('fire', `viru|${v.t}|${slot}`, usedUsers);
+  return { src, user, mood: 'neg', text, incId: 0 };
 }

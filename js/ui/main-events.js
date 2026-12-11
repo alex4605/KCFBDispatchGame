@@ -50,11 +50,17 @@ const MAIN_CLICK = [
   'dai',
   'defl',
   'ntriage',
+  'cb',
   'stand',
   'abdrill',
   'tac',
   'buy',
-  'hire',
+  'hrplan',
+  'pubspk',
+  'flt',
+  'tctab',
+  'cert',
+  'emsx',
   'newst',
   'cc',
   'cctog',
@@ -94,6 +100,7 @@ const MAIN_CLICK = [
   'emsnode',
   'emsunlock',
   'emstrain',
+  'hrpol',
   'emsevalf',
   'geartab',
   'resctab',
@@ -129,13 +136,28 @@ function handleHqClick(D) {
     ui();
     return true;
   }
+  if (D.tctab) {
+    TC_TAB = D.tctab === 'lv' ? 'lv' : 'cert';
+    dirty();
+    ui();
+    return true;
+  }
   if (D.hqtab) {
     const [tb, sub] = String(D.hqtab).split(':');
+    // 證照與 EMT-P 已移到訓練中心
+    if (tb === 'train') {
+      if (typeof emsTreeOn !== 'undefined' && emsTreeOn && typeof emsTreeClose === 'function') emsTreeClose();
+      tcOpen(D.cert);
+      if (isMob()) setMobTab('detail');
+      return true;
+    }
+    if (tb === 'acct' || tb === 'hr') hqAhSub = tb === 'hr' || sub === 'hr' ? 'hr' : 'acct';
     hqTab = tb;
     if (tb === 'insp' && sub && typeof inspSub !== 'undefined') inspSub = sub;
     if (tb === 'rescue' && typeof hqRescTab !== 'undefined')
       hqRescTab = /** @type {'fleet' | 'gear'} */ (sub === 'gear' ? 'gear' : 'fleet');
     hqLastBuy = null;
+    if (typeof emsTreeOn !== 'undefined' && emsTreeOn && typeof emsTreeClose === 'function') emsTreeClose();
     dirty();
     ui();
     return true;
@@ -173,6 +195,13 @@ function handleHqClick(D) {
   if (D.emsnode) {
     if (typeof emsTreeSel !== 'undefined') emsTreeSel = D.emsnode;
     if (typeof emsTreeRender === 'function') emsTreeRender();
+    return true;
+  }
+  if (D.hrpol) {
+    const [k, v] = String(D.hrpol).split(':');
+    if (typeof hrSetPolicy === 'function') hrSetPolicy(k, v);
+    dirty();
+    ui();
     return true;
   }
   if (D.emstrain !== undefined) {
@@ -478,19 +507,15 @@ function handleHqClick(D) {
     }
     return true;
   }
-  if (D.hire) {
-    if (S.money >= ECON.emtpHire) {
-      S.money -= ECON.emtpHire;
-      acctLog('staff', -ECON.emtpHire);
-      S.tp[shopSt]++;
-      if (typeof emsSkillOnHire === 'function') emsSkillOnHire();
-      msg =
-        '已為 ' +
-        (ST_FULL[SPOT[shopSt].n] || SPOT[shopSt].n + '分隊') +
-        ' 招募 1 名 EMT-P（-' +
-        fmtMoney(ECON.emtpHire) +
-        '）';
-    }
+  if (D.pubspk !== undefined) {
+    if (typeof pubSetSpk === 'function') pubSetSpk(D.pubspk);
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.hrplan) {
+    const [k, v] = String(D.hrplan).split(':');
+    if (typeof hrSetPlan === 'function') hrSetPlan(k, v);
     dirty();
     ui();
     return true;
@@ -507,7 +532,12 @@ function handleHqClick(D) {
       acctLog('veh', -totP);
       const u = addU(shopSt, c, true);
       hqLastBuy = u.id;
+      if (typeof hrMoraleEv === 'function') hrMoraleEv(1, '新車到位');
       msg = '已增購 ' + u.cs + '（' + CODE[c].n + '，-' + fmtMoney(totP) + '）';
+      if (typeof hrWant === 'function' && S.hr && S.hr.st[shopSt]) {
+        const gap = hrWant(shopSt) - S.hr.st[shopSt].auth;
+        if (gap > 0) msg += '；分隊人力需求超出編制 ' + gap + ' 人，請至人事室送議會增員';
+      }
     }
     dirty();
     ui();
@@ -523,6 +553,7 @@ function handleHqClick(D) {
       addU(i, '警');
       // 鄉間分隊另配越野警備車；其餘車輛由局庫增購或待民間捐贈充實
       if (SABS[SPOT[i].n] || SABSN[SPOT[i].n]) addU(i, '43');
+      if (typeof hrOnNewStation === 'function') hrOnNewStation(i);
       const nb = mcvBrigades();
       msg =
         '已成立 ' +
@@ -619,10 +650,30 @@ function handleRosterUnitClick(D, b) {
     dirty();
     return true;
   }
+  if (D.cert) {
+    certClick(D.cert);
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.emsx) {
+    const [k, v] = String(D.emsx).split(':');
+    if (typeof emsXSet === 'function') emsXSet(k, v);
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.flt) {
+    const [act, id] = String(D.flt).split(':');
+    if (typeof fleetAct === 'function') fleetAct(act, +id);
+    dirty();
+    ui();
+    return true;
+  }
   if (D.ret) {
     const uid2 = +D.ret;
     const u = S.units.find((x) => x.id === uid2);
-    if (u && u.st === 'oos') {
+    if (u && u.st === 'oos' && !u.gone && (!u.oosReason || u.oosReason === '例行保養')) {
       u.st = 'idle';
       u.oosT = 0;
       u.oosReason = '';
@@ -731,10 +782,28 @@ function handleIncidentClick(inc, D) {
       S.score += 30;
       S.solved++;
       msg = '已轉報' + ag + '受理：' + KIND[inc.k].n + ' ' + inc.addr + '（評鑑 +' + g.toFixed(1) + '）';
+      if (typeof pubOnRefer === 'function') pubOnRefer(/動保|農業/.test(ag) ? 'animal' : 'nonemg');
       if (typeof statsRecord === 'function') statsRecord(inc, 1, g);
       release(inc, 0);
       S.inc.splice(S.inc.indexOf(inc), 1);
       if (sel === inc.id) sel = null;
+    }
+    dirty();
+    return;
+  }
+  if (D.cb && typeof unclearCanCallback === 'function' && unclearCanCallback(inc)) {
+    const r = unclearCallback(inc);
+    msg = r.msg;
+    if (r.closePrank) {
+      // 證實惡作劇：免派車結案
+      const g = repGain(0.6);
+      S.score += 20;
+      S.solved++;
+      if (typeof statsRecord === 'function') statsRecord(inc, 1, g);
+      release(inc, 0);
+      S.inc.splice(S.inc.indexOf(inc), 1);
+      if (sel === inc.id) sel = null;
+      msg += '（評鑑 +' + g.toFixed(1) + '）';
     }
     dirty();
     return;
@@ -748,17 +817,26 @@ function handleIncidentClick(inc, D) {
         nt.action = 'escalated';
         inc.pm.als = true;
         S.rep -= 3;
+        // 藏著的危急病況浮現（例如頭暈其實是小腦中風）：改判主訴
+        const M0 = inc.pm.cc !== undefined ? MED[inc.pm.cc] : null;
+        const hi = M0 && M0.hidTo && typeof medIdxByImp === 'function' ? medIdxByImp(M0.hidTo) : -1;
+        if (hi >= 0) inc.pm.cc = hi;
+        const hidTxt = hi >= 0 ? '，疑似' + MED[hi].imp.replace(/^疑似/, '') : '';
         inc.log.push({
           w: '台',
-          s: '（分流護理師）複評時病患症狀加劇且伴隨胸悶頭暈，已立即中止勸導並請求儘速派遣救護車！',
+          s:
+            '（分流護理師）複評時病患症狀加劇' +
+            (hidTxt || '且伴隨胸悶頭暈') +
+            '，已立即中止勸導並請求儘速派遣救護車！',
           t: T,
         });
-        msg = '分流複評警示：' + (inc.nm || KIND[inc.k].n) + ' 症狀惡化，仍須派遣救護車！（評鑑 -3）';
+        msg = '分流複評警示：' + (inc.nm || KIND[inc.k].n) + ' 症狀惡化' + hidTxt + '，仍須派遣救護車！（評鑑 -3）';
       } else {
         const g = repGain(0.9);
         S.score += 45;
         S.solved++;
         S.nurseSaved = (S.nurseSaved || 0) + 1;
+        if (typeof pubOnRefer === 'function') pubOnRefer('nonemg');
         msg =
           '分流護理師衛教結案：' +
           (inc.nm || KIND[inc.k].n) +

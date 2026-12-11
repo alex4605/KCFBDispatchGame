@@ -45,7 +45,7 @@ function mgmtRunBtn() {
 const HQ_TABS = [
   ['cc', '救災救護指揮中心', '指揮中心'],
   ['sec', '秘書室（捐贈受理・存檔）', '秘書室'],
-  ['acct', '會計室（公務預算・收支帳務・保險理賠）', '會計室'],
+  ['acct', '會計人事室（公務預算・收支帳務・保險理賠・員額・勤休・士氣・心理支持）', '會計人事室'],
   ['rescue', '災害搶救科（車輛採購與改裝・全市人員裝備整備）', '災害搶救'],
   ['ems', '緊急救護科（EMOC・預立醫療指導・救護評鑑）', '緊急救護'],
   ['mgmt', '災害管理科', '災害管理'],
@@ -716,6 +716,29 @@ function hqSecHTML() {
     '<div class="sub" style="margin-bottom:6px">公務預算、撥款與保險理賠帳務已移至<b>會計室</b>。維持高評鑑可提高民間捐贈意願（目前日捐贈觸發率約 <b>' +
     donCh +
     '%</b>）。</div>';
+  if (typeof pubSetSpk === 'function') {
+    const P = pubEnsure();
+    h += '<div class="shopg">新聞發言人</div><div class="buy hqbuy ems-train">';
+    for (const k in PUB_SPK) {
+      const o = PUB_SPK[k];
+      h +=
+        '<button data-pubspk="' +
+        k +
+        '"' +
+        (String(P.spk) === k ? ' class="on"' : '') +
+        '><b>' +
+        o.n +
+        '</b> <span class="sub">' +
+        (o.cost ? '每日 ' + fmtMoney(o.cost) : '免費') +
+        '</span><br><span class="sub">' +
+        o.d +
+        '</span></button>';
+    }
+    h +=
+      '</div><div class="sub" style="margin-bottom:6px">重大案件現場開設聯訪處可避免謠言；累計謠言 ' +
+      P.rum +
+      ' 則。媒體關係越差，負面消息對民意的衝擊越大。</div>';
+  }
 
   h +=
     '<div class="shopg">民間／廟宇／企業捐贈意向排程 <span class="sub">（待處理 ' +
@@ -862,6 +885,7 @@ function hqRescueHTML() {
     '<button data-garage="tpl:11" class="hqgarbtn"><span class="hqgar-t">🔧 局本部車輛改裝中心</span><span class="hqgar-s">全 20 車系出廠範本・車體升級・2D 器材櫃網格客製</span></button>';
   h += '<div class="shopg">選擇配屬分隊</div>' + hqStationSelectHTML(false);
   h += hqVehGridHTML('rescue');
+  if (typeof fleetSummaryHTML === 'function') h += fleetSummaryHTML();
   return h;
 }
 
@@ -875,7 +899,7 @@ function hqMgmtHTML() {
     ' 個分隊；每增設 1 個分隊每日公務預算基本額度 +' +
     fmtMoney(ECON.stBonus) +
     '（市府每日總撥款上限 ' +
-    fmtMoney(ECON.dailyBudgetCap) +
+    fmtMoney(econBudgetCap()) +
     '），日常進線頻率同步依分隊數成比例提升，目前 <b>×' +
     (typeof spawnFreq === 'function' ? spawnFreq().toFixed(2) : '1.00') +
     '</b>）。</div>';
@@ -952,13 +976,28 @@ function hqPending() {
   };
 }
 
+/** 會計人事室子分頁：acct 會計、hr 人事 */
+let hqAhSub = 'acct';
+
 function hqHTML() {
+  if (hqTab === 'hr') {
+    hqTab = 'acct';
+    hqAhSub = 'hr';
+  }
+  if (hqTab === 'train') hqTab = 'cc';
   const cur = HQ_TABS.find((t) => t[0] === hqTab) || HQ_TABS[0];
   const P = hqPending();
   let body;
   if (hqTab === 'cc') body = hqCCHTML();
   else if (hqTab === 'sec') body = hqSecHTML();
-  else if (hqTab === 'acct') body = hqAcctHTML();
+  else if (hqTab === 'acct')
+    body =
+      '<div class="hqtabs" style="grid-template-columns:1fr 1fr;margin-bottom:6px"><button data-hqtab="acct:acct"' +
+      (hqAhSub !== 'hr' ? ' class="on"' : '') +
+      '>會計（預算・帳務・理賠）</button><button data-hqtab="acct:hr"' +
+      (hqAhSub === 'hr' ? ' class="on"' : '') +
+      '>人事（員額・勤休・士氣）</button></div>' +
+      (hqAhSub === 'hr' ? hqHrHTML() : hqAcctHTML());
   else if (hqTab === 'insp' || hqTab === 'stats') body = hqInspHTML();
   else if (hqTab === 'prev' || hqTab === 'haz' || hqTab === 'fi') body = hqPrevHTML();
   else if (hqTab === 'civil') body = hqCivilHTML();

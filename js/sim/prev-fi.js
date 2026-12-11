@@ -606,7 +606,7 @@ function fiEvtDecide(opt) {
   if (fx.comp && S.hz)
     for (const x of S.hz.sites) if (x.t === fx.comp.t) x.comp = +Math.min(0.97, x.comp + fx.comp.d).toFixed(2);
   if (typeof hazRel === 'function' && S.hz) {
-    if (fx.med) hazRel('med', fx.med);
+    if (fx.med) hazRel('med', Math.sign(fx.med) * Math.max(1, Math.round(Math.abs(fx.med) / 2)));
     if (fx.pol) hazRel('pol', fx.pol);
   }
   if (fx.rep) repGain(fx.rep);

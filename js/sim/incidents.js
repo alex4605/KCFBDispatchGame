@@ -150,6 +150,8 @@ function isEmsCritical(inc) {
   const pm = inc.pm || {};
   if (inc.k === 'doa' || inc.k === 'doacrime' || pm.dead || d.fake || pm.fake) return false;
   if (pm.ohca || pm.ohcaRosc || pm.als) return true;
+  // 小朋友說不清楚：到場或回撥前看不出嚴重度
+  if (pm.unk && !inc.rev) return false;
   if (pm.cc !== undefined && MED[pm.cc] && MED[pm.cc].lv >= 1) return true;
   if ((d.lv || 0) >= 1) return true;
   return inc.k === 'birth' || inc.k === 'choke' || inc.k === 'gyn' || inc.k === 'electro' || inc.k === 'overdose';
@@ -160,7 +162,8 @@ function emsPrepTeam(inc, M) {
   const txt = ((M && M.n + ' ' + M.f + ' ' + M.imp) || '') + ' ' + (inc.nm || '');
   if (pm.ohca || pm.ohcaRosc) return '急救室（啟動 OHCA 急救小組）';
   if (inc.k === 'birth' || /分娩|待產/.test(txt)) return '產科急診與新生兒急救小組';
-  if (/冠心|心肌|胸痛|胸悶|剝離|心電圖/.test(txt)) return '急救室（啟動心導管室團隊）';
+  if (/主動脈剝離/.test(txt)) return '急救室（啟動心臟血管外科團隊）';
+  if (/冠心|心肌|胸痛|胸悶|心電圖/.test(txt)) return '急救室（啟動心導管室團隊）';
   if (/中風|無力|口齒|歪斜/.test(txt)) return '急救室（啟動急性腦中風團隊）';
   if (inc.k === 'majortrauma' || /創傷|骨折|氣胸|墜落|大出血/.test(txt)) return '急救室（啟動重大創傷小組）';
   if (inc.k === 'co' || inc.k === 'overdose' || /中毒|過量|過敏|硫化氫/.test(txt)) return '急救室（毒物／急救小組）';
@@ -174,6 +177,8 @@ function evalNurseTriage(inc) {
   const d = KIND[inc.k];
   const pm = inc.pm || {};
   if (!d || d.police || d.pol || d.fake || pm.fake || pm.dead || inc.k === 'doa' || inc.k === 'doacrime') return null;
+  // 惡作劇／謊報不給護理師檢傷；小朋友報案要回撥確認病況後才能檢傷
+  if (d.prank || (d.call && !pm.cbOk)) return null;
   const M = pm.cc !== undefined ? MED[pm.cc] : null;
   if (isEmsCritical(inc)) {
     inc.nurseTriage = {
@@ -206,13 +211,16 @@ function evalNurseTriage(inc) {
     (inc.k === 'ems' && !pm.als && !pm.ohca && (!M || M.lv === 0)) || (!!nonUrgKinds[inc.k] && (!M || M.lv === 0));
   if (!eligible) return null;
   const ttas5 =
+    (M && M.nu === 5) ||
     inc.k === 'sport' ||
     inc.k === 'kidfever' ||
     inc.k === 'ltc' ||
     inc.k === 'hypervent' ||
     (M && /擦挫|扭傷|滑脫|過度換氣|發燒/.test(M.n + M.imp));
-  const ttas = ttas5 ? 5 : 4;
-  const hiddenCrit = rng() < (S.cc.nurse >= 2 ? 0.02 : 0.08) ? 1 : 0;
+  const ttas = ttas5 && !(M && M.nu === 4) ? 5 : 4;
+  // 稍不緊急主訴可能藏著危急病況（頭暈其實是小腦中風、首次癲癇、孕婦宮縮早產）；資深護理師較能察覺
+  const hid = (M && M.hid) || 0;
+  const hiddenCrit = rng() < (S.cc.nurse >= 2 ? 0.02 + hid * 0.5 : 0.08 + hid) ? 1 : 0;
   const reason =
     'TTAS 第 ' +
     ttas +
@@ -234,9 +242,18 @@ function evalNurseTriage(inc) {
 function mkMed() {
   const r = rng(),
     tier = r < 0.55 ? 0 : r < 0.86 ? 1 : 2;
-  const pool = MED.filter((m) => m.lv === tier && m.a),
-    m = pick(pool),
-    ci = MED.indexOf(m);
+  // 依權重抽主訴（差分病況權重較低，避免胸痛／中風洗版）
+  const pool = MED.filter((m) => m.lv === tier && m.a);
+  let wr = rng() * pool.reduce((s, x) => s + (x.w || 1), 0);
+  let m = pool[pool.length - 1];
+  for (const x of pool) {
+    wr -= x.w || 1;
+    if (wr < 0) {
+      m = x;
+      break;
+    }
+  }
+  const ci = MED.indexOf(m);
   if (tier === 2)
     return {
       need: [G(['91'], 1, '救護 ALS', 1), GB('manpower', 1)],
@@ -449,6 +466,11 @@ function mkLog(k, d, inc) {
     add = (w, s, f) => L.push(Object.assign({ w, s, t: L.length * 2.4 }, f || {})),
     p = inc.pm;
   if (!d.police) add('台', '119 消防隊，請說您的位置和狀況。');
+  // 報案講不清楚（小朋友報案、惡作劇、SWATTING、謊報病情）
+  if (d.call && typeof unclearLog === 'function') {
+    unclearLog(inc, d, add);
+    return calmPass(L, d, inc);
+  }
   if (d.fire) {
     add(
       '民',

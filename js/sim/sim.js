@@ -22,11 +22,16 @@ function step0(dt) {
     S.day++;
     if (typeof econDailyTick === 'function') econDailyTick();
     if (typeof sdayDaily === 'function') sdayDaily();
+    if (typeof pubDaily === 'function') pubDaily();
     if (typeof hazDaily === 'function') hazDaily();
     if (typeof fiDaily === 'function') fiDaily();
     if (typeof civDaily === 'function') civDaily();
     if (typeof lodDaily === 'function') lodDaily();
     if (typeof emsSkillDaily === 'function') emsSkillDaily();
+    if (typeof hrDaily === 'function') hrDaily();
+    if (typeof certDaily === 'function') certDaily();
+    if (typeof emsXDaily === 'function') emsXDaily();
+    if (typeof fleetDaily === 'function') fleetDaily();
     if (typeof statsDaily === 'function') statsDaily();
     if (typeof saveAuto === 'function') saveAuto();
   }
@@ -49,6 +54,8 @@ function step0(dt) {
     S.dspawn = 130 + rng() * 80;
   }
   if (typeof sdayStep === 'function') sdayStep(dt);
+  if (typeof hrStep === 'function') hrStep(dt);
+  if (typeof fleetStep === 'function') fleetStep(dt);
   if (typeof trafficStep === 'function') trafficStep(dt);
   for (const u of S.units) stepUnit(u, dt);
   if (S.units.some((u) => u.gone)) {
@@ -154,6 +161,7 @@ function stepUnit(u, dt) {
   if (u.st === 'oos') {
     u.oosT -= dt;
     if (u.oosT <= 0) {
+      if (u.oosReason === '例行保養' && typeof fleetService === 'function') fleetService(u);
       u.st = 'idle';
       u.oosT = 0;
       u.oosReason = '';
@@ -163,7 +171,7 @@ function stepUnit(u, dt) {
   if (u.st === 'tx') {
     u.txT = (u.txT || 0) + dt;
     if (!u.path.length || u.txT > 150) {
-      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
       u.st = 'give';
       u.clean = 1;
       u.txT = 0;
@@ -260,6 +268,21 @@ function stepUnit(u, dt) {
         msg = '公務完成：' + d.n + '（評鑑 +' + g.toFixed(1) + '）';
         if (d.haz && typeof hazInspDone === 'function') hazInspDone(d);
         if (d.fi && typeof fiDutyDone === 'function') fiDutyDone(d);
+        // 駐點期間低機率轉成真實案件（煙火灼傷觀眾等），就近成案待派
+        if (d.ev && rng() < d.ev[1]) {
+          const ni = spawn({
+            k: d.ev[0],
+            where: (x, y) => Math.abs(x - d.x) + Math.abs(y - d.y) <= 6,
+            ov: d.ev[2]
+              ? {
+                  nm: d.ev[2],
+                  sc: ['我們在看煙火，有火花掉下來燒到觀眾', '手臂和臉都燙傷了，起水泡', medIdxByImp('二度燙傷')],
+                  pm: { cc: medIdxByImp('二度燙傷') },
+                }
+              : null,
+          });
+          if (ni) msg += '；駐點期間現場有人受傷，已成立「' + (ni.nm || KIND[ni.k].n) + '」案件待派';
+        }
         S.duties.splice(S.duties.indexOf(d), 1);
         u.duty = null;
         home(u);
@@ -327,10 +350,11 @@ function stepUnit(u, dt) {
           home(u);
         }
       } else if (u.st === 'hosp') {
-        u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+        if (typeof emsHospRefuse === 'function' && emsHospRefuse(u)) return;
+        u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
         u.st = 'give';
       } else if (u.st === 'tx') {
-        u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+        u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
         u.st = 'give';
         u.clean = 1;
       } else {
@@ -378,10 +402,11 @@ function stepUnit(u, dt) {
       crewDown(u);
       u.tank = CODE[u.code].cap || 0;
     } else if (u.st === 'hosp') {
-      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      if (typeof emsHospRefuse === 'function' && emsHospRefuse(u)) return;
+      u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
       u.st = 'give';
     } else if (u.st === 'tx') {
-      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
       u.st = 'give';
       u.clean = 1;
     }

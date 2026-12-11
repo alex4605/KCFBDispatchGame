@@ -574,14 +574,15 @@ function garageBodyHTML(cls, noCh, noGrid, readOnly) {
 }
 
 function garageGridHTML(code, cls, ev, readOnly) {
+  const GD = vehGrid(code, GAR.draft.body);
   const selIt = GAR.selSlot ? GAR.draft.items.find((x) => x.slot === GAR.selSlot) : null;
   const selDim = selIt ? vehItemDim(selIt.slot, selIt.tier, selIt.rot) : null;
   const prevCells = new Set();
   let prevOk = false;
   if (selIt && GAR.hover && !readOnly && selDim && selDim.w && selDim.h) {
-    const cx = Math.max(0, Math.min(cls.gridW - selDim.w, GAR.hover.x));
-    const cy = Math.max(0, Math.min(cls.gridH - selDim.h, GAR.hover.y));
-    prevOk = vehCanPlace(code, GAR.draft.items, selIt.slot, selIt.tier, cx, cy, selIt.rot, selIt.slot);
+    const cx = Math.max(0, Math.min(GD.w - selDim.w, GAR.hover.x));
+    const cy = Math.max(0, Math.min(GD.h - selDim.h, GAR.hover.y));
+    prevOk = vehCanPlace(code, GAR.draft.items, selIt.slot, selIt.tier, cx, cy, selIt.rot, selIt.slot, GAR.draft.body);
     for (let dy = 0; dy < selDim.h; dy++)
       for (let dx = 0; dx < selDim.w; dx++) prevCells.add(cy + dy + ',' + (cx + dx));
   }
@@ -589,9 +590,9 @@ function garageGridHTML(code, cls, ev, readOnly) {
     '<div class="gsec-h"><b>器材櫃空間配置（2D Grid）</b><span class="sub">' +
     cls.short +
     ' · ' +
-    cls.gridW +
+    GD.w +
     '×' +
-    cls.gridH +
+    GD.h +
     ' 格' +
     (readOnly ? ' · 出勤中唯讀' : ' · 點選器材 → 點空位移動，按 R 旋轉') +
     '</span></div>';
@@ -620,17 +621,10 @@ function garageGridHTML(code, cls, ev, readOnly) {
         '）</span>'
       : '<span class="sub">點擊器材塊可移動或旋轉</span>') +
     '</div>';
-  const cellPx = cls.gridW <= 4 ? 56 : cls.gridW <= 5 ? 50 : 46;
-  h +=
-    '<div class="gcab-wrap"><div class="gcab" style="--gw:' +
-    cls.gridW +
-    ';--gh:' +
-    cls.gridH +
-    ';--cp:' +
-    cellPx +
-    'px">';
-  for (let y = 0; y < cls.gridH; y++) {
-    for (let x = 0; x < cls.gridW; x++) {
+  const cellPx = GD.w <= 4 ? 56 : GD.w <= 5 ? 50 : 46;
+  h += '<div class="gcab-wrap"><div class="gcab" style="--gw:' + GD.w + ';--gh:' + GD.h + ';--cp:' + cellPx + 'px">';
+  for (let y = 0; y < GD.h; y++) {
+    for (let x = 0; x < GD.w; x++) {
       const pv = prevCells.has(y + ',' + x);
       h +=
         '<button class="gcell' +

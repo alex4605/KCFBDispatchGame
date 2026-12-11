@@ -58,9 +58,11 @@ const ST = {
 const ECON = {
   startMoney: 1200,
   newStation: 4800,
-  stBonus: 30,
+  stBonus: 45,
   dailyBaseCap: 1000,
   dailyBudgetCap: 2500,
+  // 每多一個分隊，市府預算上限再加（規模越大人事越重，51 隊全蓋滿時上限約 4350）
+  capPerSt: 50,
   emtpHire: 120,
   ccDispHire: 280,
   ccDispUpkeep: 18,
@@ -642,8 +644,10 @@ const RDN = [
   '五常',
   '七星',
 ];
+// ev：[案類, 機率] 駐點期間低機率轉成真實案件（例如煙火灼傷觀眾）
+// 演唱會救護站由主辦單位自行設置；消防只派水箱車駐點，監看舞台煙火與特效使用
 const DUTY = [
-  { n: '演唱會救護站', c: '91', d: 70, rep: 2.4, sc: 65 },
+  { n: '演唱會煙火消防駐點', c: '11', d: 70, rep: 2.2, sc: 60, ev: ['burn', 0.08, '煙火灼傷觀眾（駐點轉案）'] },
   { n: '路跑賽事戒護', c: '91', d: 60, rep: 2.0, sc: 55 },
   { n: '大型活動消防安檢', c: '41', d: 55, rep: 2.2, sc: 58 },
   { n: '加油站監督', c: '11', d: 50, rep: 2.0, sc: 52 },

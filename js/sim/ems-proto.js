@@ -73,7 +73,8 @@ function emocNearestHospIdx(x, y) {
   let bd = 1e18;
   for (let i = 0; i < HOSP.length; i++) {
     const h = HOSP[i];
-    const d = Math.hypot(h.x - x, h.y - y);
+    const hp = h.p || [h.x, h.y];
+    const d = Math.hypot(hp[0] - x, hp[1] - y);
     if (d < bd) {
       bd = d;
       best = i;
@@ -237,6 +238,7 @@ const EMS_PROTO_TIERS = [
   '進階介入、超音波與冷鏈',
   '重症藥理、輸血與插管',
   '頂尖到院前重症照護',
+  '終止急救與制度品管',
 ];
 
 /**
@@ -382,6 +384,8 @@ const EMS_EQUIP_REQS = {
  * @property {number} cost
  * @property {boolean} [defaultUnlocked]
  * @property {string} [reqEquip]
+ * @property {string} [cert] 須開辦之證照課程（開放門檻，效果依現場持證比例 0.5～1 倍）
+ * @property {string} [certB] 加成證照（效果依現場持證比例最多 +25%）
  * @property {string} effectLabel
  * @property {string} desc
  * @property {{ spd?: number, rosc?: number, qual?: number, trauma?: number, resp?: number, cardiac?: number, stroke?: number, neuro?: number }} bonus
@@ -453,6 +457,7 @@ const EMS_PROTO_TREE = [
     col: 1,
     row: 2.4,
     prereqs: ['acls_recert'],
+    cert: 'acls',
     cost: 280,
     reqEquip: 'portable_monitor',
     effectLabel: 'OHCA ROSC +5% · 救護處置 +4%（需複合監視器）',
@@ -504,6 +509,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 0.0,
     prereqs: ['amio_arr'],
+    cert: 'acls',
     cost: 190,
     effectLabel: '緩脈與中毒處置 +5% · 評鑑 +2',
     desc: '承接抗心律不整藥理訓練，兼具抗副交感提升房室結傳導與有機磷中毒救命解毒雙重定位，面對鄉間農藥中毒與危急緩脈個案不可或缺。',
@@ -521,6 +527,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 1.1,
     prereqs: ['amio_arr'],
+    cert: 'acls',
     cost: 260,
     effectLabel: '心律不整處置 +6% · 救護評鑑 +2',
     desc: '半衰期僅數秒之房室結瞬間阻斷劑，給藥前須先向清醒病患說明將有數秒短暫胸悶與臉潮紅感，並備妥去顫器待命。',
@@ -538,6 +545,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 2.2,
     prereqs: ['manual_defib'],
+    cert: 'acls',
     cost: 340,
     reqEquip: 'portable_monitor',
     effectLabel: '危急心律處置 +8% · 救護評鑑 +3（需複合監視器）',
@@ -556,6 +564,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 3.3,
     prereqs: ['manual_defib'],
+    cert: 'acls',
     cost: 380,
     reqEquip: 'portable_monitor',
     effectLabel: 'OHCA ROSC +2% · 心血管處置 +7%（需複合監視器）',
@@ -564,19 +573,19 @@ const EMS_PROTO_TREE = [
   },
   {
     id: 'stemi_read',
-    name: '心肌梗塞判讀 (12-Lead)',
+    name: '12 導程判讀複訓 (12-Lead)',
     dose: '12 導程即時上傳・STEMI 與等價型快速辨識',
     indication:
       '疑似急性冠心症（ACS）胸痛、冒冷汗、上腹痛或無痛性心肌缺血個案，於接觸病患 10 分鐘內完成 12 導程心電圖判讀並啟動重度醫院心導管室（D2B）。',
     contra:
-      '下壁心肌梗塞（II/III/aVF ST 上升）須加做右側 V4R 排除右心室梗塞，以免誤給 NTG 導致嚴重低血壓；同步鑑別主動脈剝離。',
+      '未開設複訓時 EMT-P 可能判錯 STEMI 類型（下壁未加做 V4R、aVR 左主幹或後壁當成一般缺血、Wellens 當成胸痛已緩解）；現場只有 EMT-2 時改上傳醫療指導醫師群組判讀。',
     branch: '診斷學門',
     col: 2,
     row: 4.5,
     prereqs: ['basic_diag'],
     cost: 260,
     effectLabel: '心肌梗塞處置 +6% · 解鎖 Aspirin / NTG / Prasugrel',
-    desc: '訓練 EMT-P 獨立判讀 ST 段上升、Sgarbossa 準則與後壁／右心室梗塞，提早通報心導管團隊備妥導管室並開啟冠心症用藥線。',
+    desc: 'EMT-P 定期複訓 12 導程判讀：ST 段上升分型、Sgarbossa 準則、後壁與右心室梗塞、Wellens，現場判讀正確才能避開差分禁忌並提早通報心導管團隊。',
     bonus: { cardiac: 0.06, qual: 3 },
   },
   {
@@ -590,6 +599,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 5.8,
     prereqs: ['basic_diag'],
+    cert: 'pocus1',
     cost: 320,
     reqEquip: 'ultrasound',
     effectLabel: '危急評估 +4% · 解鎖 eFAST 創傷超音波（需超音波）',
@@ -641,6 +651,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 9.3,
     prereqs: ['basic_pharm'],
+    certB: 'amls',
     cost: 150,
     effectLabel: '意識與急症處置 +5% · 處置 +2%',
     desc: '快速矯正危及腦神經之嚴重低血糖，常於到院前數分鐘內使病患完全恢復意識並排除假性腦中風（Stroke Mimic），避免誤啟中風溶栓流程。',
@@ -657,6 +668,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 10.4,
     prereqs: ['basic_pharm'],
+    certB: 'phtls',
     cost: 240,
     effectLabel: '創傷處置 +8% · 進階藥理與全血輸血前置',
     desc: '早期給予抗纖維蛋白溶解劑抑制血塊崩解，顯著降低嚴重外傷大出血死亡率，為到院前輸血系統必備基石。',
@@ -674,6 +686,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 11.5,
     prereqs: ['basic_pharm'],
+    certB: 'amls',
     cost: 180,
     effectLabel: '中毒與意識急症處置 +6%',
     desc: '免針具鼻腔噴霧快速拮抗鴉片類受體，於無需建立靜脈管路下迅速恢復病患自發呼吸並降低現場針扎感染風險。',
@@ -754,14 +767,14 @@ const EMS_PROTO_TREE = [
     indication:
       '疑似急性冠心症缺血性胸痛（SBP ≥ 100 mmHg）及急性心因性肺水腫伴高血壓危象，藉擴張靜脈迅速降低心臟前負荷。',
     contra:
-      '低血壓（SBP < 90–100 mmHg）、下壁合併右心室梗塞（V4R ST 上升）、24 小時內用 Sildenafil／Vardenafil 或 48 小時內用 Tadalafil 絕對禁用。',
+      '低血壓（SBP < 90 mmHg）、24 小時內用 Sildenafil／Vardenafil 或 48 小時內用 Tadalafil 禁用；右心室梗塞非絕對禁忌，血行動力學穩定時可謹慎給予並備妥輸液，合併低血壓則不可給。',
     branch: '心肌梗塞處置',
     col: 3,
     row: 2.6,
     prereqs: ['stemi_read'],
     cost: 200,
     effectLabel: '心胸危急處置 +7% · 救護評鑑 +2',
-    desc: '給藥前確認 12 導程心電圖排除右心室梗塞並複測血壓，舌下給予硝酸甘油可有效緩解心肌缺血胸痛並協同 CPAP 減輕肺水腫。',
+    desc: '給藥前加做右側導程評估右心室梗塞並複測血壓，舌下給予硝酸甘油可有效緩解心肌缺血胸痛並協同 CPAP 減輕肺水腫；現場只有 EMT-2 時，經醫療指導醫師群組判讀後依流程協助給予。',
     bonus: { cardiac: 0.07, qual: 2 },
   },
   {
@@ -792,6 +805,7 @@ const EMS_PROTO_TREE = [
     col: 3,
     row: 5.5,
     prereqs: ['pocus_cert'],
+    cert: 'pocus2',
     cost: 360,
     reqEquip: 'ultrasound',
     effectLabel: '創傷處置 +8% · 開啟 BLUE / RUSH 與胸腔減壓（需超音波）',
@@ -827,6 +841,7 @@ const EMS_PROTO_TREE = [
     col: 3,
     row: 8.2,
     prereqs: ['combivent'],
+    certB: 'amls',
     cost: 300,
     reqEquip: 'cpap_or_vent',
     effectLabel: '呼吸與肺水腫處置 +7% · 解鎖 HFNC（需 CPAP/呼吸機）',
@@ -860,6 +875,7 @@ const EMS_PROTO_TREE = [
     col: 3,
     row: 13.6,
     prereqs: ['ctrl_drug'],
+    certB: 'amls',
     cost: 290,
     reqEquip: 'ctrlbox',
     effectLabel: '神經與抽搐急症處置 +8% · 評鑑 +2（需管制藥櫃）',
@@ -896,6 +912,7 @@ const EMS_PROTO_TREE = [
     col: 4,
     row: 3.3,
     prereqs: ['efast'],
+    cert: 'pocus2',
     cost: 340,
     reqEquip: 'ultrasound',
     effectLabel: '呼吸急症鑑別 +7% · 評鑑 +3（需超音波）',
@@ -913,6 +930,7 @@ const EMS_PROTO_TREE = [
     col: 4,
     row: 4.4,
     prereqs: ['efast'],
+    cert: 'pocus2',
     cost: 380,
     reqEquip: 'ultrasound',
     effectLabel: '心血管與休克處置 +8% · 評鑑 +3（需超音波）',
@@ -931,6 +949,7 @@ const EMS_PROTO_TREE = [
     col: 4,
     row: 5.5,
     prereqs: ['efast'],
+    certB: 'phtls',
     cost: 360,
     reqEquip: 'trauma_tac',
     effectLabel: '重大創傷處置 +8% · OHCA ROSC +2%（需戰術創傷包）',
@@ -949,6 +968,7 @@ const EMS_PROTO_TREE = [
     col: 4,
     row: 6.6,
     prereqs: ['efast'],
+    certB: 'phtls',
     cost: 440,
     reqEquip: 'trauma_tac',
     effectLabel: '創傷與創傷 OHCA +10% · ROSC +3%（需戰術創傷包）',
@@ -1104,6 +1124,7 @@ const EMS_PROTO_TREE = [
     col: 5,
     row: 13.2,
     prereqs: ['cold_chain', 'txa'],
+    certB: 'phtls',
     cost: 640,
     reqEquip: 'blood_transfusion',
     effectLabel: '創傷處置 +12% · 評鑑 +5（需保冷箱＋加溫器，血型卡加乘）',
@@ -1142,6 +1163,7 @@ const EMS_PROTO_TREE = [
     col: 6,
     row: 4.8,
     prereqs: ['prehosp_md', 'crit_pharm', 'tcp'],
+    cert: 'acls',
     cost: 1200,
     reqEquip: 'portable_monitor',
     effectLabel: 'OHCA ROSC +14% · 評鑑 +6（需複合監視器）',
@@ -1252,6 +1274,24 @@ const EMS_PROTO_TREE = [
     desc: '結合鈣劑心肌保護與重症藥理之黃金高血鉀處置：15 分鐘內啟動鈉鉀幫浦降血鉀，徹底補齊倒塌壓砸與洗腎危急個案的最後一塊拼圖。',
     bonus: { trauma: 0.06, cardiac: 0.06, rosc: 0.03, qual: 4 },
   },
+  {
+    id: 'tor',
+    name: 'TOR 終止急救認定',
+    dose: 'BLS／ALS 終止急救規則（TOR）＋ 線上醫療指導醫師確認',
+    indication:
+      '非創傷性 OHCA 經 EMT-P 完整高級救命術仍無 ROSC、全程為不可電擊心律且未經 AED 電擊者，經線上醫療指導醫師確認後於現場終止急救。',
+    contra:
+      '可電擊心律、曾 ROSC、創傷、溺水、低體溫、懷孕、兒童或疑似中毒者不適用；終止後須通報警方相驗並提供家屬悲傷支持。',
+    branch: '制度品管',
+    col: 7,
+    row: 6,
+    prereqs: ['prehosp_md'],
+    cert: 'acls',
+    cost: 420,
+    effectLabel: '符合條件之 OHCA 現場終止急救，救護車免送醫、提早歸隊',
+    desc: '依國際 TOR 規則建立到院前終止急救流程：無效醫療不再佔用救護車與急救室，救護人員可陪伴家屬並通報警方相驗。執行比例依現場 ACLS 持證比例。',
+    bonus: {},
+  },
 ];
 
 /** 依 ID 查詢科技樹節點 */
@@ -1320,6 +1360,8 @@ function emsProtoStatus(id) {
   const missing = n.prereqs.filter((pid) => !emsProtoHas(pid));
   const canAfford = S.money >= n.cost;
   if (missing.length) return { state: 'locked', missing, canAfford };
+  if (n.cert && typeof certOpened === 'function' && !certOpened(n.cert))
+    return { state: 'locked', missing: [], canAfford, cert: n.cert };
   return { state: 'available', missing: [], canAfford };
 }
 
@@ -1329,6 +1371,8 @@ function emsProtoUnlock(id) {
   if (!n) return '找不到指定的預立醫療指導項目';
   const st = emsProtoStatus(id);
   if (st.state === 'unlocked') return '此項目已核定解鎖';
+  if (st.state === 'locked' && st.cert)
+    return '須先於訓練中心開辦「' + (CERT_BY[st.cert] ? CERT_BY[st.cert].full : st.cert) + '」課程';
   if (st.state === 'locked') {
     const names = st.missing
       .map((pid) => {
@@ -1404,70 +1448,8 @@ function emsProtoEffects() {
 
 // ═══════════════════════════════════════════════════════════════
 // 預立醫囑適應症：病況標籤 → 醫囑（取代關鍵字粗分類，避免「發燒」被當燒燙傷、「血壓」被當壓砸傷）
+// 主訴標籤、差分禁忌與初判誤讀見 ems-dx.js
 // ═══════════════════════════════════════════════════════════════
-
-/** MED 印象診斷 → 病況標籤（OHCA 另依心律／ROSC 狀態加標籤） */
-const EMS_MED_TAGS = {
-  低血糖症: ['hypogly', 'altered'],
-  腸胃炎併脫水: ['gi'],
-  發熱待查: ['fever'],
-  小兒發熱待查: ['fever'],
-  氣喘急性發作: ['asthma'],
-  食物過敏: ['allergy'],
-  疑似闌尾炎: ['gi', 'pain'],
-  疑似輸尿管結石: ['pain'],
-  衰弱與脫水: ['gi'],
-  酒精中毒: ['alcohol', 'altered'],
-  單純外傷: ['minorTrauma'],
-  疑似急性心肌梗塞: ['acs'],
-  疑似急性冠心症: ['acs'],
-  疑似急性腦中風: ['stroke'],
-  尿毒症併意識改變: ['hyperk', 'brady', 'altered'],
-  急性肺水腫: ['pulmEdema'],
-  癲癇重積待評估: ['seizure', 'rsi'],
-  上消化道出血併休克前期: ['medBleed', 'shock', 'gi'],
-  過敏性休克: ['anaphylaxis', 'shock'],
-  急性精神症狀: ['agitation'],
-  精神狀態改變: ['agitation'],
-  足月待產: ['ob'],
-  到院前分娩: ['ob'],
-  疑似一氧化碳中毒: ['toxInhal'],
-  頭部外傷: ['minorTrauma'],
-  四肢外傷: ['minorTrauma'],
-  疑似氣胸: ['chest'],
-  頸椎揮鞭損傷: ['minorTrauma', 'pain'],
-  單純擦挫傷: ['minorTrauma'],
-  輕微擦挫傷: ['minorTrauma'],
-  蜂螫併過敏反應: ['anaphylaxis'],
-  藥物過敏反應: ['anaphylaxis'],
-  疑似硫化氫中毒: ['toxInhal', 'altered', 'rsi'],
-  血管迷走性暈厥: ['syncope'],
-  姿勢性低血壓: ['syncope'],
-  暈厥待查: ['syncope'],
-  疑似敗血症: ['sepsis', 'fever', 'altered'],
-  疑似吸入性肺炎: ['pneumonia'],
-  跌倒併橫紋肌溶解待排除: ['minorTrauma', 'pain'],
-  意識改變待查: ['altered'],
-  四肢擦挫傷併踝扭傷: ['minorTrauma', 'pain'],
-  踝關節扭傷: ['minorTrauma', 'pain'],
-  疑似股骨骨折: ['fracture', 'fractureMajor', 'pain'],
-  疑似髖部骨折: ['fracture', 'pain'],
-  完全性呼吸道異物梗塞: ['airway'],
-  熱痙攣: ['heat'],
-  疑似熱衰竭: ['heat', 'altered'],
-  疑似子宮外孕破裂: ['medBleed', 'shock', 'ob'],
-  過度換氣症候群: ['hypervent'],
-  自傷後傷口處置: ['minorTrauma'],
-  輕度失溫: ['hypotherm'],
-  疑似鴉片類藥物過量: ['opioid', 'altered'],
-  動物咬傷: ['minorTrauma'],
-  二度燙傷: ['burn', 'pain'],
-  電擊傷: ['burn', 'arrhythmia'],
-  酒精中毒併輕微外傷: ['alcohol', 'agitation', 'minorTrauma'],
-  多重創傷: ['traumaMajor', 'fracture', 'fractureMajor', 'hemorrhage', 'rsi'],
-  胸部鈍挫傷併休克前期: ['traumaMajor', 'chest', 'chestShock', 'hemorrhage', 'shock'],
-  壓砸傷併出血性休克: ['traumaMajor', 'crush', 'hemorrhage', 'shock', 'hyperk'],
-};
 
 /** 病況標籤 → 預立醫囑分科（決定吃哪一項分科加成） */
 const EMS_TAG_CAT = {
@@ -1475,12 +1457,24 @@ const EMS_TAG_CAT = {
   brady: 'cardiac',
   svt: 'cardiac',
   arrhythmia: 'cardiac',
+  afib: 'cardiac',
+  wct: 'cardiac',
+  preex: 'cardiac',
+  avbHigh: 'cardiac',
+  wellens: 'cardiac',
+  pe: 'cardiac',
+  ccbOd: 'cardiac',
+  bbOd: 'cardiac',
+  bradykinin: 'resp',
+  eps: 'neuro',
+  bzd: 'neuro',
   shock: 'cardiac',
   pulmEdema: 'cardiac',
   asthma: 'resp',
   anaphylaxis: 'resp',
   allergy: 'resp',
   airway: 'resp',
+  croup: 'resp',
   pneumonia: 'resp',
   toxInhal: 'resp',
   rsi: 'resp',
@@ -1506,6 +1500,20 @@ const EMS_TAG_CAT = {
   shockable: 'cardiac',
   rosc: 'cardiac',
   crit: 'cardiac',
+  eclampsia: 'neuro',
+  opPest: 'neuro',
+  paraquat: 'resp',
+  snHemo: 'trauma',
+  snNeuro: 'resp',
+  heatstroke: 'neuro',
+  dcs: 'resp',
+  age: 'stroke',
+  sympath: 'neuro',
+  thyroid: 'cardiac',
+  adrenal: 'cardiac',
+  hhs: 'neuro',
+  withdrawal: 'neuro',
+  infx: 'resp',
 };
 
 /**
@@ -1524,15 +1532,15 @@ const EMS_ORDER_IND = {
   aspirin_po: { tags: ['acs'], bls: true },
   ntg_sl: { tags: ['acs', 'pulmEdema'] },
   prasugrel: { tags: ['acs'], minLv: 1 },
-  atropine_iv: { tags: ['brady'] },
+  atropine_iv: { tags: ['brady', 'opPest'] },
   adenosine_iv: { tags: ['svt'] },
   sync_cardio: { tags: ['arrhythmia', 'svt'], minLv: 1 },
   tcp: { tags: ['brady'], minLv: 1 },
-  magnesium_sulfate: { tags: ['asthma', 'arrhythmia'] },
+  magnesium_sulfate: { tags: ['asthma', 'arrhythmia', 'eclampsia'] },
   rush_pocus: { tags: ['shock'], minLv: 1 },
   combivent: { tags: ['asthma', 'pneumonia'] },
   epi_im: { tags: ['anaphylaxis'] },
-  dexamethasone: { tags: ['asthma', 'anaphylaxis', 'allergy'] },
+  dexamethasone: { tags: ['asthma', 'anaphylaxis', 'allergy', 'croup', 'adrenal'] },
   cpap_bipap: { tags: ['pulmEdema', 'pneumonia'] },
   hfnc: { tags: ['pulmEdema', 'pneumonia', 'toxInhal'] },
   blue_pocus: { tags: ['pulmEdema', 'pneumonia', 'chest'] },
@@ -1541,8 +1549,8 @@ const EMS_ORDER_IND = {
   needle_decomp: { tags: ['chest', 'traumaArrest'], minLv: 1 },
   finger_decomp: { tags: ['chestShock', 'traumaArrest'], minLv: 1 },
   ltowb: { tags: ['hemorrhage', 'medBleed', 'traumaArrest'], minLv: 1 },
-  calcium_gluconate: { tags: ['hyperk'] },
-  ri_d50w: { tags: ['hyperk'] },
+  calcium_gluconate: { tags: ['hyperk', 'ccbOd', 'bbOd'] },
+  ri_d50w: { tags: ['hyperk', 'ccbOd'] },
   tramadol: { tags: ['fracture', 'pain'] },
   ketamine: { tags: ['fractureMajor', 'traumaMajor', 'burn', 'crush'], minLv: 1 },
   pfc_care: { tags: ['traumaMajor', 'crush', 'burn'], minLv: 1 },
@@ -1641,7 +1649,23 @@ function emsCaseRoscBonus(inc, unitsOpt) {
 
 /** 依救護案件病況、現場硬體與 EMT-P 計算本案實際生效的預立醫囑、缺件清單與處置倍率（零 rng() 呼叫） */
 function emsAppliedOrders(inc, unitsOpt) {
-  const empty = { orders: [], ids: [], missingEquip: [], noMedic: [], mult: 1, rosc: 0, qual: 0, tags: [], lv: 0 };
+  const empty = {
+    orders: [],
+    ids: [],
+    missingEquip: [],
+    noMedic: [],
+    mult: 1,
+    rosc: 0,
+    qual: 0,
+    tags: [],
+    lv: 0,
+    held: [],
+    ciGiven: [],
+    misHeld: [],
+    missed: [],
+    read: { dx: '', read: '', mis: false, rev: false, need: [], src: '' },
+    peds: false,
+  };
   if (!inc || !inc.pm) return empty;
   const units = Array.isArray(unitsOpt) ? unitsOpt : typeof onScene === 'function' ? onScene(inc) : [];
   const ct = emsCaseTags(inc);
@@ -1660,27 +1684,54 @@ function emsAppliedOrders(inc, unitsOpt) {
   let extra = 0;
   let rosc = 0;
   let qual = 0;
+  const rd = emsDxRead(inc, units);
+  const readTags = rd.read !== rd.dx && EMS_DX_READ_TAGS[rd.read] ? new Set(EMS_DX_READ_TAGS[rd.read]) : ct.tags;
+  const ci = emsCaseCi(ct.tags, readTags, emsCaseSbp(inc));
+  /** @type {string[]} */
+  const held = [];
+  /** @type {string[]} */
+  const misHeld = [];
+  /** @type {string[]} */
+  const missed = [];
+  /** @type {Array<{ id: string, name: string, sev: number, why: string }>} */
+  const ciGiven = [];
 
   for (const n of EMS_PROTO_TREE) {
     const ind = EMS_ORDER_IND[n.id];
     if (!ind || !unlocked[n.id]) continue;
     if ((ind.minLv || 0) > ct.lv) continue;
-    const matched = ind.tags.filter((t) => ct.tags.has(t));
-    if (!matched.length) continue;
+    // 現場依判讀結果給藥：誤讀時會漏掉真正該給的（例如過敏性休克看成蕁麻疹，沒給腎上腺素）
+    const matched = ind.tags.filter((t) => readTags.has(t));
+    if (!matched.length) {
+      if (readTags !== ct.tags && ind.tags.some((t) => ct.tags.has(t))) missed.push(n.name);
+      continue;
+    }
     if (n.reqEquip && !emsCaseHasEquip(inc, n.reqEquip, units)) {
       const eq = EMS_EQUIP_REQS[n.reqEquip];
       missingEquip.push({ id: n.id, name: n.name, equip: eq ? eq.short : n.reqEquip });
       continue;
     }
-    if (!ind.bls && !medic) {
+    // 只有 EMT-2 時：醫療指導醫師群組判讀為急性心肌梗塞後，依流程協助給予 NTG
+    const teleNtg = n.id === 'ntg_sl' && rd.src === 'tele';
+    if (!ind.bls && !medic && !teleNtg) {
       noMedic.push(n.name);
       continue;
+    }
+    const ban = ci[n.id];
+    if (ban) {
+      // 判讀看出禁忌就避開；漏看就照一般流程給了（無加成，結案判定失誤）；誤讀出不存在的禁忌則白白暫緩
+      if (ban.real && ban.seen) held.push(n.name);
+      else if (ban.real) ciGiven.push({ id: n.id, name: n.name, sev: ban.sev, why: ban.why });
+      else misHeld.push(n.name);
+      if (ban.real || ban.seen) continue;
     }
     ids.push(n.id);
     orders.push(n.name);
     // 熟練度：EMT-P 能力值低於本項門檻時效果打折（0.3～1.2 倍）
     const rk = EMS_ORDER_RISK[n.id];
-    const prof = rk ? Math.max(0.3, Math.min(1.2, 0.5 + (skill - rk[1]) / 50)) : 1;
+    let prof = rk ? Math.max(0.3, Math.min(1.2, 0.5 + (skill - rk[1]) / 50)) : 1;
+    // 證照：開放門檻證照依現場持證比例 0.5～1 倍；加成證照最多 +25%
+    if (typeof certCaseF === 'function') prof *= certCaseF(n.cert || n.certB, units, !n.cert);
     extra += emsOrderGain(n, matched) * prof;
     if (ct.tags.has('ohca') && n.bonus && n.bonus.rosc) rosc += n.bonus.rosc * prof;
     qual += (n.bonus && n.bonus.qual) || 0;
@@ -1731,6 +1782,12 @@ function emsAppliedOrders(inc, unitsOpt) {
     qual,
     tags: Array.from(ct.tags),
     lv: ct.lv,
+    held,
+    ciGiven,
+    misHeld,
+    missed,
+    read: rd,
+    peds: /^p/.test(rd.dx),
   };
 }
 
@@ -1861,6 +1918,7 @@ function emsOrderErrP(id, skill, withMd) {
   const gap = r[1] - skill;
   let p = r[0] * 0.02 * (gap > 0 ? 1 + gap / 10 : Math.max(0.1, 1 + gap / 25));
   if (withMd) p *= 0.5;
+  if (typeof hrErrMult === 'function') p *= hrErrMult();
   return Math.min(0.6, p);
 }
 
@@ -1899,6 +1957,8 @@ function emsApplyOrderError(inc, err) {
     S.money -= amt;
     if (typeof acctLog === 'function') acctLog('emsLiab', -amt);
     S.rep = Math.max(0, S.rep - 3);
+    if (typeof pubAdd === 'function') pubAdd(-2, '救護國賠');
+    if (typeof hrMoraleEv === 'function') hrMoraleEv(-2, '救護國賠');
     msg =
       '⚖ 救護國賠：' +
       (inc.addr || '') +
@@ -1968,7 +2028,7 @@ function emsEvaluateCase(inc, ok, opt) {
   if (!inc || inc.train) return null;
   const Kd = typeof KIND !== 'undefined' ? KIND[inc.k] : null;
   const isEms = (Kd && Kd.cls === '救護') || (inc.pm && (inc.pm.cc !== undefined || inc.pm.ohca));
-  if (!isEms) return null;
+  if (!isEms || (Kd && Kd.prank)) return null;
   if (inc.emsRating) return inc.emsRating;
 
   const opts = opt || {};
@@ -2070,8 +2130,60 @@ function emsEvaluateCase(inc, ok, opt) {
     // 品質加成：僅計本案實際發揮的訓練與醫囑節點
     if (applied.qual > 0) score += Math.min(6, Math.round(applied.qual * 0.3));
 
+    // 差分診斷：看出禁忌並避開加分；沒看出來照一般流程給藥，過半機率釀成處置失誤
+    if (applied.tags.includes('nat')) {
+      score += 4;
+      factors.push('傷勢與說法不符，依兒少權益保障法 24 小時內完成責任通報');
+    }
+    if (applied.held.length) {
+      score += 4;
+      factors.push('依差分診斷避開禁忌：' + applied.held.slice(0, 2).join('、'));
+    }
+    // 現場判讀：已開設判讀複訓的 EMT-P 判讀正確加分；未複訓判錯扣分；只有 EMT-2 時交醫療指導醫師群組判讀
+    const rd = applied.read;
+    if (rd.mis && rd.rev) {
+      score += 3;
+      factors.push(
+        'EMT-P 完成判讀複訓，正確判讀（避免誤判為「' + (EMS_DX_READ_N[EMS_DX_MISREAD[rd.dx][0]] || '') + '」）',
+      );
+    } else if (rd.read !== rd.dx && rd.src !== 'tele') {
+      score -= 3;
+      factors.push(
+        (rd.src === 'tp' ? 'EMT-P 未經判讀複訓' : '現場 EMT') +
+          '判讀為「' +
+          (EMS_DX_READ_N[rd.read] || rd.read) +
+          '」，到院後醫師更正',
+      );
+    } else if (rd.src === 'tele') factors.push('現場無 EMT-P，12 導程上傳醫療指導醫師群組判讀為急性心肌梗塞');
+    if (applied.misHeld.length) factors.push('誤判禁忌而暫緩：' + applied.misHeld.slice(0, 2).join('、'));
+    if (applied.missed.length) {
+      score -= 4;
+      factors.push('依初判處置，漏給：' + applied.missed.slice(0, 2).join('、'));
+    }
+    // 傳染病：升級防護、救護車終期消毒；潛水傷害：改送高壓氧中心
+    const dn = EMS_DX_DOWN[rd.dx];
+    if (dn && rd.read !== rd.dx && /^if/.test(rd.dx)) {
+      score -= 3;
+      factors.push('未及早辨識傳染病，救護人員未升級防護而暴露（需追蹤與預防性投藥）');
+    } else if (dn && rd.read !== rd.dx) factors.push('未及時辨識潛水傷害，到院後再轉送高壓氧中心');
+    else if (dn) factors.push((/^if/.test(rd.dx) ? '升級防護（N95／隔離衣），' : '') + dn[1]);
+    // 小兒差分：PHPLS／PALS 持證比例（小兒評估三角、身長色帶給藥）
+    if (applied.peds) {
+      const cov = emsPedsCov(units);
+      if (cov > 0.05) {
+        score += Math.round(4 * cov);
+        factors.push('小兒評估三角與身長色帶給藥（PHPLS／PALS 持證 ' + Math.round(cov * 100) + '%）');
+      }
+    }
     // EMT-P 能力不足之給藥／處置失誤
     err = applied.ids.length ? emsRollOrderErrors(applied.ids) : null;
+    // 小兒依體重換算劑量：沒有小兒救命術訓練時容易算錯
+    if (!err && applied.peds && applied.ids.length && emsPedsCov(units) < 0.3 && rng() < 0.12)
+      err = { id: applied.ids[0], name: applied.orders[0] + '（小兒劑量換算）', sev: 2 };
+    if (applied.ciGiven.length && rng() < 0.55) {
+      const c = applied.ciGiven.reduce((a, b) => (b.sev > a.sev ? b : a));
+      if (!err || c.sev >= err.sev) err = { id: c.id, name: c.name + '（禁忌：' + c.why + '）', sev: c.sev };
+    }
     if (err) {
       const P = emsSkillEnsure();
       if (err.sev >= 4) {
