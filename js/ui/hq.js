@@ -48,7 +48,8 @@ const HQ_TABS = [
   ['acct', '會計室（公務預算・收支帳務・保險理賠）', '會計室'],
   ['rescue', '災害搶救科（車輛採購與改裝・全市人員裝備整備）', '災害搶救'],
   ['ems', '緊急救護科（EMOC・預立醫療指導・救護評鑑）', '緊急救護'],
-  ['hr', '人事室（員額・勤休制度・士氣・超勤加班費）', '人事室'],
+  ['hr', '人事室（員額・勤休制度・士氣・超勤加班費・心理支持）', '人事室'],
+  ['train', '教育訓練（證照科技樹・送訓・複訓）', '教育訓練'],
   ['mgmt', '災害管理科', '災害管理'],
   ['prev', '火災預防科（危險物品管理・火災調查・預防宣導）', '火災預防'],
   ['civil', '民力運用科（雙板塊義消治理・專責分科訓練・危機裁量）', '民力運用'],
@@ -966,6 +967,7 @@ function hqHTML() {
   else if (hqTab === 'civil') body = hqCivilHTML();
   else if (hqTab === 'ems') body = hqEmsHTML();
   else if (hqTab === 'hr') body = hqHrHTML();
+  else if (hqTab === 'train') body = hqTrainHTML();
   else if (hqTab === 'rescue') body = hqRescueHTML();
   else body = hqMgmtHTML();
   const quick = [];

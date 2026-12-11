@@ -251,7 +251,7 @@ function tacVeisStep(inc, B, q, dt) {
     return;
   }
   if (q.vp === 2) {
-    const tm = 7 * (TAC_RK[tacK(B, q.lf, q.lc)] || { sr: 1 }).sr * tacLowPost(x) * tacSk(q).t;
+    const tm = 7 * (TAC_RK[tacK(B, q.lf, q.lc)] || { sr: 1 }).sr * tacLowPost(x) * tacSk(q).t * (q.ck ? q.ck.t : 1);
     if (q.wk < tm) return;
     q.wk = 0;
     q.vp = 3;

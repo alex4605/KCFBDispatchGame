@@ -549,7 +549,14 @@ function send(inc, u, mode) {
   u.st = 'go';
   u.tsec = undefined;
   u.tsecT = 0;
-  u.turn = u.code === '搜' ? Math.round((26 + rng() * 18) * (u.vstats ? u.vstats.k9Turn || 1 : 1)) : 5 + rng() * 4;
+  u.turn =
+    u.code === '搜'
+      ? Math.round(
+          (26 + rng() * 18) *
+            (u.vstats ? u.vstats.k9Turn || 1 : 1) *
+            (typeof certNapTurn === 'function' ? certNapTurn(u) : 1),
+        )
+      : 5 + rng() * 4;
   u.inc = inc.id;
   u.duty = null;
   u.jam = 0;
@@ -836,8 +843,10 @@ function hospFor(x, y) {
   return { h: b, d: bd };
 }
 function toHosp(u) {
-  const r = hospFor(Math.round(u.x), Math.round(u.y));
-  return { h: r.h, p: r.h ? chase(baseF(r.h, 0), u) : null };
+  // 院際轉送：送往案件指定的重度級醫院
+  const dh = typeof emsIftDest === 'function' ? emsIftDest(u) : null;
+  const h = dh || hospFor(Math.round(u.x), Math.round(u.y)).h;
+  return { h, p: h ? chase(baseF(h, 0), u) : null };
 }
 function home(u) {
   unpark(u);
@@ -920,7 +929,7 @@ function release(inc, ok) {
           u.turn = 0;
         } else {
           u.path = [];
-          u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+          u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
           u.st = 'give';
           u.turn = 0;
         }

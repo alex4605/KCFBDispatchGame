@@ -49,6 +49,7 @@ function lodRegister(inc, B, q, kind, reasonOverride) {
   if (!S || (inc && (inc.train || inc.drill))) return null;
   if (q && (q.ty === 'robot' || q.ma)) return null;
   const L = lodEnsure();
+  if (typeof emsStress === 'function') emsStress(kind === 'lodd' ? 14 : 3);
   const incId = inc ? inc.id : 0;
   const unitId = q ? q.u : 0;
   const cs = (q && q.cs) || '執勤人員';

@@ -169,6 +169,27 @@ function hqEmocHTML() {
   h += '</div>';
   h +=
     '<div class="sub" style="margin-top:6px">重度急救責任醫院配置 2 間急救室並具心導管／腦中風／重大創傷與 ECPR 量能；中度與一般級配置 1 間急救室。</div>';
+  if (typeof emsXEnsure === 'function') {
+    const X = emsXEnsure();
+    h +=
+      '<div class="shopg">轉送與交接</div><div class="ems-skill"><div class="sub">院際轉送累計 <b class="mono">' +
+      X.ift +
+      '</b> 件 · 昨日急診壓床延誤 <b class="mono">' +
+      (X.offDay || 0) +
+      '</b> 秒 · TOR 現場終止急救 <b class="mono">' +
+      (X.tor || 0) +
+      '</b> 件</div>';
+    for (const l of X.iftLog.slice(-3).reverse())
+      h += '<div class="sub">· 第 ' + l.day + ' 天 ' + hrEsc(l.from) + ' → ' + hrEsc(l.to) + '</div>';
+    h +=
+      '<div class="buy hqbuy ems-train" style="margin-top:4px"><button data-emsx="coord:1"' +
+      (X.coord ? ' class="on"' : '') +
+      '><b>EMOC 分流協調員' +
+      (X.coord ? '（上線中）' : '') +
+      '</b> <span class="sub">每日 ' +
+      fmtMoney(EMSX_COORD_COST) +
+      '</span><br><span class="sub">急診滿床時協調分流，壓床交接延誤減半</span></button></div></div>';
+  }
   return h;
 }
 
@@ -396,16 +417,19 @@ function hqEmsFullHTML() {
   } else if (hqEmsTab === 'eval') {
     h += hqEmsEvalHTML();
   } else {
-    const si = hqEnsureSt();
+    hqEnsureSt();
     const gs = hqGearSummary();
     h +=
       '<div class="sub" style="margin-bottom:4px">管理救護車輛（91／95／99）增購與高級救護技術員（EMT-P，全市共 ' +
       tpTot +
-      ' 名）比例政策。</div>';
+      ' 名），EMT-P 送訓請至教育訓練。</div>';
     h += hqEmsSkillHTML();
     h += '<div class="shopg">選擇配屬分隊</div>' + hqStationSelectHTML(true);
     h += hqVehGridHTML('ems');
-    h += typeof hqEmtpPolicyHTML === 'function' ? hqEmtpPolicyHTML(si) : '';
+    h +=
+      '<button data-hqtab="train" class="hqgearlink"><span>🎓 EMT-P 比例政策與進階救護證照（ACLS、PALS、PHTLS、POCUS…）已移至教育訓練</span><span class="mono sub">EMT-P ' +
+      tpTot +
+      ' 名</span></button>';
     h +=
       '<button data-hqtab="rescue:gear" class="hqgearlink">' +
       '<span>🛡 人員裝備整備（由災害搶救科統籌）</span>' +
@@ -648,6 +672,13 @@ function emsTreeRender() {
         ? '核定並上線此預立醫囑（' + fmtMoney(selNode.cost) + '）'
         : '經費不足（需 ' + fmtMoney(selNode.cost) + '）') +
       '</button>';
+  } else if (selSt.cert) {
+    actHtml =
+      '<button type="button" class="ems-unlock-btn" data-hqtab="train" data-cert="sel:' +
+      selSt.cert +
+      '">需證照：' +
+      emsEsc(CERT_BY[selSt.cert] ? CERT_BY[selSt.cert].full : selSt.cert) +
+      '（前往教育訓練開辦）</button>';
   } else {
     actHtml =
       '<button type="button" class="ems-unlock-btn" disabled>尚須完成 ' +

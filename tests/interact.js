@@ -2732,7 +2732,9 @@ const hrCheck12 = (() => {
     hqTab = 'ems';
     hqEmsTab = 'ops';
     const emsHtml = hqEmsHTML();
-    const emtpUiOk = emsHtml.includes('data-hrplan="emtp:p25"') && !emsHtml.includes('data-hire');
+    CERT_SEL = 'emtp';
+    const trHtml = hqTrainHTML();
+    const emtpUiOk = trHtml.includes('data-hrplan="emtp:p25"') && emsHtml.includes('data-hqtab="train"') && !emsHtml.includes('data-hire');
     // 5) 人事室分頁
     hqTab = 'hr';
     const html = hqHTML();
@@ -2833,6 +2835,80 @@ check(
   '13. 車體收納系統（器材櫃擴充）與車隊生命週期（車況、故障、停駛、大修延役、汰換、備用車、維護費）',
   fleetCheck13.ok,
   fleetCheck13,
+);
+
+const certCheck14 = (() => {
+  const s5 = createAppSandbox({ seed: 44 });
+  return s5.run(`(() => {
+    // 1) 七張畢業證照預設全員持有；證照總數涵蓋救災救護救助（含 NAP、POCUS 兩階）
+    const inits = CERTS.filter((c) => c.init && c.pool !== 'tp').map((c) => c.id).sort().join(',');
+    const initOk = inits === 'cdl,emt1,emt2,ff1,h470,life,r1' && certFrac('ff1', 0) === 1 && certFrac('cdl', 3) === 1;
+    const listOk = CERTS.length >= 45 && !!CERT_BY.nap && !!CERT_BY.pocus1 && !!CERT_BY.pocus2 && CERT_BY.nap.pre.includes('r3');
+    // 2) 開辦課程：扣開辦費、送訓（人員離開勤務）、結訓後持證比例上升、每日複訓費
+    S.money = 1e6;
+    const m0 = S.money;
+    const lockMsg = certOpen('r3');
+    const openErr = certOpen('ff2');
+    const openOk = !openErr && certOpened('ff2') && S.money === m0 - CERT_BY.ff2.open && !!lockMsg;
+    certSetTgt('ff2', 3);
+    const on0 = hrShift(0).on;
+    certDaily();
+    const away = certAway(0);
+    const awayOk = S.cert.pipe.length > 0 && hrShift(0).on <= on0;
+    for (let d = 0; d < CERT_BY.ff2.days + 2; d++) { S.day++; certDaily(); }
+    const gradOk = certCityFrac('ff2') > 0 && S.cert.last.grad >= 0;
+    // 3) 證照影響作業：救助案件車輛救援證照比例提高作業倍率
+    // 4) 醫囑樹：POCUS 中階節點需先開辦證照；TOR 位於醫囑樹末端
+    const P = emsProtoEnsure();
+    for (const pid of emsProtoNode('efast').prereqs) P.unlocked[pid] = 1;
+    const gate = emsProtoStatus('efast');
+    const gateMsg = emsProtoUnlock('efast');
+    const gateOk = gate.state === 'locked' && gate.cert === 'pocus2' && /教育訓練/.test(gateMsg);
+    certOpen('pocus1');
+    certOpen('pocus2');
+    const openGate = emsProtoStatus('efast').state === 'available';
+    const tor = emsProtoNode('tor');
+    const torOk = !!tor && tor.prereqs.includes('prehosp_md') && tor.cert === 'acls' && emsProtoNode('pocus_cert').cert === 'pocus1';
+    // 5) 院際轉送：案類存在且不進隨機池，目的地為重度級醫院
+    const iftOk = !!KIND.ift && KIND.ift.z === 'none';
+    // 6) 急診壓床延誤：急診滿床時交接變久，分流協調員減半
+    const realSnap = emsXSnap;
+    emsXSnap = () => ({ hospitals: HOSP.map(() => ({ edPct: 100, resusAvail: 0 })) });
+    const amb = S.units.find((u) => u.code === '91') || S.units.find((u) => u.cls === '救護');
+    const H0 = HOSP[0];
+    amb.x = H0.p[0]; amb.y = H0.p[1]; amb.inc = null;
+    const w1 = emsHandoverWait(amb);
+    emsXSet('coord');
+    const w2 = emsHandoverWait(amb);
+    emsXSet('coord');
+    emsXSnap = realSnap;
+    const handOk = w1 > 9 && w2 < w1 && w2 > 9;
+    // 7) 心理負荷：OHCA 未恢復累積壓力、超過 30 拉低士氣、心理支持方案加速消化
+    const X = emsXEnsure();
+    X.stress = 10;
+    emsStressOnClose({ k: 'ems', pm: { ohca: 1, dead: 1 } });
+    const stOk = X.stress > 10;
+    X.stress = 70;
+    const morOk = emsStressMor() > 0 && hrMoraleTarget().parts.psy < 0;
+    emsXSet('psy', 'pro');
+    const s1 = X.stress;
+    emsXDaily();
+    const psyOk = X.psy === 'pro' && s1 - X.stress >= 7;
+    // 8) 介面：教育訓練分頁、人事室心理支持、EMOC 協調員
+    CERT_SEL = 'nap';
+    const ui1 = hqTrainHTML();
+    hqTab = 'hr';
+    const ui2 = hqHrHTML();
+    const ui3 = hqEmocHTML();
+    const uiOk = /NAP/.test(ui1) && ui1.includes('data-cert="sel:ff2"') && ui1.includes('INSARAG') && ui2.includes('data-emsx="psy:pro"') && ui3.includes('data-emsx="coord:1"');
+    return { ok: initOk && listOk && openOk && awayOk && gradOk && gateOk && openGate && torOk && iftOk && handOk && stOk && morOk && psyOk && uiOk,
+      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, handOk, w1, w2, stOk, morOk, psyOk, uiOk };
+  })()`);
+})();
+check(
+  '14. 教育訓練證照科技樹（七張畢業證照、開辦送訓、持證比例、POCUS 醫囑門檻、TOR）、院際轉送、急診壓床、心理負荷',
+  certCheck14.ok,
+  certCheck14,
 );
 
 console.log(failCount ? `${failCount} 項失敗（通過 ${passCount} 項）` : `全部 ${passCount} 項互動回歸測試通過`);

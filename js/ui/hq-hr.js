@@ -118,6 +118,24 @@ function hqHrHTML() {
     ' 秒），再不足則召回休假人員（延遲約 ' +
     HR_DELAY_RECALL +
     ' 秒、另計召回加班費），仍不足則該車無法出勤。</div>';
+  if (typeof emsXEnsure === 'function') {
+    const X = emsXEnsure();
+    const st = Math.round(X.stress);
+    const sc = st >= 60 ? 'var(--red)' : st >= 30 ? 'var(--amber)' : 'var(--green)';
+    h +=
+      '<div class="ems-skill"><div class="ems-skill-hd"><b style="color:' +
+      sc +
+      '">累積心理壓力 <span class="mono">' +
+      st +
+      '</span></b><span class="sub">超過 30 開始拉低士氣（目前 −' +
+      Math.round(emsStressMor()) +
+      '）</span></div><div class="ems-skill-bar"><i style="width:' +
+      Math.min(100, st) +
+      '%;background:' +
+      sc +
+      '"></i></div><div class="sub">兒童、OHCA 未恢復、大量傷患、殉職事件會累積壓力；心理支持方案與 PFA 心理急救證照可加速消化。</div></div>';
+    h += hrPolicyRow('心理支持方案', 'psy', EMSX_PSY, X.psy, (k) => '每日 ' + fmtMoney(EMSX_PSY[k].cost), 'emsx');
+  }
   h += hqHrCouncilHTML();
   h +=
     '<div class="shopg">各分隊人力</div><table class="hr-tbl"><tr><th>分隊</th><th>需求</th><th>編制</th><th>現員</th><th>當班</th><th>清醒</th><th>可召回</th><th>出勤中</th></tr>';

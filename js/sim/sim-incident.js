@@ -429,6 +429,7 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
       vMul *= 1.3;
     }
     if (typeof hrWorkMult === 'function') vMul *= hrWorkMult();
+    if (typeof certWorkMult === 'function') vMul *= certWorkMult(inc);
     if ((kCls === '救護' || inc.pm.cc !== undefined) && typeof emsAppliedOrders === 'function') {
       const ord = emsAppliedOrders(inc);
       if (ord.mult !== 1) vMul *= ord.mult;
@@ -547,7 +548,9 @@ function stepOhcaState(inc, dt, first) {
       if (rb > 0) pRosc += rb;
     }
     pRosc = Math.min(0.92, pRosc);
-    if (rng() < pRosc) {
+    const roscHit = rng() < pRosc;
+    if (!roscHit && typeof emsTorCheck === 'function' && emsTorCheck(inc, emsList, hasPio)) return;
+    if (roscHit) {
       const M = inc.pm.cc !== undefined ? MED[inc.pm.cc] : null;
       const rv =
         typeof vsRosc === 'function' ? vsRosc(M) : { bt: '35.8', hr: 86, bp: '108/68', sp: 95, etco2: 38, av: 'P' };
@@ -736,6 +739,7 @@ function stepChatter(inc, Kd, dt, first) {
 // 結案：評鑑、分數、訊息、解除車輛（公務預算採每日撥入，一般結案不另發放現金）
 function closeIncident(inc, i) {
   const Kd = KIND[inc.k];
+  if (typeof emsStressOnClose === 'function') emsStressOnClose(inc);
   let rg = 0,
     tail = '';
   if (inc.pm.ohca) {

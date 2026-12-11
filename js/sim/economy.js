@@ -430,6 +430,7 @@ function econStepCrash(u, dt) {
     (typeof sdayCrashFactor === 'function' ? sdayCrashFactor(u) : 1) *
     (typeof trafficCrashFactor === 'function' ? trafficCrashFactor(u) : 1) *
     (typeof hrCrashMult === 'function' ? hrCrashMult() : 1) *
+    (typeof certCrashMult === 'function' ? certCrashMult() : 1) *
     (typeof fleetCrashMult === 'function' ? fleetCrashMult(u) : 1);
   const baseRate = hot ? 0.000072 : 0.000034;
   if (rng() < baseRate * cm * dt) {

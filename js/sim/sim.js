@@ -28,6 +28,8 @@ function step0(dt) {
     if (typeof lodDaily === 'function') lodDaily();
     if (typeof emsSkillDaily === 'function') emsSkillDaily();
     if (typeof hrDaily === 'function') hrDaily();
+    if (typeof certDaily === 'function') certDaily();
+    if (typeof emsXDaily === 'function') emsXDaily();
     if (typeof fleetDaily === 'function') fleetDaily();
     if (typeof statsDaily === 'function') statsDaily();
     if (typeof saveAuto === 'function') saveAuto();
@@ -53,6 +55,7 @@ function step0(dt) {
   if (typeof sdayStep === 'function') sdayStep(dt);
   if (typeof hrStep === 'function') hrStep(dt);
   if (typeof fleetStep === 'function') fleetStep(dt);
+  if (typeof emsXStep === 'function') emsXStep(dt);
   if (typeof trafficStep === 'function') trafficStep(dt);
   for (const u of S.units) stepUnit(u, dt);
   if (S.units.some((u) => u.gone)) {
@@ -168,7 +171,7 @@ function stepUnit(u, dt) {
   if (u.st === 'tx') {
     u.txT = (u.txT || 0) + dt;
     if (!u.path.length || u.txT > 150) {
-      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
       u.st = 'give';
       u.clean = 1;
       u.txT = 0;
@@ -332,10 +335,10 @@ function stepUnit(u, dt) {
           home(u);
         }
       } else if (u.st === 'hosp') {
-        u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+        u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
         u.st = 'give';
       } else if (u.st === 'tx') {
-        u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+        u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
         u.st = 'give';
         u.clean = 1;
       } else {
@@ -383,10 +386,10 @@ function stepUnit(u, dt) {
       crewDown(u);
       u.tank = CODE[u.code].cap || 0;
     } else if (u.st === 'hosp') {
-      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
       u.st = 'give';
     } else if (u.st === 'tx') {
-      u.wait = Math.max(4, Math.round(9 * (u.vstats ? u.vstats.handoverMult || 1 : 1)));
+      u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
       u.st = 'give';
       u.clean = 1;
     }

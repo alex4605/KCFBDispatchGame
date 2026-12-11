@@ -152,10 +152,12 @@ function hrShift(si) {
   const H = hrEnsure();
   const s = H.st[si] || { auth: 0, staff: 0 };
   const rot = HR_ROT[H.rot] || HR_ROT.d1;
-  const shift = Math.floor(s.staff * rot.r);
+  // 送訓人員（證照課程、EMT-P 養成）離開勤務，依輪班比例分攤到當班與輪休
+  const away = typeof certAway === 'function' ? certAway(si) : 0;
+  const shift = Math.floor(Math.max(0, s.staff - away) * rot.r);
   const on = Math.max(0, Math.floor(shift * (1 - hrLeaveFrac())));
   const awake = Math.floor((on * (24 - H.rest)) / 24);
-  const recallCap = Math.floor((s.staff - shift) * HR_RECALL_K);
+  const recallCap = Math.floor(Math.max(0, s.staff - away - shift) * HR_RECALL_K);
   return { on, awake, recallCap, staff: s.staff, auth: s.auth };
 }
 
@@ -245,8 +247,9 @@ function hrMoraleTarget() {
   const under = fill < 0.9 ? (0.9 - fill) * 60 : 0;
   const recall = T.staff ? Math.min(15, (H.recallH / T.staff) * 8) : 0;
   const short = H.short ? 8 : 0;
-  const parts = { base: 70, fat: -fat, pay: ot.mor, under: -under, recall: -recall, short: -short };
-  const t = 70 - fat + ot.mor - under - recall - short;
+  const psy = typeof emsStressMor === 'function' ? emsStressMor() : 0;
+  const parts = { base: 70, fat: -fat, pay: ot.mor, under: -under, recall: -recall, short: -short, psy: -psy };
+  const t = 70 - fat + ot.mor - under - recall - short - psy;
   return { t: Math.max(5, Math.min(95, Math.round(t))), parts };
 }
 

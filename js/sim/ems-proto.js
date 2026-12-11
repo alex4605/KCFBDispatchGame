@@ -73,7 +73,8 @@ function emocNearestHospIdx(x, y) {
   let bd = 1e18;
   for (let i = 0; i < HOSP.length; i++) {
     const h = HOSP[i];
-    const d = Math.hypot(h.x - x, h.y - y);
+    const hp = h.p || [h.x, h.y];
+    const d = Math.hypot(hp[0] - x, hp[1] - y);
     if (d < bd) {
       bd = d;
       best = i;
@@ -237,6 +238,7 @@ const EMS_PROTO_TIERS = [
   '進階介入、超音波與冷鏈',
   '重症藥理、輸血與插管',
   '頂尖到院前重症照護',
+  '終止急救與制度品管',
 ];
 
 /**
@@ -382,6 +384,8 @@ const EMS_EQUIP_REQS = {
  * @property {number} cost
  * @property {boolean} [defaultUnlocked]
  * @property {string} [reqEquip]
+ * @property {string} [cert] 須開辦之證照課程（開放門檻，效果依現場持證比例 0.5～1 倍）
+ * @property {string} [certB] 加成證照（效果依現場持證比例最多 +25%）
  * @property {string} effectLabel
  * @property {string} desc
  * @property {{ spd?: number, rosc?: number, qual?: number, trauma?: number, resp?: number, cardiac?: number, stroke?: number, neuro?: number }} bonus
@@ -453,6 +457,7 @@ const EMS_PROTO_TREE = [
     col: 1,
     row: 2.4,
     prereqs: ['acls_recert'],
+    cert: 'acls',
     cost: 280,
     reqEquip: 'portable_monitor',
     effectLabel: 'OHCA ROSC +5% · 救護處置 +4%（需複合監視器）',
@@ -504,6 +509,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 0.0,
     prereqs: ['amio_arr'],
+    cert: 'acls',
     cost: 190,
     effectLabel: '緩脈與中毒處置 +5% · 評鑑 +2',
     desc: '承接抗心律不整藥理訓練，兼具抗副交感提升房室結傳導與有機磷中毒救命解毒雙重定位，面對鄉間農藥中毒與危急緩脈個案不可或缺。',
@@ -521,6 +527,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 1.1,
     prereqs: ['amio_arr'],
+    cert: 'acls',
     cost: 260,
     effectLabel: '心律不整處置 +6% · 救護評鑑 +2',
     desc: '半衰期僅數秒之房室結瞬間阻斷劑，給藥前須先向清醒病患說明將有數秒短暫胸悶與臉潮紅感，並備妥去顫器待命。',
@@ -538,6 +545,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 2.2,
     prereqs: ['manual_defib'],
+    cert: 'acls',
     cost: 340,
     reqEquip: 'portable_monitor',
     effectLabel: '危急心律處置 +8% · 救護評鑑 +3（需複合監視器）',
@@ -556,6 +564,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 3.3,
     prereqs: ['manual_defib'],
+    cert: 'acls',
     cost: 380,
     reqEquip: 'portable_monitor',
     effectLabel: 'OHCA ROSC +2% · 心血管處置 +7%（需複合監視器）',
@@ -590,6 +599,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 5.8,
     prereqs: ['basic_diag'],
+    cert: 'pocus1',
     cost: 320,
     reqEquip: 'ultrasound',
     effectLabel: '危急評估 +4% · 解鎖 eFAST 創傷超音波（需超音波）',
@@ -641,6 +651,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 9.3,
     prereqs: ['basic_pharm'],
+    certB: 'amls',
     cost: 150,
     effectLabel: '意識與急症處置 +5% · 處置 +2%',
     desc: '快速矯正危及腦神經之嚴重低血糖，常於到院前數分鐘內使病患完全恢復意識並排除假性腦中風（Stroke Mimic），避免誤啟中風溶栓流程。',
@@ -657,6 +668,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 10.4,
     prereqs: ['basic_pharm'],
+    certB: 'phtls',
     cost: 240,
     effectLabel: '創傷處置 +8% · 進階藥理與全血輸血前置',
     desc: '早期給予抗纖維蛋白溶解劑抑制血塊崩解，顯著降低嚴重外傷大出血死亡率，為到院前輸血系統必備基石。',
@@ -674,6 +686,7 @@ const EMS_PROTO_TREE = [
     col: 2,
     row: 11.5,
     prereqs: ['basic_pharm'],
+    certB: 'amls',
     cost: 180,
     effectLabel: '中毒與意識急症處置 +6%',
     desc: '免針具鼻腔噴霧快速拮抗鴉片類受體，於無需建立靜脈管路下迅速恢復病患自發呼吸並降低現場針扎感染風險。',
@@ -792,6 +805,7 @@ const EMS_PROTO_TREE = [
     col: 3,
     row: 5.5,
     prereqs: ['pocus_cert'],
+    cert: 'pocus2',
     cost: 360,
     reqEquip: 'ultrasound',
     effectLabel: '創傷處置 +8% · 開啟 BLUE / RUSH 與胸腔減壓（需超音波）',
@@ -827,6 +841,7 @@ const EMS_PROTO_TREE = [
     col: 3,
     row: 8.2,
     prereqs: ['combivent'],
+    certB: 'amls',
     cost: 300,
     reqEquip: 'cpap_or_vent',
     effectLabel: '呼吸與肺水腫處置 +7% · 解鎖 HFNC（需 CPAP/呼吸機）',
@@ -860,6 +875,7 @@ const EMS_PROTO_TREE = [
     col: 3,
     row: 13.6,
     prereqs: ['ctrl_drug'],
+    certB: 'amls',
     cost: 290,
     reqEquip: 'ctrlbox',
     effectLabel: '神經與抽搐急症處置 +8% · 評鑑 +2（需管制藥櫃）',
@@ -896,6 +912,7 @@ const EMS_PROTO_TREE = [
     col: 4,
     row: 3.3,
     prereqs: ['efast'],
+    cert: 'pocus2',
     cost: 340,
     reqEquip: 'ultrasound',
     effectLabel: '呼吸急症鑑別 +7% · 評鑑 +3（需超音波）',
@@ -913,6 +930,7 @@ const EMS_PROTO_TREE = [
     col: 4,
     row: 4.4,
     prereqs: ['efast'],
+    cert: 'pocus2',
     cost: 380,
     reqEquip: 'ultrasound',
     effectLabel: '心血管與休克處置 +8% · 評鑑 +3（需超音波）',
@@ -931,6 +949,7 @@ const EMS_PROTO_TREE = [
     col: 4,
     row: 5.5,
     prereqs: ['efast'],
+    certB: 'phtls',
     cost: 360,
     reqEquip: 'trauma_tac',
     effectLabel: '重大創傷處置 +8% · OHCA ROSC +2%（需戰術創傷包）',
@@ -949,6 +968,7 @@ const EMS_PROTO_TREE = [
     col: 4,
     row: 6.6,
     prereqs: ['efast'],
+    certB: 'phtls',
     cost: 440,
     reqEquip: 'trauma_tac',
     effectLabel: '創傷與創傷 OHCA +10% · ROSC +3%（需戰術創傷包）',
@@ -1104,6 +1124,7 @@ const EMS_PROTO_TREE = [
     col: 5,
     row: 13.2,
     prereqs: ['cold_chain', 'txa'],
+    certB: 'phtls',
     cost: 640,
     reqEquip: 'blood_transfusion',
     effectLabel: '創傷處置 +12% · 評鑑 +5（需保冷箱＋加溫器，血型卡加乘）',
@@ -1142,6 +1163,7 @@ const EMS_PROTO_TREE = [
     col: 6,
     row: 4.8,
     prereqs: ['prehosp_md', 'crit_pharm', 'tcp'],
+    cert: 'acls',
     cost: 1200,
     reqEquip: 'portable_monitor',
     effectLabel: 'OHCA ROSC +14% · 評鑑 +6（需複合監視器）',
@@ -1252,6 +1274,24 @@ const EMS_PROTO_TREE = [
     desc: '結合鈣劑心肌保護與重症藥理之黃金高血鉀處置：15 分鐘內啟動鈉鉀幫浦降血鉀，徹底補齊倒塌壓砸與洗腎危急個案的最後一塊拼圖。',
     bonus: { trauma: 0.06, cardiac: 0.06, rosc: 0.03, qual: 4 },
   },
+  {
+    id: 'tor',
+    name: 'TOR 終止急救認定',
+    dose: 'BLS／ALS 終止急救規則（TOR）＋ 線上醫療指導醫師確認',
+    indication:
+      '非創傷性 OHCA 經 EMT-P 完整高級救命術仍無 ROSC、全程為不可電擊心律且未經 AED 電擊者，經線上醫療指導醫師確認後於現場終止急救。',
+    contra:
+      '可電擊心律、曾 ROSC、創傷、溺水、低體溫、懷孕、兒童或疑似中毒者不適用；終止後須通報警方相驗並提供家屬悲傷支持。',
+    branch: '制度品管',
+    col: 7,
+    row: 6,
+    prereqs: ['prehosp_md'],
+    cert: 'acls',
+    cost: 420,
+    effectLabel: '符合條件之 OHCA 現場終止急救，救護車免送醫、提早歸隊',
+    desc: '依國際 TOR 規則建立到院前終止急救流程：無效醫療不再佔用救護車與急救室，救護人員可陪伴家屬並通報警方相驗。執行比例依現場 ACLS 持證比例。',
+    bonus: {},
+  },
 ];
 
 /** 依 ID 查詢科技樹節點 */
@@ -1320,6 +1360,8 @@ function emsProtoStatus(id) {
   const missing = n.prereqs.filter((pid) => !emsProtoHas(pid));
   const canAfford = S.money >= n.cost;
   if (missing.length) return { state: 'locked', missing, canAfford };
+  if (n.cert && typeof certOpened === 'function' && !certOpened(n.cert))
+    return { state: 'locked', missing: [], canAfford, cert: n.cert };
   return { state: 'available', missing: [], canAfford };
 }
 
@@ -1329,6 +1371,8 @@ function emsProtoUnlock(id) {
   if (!n) return '找不到指定的預立醫療指導項目';
   const st = emsProtoStatus(id);
   if (st.state === 'unlocked') return '此項目已核定解鎖';
+  if (st.state === 'locked' && st.cert)
+    return '須先於教育訓練開辦「' + (CERT_BY[st.cert] ? CERT_BY[st.cert].full : st.cert) + '」課程';
   if (st.state === 'locked') {
     const names = st.missing
       .map((pid) => {
@@ -1680,7 +1724,9 @@ function emsAppliedOrders(inc, unitsOpt) {
     orders.push(n.name);
     // 熟練度：EMT-P 能力值低於本項門檻時效果打折（0.3～1.2 倍）
     const rk = EMS_ORDER_RISK[n.id];
-    const prof = rk ? Math.max(0.3, Math.min(1.2, 0.5 + (skill - rk[1]) / 50)) : 1;
+    let prof = rk ? Math.max(0.3, Math.min(1.2, 0.5 + (skill - rk[1]) / 50)) : 1;
+    // 證照：開放門檻證照依現場持證比例 0.5～1 倍；加成證照最多 +25%
+    if (typeof certCaseF === 'function') prof *= certCaseF(n.cert || n.certB, units, !n.cert);
     extra += emsOrderGain(n, matched) * prof;
     if (ct.tags.has('ohca') && n.bonus && n.bonus.rosc) rosc += n.bonus.rosc * prof;
     qual += (n.bonus && n.bonus.qual) || 0;

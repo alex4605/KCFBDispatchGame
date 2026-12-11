@@ -56,6 +56,8 @@ const MAIN_CLICK = [
   'buy',
   'hrplan',
   'flt',
+  'cert',
+  'emsx',
   'newst',
   'cc',
   'cctog',
@@ -138,6 +140,8 @@ function handleHqClick(D) {
     if (tb === 'rescue' && typeof hqRescTab !== 'undefined')
       hqRescTab = /** @type {'fleet' | 'gear'} */ (sub === 'gear' ? 'gear' : 'fleet');
     hqLastBuy = null;
+    if (tb === 'train' && D.cert && typeof certClick === 'function') certClick(D.cert);
+    if (typeof emsTreeOn !== 'undefined' && emsTreeOn && typeof emsTreeClose === 'function') emsTreeClose();
     dirty();
     ui();
     return true;
@@ -621,6 +625,19 @@ function handleRosterUnitClick(D, b) {
       u.oosReason = '例行保養';
     }
     dirty();
+    return true;
+  }
+  if (D.cert) {
+    certClick(D.cert);
+    dirty();
+    ui();
+    return true;
+  }
+  if (D.emsx) {
+    const [k, v] = String(D.emsx).split(':');
+    if (typeof emsXSet === 'function') emsXSet(k, v);
+    dirty();
+    ui();
     return true;
   }
   if (D.flt) {

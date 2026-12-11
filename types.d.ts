@@ -297,6 +297,25 @@ interface GameState {
   donDone: any[];
   crashLog: any[];
   fleetLast?: number;
+  cert?: {
+    open: Record<string, number>;
+    tgt: Record<string, number>;
+    cnt: Record<string, number[]>;
+    pipe: Array<{ id: string; si: number; day: number }>;
+    last: { day: number; grad: number; sent: number; spend: number; pay: number; lapse: number } | null;
+  };
+  emsX?: {
+    ift: number;
+    iftLog: Array<{ day: number; from: string; to: string }>;
+    coord: number;
+    offload: number;
+    offN: number;
+    stress: number;
+    psy: string;
+    tor: number;
+    iftA?: number[];
+    offDay?: number;
+  };
   budgetLog: Array<{
     day: number;
     gross: number;
@@ -848,6 +867,9 @@ interface FiCase {
   find?: string[];
 }
 interface Incident {
+  /** 院際轉送：起點與目的醫院索引 */
+  iftFrom?: number;
+  iftTo?: number;
   /** 案名（覆寫 KIND[k].n） */
   n?: string;
   /** 所屬特殊日 ID */
