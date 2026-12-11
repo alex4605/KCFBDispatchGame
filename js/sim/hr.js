@@ -48,6 +48,24 @@ const HR_RECALL_K = 0.5; // 休假人員最多可召回比例
 const HR_AUTH_K = 2.2; // 編制：分隊車輛座位數 × 2.2（兩班輪替＋請假預備）
 const HR_TRAIN_DAYS = 4; // 新進人員消防學校受訓天數
 const HR_HIRE_COST = 6; // 每名新進人員訓練費（萬元）
+const HR_COUNCIL_DAYS = 7; // 議會員額審議週期（天）
+/** 員額提案：送議會審議的增員額度 */
+const HR_REQ = {
+  none: { n: '不提案', d: '本期不送增員案，議會關係不受影響' },
+  need: { n: '依車輛需求', d: '只請增新購車輛所需員額，議會照關係比例核准' },
+  plus: { n: '擴大增員', d: '另請增全市編制 3% 預備人力；擴編有爭議，議會關係 -3' },
+};
+/** EMT-P 比例政策（緊急救護科）：目標為現員中 EMT-P 所佔比例；0 為維持現況不再送訓 */
+const HR_EMTP = {
+  keep: { n: '維持現況', r: 0, d: '不再送訓，現有 EMT-P 維持；人員離職後不補' },
+  p10: { n: '一成', r: 0.1, d: '各分隊 EMT-P 達現員 10%' },
+  p15: { n: '一成五', r: 0.15, d: '各分隊 EMT-P 達現員 15%，ALS 量能明顯提升' },
+  p25: { n: '兩成五', r: 0.25, d: '各分隊 EMT-P 達現員 25%：接近全時段 ALS，養成與加給負擔最重' },
+};
+const HR_EMTP_COST = 40; // EMT-P 每名養成訓練費（萬元，含 1280 小時課程與實習）
+const HR_EMTP_DAYS = 10; // EMT-P 受訓天數
+const HR_EMTP_SEATS = 3; // 每日可開班送訓名額
+const HR_EMTP_PAY = 0.2; // EMT-P 專業加給（每人每日，萬元）
 
 /** @type {number[] | null} 各分隊出勤中佔用人數快取（每 tick 與每次編組變動時重算） */
 let HR_DEP = null;
@@ -80,12 +98,31 @@ function hrStationSeats(si) {
 /** 確保人事狀態存在；舊存檔或新設分隊自動依車隊推算編制並補滿 */
 function hrEnsure() {
   if (!S.hr || typeof S.hr !== 'object') {
-    S.hr = { rot: 'd1', rest: 8, ot: 'full', morale: 70, st: [], pipe: [], attrAcc: 0, recallH: 0, short: 0, log: [] };
+    S.hr = {
+      rot: 'd1',
+      rest: 8,
+      ot: 'full',
+      morale: 70,
+      st: [],
+      pipe: [],
+      attrAcc: 0,
+      recallH: 0,
+      short: 0,
+      log: [],
+      req: 'need',
+      cLog: [],
+      emtp: 'keep',
+      tpPipe: [],
+    };
   }
   const H = S.hr;
   if (!Array.isArray(H.st)) H.st = [];
   if (!Array.isArray(H.pipe)) H.pipe = [];
   if (!Array.isArray(H.log)) H.log = [];
+  if (!HR_REQ[H.req]) H.req = 'need';
+  if (!Array.isArray(H.cLog)) H.cLog = [];
+  if (!HR_EMTP[H.emtp]) H.emtp = 'keep';
+  if (!Array.isArray(H.tpPipe)) H.tpPipe = [];
   for (let si = 0; si < S.nst; si++) {
     if (H.st[si]) continue;
     const auth = Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
@@ -266,13 +303,10 @@ function hrDaily() {
     }
     return false;
   });
-  // 編制隨車輛核增（之後由議會審議員額取代）
-  for (let si = 0; si < S.nst; si++) {
-    const s = H.st[si];
-    if (!s) continue;
-    const want = Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
-    if (want > s.auth) s.auth = want;
-  }
+  // 每 7 天議會審議員額（新購車輛所需人力須經議會核增編制）
+  if (S.day % HR_COUNCIL_DAYS === 0) hrCouncil();
+  // EMT-P 養成：依緊急救護科比例政策送訓、結訓、發專業加給
+  const tpR = hrEmtpDaily();
   // 招募：補足編制缺額（每日梯次上限依分隊數）
   let quota = Math.max(2, Math.ceil(S.nst * 0.3));
   let hired = 0;
@@ -292,7 +326,17 @@ function hrDaily() {
     quota -= n;
     hired += n;
   }
-  H.log.unshift({ day: S.day, ot: paid, short: H.short, morale: H.morale, quit, arrived, hired });
+  H.log.unshift({
+    day: S.day,
+    ot: paid,
+    short: H.short,
+    morale: H.morale,
+    quit,
+    arrived,
+    hired,
+    tpGrad: tpR.grad,
+    tpSent: tpR.sent,
+  });
   if (H.log.length > 10) H.log.length = 10;
   H.recallH = 0;
   if (H.short) msg = '⚠ 經費不足，超勤加班費僅發放 ' + fmtMoney(paid) + '（應發 ' + fmtMoney(cost) + '），基層士氣下滑';
@@ -333,4 +377,194 @@ function hrErrMult() {
 function hrCrashMult() {
   if (!S.hr) return 1;
   return 1 + Math.max(0, 50 - S.hr.morale) / 100 + (hrWeekHours() > 70 ? 0.15 : 0);
+}
+
+/** 分隊依車輛座位推算的需求編制 */
+function hrWant(si) {
+  return Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
+}
+
+/** 議會核准比例：議會關係 30 以下不核准、70 以上全額 */
+function hrCouncilFrac(pol) {
+  return Math.max(0, Math.min(1, (pol - 30) / 40));
+}
+
+/** 目前議會關係（0–100，50 中性） */
+function hrPol() {
+  return S.hz && S.hz.rel ? S.hz.rel.pol : 50;
+}
+
+/** 本期員額提案的人數 */
+function hrReqAmount(req) {
+  const H = hrEnsure();
+  let gap = 0;
+  for (let si = 0; si < S.nst; si++) if (H.st[si]) gap += Math.max(0, hrWant(si) - H.st[si].auth);
+  if (req === 'none') return { gap, n: 0 };
+  if (req === 'plus') return { gap, n: gap + Math.ceil(hrTotals().auth * 0.03) };
+  return { gap, n: gap };
+}
+
+/** 議會員額審議：依議會關係核增編制；關係惡劣時凍結並刪減出缺員額 */
+function hrCouncil() {
+  const H = hrEnsure();
+  const req = H.req;
+  const R = hrReqAmount(req);
+  if (req === 'plus' && typeof hazRel === 'function') hazRel('pol', -3);
+  const pol = hrPol();
+  const f = hrCouncilFrac(pol);
+  let ok = Math.floor(R.n * f);
+  const asked = R.n;
+  const approved = ok;
+  // 分配：先補各分隊需求缺口（缺口大者優先），其餘平均加到規模大的分隊
+  while (ok > 0) {
+    let bi = -1,
+      bg = 0;
+    for (let si = 0; si < S.nst; si++) {
+      const s = H.st[si];
+      if (!s) continue;
+      const g = hrWant(si) - s.auth;
+      if (g > bg) {
+        bg = g;
+        bi = si;
+      }
+    }
+    if (bi < 0) {
+      let br = Infinity;
+      for (let si = 0; si < S.nst; si++) {
+        const s = H.st[si];
+        if (!s) continue;
+        const r = s.auth / hrWant(si);
+        if (r < br) {
+          br = r;
+          bi = si;
+        }
+      }
+    }
+    if (bi < 0) break;
+    H.st[bi].auth++;
+    ok--;
+  }
+  // 關係惡劣：凍結出缺員額，刪減三成空缺（只刪未補實的缺，不裁現員）
+  let cut = 0;
+  if (pol < 30) {
+    for (let si = 0; si < S.nst; si++) {
+      const s = H.st[si];
+      if (!s) continue;
+      let inPipe = 0;
+      for (const p of H.pipe) if (p.si === si) inPipe += p.n;
+      const vac = s.auth - s.staff - inPipe;
+      const c = vac > 0 ? Math.ceil(vac * 0.3) : 0;
+      s.auth -= c;
+      cut += c;
+    }
+  }
+  const row = { day: S.day, req, asked, approved, cut, pol: Math.round(pol), gap: R.gap };
+  H.cLog.unshift(row);
+  if (H.cLog.length > 8) H.cLog.length = 8;
+  if (asked || cut)
+    msg =
+      '議會員額審議：' +
+      (asked ? '請增 ' + asked + ' 人，核准 ' + approved + ' 人' : '本期未提案') +
+      (cut ? '；議會關係惡劣，刪減出缺員額 ' + cut + ' 人' : '') +
+      '（議會關係 ' +
+      Math.round(pol) +
+      '）';
+  return row;
+}
+
+/** 距下次議會審議天數 */
+function hrCouncilIn() {
+  const r = S.day % HR_COUNCIL_DAYS;
+  return r === 0 ? HR_COUNCIL_DAYS : HR_COUNCIL_DAYS - r;
+}
+
+/** 分隊 EMT-P 目標人數 */
+function hrEmtpTarget(si) {
+  const H = hrEnsure();
+  const pol = HR_EMTP[H.emtp] || HR_EMTP.keep;
+  const s = H.st[si];
+  if (!pol.r || !s) return S.tp[si] || 0;
+  return Math.max(S.tp[si] || 0, Math.ceil(s.staff * pol.r));
+}
+
+/** 每日：EMT-P 結訓分發、依比例政策送訓、發放專業加給 */
+function hrEmtpDaily() {
+  const H = hrEnsure();
+  let grad = 0;
+  H.tpPipe = H.tpPipe.filter((p) => {
+    if (p.day > S.day) return true;
+    const s = H.st[p.si];
+    if (s && (S.tp[p.si] || 0) < s.staff) {
+      S.tp[p.si] = (S.tp[p.si] || 0) + 1;
+      grad++;
+      if (typeof emsSkillOnHire === 'function') emsSkillOnHire();
+    }
+    return false;
+  });
+  let sent = 0;
+  const pol = HR_EMTP[H.emtp] || HR_EMTP.keep;
+  if (pol.r) {
+    for (let k = 0; k < HR_EMTP_SEATS; k++) {
+      // 送訓：與目標差距比例最大的分隊優先
+      let bi = -1,
+        bg = 0;
+      for (let si = 0; si < S.nst; si++) {
+        const s = H.st[si];
+        if (!s) continue;
+        let inPipe = 0;
+        for (const p of H.tpPipe) if (p.si === si) inPipe++;
+        const g = (hrEmtpTarget(si) - (S.tp[si] || 0) - inPipe) / Math.max(1, s.staff);
+        if (g > bg) {
+          bg = g;
+          bi = si;
+        }
+      }
+      if (bi < 0 || S.money < HR_EMTP_COST) break;
+      S.money -= HR_EMTP_COST;
+      if (typeof acctLog === 'function') acctLog('emtpTrain', -HR_EMTP_COST);
+      H.tpPipe.push({ si: bi, day: S.day + HR_EMTP_DAYS });
+      sent++;
+    }
+  }
+  let tot = 0;
+  for (let i = 0; i < S.nst; i++) tot += S.tp[i] || 0;
+  const pay = Math.round(tot * HR_EMTP_PAY);
+  if (pay > 0 && S.money >= pay) {
+    S.money -= pay;
+    if (typeof acctLog === 'function') acctLog('emtpPay', -pay);
+  }
+  return { grad, sent, pay };
+}
+
+/** 員額提案與 EMT-P 政策設定 */
+function hrSetPlan(key, val) {
+  const H = hrEnsure();
+  if (key === 'req' && HR_REQ[val]) {
+    H.req = val;
+    const R = hrReqAmount(val);
+    msg =
+      '下次議會員額審議（' +
+      hrCouncilIn() +
+      ' 天後）提案：' +
+      HR_REQ[val].n +
+      (R.n ? '，請增 ' + R.n + ' 人，依目前議會關係預估核准 ' + Math.floor(R.n * hrCouncilFrac(hrPol())) + ' 人' : '');
+  } else if (key === 'emtp' && HR_EMTP[val]) {
+    H.emtp = val;
+    let need = 0;
+    for (let si = 0; si < S.nst; si++) need += Math.max(0, hrEmtpTarget(si) - (S.tp[si] || 0));
+    msg =
+      'EMT-P 比例政策：' +
+      HR_EMTP[val].n +
+      (need
+        ? '，需再養成 ' +
+          need +
+          ' 名（每名 ' +
+          fmtMoney(HR_EMTP_COST) +
+          '、受訓 ' +
+          HR_EMTP_DAYS +
+          ' 天，每日最多 ' +
+          HR_EMTP_SEATS +
+          ' 名）'
+        : '');
+  }
 }

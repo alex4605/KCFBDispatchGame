@@ -54,7 +54,7 @@ const MAIN_CLICK = [
   'abdrill',
   'tac',
   'buy',
-  'hire',
+  'hrplan',
   'newst',
   'cc',
   'cctog',
@@ -486,19 +486,9 @@ function handleHqClick(D) {
     }
     return true;
   }
-  if (D.hire) {
-    if (S.money >= ECON.emtpHire) {
-      S.money -= ECON.emtpHire;
-      acctLog('staff', -ECON.emtpHire);
-      S.tp[shopSt]++;
-      if (typeof emsSkillOnHire === 'function') emsSkillOnHire();
-      msg =
-        '已為 ' +
-        (ST_FULL[SPOT[shopSt].n] || SPOT[shopSt].n + '分隊') +
-        ' 招募 1 名 EMT-P（-' +
-        fmtMoney(ECON.emtpHire) +
-        '）';
-    }
+  if (D.hrplan) {
+    const [k, v] = String(D.hrplan).split(':');
+    if (typeof hrSetPlan === 'function') hrSetPlan(k, v);
     dirty();
     ui();
     return true;
@@ -516,6 +506,10 @@ function handleHqClick(D) {
       const u = addU(shopSt, c, true);
       hqLastBuy = u.id;
       msg = '已增購 ' + u.cs + '（' + CODE[c].n + '，-' + fmtMoney(totP) + '）';
+      if (typeof hrWant === 'function' && S.hr && S.hr.st[shopSt]) {
+        const gap = hrWant(shopSt) - S.hr.st[shopSt].auth;
+        if (gap > 0) msg += '；分隊人力需求超出編制 ' + gap + ' 人，請至人事室送議會增員';
+      }
     }
     dirty();
     ui();

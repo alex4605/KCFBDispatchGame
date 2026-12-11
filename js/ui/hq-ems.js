@@ -399,22 +399,13 @@ function hqEmsFullHTML() {
     const si = hqEnsureSt();
     const gs = hqGearSummary();
     h +=
-      '<div class="sub" style="margin-bottom:4px">管理救護車輛（91／95／99）增購與各分隊高級救護技術員（EMT-P，全市共 ' +
+      '<div class="sub" style="margin-bottom:4px">管理救護車輛（91／95／99）增購與高級救護技術員（EMT-P，全市共 ' +
       tpTot +
-      ' 名）招募。</div>';
+      ' 名）比例政策。</div>';
     h += hqEmsSkillHTML();
     h += '<div class="shopg">選擇配屬分隊</div>' + hqStationSelectHTML(true);
     h += hqVehGridHTML('ems');
-    h += '<div class="shopg">高級救護技術員（EMT-P）招募</div><div class="buy hqbuy">';
-    h +=
-      '<button data-hire="1"' +
-      (S.money < ECON.emtpHire ? ' disabled' : '') +
-      '><b>招募 EMT-P</b> <span class="sub">本分隊現有 ' +
-      S.tp[si] +
-      ' 人</span><br><span class="sub">提升 ALS 出勤量能與救護處置能力 · ' +
-      fmtMoney(ECON.emtpHire) +
-      '</span></button>';
-    h += '</div>';
+    h += typeof hqEmtpPolicyHTML === 'function' ? hqEmtpPolicyHTML(si) : '';
     h +=
       '<button data-hqtab="rescue:gear" class="hqgearlink">' +
       '<span>🛡 人員裝備整備（由災害搶救科統籌）</span>' +

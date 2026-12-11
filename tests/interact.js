@@ -2701,15 +2701,52 @@ const hrCheck12 = (() => {
     const arriveOk = H.log[0].arrived > 0 && hrTotals().staff > before - H.log[0].quit;
     // 4) 低士氣效應
     const effOk = hrErrMult() > 1 && hrCrashMult() > 1 && hrWorkMult() < 1;
+    // 6) 議會員額審議：需求缺口依議會關係核准；關係惡劣刪減出缺
+    for (let i = 0; i < S.nst; i++) H.st[i].auth = hrWant(i);
+    H.st[1].auth = hrWant(1) - 10;
+    H.req = 'need';
+    hazEnsure();
+    S.hz.rel.pol = 70;
+    const c1 = hrCouncil();
+    const fullOk = c1.asked === 10 && c1.approved === 10 && H.st[1].auth === hrWant(1);
+    H.st[1].auth -= 10;
+    S.hz.rel.pol = 50;
+    const c2 = hrCouncil();
+    const halfOk = c2.approved === 5;
+    S.hz.rel.pol = 20;
+    H.st[2].staff = H.st[2].auth - 10;
+    H.pipe = [];
+    const auth2 = H.st[2].auth;
+    const c3 = hrCouncil();
+    const cutOk = c3.approved === 0 && c3.cut > 0 && H.st[2].auth === auth2 - 3;
+    const councilOk = fullOk && halfOk && cutOk;
+    // 7) EMT-P 比例政策：送訓扣款、結訓後增加分隊 EMT-P
+    S.money = 50000;
+    hrSetPlan('emtp', 'p15');
+    const tp0 = S.tp.reduce((a, b) => a + b, 0);
+    const r1 = hrEmtpDaily();
+    const sentOk = r1.sent === HR_EMTP_SEATS && H.tpPipe.length === HR_EMTP_SEATS;
+    S.day += HR_EMTP_DAYS;
+    const r2 = hrEmtpDaily();
+    const emtpOk = sentOk && r2.grad === HR_EMTP_SEATS && S.tp.reduce((a, b) => a + b, 0) === tp0 + HR_EMTP_SEATS;
+    hqTab = 'ems';
+    hqEmsTab = 'ops';
+    const emsHtml = hqEmsHTML();
+    const emtpUiOk = emsHtml.includes('data-hrplan="emtp:p25"') && !emsHtml.includes('data-hire');
     // 5) 人事室分頁
     hqTab = 'hr';
     const html = hqHTML();
-    const uiOk = html.includes('基層士氣') && html.includes('data-hrpol="rot:d1"') && html.includes('各分隊人力');
-    return { ok: seeded && tierOk && refused && policyOk && dailyOk && arriveOk && effOk && uiOk,
+    const uiOk = html.includes('基層士氣') && html.includes('data-hrpol="rot:d1"') && html.includes('各分隊人力') && html.includes('data-hrplan="req:plus"') && emtpUiOk;
+    return { ok: seeded && tierOk && refused && policyOk && dailyOk && arriveOk && effOk && uiOk && councilOk && emtpOk,
+      councilOk, c1, c2, c3, emtpOk, r1, r2,
       seeded, tierOk, tiers, t0: t0.tier, refused, policyOk, dailyOk, arriveOk, effOk, uiOk };
   })()`);
 })();
-check('12. 人事室（勤休制度、出勤人力分級、士氣、超勤加班費、離職與招募）', hrCheck12.ok, hrCheck12);
+check(
+  '12. 人事室（勤休制度、出勤人力分級、士氣、超勤加班費、離職與招募、議會員額審議、EMT-P 比例政策）',
+  hrCheck12.ok,
+  hrCheck12,
+);
 
 console.log(failCount ? `${failCount} 項失敗（通過 ${passCount} 項）` : `全部 ${passCount} 項互動回歸測試通過`);
 process.exit(failCount ? 1 : 0);

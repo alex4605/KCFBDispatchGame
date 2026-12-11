@@ -6,13 +6,15 @@ function hrEsc(s) {
 }
 
 /** 政策按鈕列 */
-function hrPolicyRow(title, key, table, cur, costOf) {
+function hrPolicyRow(title, key, table, cur, costOf, attr) {
   let h = '<div class="shopg">' + title + '</div><div class="buy hqbuy ems-train">';
   for (const k in table) {
     const o = table[k];
     const on = String(cur) === String(k);
     h +=
-      '<button data-hrpol="' +
+      '<button data-' +
+      (attr || 'hrpol') +
+      '="' +
       key +
       ':' +
       k +
@@ -116,17 +118,23 @@ function hqHrHTML() {
     ' 秒），再不足則召回休假人員（延遲約 ' +
     HR_DELAY_RECALL +
     ' 秒、另計召回加班費），仍不足則該車無法出勤。</div>';
+  h += hqHrCouncilHTML();
   h +=
-    '<div class="shopg">各分隊人力</div><table class="hr-tbl"><tr><th>分隊</th><th>編制</th><th>現員</th><th>當班</th><th>清醒</th><th>可召回</th><th>出勤中</th></tr>';
+    '<div class="shopg">各分隊人力</div><table class="hr-tbl"><tr><th>分隊</th><th>需求</th><th>編制</th><th>現員</th><th>當班</th><th>清醒</th><th>可召回</th><th>出勤中</th></tr>';
   for (let si = 0; si < S.nst; si++) {
     const sh = hrShift(si);
     const dep = hrDeployed(si);
     const low = sh.staff < sh.auth * 0.8;
+    const want = hrWant(si);
     const busy = dep > sh.on;
     h +=
       '<tr><td>' +
       hrEsc(SPOT[si] ? SPOT[si].n : '#' + si) +
       '</td><td class="mono">' +
+      want +
+      '</td><td class="mono"' +
+      (want > sh.auth ? ' style="color:var(--red)"' : '') +
+      '>' +
       sh.auth +
       '</td><td class="mono"' +
       (low ? ' style="color:var(--red)"' : '') +
@@ -159,7 +167,113 @@ function hqHrHTML() {
         (r.quit ? ' · <b style="color:var(--red)">離職 ' + r.quit + '</b>' : '') +
         (r.hired ? ' · 招募 ' + r.hired : '') +
         (r.arrived ? ' · 結訓分發 ' + r.arrived : '') +
+        (r.tpSent ? ' · EMT-P 送訓 ' + r.tpSent : '') +
+        (r.tpGrad ? ' · EMT-P 結訓 ' + r.tpGrad : '') +
         '</div>';
   }
+  return h;
+}
+
+/** 議會員額審議區塊 */
+function hqHrCouncilHTML() {
+  const H = hrEnsure();
+  const pol = Math.round(hrPol());
+  const f = hrCouncilFrac(pol);
+  const col = pol >= 60 ? 'var(--grn)' : pol >= 35 ? 'var(--amb)' : 'var(--red)';
+  const R = hrReqAmount(H.req);
+  let h = '<div class="shopg">議會員額審議</div>';
+  h +=
+    '<div class="ems-skill"><div class="ems-skill-hd"><b style="color:' +
+    col +
+    '">議會關係 <span class="mono">' +
+    pol +
+    '</span></b><span class="sub">' +
+    hrCouncilIn() +
+    ' 天後審議 · 預估核准率 <span class="mono">' +
+    Math.round(f * 100) +
+    '%</span></span></div>' +
+    '<div class="ems-skill-bar"><i style="width:' +
+    pol +
+    '%;background:' +
+    col +
+    '"></i><s style="left:30%"></s><s style="left:70%"></s></div>' +
+    '<div class="sub">新購車輛需要的人力不會自動增加編制，須每 ' +
+    HR_COUNCIL_DAYS +
+    ' 天送議會審議。議會關係 30 以下不核准且刪減三成出缺員額，70 以上全額核准。' +
+    (R.gap ? ' <b style="color:var(--red)">目前全市需求缺口 ' + R.gap + ' 人。</b>' : '') +
+    '</div></div>';
+  h += hrPolicyRow(
+    '本期員額提案',
+    'req',
+    HR_REQ,
+    H.req,
+    (k) => {
+      const r = hrReqAmount(k);
+      return r.n ? '請增 ' + r.n + ' · 預估核准 ' + Math.floor(r.n * f) : '—';
+    },
+    'hrplan',
+  );
+  for (const c of H.cLog.slice(0, 4))
+    h +=
+      '<div class="sub">第 ' +
+      c.day +
+      ' 天審議 · ' +
+      (c.asked ? '請增 ' + c.asked + '、核准 ' + c.approved : '未提案') +
+      (c.cut ? ' · <b style="color:var(--red)">刪減出缺 ' + c.cut + '</b>' : '') +
+      ' · 議會關係 ' +
+      c.pol +
+      '</div>';
+  return h;
+}
+
+/** 緊急救護科：EMT-P 比例政策（取代各分隊單獨招募） */
+function hqEmtpPolicyHTML(si) {
+  const H = hrEnsure();
+  let tot = 0,
+    tgt = 0,
+    staff = 0;
+  for (let i = 0; i < S.nst; i++) {
+    tot += S.tp[i] || 0;
+    tgt += hrEmtpTarget(i);
+    staff += H.st[i] ? H.st[i].staff : 0;
+  }
+  const inTrain = H.tpPipe.length;
+  let h = hrPolicyRow(
+    'EMT-P 比例政策',
+    'emtp',
+    HR_EMTP,
+    H.emtp,
+    (k) => {
+      const r = HR_EMTP[k].r;
+      let need = 0;
+      for (let i = 0; i < S.nst; i++)
+        need += r && H.st[i] ? Math.max(0, Math.ceil(H.st[i].staff * r) - (S.tp[i] || 0)) : 0;
+      return need ? '需養成 ' + need + ' 名 · ' + fmtMoney(need * HR_EMTP_COST) : '不需送訓';
+    },
+    'hrplan',
+  );
+  h +=
+    '<div class="sub" style="margin:2px 0 8px">全市 EMT-P <b class="mono">' +
+    tot +
+    '</b> 名（現員 ' +
+    (staff ? Math.round((tot / staff) * 100) : 0) +
+    '%）· 目標 ' +
+    tgt +
+    ' · 受訓中 ' +
+    inTrain +
+    ' · 本分隊 ' +
+    (S.tp[si] || 0) +
+    ' 名。每名養成 ' +
+    fmtMoney(HR_EMTP_COST) +
+    '、受訓 ' +
+    HR_EMTP_DAYS +
+    ' 天，每日最多送訓 ' +
+    HR_EMTP_SEATS +
+    ' 名；專業加給每人每日 ' +
+    HR_EMTP_PAY +
+    '萬' +
+    '（目前每日 ' +
+    fmtMoney(Math.round(tot * HR_EMTP_PAY)) +
+    '）。</div>';
   return h;
 }

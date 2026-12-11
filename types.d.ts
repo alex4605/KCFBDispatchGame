@@ -810,7 +810,11 @@ interface GameState {
     st: Array<{ auth: number; staff: number }>;
     pipe: Array<{ si: number; n: number; day: number }>;
     attrAcc: number; recallH: number; short: number;
-    log: Array<{ day: number; ot: number; short: number; morale: number; quit: number; arrived: number; hired: number }>;
+    log: Array<{ day: number; ot: number; short: number; morale: number; quit: number; arrived: number; hired: number; tpGrad?: number; tpSent?: number }>;
+    req: string;
+    cLog: Array<{ day: number; req: string; asked: number; approved: number; cut: number; pol: number; gap: number }>;
+    emtp: string;
+    tpPipe: Array<{ si: number; day: number }>;
   };
   hz?: { sites: HazSite[]; log: { day: number; t: number; n: string; s: string }[]; fineTot: number;
     /** 待裁示兩難事項（lobby 關說、grace 寬限） */
