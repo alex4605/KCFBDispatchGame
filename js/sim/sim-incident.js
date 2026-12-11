@@ -604,7 +604,8 @@ function medReports(inc, nm, first) {
             inc.pm.vs1.av +
             '。',
         );
-        radio(inc, first.cs, '主要發現：' + M.f + '，主懷疑 ' + M.imp + '。');
+        const sd = emsShownDx(inc);
+        radio(inc, first.cs, '主要發現：' + sd.f + '，主懷疑 ' + sd.imp + '。');
       }
     }
     if (nm === '次評處置' && M.lv >= 1 && !emsQuiet) {
@@ -612,7 +613,9 @@ function medReports(inc, nm, first) {
       radio(
         inc,
         first.cs,
-        '危急個案，線上通報急診預告 ' + M.imp + (alsOn ? '，已執行高級處置。' : '，現場無 EMT-P，僅基本處置。'),
+        '危急個案，線上通報急診預告 ' +
+          emsShownDx(inc).imp +
+          (alsOn ? '，已執行高級處置。' : '，現場無 EMT-P，僅基本處置。'),
       );
     }
     if (nm === '車內照護') {
@@ -662,7 +665,7 @@ function medReports(inc, nm, first) {
                   ? 'OHCA 持續 CPR 中（' +
                     (inc.pm.ohcaShockable ? '可電擊心律，已電擊 ' + (inc.pm.ohcaShocks || 0) + ' 次' : '不可電擊心律') +
                     '）'
-                  : M.imp || M.n;
+                  : emsShownDx(inc).imp || M.n;
               const vsStr = vs
                 ? '生命徵象 HR ' +
                   (vs.hr || '0') +

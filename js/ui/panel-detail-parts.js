@@ -248,6 +248,7 @@ function dMedRescue(inc, d) {
             v.av +
             '</span></div>'
           : '<div class="sub">' + lb + '：尚未測量</div>';
+      const sdx = emsShownDx(inc);
       h += row(v1, '第一組');
       h += row(v2, inc.pm.ohcaRosc ? 'ROSC 回傳' : '第二組');
       h +=
@@ -255,9 +256,10 @@ function dMedRescue(inc, d) {
         '<div><b>主訴</b>' +
         M.n +
         '</div><div><b>主要發現</b>' +
-        M.f +
+        sdx.f +
         '</div><div><b>主懷疑</b>' +
-        M.imp +
+        sdx.imp +
+        (sdx.mis ? ' <span class="sub">（EMT 初判，待 TP 複閱）</span>' : '') +
         '</div></div>';
       const isDoa = inc.k === 'doa' || inc.k === 'doacrime' || inc.k === 'odor' || !!(inc.pm && inc.pm.dead);
       if (isDoa) {

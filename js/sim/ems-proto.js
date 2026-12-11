@@ -1448,131 +1448,8 @@ function emsProtoEffects() {
 
 // ═══════════════════════════════════════════════════════════════
 // 預立醫囑適應症：病況標籤 → 醫囑（取代關鍵字粗分類，避免「發燒」被當燒燙傷、「血壓」被當壓砸傷）
+// 主訴標籤、差分禁忌與初判誤讀見 ems-dx.js
 // ═══════════════════════════════════════════════════════════════
-
-/** MED 印象診斷 → 病況標籤（OHCA 另依心律／ROSC 狀態加標籤） */
-const EMS_MED_TAGS = {
-  低血糖症: ['hypogly', 'altered'],
-  腸胃炎併脫水: ['gi'],
-  發熱待查: ['fever'],
-  小兒發熱待查: ['fever'],
-  氣喘急性發作: ['asthma'],
-  食物過敏: ['allergy'],
-  疑似闌尾炎: ['gi', 'pain'],
-  疑似輸尿管結石: ['pain'],
-  衰弱與脫水: ['gi'],
-  酒精中毒: ['alcohol', 'altered'],
-  單純外傷: ['minorTrauma'],
-  疑似急性心肌梗塞: ['acs'],
-  疑似急性冠心症: ['acs'],
-  疑似急性腦中風: ['stroke'],
-  // STEMI 差分：下壁合併右心室梗塞禁 NTG；左主幹病變（aVR）暫緩 P2Y12（可能緊急繞道手術）；主動脈剝離偽裝成 ACS，禁抗血小板與溶栓
-  急性前壁心肌梗塞: ['acs', 'pulmEdema'],
-  急性側壁心肌梗塞: ['acs'],
-  急性下壁心肌梗塞: ['acs', 'brady'],
-  急性下壁合併右心室梗塞: ['acs', 'brady', 'shock', 'rvInf'],
-  '疑似左主幹病變（aVR ST 上升）': ['acs', 'shock', 'lmca'],
-  急性後壁心肌梗塞: ['acs'],
-  疑似主動脈剝離: ['acs', 'pain', 'aortic'],
-  // 中風差分：後循環中風 FAST 陰性，靠 BE-FAST；腦幹、小腦中風易惡化
-  '疑似急性腦中風（大血管阻塞）': ['stroke'],
-  '疑似腦幹（中腦）中風': ['stroke', 'altered'],
-  疑似枕葉中風: ['stroke'],
-  疑似小腦中風: ['stroke', 'gi'],
-  // 不緊急主訴
-  門診檢驗異常待追蹤: [],
-  非緊急就醫交通需求: [],
-  非特異性不適: [],
-  上呼吸道感染: ['fever'],
-  鼻胃管滑脫: [],
-  牙痛: ['pain'],
-  手指小撕裂傷: ['minorTrauma'],
-  慢性處方用罄: [],
-  便秘腹脹: ['gi'],
-  成人輕度發燒: ['fever'],
-  焦慮失眠: [],
-  局部蚊蟲叮咬反應: ['allergy'],
-  '小兒發熱（活動力佳）': ['fever'],
-  '妊娠宮縮（已服安胎藥）': ['ob'],
-  '眩暈待查（周邊或中樞）': ['gi'],
-  '首次癲癇發作（已停止）': ['seizure'],
-  非典型胸悶: [],
-  頭痛待查: ['pain'],
-  小兒急性腸胃炎: ['gi'],
-  跌倒後腰背挫傷: ['minorTrauma', 'pain'],
-  '高血糖（無急性併發症）': [],
-  眼部異物: ['minorTrauma'],
-  '陣發性心悸（已緩解）': [],
-  導尿管阻塞併尿滯留: ['pain'],
-  疑似蜂窩性組織炎: ['fever'],
-  // 創傷差分
-  張力性氣胸: ['traumaMajor', 'chest', 'chestShock', 'shock'],
-  骨盆骨折併出血性休克: ['traumaMajor', 'fracture', 'fractureMajor', 'hemorrhage', 'shock'],
-  疑似脾臟破裂腹內出血: ['traumaMajor', 'hemorrhage', 'shock'],
-  疑似硬腦膜外血腫: ['traumaMajor', 'altered', 'rsi'],
-  疑似硬腦膜下出血: ['altered'],
-  '疑似頸椎脊髓損傷（神經性休克）': ['traumaMajor', 'fracture', 'shock'],
-  連枷胸: ['traumaMajor', 'chest', 'pain'],
-  '頭部撞擊（服用抗凝血劑）': ['minorTrauma'],
-  疑似手腕骨折: ['fracture', 'pain'],
-  疑似肩關節脫臼: ['pain'],
-  // 小兒差分
-  '哮吼（中重度）': ['airway', 'croup'],
-  疑似急性會厭炎: ['airway', 'fever'],
-  細支氣管炎併呼吸窘迫: ['pneumonia'],
-  疑似腸套疊: ['gi', 'pain'],
-  小兒脫水併休克前期: ['gi', 'shock'],
-  疑似小兒糖尿病酮酸血症: ['altered', 'gi'],
-  疑似吞入鈕扣電池: [],
-  '疑似兒虐（非意外傷害）': ['minorTrauma', 'nat'],
-  '熱性痙攣（單純型，已停止）': ['fever', 'seizure'],
-  '嬰兒短暫不明事件（BRUE）': [],
-  尿毒症併意識改變: ['hyperk', 'brady', 'altered'],
-  急性肺水腫: ['pulmEdema'],
-  癲癇重積待評估: ['seizure', 'rsi'],
-  上消化道出血併休克前期: ['medBleed', 'shock', 'gi'],
-  過敏性休克: ['anaphylaxis', 'shock'],
-  急性精神症狀: ['agitation'],
-  精神狀態改變: ['agitation'],
-  足月待產: ['ob'],
-  到院前分娩: ['ob'],
-  疑似一氧化碳中毒: ['toxInhal'],
-  頭部外傷: ['minorTrauma'],
-  四肢外傷: ['minorTrauma'],
-  疑似氣胸: ['chest'],
-  頸椎揮鞭損傷: ['minorTrauma', 'pain'],
-  單純擦挫傷: ['minorTrauma'],
-  輕微擦挫傷: ['minorTrauma'],
-  蜂螫併過敏反應: ['anaphylaxis'],
-  藥物過敏反應: ['anaphylaxis'],
-  疑似硫化氫中毒: ['toxInhal', 'altered', 'rsi'],
-  血管迷走性暈厥: ['syncope'],
-  姿勢性低血壓: ['syncope'],
-  暈厥待查: ['syncope'],
-  疑似敗血症: ['sepsis', 'fever', 'altered'],
-  疑似吸入性肺炎: ['pneumonia'],
-  跌倒併橫紋肌溶解待排除: ['minorTrauma', 'pain'],
-  意識改變待查: ['altered'],
-  四肢擦挫傷併踝扭傷: ['minorTrauma', 'pain'],
-  踝關節扭傷: ['minorTrauma', 'pain'],
-  疑似股骨骨折: ['fracture', 'fractureMajor', 'pain'],
-  疑似髖部骨折: ['fracture', 'pain'],
-  完全性呼吸道異物梗塞: ['airway'],
-  熱痙攣: ['heat'],
-  疑似熱衰竭: ['heat', 'altered'],
-  疑似子宮外孕破裂: ['medBleed', 'shock', 'ob'],
-  過度換氣症候群: ['hypervent'],
-  自傷後傷口處置: ['minorTrauma'],
-  輕度失溫: ['hypotherm'],
-  疑似鴉片類藥物過量: ['opioid', 'altered'],
-  動物咬傷: ['minorTrauma'],
-  二度燙傷: ['burn', 'pain'],
-  電擊傷: ['burn', 'arrhythmia'],
-  酒精中毒併輕微外傷: ['alcohol', 'agitation', 'minorTrauma'],
-  多重創傷: ['traumaMajor', 'fracture', 'fractureMajor', 'hemorrhage', 'rsi'],
-  胸部鈍挫傷併休克前期: ['traumaMajor', 'chest', 'chestShock', 'hemorrhage', 'shock'],
-  壓砸傷併出血性休克: ['traumaMajor', 'crush', 'hemorrhage', 'shock', 'hyperk'],
-};
 
 /** 病況標籤 → 預立醫囑分科（決定吃哪一項分科加成） */
 const EMS_TAG_CAT = {
@@ -1580,6 +1457,17 @@ const EMS_TAG_CAT = {
   brady: 'cardiac',
   svt: 'cardiac',
   arrhythmia: 'cardiac',
+  afib: 'cardiac',
+  wct: 'cardiac',
+  preex: 'cardiac',
+  avbHigh: 'cardiac',
+  wellens: 'cardiac',
+  pe: 'cardiac',
+  ccbOd: 'cardiac',
+  bbOd: 'cardiac',
+  bradykinin: 'resp',
+  eps: 'neuro',
+  bzd: 'neuro',
   shock: 'cardiac',
   pulmEdema: 'cardiac',
   asthma: 'resp',
@@ -1647,8 +1535,8 @@ const EMS_ORDER_IND = {
   needle_decomp: { tags: ['chest', 'traumaArrest'], minLv: 1 },
   finger_decomp: { tags: ['chestShock', 'traumaArrest'], minLv: 1 },
   ltowb: { tags: ['hemorrhage', 'medBleed', 'traumaArrest'], minLv: 1 },
-  calcium_gluconate: { tags: ['hyperk'] },
-  ri_d50w: { tags: ['hyperk'] },
+  calcium_gluconate: { tags: ['hyperk', 'ccbOd', 'bbOd'] },
+  ri_d50w: { tags: ['hyperk', 'ccbOd'] },
   tramadol: { tags: ['fracture', 'pain'] },
   ketamine: { tags: ['fractureMajor', 'traumaMajor', 'burn', 'crush'], minLv: 1 },
   pfc_care: { tags: ['traumaMajor', 'crush', 'burn'], minLv: 1 },
@@ -1662,36 +1550,6 @@ const EMS_ORDER_IND = {
   abx_steward: { tags: ['sepsis'] },
   prehosp_md: { tags: ['crit'] },
 };
-
-/**
- * 差分診斷禁忌：病況標籤 → 不可給的醫囑。現場要能「看出來」（see 任一醫囑已核定且有 EMT-P，或 EMT-P 能力值 ≥ 75）才會避開，
- * 否則照一般 ACS 流程給藥，結案時有機會釀成嚴重處置失誤
- * @type {Record<string, { ids: string[], why: string, see: string[], sev: number }>}
- */
-const EMS_ORDER_CI = {
-  rvInf: { ids: ['ntg_sl'], why: '右心室梗塞依賴前負荷，NTG 會造成嚴重低血壓', see: ['stemi_read'], sev: 4 },
-  lmca: { ids: ['prasugrel'], why: '左主幹病變可能需緊急繞道手術，暫緩 P2Y12 負荷', see: ['stemi_read'], sev: 3 },
-  aortic: {
-    ids: ['aspirin_po', 'prasugrel', 'alteplase'],
-    why: '主動脈剝離偽裝成心肌梗塞，抗血小板會加劇出血',
-    see: ['rush_pocus', 'blue_pocus', 'efast'],
-    sev: 4,
-  },
-};
-
-/** 本案禁忌醫囑與是否看得出來（零 rng() 呼叫） */
-function emsCaseCi(tags, unlocked, medic, skill) {
-  /** @type {Record<string, { why: string, sev: number }>} */
-  const ban = {};
-  let seen = true;
-  for (const t in EMS_ORDER_CI) {
-    if (!tags.has(t)) continue;
-    const c = EMS_ORDER_CI[t];
-    for (const id of c.ids) ban[id] = { why: c.why, sev: c.sev };
-    if (!(medic && (skill >= 75 || c.see.some((id) => unlocked[id])))) seen = false;
-  }
-  return { ban, seen };
-}
 
 /** 單案預立醫囑處置加成上限、系統訓練加成上限與 ROSC 加成上限 */
 const EMS_ORDER_SPD_CAP = 0.25;
@@ -1789,6 +1647,10 @@ function emsAppliedOrders(inc, unitsOpt) {
     lv: 0,
     held: [],
     ciGiven: [],
+    misHeld: [],
+    missed: [],
+    read: { dx: '', read: '', mis: false, rev: false, need: [] },
+    peds: false,
   };
   if (!inc || !inc.pm) return empty;
   const units = Array.isArray(unitsOpt) ? unitsOpt : typeof onScene === 'function' ? onScene(inc) : [];
@@ -1808,9 +1670,15 @@ function emsAppliedOrders(inc, unitsOpt) {
   let extra = 0;
   let rosc = 0;
   let qual = 0;
-  const ci = emsCaseCi(ct.tags, unlocked, medic, skill);
+  const rd = emsDxRead(inc, units);
+  const readTags = rd.read !== rd.dx && EMS_DX_READ_TAGS[rd.read] ? new Set(EMS_DX_READ_TAGS[rd.read]) : ct.tags;
+  const ci = emsCaseCi(ct.tags, readTags);
   /** @type {string[]} */
   const held = [];
+  /** @type {string[]} */
+  const misHeld = [];
+  /** @type {string[]} */
+  const missed = [];
   /** @type {Array<{ id: string, name: string, sev: number, why: string }>} */
   const ciGiven = [];
 
@@ -1818,8 +1686,12 @@ function emsAppliedOrders(inc, unitsOpt) {
     const ind = EMS_ORDER_IND[n.id];
     if (!ind || !unlocked[n.id]) continue;
     if ((ind.minLv || 0) > ct.lv) continue;
-    const matched = ind.tags.filter((t) => ct.tags.has(t));
-    if (!matched.length) continue;
+    // 現場依判讀結果給藥：誤讀時會漏掉真正該給的（例如過敏性休克看成蕁麻疹，沒給腎上腺素）
+    const matched = ind.tags.filter((t) => readTags.has(t));
+    if (!matched.length) {
+      if (readTags !== ct.tags && ind.tags.some((t) => ct.tags.has(t))) missed.push(n.name);
+      continue;
+    }
     if (n.reqEquip && !emsCaseHasEquip(inc, n.reqEquip, units)) {
       const eq = EMS_EQUIP_REQS[n.reqEquip];
       missingEquip.push({ id: n.id, name: n.name, equip: eq ? eq.short : n.reqEquip });
@@ -1829,12 +1701,13 @@ function emsAppliedOrders(inc, unitsOpt) {
       noMedic.push(n.name);
       continue;
     }
-    const ban = ci.ban[n.id];
+    const ban = ci[n.id];
     if (ban) {
-      // 看得出差分就避開；看不出來就照一般流程給了（無加成，結案判定失誤）
-      if (ci.seen) held.push(n.name);
-      else ciGiven.push({ id: n.id, name: n.name, sev: ban.sev, why: ban.why });
-      continue;
+      // 判讀看出禁忌就避開；漏看就照一般流程給了（無加成，結案判定失誤）；誤讀出不存在的禁忌則白白暫緩
+      if (ban.real && ban.seen) held.push(n.name);
+      else if (ban.real) ciGiven.push({ id: n.id, name: n.name, sev: ban.sev, why: ban.why });
+      else misHeld.push(n.name);
+      if (ban.real || ban.seen) continue;
     }
     ids.push(n.id);
     orders.push(n.name);
@@ -1895,6 +1768,10 @@ function emsAppliedOrders(inc, unitsOpt) {
     lv: ct.lv,
     held,
     ciGiven,
+    misHeld,
+    missed,
+    read: rd,
+    peds: /^p/.test(rd.dx),
   };
 }
 
@@ -2246,8 +2123,33 @@ function emsEvaluateCase(inc, ok, opt) {
       score += 4;
       factors.push('依差分診斷避開禁忌：' + applied.held.slice(0, 2).join('、'));
     }
+    // 12 導程初判：TP 複閱更正加分；沒複閱、沿用誤讀則扣分
+    const rd = applied.read;
+    if (rd.mis && rd.rev) {
+      score += 3;
+      factors.push('TP 複閱 12 導程，更正現場初判（原判「' + (EMS_DX_READ_N[EMS_DX_MISREAD[rd.dx][0]] || '') + '」）');
+    } else if (rd.mis) {
+      score -= 3;
+      factors.push('現場初判為「' + (EMS_DX_READ_N[rd.read] || rd.read) + '」，未經 TP 複閱，院方判讀後更正');
+    }
+    if (applied.misHeld.length) factors.push('誤判禁忌而暫緩：' + applied.misHeld.slice(0, 2).join('、'));
+    if (applied.missed.length) {
+      score -= 4;
+      factors.push('依初判處置，漏給：' + applied.missed.slice(0, 2).join('、'));
+    }
+    // 小兒差分：PHPLS／PALS 持證比例（小兒評估三角、身長色帶給藥）
+    if (applied.peds) {
+      const cov = emsPedsCov(units);
+      if (cov > 0.05) {
+        score += Math.round(4 * cov);
+        factors.push('小兒評估三角與身長色帶給藥（PHPLS／PALS 持證 ' + Math.round(cov * 100) + '%）');
+      }
+    }
     // EMT-P 能力不足之給藥／處置失誤
     err = applied.ids.length ? emsRollOrderErrors(applied.ids) : null;
+    // 小兒依體重換算劑量：沒有小兒救命術訓練時容易算錯
+    if (!err && applied.peds && applied.ids.length && emsPedsCov(units) < 0.3 && rng() < 0.12)
+      err = { id: applied.ids[0], name: applied.orders[0] + '（小兒劑量換算）', sev: 2 };
     if (applied.ciGiven.length && rng() < 0.55) {
       const c = applied.ciGiven.reduce((a, b) => (b.sev > a.sev ? b : a));
       if (!err || c.sev >= err.sev) err = { id: c.id, name: c.name + '（禁忌：' + c.why + '）', sev: c.sev };

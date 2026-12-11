@@ -21,7 +21,7 @@
  * @property {number} [seats] 每日開班名額
  * @property {number} [renew] 複訓週期（天）；未維持複訓時持證逐日失效
  * @property {number} [pay] 每名持證人員專業加給（萬元／日）
- * @property {Array<{k?: string, f?: string, c?: string, w: number}>} [fx] 戰略作業速度加成：k 案類代碼正規式、f 案類旗標、c 案類分類；w 為全員持證時的加成
+ * @property {Array<{k?: string, f?: string, c?: string, m?: string, w: number}>} [fx] 戰略作業速度加成：k 案類代碼正規式、f 案類旗標、c 案類分類、m 主訴差分代碼正規式；w 為全員持證時的加成
  * @property {Record<string, number>} [tac] 戰術小組作業加成：小組類型 → 全員持證時的加成
  * @property {string} d 說明
  * @property {string} [eff] 效果摘要
@@ -528,6 +528,25 @@ const CERTS = [
     fx: [{ k: '^(kidfever|choke|kidcar|balcony|birth)$', w: 0.14 }],
     d: '兒童呼吸道、休克與心跳停止的高級處置。',
     eff: '兒童急症 +14%',
+  },
+  {
+    id: 'phpls',
+    n: 'PHPLS',
+    full: '到院前小兒救命術（Prehospital Pediatric Life Support）',
+    cat: 'ems',
+    col: 2,
+    pre: ['emt2'],
+    open: 70,
+    cost: 3,
+    days: 2,
+    seats: 8,
+    renew: 120,
+    fx: [
+      { k: '^(kidfever|kidcar|balcony|campus)$', w: 0.1 },
+      { m: '^p', w: 0.12 },
+    ],
+    d: 'EMT-2 即可送訓：小兒評估三角（外觀、呼吸功、循環）、依身長色帶給藥與器材尺寸、兒虐辨識與責任通報；小兒差分（哮吼、會厭炎、腸套疊、鈕扣電池等）判斷更準。',
+    eff: '小兒急症 +10～12%；小兒差分評估加分、減少劑量失誤',
   },
   {
     id: 'nrp',

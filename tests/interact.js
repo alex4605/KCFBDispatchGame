@@ -2269,8 +2269,14 @@ const emsPhase1Check = (() => {
       const inc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: i, als: true } });
       inc.rev = 1;
       const h = portraitEmsHTML(inc);
-      const cat = /^stroke/.test(dx) ? 'stroke' : /^tr/.test(dx) ? 'trauma' : /^p/.test(dx) ? 'peds' : 'cardiac';
-      return h.includes(EMS_DX_ART[dx].lbl) && h.includes('EMS ' + cat + ' ');
+      const cat = emsDxCat(dx);
+      // TP 複閱前顯示現場初判（可能誤讀成其他差分）
+      const rd = emsDxRead(inc);
+      return (
+        h.includes(EMS_DX_ART[rd.read].lbl) &&
+        h.includes('EMS ' + cat + ' ') &&
+        (rd.read === dx || h.includes('待 TP 複閱'))
+      );
     });
     // 右心室梗塞：已核定 NTG、無判讀能力 → 照給（禁忌）；核定 12 導程判讀且 EMT-P 在場 → 避開
     const Pp = emsSkillEnsure();
@@ -2281,13 +2287,41 @@ const emsPhase1Check = (() => {
     const medic = Object.assign({}, amb, { code: '91', tp: 1, volEms: 0, st: 'work' });
     Pp.unlocked = Object.assign({}, unl0, { ntg_sl: 1 });
     delete Pp.unlocked.stemi_read;
+    // 初判誤讀（沒加做 V4R）的案號與判讀正確的案號；誤讀依案號雜湊固定
+    let misId = 1;
+    while (emsIdHash(misId, 7) >= 0.6) misId++;
+    let okId = 1;
+    while (emsIdHash(okId, 7) < 0.6) okId++;
+    rvInc.id = misId;
     const apA = emsAppliedOrders(rvInc, [medic]);
+    const shownA = emsShownDx(rvInc);
     Pp.unlocked.stemi_read = 1;
     const apB = emsAppliedOrders(rvInc, [medic]);
+    delete Pp.unlocked.stemi_read;
+    rvInc.id = okId;
+    const apC = emsAppliedOrders(rvInc, [medic]);
+    // 下壁梗塞誤讀成右心室梗塞：NTG 白白暫緩
+    const infInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('急性下壁心肌梗塞'), als: true } });
+    infInc.id = 1;
+    while (emsIdHash(infInc.id, 7) >= 0.15) infInc.id++;
+    const apD = emsAppliedOrders(infInc, [medic]);
     Pp.unlocked = unl0;
     Pp.skill = sk0;
     const ciOk =
-      apA.ciGiven.some((c) => c.id === 'ntg_sl') && !apA.ids.includes('ntg_sl') && apB.held.length > 0 && !apB.ciGiven.length;
+      apA.read.mis &&
+      !apA.read.rev &&
+      apA.ciGiven.some((c) => c.id === 'ntg_sl') &&
+      !apA.ids.includes('ntg_sl') &&
+      shownA.mis &&
+      /下壁/.test(shownA.imp) &&
+      !/右心室/.test(shownA.imp) &&
+      apB.read.rev &&
+      apB.held.length > 0 &&
+      !apB.ciGiven.length &&
+      !apC.read.mis &&
+      apC.held.length > 0 &&
+      apD.misHeld.length > 0 &&
+      !apD.ciGiven.length;
     // 7) 創傷／小兒差分、專屬案類接主訴、報案講不清楚（小朋友報案、惡作劇、SWATTING、謊報病情）
     const nTr = MED.filter((m) => /^tr/.test(m.dx || '')).length;
     const nPeds = MED.filter((m) => /^p/.test(m.dx || '')).length;
@@ -2324,12 +2358,58 @@ const emsPhase1Check = (() => {
       kidCbOk = k2.pm.cbOk === 1 && !k2.pm.unk;
     }
     const unclearOk = kidHidOk && kidRevOk && prDisgOk && prRevOk && prClosed && swOk && kidCbOk;
+    // 8) 內科差分：心律不整／過敏／中毒的初判誤讀與禁忌、PHPLS 小兒證照
+    const nMedDx = MED.filter((m) => /^(ar|al|tx|ab|gu|v)[A-Z]/.test(m.dx || '')).length;
+    /** 找初判會（或不會）誤讀的案號 @param {string} dx @param {boolean} want */
+    const idFor = (dx, want) => {
+      let id = 1;
+      while (emsIdHash(id, 7) < EMS_DX_MISREAD[dx][1] !== want) id++;
+      return id;
+    };
+    const medIncOf = (imp, id) => {
+      const x = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi(imp), als: true } });
+      x.id = id;
+      return x;
+    };
+    const unl1 = Object.assign({}, Pp.unlocked);
+    const sk1 = Pp.skill;
+    Pp.skill = 40;
+    Pp.unlocked = Object.assign({}, unl1, { adenosine_iv: 1, epi_im: 1, haloperidol: 1, midazolam: 1 });
+    delete Pp.unlocked.basic_diag;
+    const preInc = medIncOf('預激症候群合併心房顫動', idFor('arWctIrr', true));
+    const apP = emsAppliedOrders(preInc, [medic]);
+    const anaInc = medIncOf('過敏性休克（食物誘發）', idFor('alAna', true));
+    const apN = emsAppliedOrders(anaInc, [medic]);
+    const epsInc = medIncOf('藥物引起之錐體外症候群', idFor('txEps', true));
+    const apE = emsAppliedOrders(epsInc, [medic]);
+    Pp.unlocked.basic_diag = 1;
+    const apP2 = emsAppliedOrders(preInc, [medic]);
+    const apN2 = emsAppliedOrders(anaInc, [medic]);
+    Pp.unlocked = unl1;
+    Pp.skill = sk1;
+    const medDxOk =
+      nMedDx >= 24 &&
+      apP.ciGiven.some((c) => c.id === 'adenosine_iv' && c.sev === 4) &&
+      apP2.read.rev &&
+      !apP2.ciGiven.length &&
+      !apP2.ids.includes('adenosine_iv') &&
+      apN.missed.length > 0 &&
+      !apN.ids.includes('epi_im') &&
+      apN2.ids.includes('epi_im') &&
+      apE.ciGiven.some((c) => c.id === 'haloperidol');
+    const ph = CERT_BY.phpls;
+    const pedInc = makeInc('ems', cPos.c, cPos.a, 'city', true, mkProbe(), { pm: { cc: mi('哮吼（中重度）') } });
+    const phplsOk =
+      !!ph &&
+      ph.pre.includes('emt2') &&
+      ph.fx.some((f) => certFxHit(f, pedInc, KIND[pedInc.k])) &&
+      !ph.fx.some((f) => certFxHit(f, preInc, KIND[preInc.k]));
     const newCcOk2 = nTr >= 10 && nPeds >= 10 && kindCcOk && unclearOk;
-    const newCcOk = newCcOk2 && ttasOk && hidOk && nNu5 >= 10 && nNu4 >= 10 && dxs.length >= 11 && dxArtOk && ciOk;
+    const newCcOk = newCcOk2 && ttasOk && hidOk && nNu5 >= 10 && nNu4 >= 10 && dxs.length >= 11 && dxArtOk && ciOk && medDxOk && phplsOk;
 
     return {
       ok: ohcaFiveOk && emsPortraitsOk && blsQuietOk && critPreOk && nurseOk && newCcOk,
-      newCcOk, nTr, nPeds, kindCcOk, kidHidOk, kidRevOk, prDisgOk, prRevOk, prClosed, swOk, kidCbOk, ttasOk, hidOk, nNu5, nNu4, nDx: dxs.length, dxArtOk, ciOk,
+      newCcOk, nTr, nPeds, kindCcOk, kidHidOk, kidRevOk, prDisgOk, prRevOk, prClosed, swOk, kidCbOk, ttasOk, hidOk, nNu5, nNu4, nDx: dxs.length, dxArtOk, ciOk, nMedDx, medDxOk, phplsOk,
       ohcaFiveOk,
       emsKindsN: emsKinds.length,
       emsPortraitsOk,
