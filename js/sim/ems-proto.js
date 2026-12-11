@@ -1372,7 +1372,7 @@ function emsProtoUnlock(id) {
   const st = emsProtoStatus(id);
   if (st.state === 'unlocked') return '此項目已核定解鎖';
   if (st.state === 'locked' && st.cert)
-    return '須先於教育訓練開辦「' + (CERT_BY[st.cert] ? CERT_BY[st.cert].full : st.cert) + '」課程';
+    return '須先於訓練中心開辦「' + (CERT_BY[st.cert] ? CERT_BY[st.cert].full : st.cert) + '」課程';
   if (st.state === 'locked') {
     const names = st.missing
       .map((pid) => {
@@ -1946,6 +1946,7 @@ function emsApplyOrderError(inc, err) {
     S.money -= amt;
     if (typeof acctLog === 'function') acctLog('emsLiab', -amt);
     S.rep = Math.max(0, S.rep - 3);
+    if (typeof pubAdd === 'function') pubAdd(-2, '救護國賠');
     msg =
       '⚖ 救護國賠：' +
       (inc.addr || '') +

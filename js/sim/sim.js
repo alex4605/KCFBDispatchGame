@@ -22,6 +22,7 @@ function step0(dt) {
     S.day++;
     if (typeof econDailyTick === 'function') econDailyTick();
     if (typeof sdayDaily === 'function') sdayDaily();
+    if (typeof pubDaily === 'function') pubDaily();
     if (typeof hazDaily === 'function') hazDaily();
     if (typeof fiDaily === 'function') fiDaily();
     if (typeof civDaily === 'function') civDaily();
@@ -55,7 +56,6 @@ function step0(dt) {
   if (typeof sdayStep === 'function') sdayStep(dt);
   if (typeof hrStep === 'function') hrStep(dt);
   if (typeof fleetStep === 'function') fleetStep(dt);
-  if (typeof emsXStep === 'function') emsXStep(dt);
   if (typeof trafficStep === 'function') trafficStep(dt);
   for (const u of S.units) stepUnit(u, dt);
   if (S.units.some((u) => u.gone)) {
@@ -335,6 +335,7 @@ function stepUnit(u, dt) {
           home(u);
         }
       } else if (u.st === 'hosp') {
+        if (typeof emsHospRefuse === 'function' && emsHospRefuse(u)) return;
         u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
         u.st = 'give';
       } else if (u.st === 'tx') {
@@ -386,6 +387,7 @@ function stepUnit(u, dt) {
       crewDown(u);
       u.tank = CODE[u.code].cap || 0;
     } else if (u.st === 'hosp') {
+      if (typeof emsHospRefuse === 'function' && emsHospRefuse(u)) return;
       u.wait = typeof emsHandoverWait === 'function' ? emsHandoverWait(u) : 9;
       u.st = 'give';
     } else if (u.st === 'tx') {

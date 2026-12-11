@@ -45,11 +45,9 @@ function mgmtRunBtn() {
 const HQ_TABS = [
   ['cc', '救災救護指揮中心', '指揮中心'],
   ['sec', '秘書室（捐贈受理・存檔）', '秘書室'],
-  ['acct', '會計室（公務預算・收支帳務・保險理賠）', '會計室'],
+  ['acct', '會計人事室（公務預算・收支帳務・保險理賠・員額・勤休・士氣・心理支持）', '會計人事室'],
   ['rescue', '災害搶救科（車輛採購與改裝・全市人員裝備整備）', '災害搶救'],
   ['ems', '緊急救護科（EMOC・預立醫療指導・救護評鑑）', '緊急救護'],
-  ['hr', '人事室（員額・勤休制度・士氣・超勤加班費・心理支持）', '人事室'],
-  ['train', '教育訓練（證照科技樹・送訓・複訓）', '教育訓練'],
   ['mgmt', '災害管理科', '災害管理'],
   ['prev', '火災預防科（危險物品管理・火災調查・預防宣導）', '火災預防'],
   ['civil', '民力運用科（雙板塊義消治理・專責分科訓練・危機裁量）', '民力運用'],
@@ -955,19 +953,32 @@ function hqPending() {
   };
 }
 
+/** 會計人事室子分頁：acct 會計、hr 人事 */
+let hqAhSub = 'acct';
+
 function hqHTML() {
+  if (hqTab === 'hr') {
+    hqTab = 'acct';
+    hqAhSub = 'hr';
+  }
+  if (hqTab === 'train') hqTab = 'cc';
   const cur = HQ_TABS.find((t) => t[0] === hqTab) || HQ_TABS[0];
   const P = hqPending();
   let body;
   if (hqTab === 'cc') body = hqCCHTML();
   else if (hqTab === 'sec') body = hqSecHTML();
-  else if (hqTab === 'acct') body = hqAcctHTML();
+  else if (hqTab === 'acct')
+    body =
+      '<div class="hqtabs" style="grid-template-columns:1fr 1fr;margin-bottom:6px"><button data-hqtab="acct:acct"' +
+      (hqAhSub !== 'hr' ? ' class="on"' : '') +
+      '>會計（預算・帳務・理賠）</button><button data-hqtab="acct:hr"' +
+      (hqAhSub === 'hr' ? ' class="on"' : '') +
+      '>人事（員額・勤休・士氣）</button></div>' +
+      (hqAhSub === 'hr' ? hqHrHTML() : hqAcctHTML());
   else if (hqTab === 'insp' || hqTab === 'stats') body = hqInspHTML();
   else if (hqTab === 'prev' || hqTab === 'haz' || hqTab === 'fi') body = hqPrevHTML();
   else if (hqTab === 'civil') body = hqCivilHTML();
   else if (hqTab === 'ems') body = hqEmsHTML();
-  else if (hqTab === 'hr') body = hqHrHTML();
-  else if (hqTab === 'train') body = hqTrainHTML();
   else if (hqTab === 'rescue') body = hqRescueHTML();
   else body = hqMgmtHTML();
   const quick = [];

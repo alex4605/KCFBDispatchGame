@@ -55,16 +55,16 @@ const HR_REQ = {
   need: { n: '依車輛需求', d: '只請增新購車輛所需員額，議會照關係比例核准' },
   plus: { n: '擴大增員', d: '另請增全市編制 3% 預備人力；擴編有爭議，議會關係 -3' },
 };
-/** EMT-P 比例政策（緊急救護科）：目標為現員中 EMT-P 所佔比例；0 為維持現況不再送訓 */
+/** EMT-P 比例政策（緊急救護科）：目標為現員中 EMT-P 所佔比例；0 為維持現況不再招考；EMT-P 為另行特考招募，不抽調現有人力 */
 const HR_EMTP = {
-  keep: { n: '維持現況', r: 0, d: '不再送訓，現有 EMT-P 維持；人員離職後不補' },
+  keep: { n: '維持現況', r: 0, d: '不再招考，現有 EMT-P 維持；人員離職後不補' },
   p10: { n: '一成', r: 0.1, d: '各分隊 EMT-P 達現員 10%' },
   p15: { n: '一成五', r: 0.15, d: '各分隊 EMT-P 達現員 15%，ALS 量能明顯提升' },
   p25: { n: '兩成五', r: 0.25, d: '各分隊 EMT-P 達現員 25%：接近全時段 ALS，養成與加給負擔最重' },
 };
 const HR_EMTP_COST = 40; // EMT-P 每名養成訓練費（萬元，含 1280 小時課程與實習）
-const HR_EMTP_DAYS = 10; // EMT-P 受訓天數
-const HR_EMTP_SEATS = 3; // 每日可開班送訓名額
+const HR_EMTP_DAYS = 10; // EMT-P 特考錄取到職天數
+const HR_EMTP_SEATS = 3; // 每日特考錄取名額
 const HR_EMTP_PAY = 0.2; // EMT-P 專業加給（每人每日，萬元）
 
 /** @type {number[] | null} 各分隊出勤中佔用人數快取（每 tick 與每次編組變動時重算） */
@@ -152,7 +152,7 @@ function hrShift(si) {
   const H = hrEnsure();
   const s = H.st[si] || { auth: 0, staff: 0 };
   const rot = HR_ROT[H.rot] || HR_ROT.d1;
-  // 送訓人員（證照課程、EMT-P 養成）離開勤務，依輪班比例分攤到當班與輪休
+  // 送訓人員（證照課程）離開勤務；特考招募不佔現有人力，依輪班比例分攤到當班與輪休
   const away = typeof certAway === 'function' ? certAway(si) : 0;
   const shift = Math.floor(Math.max(0, s.staff - away) * rot.r);
   const on = Math.max(0, Math.floor(shift * (1 - hrLeaveFrac())));
@@ -561,11 +561,11 @@ function hrSetPlan(key, val) {
       'EMT-P 比例政策：' +
       HR_EMTP[val].n +
       (need
-        ? '，需再養成 ' +
+        ? '，需再招考 ' +
           need +
           ' 名（每名 ' +
           fmtMoney(HR_EMTP_COST) +
-          '、受訓 ' +
+          '、到職 ' +
           HR_EMTP_DAYS +
           ' 天，每日最多 ' +
           HR_EMTP_SEATS +

@@ -15,7 +15,7 @@ for (const c of CERTS) for (const f of c.fx || []) if (f.k && !CERT_RX[f.k]) CER
 let CERT_FR = /** @type {Record<string, number[]> | null} */ (null);
 let CERT_FR_S = /** @type {any} */ (null);
 
-/** 確保證照狀態存在（舊存檔補預設：ACLS 依 EMT-P 全數持證並維持複訓） */
+/** 確保證照狀態存在 */
 function certEnsure() {
   if (!S.cert || typeof S.cert !== 'object') S.cert = { open: {}, tgt: {}, cnt: {}, pipe: [], last: null };
   const C = S.cert;
@@ -23,11 +23,6 @@ function certEnsure() {
   if (!C.tgt || typeof C.tgt !== 'object') C.tgt = {};
   if (!C.cnt || typeof C.cnt !== 'object') C.cnt = {};
   if (!Array.isArray(C.pipe)) C.pipe = [];
-  if (!C.cnt.acls) {
-    C.cnt.acls = [];
-    for (let si = 0; si < S.nst; si++) C.cnt.acls[si] = (S.tp && S.tp[si]) || 0;
-    if (C.tgt.acls === undefined) C.tgt.acls = 3;
-  }
   return C;
 }
 
@@ -48,9 +43,12 @@ function certCnt(id, si) {
   if (!c) return 0;
   if (id === 'emtp') return (S.tp && S.tp[si]) || 0;
   if (c.init && c.pool !== 'tp') return certStaff(si);
+  const tp = (S.tp && S.tp[si]) || 0;
+  if (c.inP && c.pool === 'tp') return tp;
   const C = certEnsure();
   const raw = (C.cnt[id] && C.cnt[id][si]) || 0;
-  return Math.min(raw, certPool(c, si));
+  // EMT-P 養成內含：EMT-P 人員自動持證，另加一般人員送訓取得者
+  return Math.min(raw + (c.inP ? tp : 0), certPool(c, si));
 }
 
 /** 可持證上限：受訓母數與各前置證照持證人數取小 */
@@ -114,7 +112,7 @@ function certTotal(id) {
 function certOpened(id) {
   const c = CERT_BY[id];
   if (!c) return false;
-  return !!(c.init || id === 'emtp' || certEnsure().open[id]);
+  return !!(c.init || id === 'emtp' || (c.inP && c.pool === 'tp') || certEnsure().open[id]);
 }
 
 /** 可否開辦：前置證照均已開辦 */
@@ -168,8 +166,8 @@ function certSetTgt(id, lv) {
 /** 分隊受訓中（離開勤務）人數：證照課程＋EMT-P 養成 */
 function certAway(si) {
   let n = 0;
-  if (S.cert && Array.isArray(S.cert.pipe)) for (const p of S.cert.pipe) if (p.si === si) n++;
-  if (S.hr && Array.isArray(S.hr.tpPipe)) for (const p of S.hr.tpPipe) if (p.si === si) n++;
+  // 特考招募（EMT-P、ARFF、NAP）不抽調現有人力
+  if (S.cert && Array.isArray(S.cert.pipe)) for (const p of S.cert.pipe) if (p.si === si && !p.rec) n++;
   return n;
 }
 
@@ -221,7 +219,7 @@ function certDaily() {
   // 送訓：各課程輪流各派一名（每日起點輪替），直到課程名額或全校名額用完；每名挑「目標差距」最大的分隊
   let cap = certCap();
   const away = new Array(S.nst).fill(0);
-  for (const p of C.pipe) away[p.si]++;
+  for (const p of C.pipe) if (!p.rec) away[p.si]++;
   const act = CERTS.filter((c) => (C.tgt[c.id] || 0) > 0 && c.seats && c.id !== 'emtp' && certOpened(c.id));
   const used = new Array(act.length).fill(0);
   const inPipe = act.map((c) => {
@@ -243,7 +241,7 @@ function certDaily() {
         const have = certCnt(c.id, si) + inPipe[j][si];
         if (have + 1 > certPool(c, si)) continue;
         // 同一分隊同時受訓不超過現員一成五，避免抽空勤務
-        if (away[si] >= Math.max(1, Math.floor(certStaff(si) * 0.15))) continue;
+        if (!c.rec && away[si] >= Math.max(1, Math.floor(certStaff(si) * 0.15))) continue;
         const g = tr * certBase(c, si) - have;
         if (g > bg) {
           bg = g;
@@ -257,11 +255,18 @@ function certDaily() {
     }
     S.money -= c.cost || 0;
     spend += c.cost || 0;
-    C.pipe.push({ id: c.id, si: bi, day: S.day + (c.days || 1) });
+    C.pipe.push(
+      c.rec
+        ? { id: c.id, si: bi, day: S.day + (c.days || 1), rec: 1 }
+        : { id: c.id, si: bi, day: S.day + (c.days || 1) },
+    );
     inPipe[j][bi]++;
-    away[bi]++;
     used[j]++;
-    cap--;
+    // 特考招募不佔消防學校名額
+    if (!c.rec) {
+      away[bi]++;
+      cap--;
+    }
     sent++;
   }
   if (spend > 0 && typeof acctLog === 'function') acctLog('train', -Math.round(spend));

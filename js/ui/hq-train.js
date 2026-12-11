@@ -6,7 +6,7 @@ let CERT_SEL = 'ff2';
 
 /** 節點狀態：init 初任、open 已開辦、avail 可開辦、lock 鎖定 */
 function certState(c) {
-  if (c.init || c.id === 'emtp') return 'init';
+  if (c.init || c.id === 'emtp' || (c.inP && c.pool === 'tp')) return 'init';
   if (certOpened(c.id)) return 'open';
   return certMissing(c.id).length ? 'lock' : 'avail';
 }
@@ -25,7 +25,7 @@ function certNodeHTML(c) {
           .map((q) => CERT_BY[q].n)
           .join('、')
       : st === 'avail'
-        ? '開辦 ' + fmtMoney(c.open || 0)
+        ? (c.rec ? '特考 ' : '開辦 ') + fmtMoney(c.open || 0)
         : '持證 ' + pct + '%' + (st === 'open' && c.seats ? ' · ' + CERT_TGT[lv].n : '');
   return (
     '<button class="crt-node ' +
@@ -59,11 +59,12 @@ function certDetailHTML(c) {
     h += typeof hqEmtpPolicyHTML === 'function' ? hqEmtpPolicyHTML(hqEnsureSt()) : '';
   } else if (st === 'avail' || st === 'lock') {
     h +=
-      '<div class="sub">每名送訓 ' +
+      '<div class="sub">' +
+      (c.rec ? '特考招募每名 ' : '每名送訓 ') +
       fmtMoney(c.cost || 0) +
-      '、受訓 ' +
+      (c.rec ? '、到職 ' : '、受訓 ') +
       (c.days || 0) +
-      ' 天（離開勤務）、每日最多 ' +
+      (c.rec ? ' 天（不抽調現有人力）、每日最多 ' : ' 天（離開勤務）、每日最多 ') +
       (c.seats || 0) +
       ' 名' +
       (c.renew ? '、每 ' + c.renew + ' 天複訓' : '') +
@@ -74,11 +75,15 @@ function certDetailHTML(c) {
       c.id +
       '"' +
       (st === 'lock' || S.money < (c.open || 0) ? ' disabled' : '') +
-      '>開辦課程（' +
+      '>' +
+      (c.rec ? '開辦特考（' : '開辦課程（') +
       fmtMoney(c.open || 0) +
       '）</button>';
   } else if (c.seats && !(c.init && c.pool !== 'tp')) {
-    h += '<div class="shopg">送訓目標（全市持證比例）</div><div class="buy hqbuy ems-train">';
+    h +=
+      '<div class="shopg">' +
+      (c.rec ? '招考目標' : '送訓目標') +
+      '（全市持證比例）</div><div class="buy hqbuy ems-train">';
     CERT_TGT.forEach((t, i) => {
       h +=
         '<button data-cert="tgt:' +
@@ -101,7 +106,8 @@ function certDetailHTML(c) {
       certTotal(c.id) +
       ' 名（' +
       Math.round(certCityFrac(c.id) * 100) +
-      '%）· 受訓中 ' +
+      '%）· ' +
+      (c.rec ? '特考到職中 ' : '受訓中 ') +
       inPipe +
       ' · 每名 ' +
       fmtMoney(c.cost || 0) +
@@ -133,7 +139,7 @@ function certDetailHTML(c) {
   return h + '</div>';
 }
 
-/** 教育訓練分頁 */
+/** 訓練中心：證照科技樹分頁 */
 function hqTrainHTML() {
   const C = certEnsure();
   const L = C.last;

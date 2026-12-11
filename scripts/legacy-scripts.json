@@ -30,6 +30,7 @@
   "js/sim/stats.js",
   "js/sim/ems-proto.js",
   "js/sim/ems-x.js",
+    "js/sim/pub.js",
   "js/sim/prev-haz.js",
   "js/sim/prev-fi.js",
   "js/sim/civil.js",

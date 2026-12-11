@@ -56,6 +56,7 @@ const MAIN_CLICK = [
   'buy',
   'hrplan',
   'flt',
+  'tctab',
   'cert',
   'emsx',
   'newst',
@@ -133,14 +134,27 @@ function handleHqClick(D) {
     ui();
     return true;
   }
+  if (D.tctab) {
+    TC_TAB = D.tctab === 'lv' ? 'lv' : 'cert';
+    dirty();
+    ui();
+    return true;
+  }
   if (D.hqtab) {
     const [tb, sub] = String(D.hqtab).split(':');
+    // 證照與 EMT-P 已移到訓練中心
+    if (tb === 'train') {
+      if (typeof emsTreeOn !== 'undefined' && emsTreeOn && typeof emsTreeClose === 'function') emsTreeClose();
+      tcOpen(D.cert);
+      if (isMob()) setMobTab('detail');
+      return true;
+    }
+    if (tb === 'acct' || tb === 'hr') hqAhSub = tb === 'hr' || sub === 'hr' ? 'hr' : 'acct';
     hqTab = tb;
     if (tb === 'insp' && sub && typeof inspSub !== 'undefined') inspSub = sub;
     if (tb === 'rescue' && typeof hqRescTab !== 'undefined')
       hqRescTab = /** @type {'fleet' | 'gear'} */ (sub === 'gear' ? 'gear' : 'fleet');
     hqLastBuy = null;
-    if (tb === 'train' && D.cert && typeof certClick === 'function') certClick(D.cert);
     if (typeof emsTreeOn !== 'undefined' && emsTreeOn && typeof emsTreeClose === 'function') emsTreeClose();
     dirty();
     ui();

@@ -132,6 +132,7 @@ function hazExpose(o, how) {
     pen = Math.round(T.pen * hazMedK());
   H.old = H.old.filter((x) => x !== o);
   S.rep -= pen;
+  if (typeof pubAdd === 'function') pubAdd(-3, '弊案曝光');
   hazRel('med', T.med);
   if (T.pol) hazRel('pol', T.pol);
   if (s) {
@@ -172,8 +173,11 @@ function hazRelDaily() {
     S.rep += 1;
     msg = '媒體報導消防局公安稽查成效（評鑑 +1）';
   }
-  // 緩慢回歸中性
-  for (const k of ['pol', 'med']) if (r[k] !== 50) r[k] += r[k] > 50 ? -1 : 1;
+  // 緩慢回歸：議會關係回歸民意值（民意 70 → 議會慢慢升到 70），媒體信任回歸中性
+  for (const k of ['pol', 'med']) {
+    const tgt = k === 'pol' && typeof pubGet === 'function' ? Math.round(pubGet()) : 50;
+    if (r[k] !== tgt) r[k] += Math.max(-1, Math.min(1, tgt - r[k]));
+  }
 }
 const hazSite = (id) => (S.hz && S.hz.sites.find((s) => s.id === id)) || null;
 const hazRun = () => S.duties.filter((d) => d.haz).length;

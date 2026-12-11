@@ -48,6 +48,8 @@ function ui() {
     '|' +
     Math.round(S.rep) +
     '|' +
+    Math.round(typeof pubGet === 'function' ? pubGet() : 0) +
+    '|' +
     S.score +
     '|' +
     hqp.total +
@@ -63,6 +65,20 @@ function ui() {
     $('hRep').textContent =
       Math.round(S.rep) + (S.repLast && S.t - S.repLast.t < 4 ? ' +' + S.repLast.g.toFixed(1) : '');
     $('hScore').textContent = S.score;
+    const hp = $('hPub');
+    if (hp && typeof pubGet === 'function') {
+      const pv = Math.round(pubGet());
+      hp.textContent = String(pv);
+      hp.style.color = pv >= 65 ? 'var(--grn)' : pv >= 45 ? '' : 'var(--red)';
+      const cp = $('chipPub');
+      if (cp)
+        cp.title =
+          '民意輿情 ' +
+          pv +
+          '（' +
+          pubLabel(pv) +
+          '）：市民對消防局的整體觀感，隨日常勤務表現變動；議會關係會慢慢回歸到民意值';
+    }
     let fr = 0;
     if (S.ix) for (let i = 0; i < S.nst; i++) fr += S.ix.idle[i];
     $('hIdle').textContent = fr + '/' + S.units.length;
@@ -263,6 +279,11 @@ $('btnPause').onclick = (e) => {
 $('btnHQ').onclick = () => {
   closeMobMenu();
   if (typeof hqFocus === 'function') hqFocus();
+  if (isMob()) setMobTab('detail');
+};
+$('btnTC').onclick = () => {
+  closeMobMenu();
+  if (typeof tcOpen === 'function') tcOpen();
   if (isMob()) setMobTab('detail');
 };
 $('btnSday').onclick = () => {

@@ -1,35 +1,8 @@
 // 緊急救護延伸系統：院際轉送、急診壓床（延遲交接）、救護人員心理負荷、TOR 終止急救
-// - 院際轉送：一般／中度級醫院急診壅塞時把重症病人轉往重度級醫院，須 ALS 救護車隨車
+// - 醫院拒收：院際轉送由民間救護車執行，消防救護車只在少數情況（急診塞不下、無專科醫師）被拒收時改送重度級醫院
 // - 急診壓床：後送醫院急診越滿，救護車交接越久；EMOC 分流協調員可減半
 // - 心理負荷：OHCA、死亡、大量傷病患與殉職累積壓力，壓力壓低士氣目標；心理支持方案與心理急救證照加速消退
 'use strict';
-
-/** 院際轉送案類（不進一般進線抽選池，由醫院依急診壅塞程度提出） */
-KIND.ift = {
-  n: '院際轉送',
-  ch: '轉',
-  t: 220,
-  col: C.ems,
-  lv: 0,
-  carry: 1,
-  z: 'none',
-  quiet: 1,
-  ift: 1,
-  cls: '救護',
-  base: [GB('ems', 1, 1)],
-  dur: 10,
-  pay: 1100,
-  pen: 8,
-  q: '病人目前的狀況和要轉去哪一家？',
-  close: '收到，ALS 救護車前往，請備妥病歷、影像與轉診單。',
-  dlg: [
-    ['急診這邊有一位急性心肌梗塞要轉醫學中心做心導管', '已經給過抗血小板藥物，血壓還穩定'],
-    ['病人疑似中風，需要轉到有血栓移除能力的醫院', '發作時間大約一個小時前'],
-    ['我們急診滿床，重大外傷病人需要轉重度級醫院', '已經輸液兩袋，腹部超音波有積液'],
-  ],
-};
-// 轉送病況：胸痛、中風、呼吸窘迫、上消化道出血、重大車禍
-MCMAP.ift = [12, 13, 15, 17, 72];
 
 /** 心理支持方案（人事室） */
 const EMSX_PSY = {
@@ -42,9 +15,10 @@ const EMSX_COORD_COST = 30; // EMOC 分流協調員每日人事費（萬元）
 /** 確保延伸系統狀態 */
 function emsXEnsure() {
   if (!S.emsX || typeof S.emsX !== 'object')
-    S.emsX = { ift: 0, iftLog: [], coord: 0, offload: 0, offN: 0, stress: 10, psy: 'none', tor: 0 };
+    S.emsX = { ref: 0, refLog: [], coord: 0, offload: 0, offN: 0, stress: 10, psy: 'none', tor: 0 };
   const X = S.emsX;
-  if (!Array.isArray(X.iftLog)) X.iftLog = [];
+  if (!Array.isArray(X.refLog)) X.refLog = [];
+  if (typeof X.ref !== 'number') X.ref = 0;
   if (!EMSX_PSY[X.psy]) X.psy = 'none';
   if (typeof X.stress !== 'number') X.stress = 10;
   return X;
@@ -107,56 +81,64 @@ function emsHandoverWait(u) {
   return Math.max(4, Math.round(base * f));
 }
 
-/** 院際轉送目的地：該案件指定的重度級醫院 */
-function emsIftDest(u) {
-  if (u.inc == null) return null;
-  const inc = S.inc.find((i) => i.id === u.inc);
-  if (!inc || inc.iftTo == null || !HOSP[inc.iftTo]) return null;
-  return HOSP[inc.iftTo];
+/** 改送目的地：醫院拒收後指定的重度級醫院 */
+function emsRedirDest(u) {
+  return u.hTo != null && HOSP[u.hTo] ? HOSP[u.hTo] : null;
 }
 
-/** 每 tick：依一般／中度級醫院急診壅塞程度累積院際轉送需求 */
-function emsXStep(dt) {
-  if (!HOSP.length || typeof spawn !== 'function') return;
+/** 須專科處置的個案（心導管、中風、重大創傷、OHCA） */
+const emsNeedsSpec = (u) => !!u.hcrit;
+
+/**
+ * 到院時醫院拒收（低機率）：急診塞不下或該院無對應專科醫師時，改送最近有量能的重度級醫院
+ * 回傳 true 表示已改道，呼叫端不要進入交接
+ */
+function emsHospRefuse(u) {
+  if (u.hTo != null || !HOSP.length) return false;
   const snap = emsXSnap();
-  if (!snap) return;
-  const X = emsXEnsure();
-  // 各一般／中度級醫院各自累積轉出需求（急診越滿越快），先滿一件者提出
-  if (!Array.isArray(X.iftA)) X.iftA = [];
-  const dl = typeof DAY_LEN === 'number' ? DAY_LEN : 360;
-  let from = -1;
-  for (const h of snap.hospitals) {
-    if (h.tier === 'heavy' || h.idx >= HOSP.length) continue;
-    X.iftA[h.idx] = (X.iftA[h.idx] || 0) + (dt * (0.5 + Math.max(0, h.edPct - 60) / 40)) / dl;
-    if (X.iftA[h.idx] >= 1 && from < 0) from = h.idx;
+  if (!snap) return false;
+  const hi = emsXHospAt(Math.round(u.x), Math.round(u.y));
+  const h = snap.hospitals[hi];
+  if (!h || h.tier === 'heavy') return false;
+  let p = 0;
+  let why = '';
+  if (h.edPct >= 95) {
+    p += 0.08;
+    why = '急診滿床塞不下';
   }
-  if (from < 0) return;
-  X.iftA[from] -= 1;
-  // 目的地：距離最近的重度級醫院
-  const fpX = emsXHospXY(HOSP[from]);
+  if (emsNeedsSpec(u) && (h.resusAvail === 0 || h.tier === 'basic')) {
+    p += 0.06;
+    why = why || '無對應專科醫師';
+  }
+  if (!p || rng() >= p) return false;
   let to = -1,
     td = 1e9;
-  for (const h of snap.hospitals) {
-    if (h.tier !== 'heavy' || h.idx >= HOSP.length) continue;
-    const p = emsXHospXY(HOSP[h.idx]);
-    const d = Math.abs(p[0] - fpX[0]) + Math.abs(p[1] - fpX[1]);
+  const fp = emsXHospXY(HOSP[hi]);
+  for (const o of snap.hospitals) {
+    if (o.tier !== 'heavy' || o.idx >= HOSP.length || o.edPct >= 98) continue;
+    const q = emsXHospXY(HOSP[o.idx]);
+    const d = Math.abs(q[0] - fp[0]) + Math.abs(q[1] - fp[1]);
     if (d < td) {
       td = d;
-      to = h.idx;
+      to = o.idx;
     }
   }
-  if (to < 0) return;
-  const H = HOSP[from];
-  const near = (x, y) =>
-    x >= H.p[0] - 2 && x <= H.p[0] + (H.w || 1) + 1 && y >= H.p[1] - 2 && y <= H.p[1] + (H.h || 1) + 1;
-  const inc = spawn({ k: 'ift', where: near, ov: { nm: '院際轉送：' + H.n + ' → ' + HOSP[to].n } });
-  if (!inc) return;
-  inc.iftFrom = from;
-  inc.iftTo = to;
-  inc.pm.als = 1;
-  X.ift++;
-  X.iftLog.push({ day: S.day, from: H.n, to: HOSP[to].n });
-  if (X.iftLog.length > 20) X.iftLog.shift();
+  if (to < 0) return false;
+  u.hTo = to;
+  const r = toHosp(u);
+  if (!r.p || !r.p.length) {
+    u.hTo = undefined;
+    return false;
+  }
+  u.path = r.p;
+  if (typeof orientUnitToPath === 'function') orientUnitToPath(u, r.p);
+  const X = emsXEnsure();
+  X.ref++;
+  X.refLog.push({ day: S.day, from: HOSP[hi].n, to: HOSP[to].n, why });
+  if (X.refLog.length > 20) X.refLog.shift();
+  emsStress(0.3);
+  msg = (u.cs || u.code) + '：' + HOSP[hi].n + '拒收（' + why + '），改送' + HOSP[to].n;
+  return true;
 }
 
 /** 心理負荷增減 */

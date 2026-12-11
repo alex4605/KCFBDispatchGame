@@ -843,8 +843,8 @@ function hospFor(x, y) {
   return { h: b, d: bd };
 }
 function toHosp(u) {
-  // 院際轉送：送往案件指定的重度級醫院
-  const dh = typeof emsIftDest === 'function' ? emsIftDest(u) : null;
+  // 醫院拒收後改送指定的重度級醫院
+  const dh = typeof emsRedirDest === 'function' ? emsRedirDest(u) : null;
   const h = dh || hospFor(Math.round(u.x), Math.round(u.y)).h;
   return { h, p: h ? chase(baseF(h, 0), u) : null };
 }
@@ -860,6 +860,7 @@ function home(u) {
   u._sigRepAt = undefined;
   u.tsec = undefined;
   u.tsecT = 0;
+  u.hTo = undefined;
   // 跨縣市支援車隊：任務結束直接返回原縣市（離開轄區）
   // 特殊日義消車（民車／警備車）：任務結束就地解散
   if (u.ma || u.vol) {
@@ -921,6 +922,8 @@ function release(inc, ok) {
       u.inc = null;
       unpark(u);
       if (ok && isAmb(u) && KIND[inc.k].carry && !inc.pm.dead) {
+        u.hTo = undefined;
+        u.hcrit = inc.pm.als || inc.pm.ohca || /trauma|stroke|stemi/.test(inc.k) ? 1 : 0;
         const tp = toHosp(u).p;
         if (tp && tp.length) {
           u.path = tp;

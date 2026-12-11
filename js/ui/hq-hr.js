@@ -185,7 +185,7 @@ function hqHrHTML() {
         (r.quit ? ' · <b style="color:var(--red)">離職 ' + r.quit + '</b>' : '') +
         (r.hired ? ' · 招募 ' + r.hired : '') +
         (r.arrived ? ' · 結訓分發 ' + r.arrived : '') +
-        (r.tpSent ? ' · EMT-P 送訓 ' + r.tpSent : '') +
+        (r.tpSent ? ' · EMT-P 特考錄取 ' + r.tpSent : '') +
         (r.tpGrad ? ' · EMT-P 結訓 ' + r.tpGrad : '') +
         '</div>';
   }
@@ -220,6 +220,28 @@ function hqHrCouncilHTML() {
     ' 天送議會審議。議會關係 30 以下不核准且刪減三成出缺員額，70 以上全額核准。' +
     (R.gap ? ' <b style="color:var(--red)">目前全市需求缺口 ' + R.gap + ' 人。</b>' : '') +
     '</div></div>';
+  if (typeof pubGet === 'function') {
+    const P = pubEnsure();
+    const pv = Math.round(P.v);
+    const last = P.hist.length ? P.hist[P.hist.length - 1] : null;
+    const why = last
+      ? Object.keys(last.why)
+          .filter((k) => Math.abs(last.why[k]) >= 0.1)
+          .map((k) => k + ' ' + (last.why[k] > 0 ? '+' : '') + last.why[k].toFixed(1))
+          .join(' · ')
+      : '';
+    h +=
+      '<div class="ems-skill"><div class="ems-skill-hd"><b>民意輿情 <span class="mono">' +
+      pv +
+      '</span>（' +
+      pubLabel(pv) +
+      '）</b><span class="sub">議會關係每日往民意值回歸 ' +
+      (pol < pv ? '↗' : pol > pv ? '↘' : '→') +
+      '</span></div>' +
+      '<div class="sub">由日常勤務表現累積：結案成功率、迅速結案、受困救出、OHCA 救回加分；案件逾時（重大案件加重）、弊案曝光、救護國賠扣分。' +
+      (last ? '昨日 ' + (last.d > 0 ? '+' : '') + last.d.toFixed(1) + (why ? '（' + hrEsc(why) + '）' : '') : '') +
+      '</div></div>';
+  }
   h += hrPolicyRow(
     '本期員額提案',
     'req',
@@ -266,7 +288,7 @@ function hqEmtpPolicyHTML(si) {
       let need = 0;
       for (let i = 0; i < S.nst; i++)
         need += r && H.st[i] ? Math.max(0, Math.ceil(H.st[i].staff * r) - (S.tp[i] || 0)) : 0;
-      return need ? '需養成 ' + need + ' 名 · ' + fmtMoney(need * HR_EMTP_COST) : '不需送訓';
+      return need ? '需招考 ' + need + ' 名 · ' + fmtMoney(need * HR_EMTP_COST) : '不需招考';
     },
     'hrplan',
   );
@@ -277,15 +299,15 @@ function hqEmtpPolicyHTML(si) {
     (staff ? Math.round((tot / staff) * 100) : 0) +
     '%）· 目標 ' +
     tgt +
-    ' · 受訓中 ' +
+    ' · 特考到職中 ' +
     inTrain +
     ' · 本分隊 ' +
     (S.tp[si] || 0) +
-    ' 名。每名養成 ' +
+    ' 名。EMT-P 為另行特考招募的特殊職系（不抽調現有人力），考取即同時完成 PHTLS、ACLS、TECC、ETTC。每名招考與養成 ' +
     fmtMoney(HR_EMTP_COST) +
-    '、受訓 ' +
+    '、到職 ' +
     HR_EMTP_DAYS +
-    ' 天，每日最多送訓 ' +
+    ' 天，每日最多錄取 ' +
     HR_EMTP_SEATS +
     ' 名；專業加給每人每日 ' +
     HR_EMTP_PAY +

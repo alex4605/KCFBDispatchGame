@@ -2863,14 +2863,57 @@ const certCheck14 = (() => {
     for (const pid of emsProtoNode('efast').prereqs) P.unlocked[pid] = 1;
     const gate = emsProtoStatus('efast');
     const gateMsg = emsProtoUnlock('efast');
-    const gateOk = gate.state === 'locked' && gate.cert === 'pocus2' && /教育訓練/.test(gateMsg);
+    const gateOk = gate.state === 'locked' && gate.cert === 'pocus2' && /訓練中心/.test(gateMsg);
     certOpen('pocus1');
     certOpen('pocus2');
     const openGate = emsProtoStatus('efast').state === 'available';
     const tor = emsProtoNode('tor');
     const torOk = !!tor && tor.prereqs.includes('prehosp_md') && tor.cert === 'acls' && emsProtoNode('pocus_cert').cert === 'pocus1';
-    // 5) 院際轉送：案類存在且不進隨機池，目的地為重度級醫院
-    const iftOk = !!KIND.ift && KIND.ift.z === 'none';
+    // 5) 院際轉送由民護執行（無消防轉送案類）；急診滿床／無專科時低機率拒收，改送重度級醫院
+    const iftGone = !KIND.ift;
+    const realSnap0 = emsXSnap;
+    const midIdx = HOSP.findIndex((h, i) => EMOC_HOSP_META[i] && EMOC_HOSP_META[i].tier !== 'heavy');
+    emsXSnap = () => ({ hospitals: HOSP.map((h, i) => ({ idx: i, tier: EMOC_HOSP_META[i].tier, edPct: i === midIdx ? 100 : 50, resusAvail: i === midIdx ? 0 : 2 })) });
+    const ra = S.units.find((u) => u.code === '91');
+    // 救護車實際抵達該院的路口位置
+    ra.hTo = midIdx;
+    const rp = toHosp(ra).p;
+    const at = rp[rp.length - 1];
+    let refused = 0, redirTo = -1;
+    for (let k = 0; k < 60 && !refused; k++) {
+      ra.x = at[0]; ra.y = at[1]; ra.hTo = undefined; ra.hcrit = 1; ra.st = 'hosp';
+      if (emsHospRefuse(ra)) { refused = 1; redirTo = ra.hTo; }
+    }
+    ra.x = at[0]; ra.y = at[1];
+    const again = emsHospRefuse(ra);
+    emsXSnap = realSnap0;
+    const iftOk = iftGone && refused === 1 && EMOC_HOSP_META[redirTo].tier === 'heavy' && !again && emsXEnsure().ref >= 1;
+    ra.hTo = undefined; ra.st = 'idle'; ra.path = [];
+    // 5b) 證照修正：EMT-P 特考內含 PHTLS／ACLS／TECC／ETTC；ARFF、NAP 特考不抽調人力；PFA、NRP、CIT 在 EMT-2 之後；雲梯與駕駛不是證照
+    S.tp[0] = 5;
+    certDirty();
+    const bundleOk = certCnt('acls', 0) === 5 && certCnt('ettc', 0) === 5 && certCnt('phtls', 0) >= 5 && certCnt('tecc', 0) >= 5 && certOpened('acls');
+    const recOk = CERT_BY.arff.rec && CERT_BY.nap.rec && CERT_BY.emtp.rec && !CERT_BY.dro && !CERT_BY.aer;
+    const preOk = ['pfa', 'nrp', 'cit'].every((id) => CERT_BY[id].pre.join() === 'emt2' && CERT_BY[id].col === 2) && CERT_BY.pfa.n === 'PFA';
+    S.hr.tpPipe.push({ si: 0, day: S.day + 5 });
+    const tpAwayOk = certAway(0) === S.cert.pipe.filter((p) => p.si === 0 && !p.rec).length;
+    S.hr.tpPipe.pop();
+    // 5c) 民意輿情：逾時扣分、OHCA 救回加分；議會關係往民意回歸
+    const P0 = pubEnsure();
+    P0.v = 60;
+    pubOnCase('timeout', { k: 'ems', pm: {}, left: 0, max: 100 }, 10);
+    const pubDown = pubGet() < 60;
+    const pv0 = pubGet();
+    pubOnCase('close', { k: 'ems', pm: { ohcaRosc: 1 }, left: 50, max: 100 }, 0);
+    const pubUp = pubGet() > pv0;
+    P0.v = 80;
+    hazEnsure().rel.pol = 50;
+    hazRelDaily();
+    const polUp = S.hz.rel.pol === 51;
+    P0.v = 20;
+    hazRelDaily();
+    const polDown = S.hz.rel.pol === 50;
+    const pubOk = pubDown && pubUp && polUp && polDown;
     // 6) 急診壓床延誤：急診滿床時交接變久，分流協調員減半
     const realSnap = emsXSnap;
     emsXSnap = () => ({ hospitals: HOSP.map(() => ({ edPct: 100, resusAvail: 0 })) });
@@ -2894,19 +2937,22 @@ const certCheck14 = (() => {
     const s1 = X.stress;
     emsXDaily();
     const psyOk = X.psy === 'pro' && s1 - X.stress >= 7;
-    // 8) 介面：教育訓練分頁、人事室心理支持、EMOC 協調員
+    // 8) 介面：訓練中心（證照科技樹）、會計人事室合併（心理支持、民意）、EMOC 協調員
     CERT_SEL = 'nap';
-    const ui1 = hqTrainHTML();
+    tcOpen();
+    const ui1 = schoolHTML();
     hqTab = 'hr';
-    const ui2 = hqHrHTML();
+    const ui2 = hqHTML();
     const ui3 = hqEmocHTML();
-    const uiOk = /NAP/.test(ui1) && ui1.includes('data-cert="sel:ff2"') && ui1.includes('INSARAG') && ui2.includes('data-emsx="psy:pro"') && ui3.includes('data-emsx="coord:1"');
-    return { ok: initOk && listOk && openOk && awayOk && gradOk && gateOk && openGate && torOk && iftOk && handOk && stOk && morOk && psyOk && uiOk,
-      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, handOk, w1, w2, stOk, morOk, psyOk, uiOk };
+    const tabsOk = HQ_TABS.some((t) => t[2] === '會計人事室') && !HQ_TABS.some((t) => t[0] === 'hr' || t[0] === 'train');
+    const uiOk = tabsOk && sel === SCHOOL_ID && /NAP/.test(ui1) && ui1.includes('data-cert="sel:ff2"') && ui1.includes('INSARAG') && ui1.includes('data-tctab="lv"') &&
+      ui2.includes('data-emsx="psy:pro"') && ui2.includes('民意輿情') && ui2.includes('data-hqtab="acct:acct"') && ui3.includes('data-emsx="coord:1"');
+    return { ok: initOk && listOk && openOk && awayOk && gradOk && gateOk && openGate && torOk && iftOk && bundleOk && recOk && preOk && tpAwayOk && pubOk && handOk && stOk && morOk && psyOk && uiOk,
+      initOk, inits, listOk, n: CERTS.length, openOk, openErr, awayOk, away, gradOk, gateOk, gate, openGate, torOk, iftOk, refused, bundleOk, recOk, preOk, tpAwayOk, pubOk, pubDown, pubUp, polUp, polDown, handOk, w1, w2, stOk, morOk, psyOk, uiOk, tabsOk };
   })()`);
 })();
 check(
-  '14. 教育訓練證照科技樹（七張畢業證照、開辦送訓、持證比例、POCUS 醫囑門檻、TOR）、院際轉送、急診壓床、心理負荷',
+  '14. 訓練中心證照科技樹（七張畢業證照、送訓與特考、EMT-P 內含證照、持證比例、POCUS 醫囑門檻、TOR）、醫院拒收改送、急診壓床、心理負荷、民意輿情與議會回歸、會計人事室',
   certCheck14.ok,
   certCheck14,
 );

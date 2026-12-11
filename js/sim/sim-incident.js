@@ -104,6 +104,7 @@ function stepIncident(i, dt) {
     S.rep -= inc.pen;
     msg = '逾時：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 -' + inc.pen + '）';
     if (typeof opinionEvent === 'function') opinionEvent('timeout', inc, { pen: inc.pen });
+    if (typeof pubOnCase === 'function') pubOnCase('timeout', inc, inc.pen);
     if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 0);
     if (typeof emsEvaluateCase === 'function') emsEvaluateCase(inc, 0);
     if (typeof statsRecord === 'function') statsRecord(inc, 0, -inc.pen);
@@ -794,6 +795,7 @@ function closeIncident(inc, i) {
   if (emsEval) tail += '；救護評等：' + emsEval.label;
   msg = '結案：' + (inc.nm || Kd.n) + ' ' + inc.addr + '（評鑑 +' + rg.toFixed(1) + '）' + tail;
   if (typeof opinionEvent === 'function') opinionEvent('close', inc, { rg, tail });
+  if (typeof pubOnCase === 'function') pubOnCase('close', inc, 0);
   if (!inc.train && typeof sfxClear === 'function') sfxClear();
   if (typeof fiOnClose === 'function') fiOnClose(inc);
   if (inc.sd && typeof sdayDone === 'function') sdayDone(inc, 1);

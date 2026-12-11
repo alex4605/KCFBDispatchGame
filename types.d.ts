@@ -51,6 +51,10 @@ interface VehicleStats {
 
 /** 單一消防／救護／特種車輛（S.units 元素） */
 interface Unit {
+  /** 醫院拒收後改送的醫院索引 */
+  hTo?: number;
+  /** 後送個案須專科處置 */
+  hcrit?: number;
   id: number;
   /** 所屬分隊索引（對應 SPOT[si]） */
   si: number;
@@ -301,19 +305,25 @@ interface GameState {
     open: Record<string, number>;
     tgt: Record<string, number>;
     cnt: Record<string, number[]>;
-    pipe: Array<{ id: string; si: number; day: number }>;
+    pipe: Array<{ id: string; si: number; day: number; rec?: number }>;
     last: { day: number; grad: number; sent: number; spend: number; pay: number; lapse: number } | null;
   };
+  /** 民意輿情（0～100）與每日紀錄 */
+  pub?: {
+    v: number;
+    d: number;
+    why: Record<string, number>;
+    hist: Array<{ day: number; v: number; d: number; why: Record<string, number> }>;
+  };
   emsX?: {
-    ift: number;
-    iftLog: Array<{ day: number; from: string; to: string }>;
+    ref: number;
+    refLog: Array<{ day: number; from: string; to: string; why: string }>;
     coord: number;
     offload: number;
     offN: number;
     stress: number;
     psy: string;
     tor: number;
-    iftA?: number[];
     offDay?: number;
   };
   budgetLog: Array<{
@@ -868,8 +878,6 @@ interface FiCase {
 }
 interface Incident {
   /** 院際轉送：起點與目的醫院索引 */
-  iftFrom?: number;
-  iftTo?: number;
   /** 案名（覆寫 KIND[k].n） */
   n?: string;
   /** 所屬特殊日 ID */
