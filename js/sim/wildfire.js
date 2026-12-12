@@ -615,7 +615,7 @@ function wfIncident(inc, dt, first) {
   const np = Math.min(inc.phs.length - 1, Math.floor((inc.work / inc.dur) * inc.phs.length));
   if (np > inc.ph) {
     inc.ph = np;
-    radio(inc, first ? first.cs : '現場', '進入「' + inc.phs[np] + '」階段。');
+    radioPhaseSay(inc, first, inc.phs[np]);
   }
   if (!W.done) inc.left -= dt * (first ? 0.15 : 1);
 }

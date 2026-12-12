@@ -91,24 +91,40 @@ function radioUrgency(inc) {
   return urg;
 }
 
-/** 階段切換通聯句（確定性雜湊不消耗 rng）。
- * 緊急度只影響通聯怎麼傳（呼號前綴、音效的急促感），文字本身維持無線電慣用的簡短事實，不寫形容詞或旁白。 */
+/** 階段切換時的補充通聯（確定性雜湊不消耗 rng）：只有真的有事要講才發，沒內容回傳空字串。
+ * 不再發「轉入『XX』，各組依分工執行」這類只報階段名的填空句；具體作業由 SC 對照表另外回報。 */
 function radioPhaseLine(inc, nm) {
   const urg = radioUrgency(inc);
-  const h = radioHash((inc ? inc.id : 0) + '|' + nm);
+  const Kd = KIND[inc.k];
+  const trap = (inc.pm && inc.pm.trap) | 0;
   if (urg >= 2) {
-    const lines = [
-      '轉入「' + nm + '」，各組依分工執行，安全官注意撤退路線。',
-      '現在進行「' + nm + '」，非必要通話暫停。',
-      '轉入「' + nm + '」，各組長回報就位。',
-    ];
-    return lines[h % lines.length];
+    if (inc.dry && Kd && Kd.w) return '水源中斷，請求水庫車補水，非必要通話暫停。';
+    if (trap > 0) return '尚有 ' + trap + ' 人受困，救人優先，非必要通話暫停。';
+    if (inc.pm && inc.pm.ohca && !inc.pm.dead) return '持續 CPR 中，非必要通話暫停。';
+    return '狀況危急，非必要通話暫停。';
   }
-  if (urg === 1) {
-    const lines = ['轉入「' + nm + '」，各組依分工執行。', '開始「' + nm + '」，進度隨時回報。'];
-    return lines[h % lines.length];
-  }
-  return '進入「' + nm + '」階段。';
+  if (urg === 1 && trap > 0 && radioHash((inc ? inc.id : 0) + '|' + nm) % 2 === 0)
+    return '尚有 ' + trap + ' 人受困，持續搜救。';
+  return '';
+}
+
+/** 不耗用 rng 的 pickFit（以雜湊選句，給進度推算等非抽樣路徑用） */
+function pickFitH(list, inc, seed) {
+  const s = fitState(inc);
+  const ok = list.filter((t) => {
+    for (const r of FITS) if (r[0].test(t) && !r[1](s)) return false;
+    return true;
+  });
+  return ok.length ? ok[radioHash(seed) % ok.length] : null;
+}
+
+/** 階段切換：以 SC 對照表的具體作業回報（雜湊選句、不耗 rng）；該階段沒有可講的具體內容就不發 */
+function radioPhaseSay(inc, first, nm) {
+  if (!first || !SC[nm]) return;
+  const tx = pickFitH(SC[nm], inc, inc.id + '|' + nm);
+  if (!tx) return;
+  const raw = say(tx, first, inc);
+  radio(inc, first.cs, raw.startsWith(first.cs + ' ') ? raw.slice(first.cs.length + 1) : raw);
 }
 
 /** 戰略模式無線電通聯格式：以「安民」作為指揮中心呼號，句型依內容與緊急度區分（出勤／請求／緊急急報／例行回報） */
@@ -643,7 +659,7 @@ const AMB = {
   ],
   其他: [
     '現場已警戒，民眾請退到安全距離。',
-    '狀況回報安民，持續處理中。',
+    '已向報案人說明目前處理情形。',
     '現場照片已上傳救災群組。',
     '已通知相關單位到場處理。',
     '人員清點完成，無人失聯。',
@@ -653,9 +669,9 @@ const AMB = {
 // 每組皆含多條不受 FITS 條件排除的通用句，確保不影響 rng 次數
 const CMD_URG = {
   1: [
-    '{u} 各組注意，輪替縮短為十五分鐘，進度隨時回報。',
+    '{u} 各組注意，輪替縮短為十五分鐘。',
     '{u} 指揮站重新分工，各分隊確認警戒範圍與撤退路線。',
-    '{u} 各組保持通訊，需要支援直接回報。',
+    '{u} 第二梯次車輛到場後由指揮站統一分派。',
     '{u} 人員清點改為十分鐘一次，安全官注意各組體力與氣瓶。',
   ],
   2: [

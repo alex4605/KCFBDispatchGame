@@ -330,6 +330,7 @@ interface GameState {
   tp: number[];
   donations: any[];
   donDone: any[];
+  opNew?: { k: string; day: number; t: number; cs: string; n: string; st: string };
   crashLog: any[];
   fleetLast?: number;
   cert?: {
@@ -773,6 +774,7 @@ interface TacticalUIState {
   tab?: string;
   bmin?: boolean;
   allCmd?: boolean;
+  mAll?: boolean;
   off?: Array<{ u: Unit; [key: string]: any }>;
   wc?: Record<string, { t: number; w: string }>;
   cwhy?: Record<string, string>;

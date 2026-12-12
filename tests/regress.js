@@ -3594,7 +3594,7 @@ function lint() {
               SIREN_TYPE.st_fire.dur >= 1 &&
               SIREN_TYPE.st_fire.dur <= 2,
             urgOk: urg0 === 0 && urg1 === 1 && urg2 === 2,
-            phaseDiffOk: ph0 !== ph1 && ph1 !== ph2 && ph0 !== ph2,
+            phaseDiffOk: ph0 === '' && ph1 === '' && ph2 !== '' && !/各組依分工|進度隨時回報|階段。/.test(ph2),
             fmtDiffOk: fmt0 !== fmt2 && fmt2.includes('緊急') && fmt2.endsWith('！'),
             poolsNonEmpty,
             opDomOk,

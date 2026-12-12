@@ -532,6 +532,8 @@ function handleHqClick(D) {
       acctLog('veh', -totP);
       const u = addU(shopSt, c, true);
       hqLastBuy = u.id;
+      // 輿情用：新車交車打卡文
+      S.opNew = { k: 'veh', day: S.day, t: S.t, cs: u.cs, n: CODE[c].n, st: SPOT[shopSt].n };
       if (typeof hrMoraleEv === 'function') hrMoraleEv(1, '新車到位');
       msg = '已增購 ' + u.cs + '（' + CODE[c].n + '，-' + fmtMoney(totP) + '）';
       if (typeof hrWant === 'function' && S.hr && S.hr.st[shopSt]) {
@@ -554,6 +556,8 @@ function handleHqClick(D) {
       // 鄉間分隊另配越野警備車；其餘車輛由局庫增購或待民間捐贈充實
       if (SABS[SPOT[i].n] || SABSN[SPOT[i].n]) addU(i, '43');
       if (typeof hrOnNewStation === 'function') hrOnNewStation(i);
+      // 輿情用：新分隊開幕打卡文
+      S.opNew = { k: 'stn', day: S.day, t: S.t, cs: '', n: '', st: SPOT[i].n };
       const nb = mcvBrigades();
       msg =
         '已成立 ' +

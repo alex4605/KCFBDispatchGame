@@ -307,6 +307,7 @@ export interface OpGameStateLike {
   };
   pub?: { v?: number };
   hr?: { morale?: number };
+  opNew?: { k: string; day: number; t: number; cs: string; n: string; st: string } | null;
   cert?: {
     lastOpen?: { id?: string; n?: string; day?: number } | null;
     last?: { day?: number; grad?: number } | null;

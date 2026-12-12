@@ -2,7 +2,7 @@
 // 義消年輕人多 → #義消生活；開辦新課程／結訓 → 隊員分享；士氣高低 → 隊員貼文與匿名板抱怨；
 // 火場救出受困者、OHCA 救回（ROSC）→ 新聞與網友開心留言。全部以 opHash 決定，不耗用模擬 rng。
 
-import { opHash, opPickUserForCat } from './helpers';
+import { opHash as opHashRaw, opPickUserForCat } from './helpers';
 import {
   opRuntime,
   type OpComment,
@@ -11,6 +11,14 @@ import {
   type OpStateAnalysis,
   type OpUserPair,
 } from './types';
+
+/** opHash 再做一次位元混合：FNV-1a 取 % 2 只反映字元低位元的奇偶，相近字串的結果會綁在一起 */
+function opHash(s: string): number {
+  let h = opHashRaw(s);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
 
 /** 隊員自己的帳號（虛構） */
 const CREW_USERS: readonly OpUserPair[] = [
@@ -168,6 +176,44 @@ export function opPlayerComment(
       ),
     );
   }
+  // 新車交車／新分隊開幕：隊員與居民打卡
+  const nw = S.opNew;
+  if (nw && typeof nw.day === 'number' && day - nw.day <= 1) {
+    const stN = (opRuntime().ST_FULL && opRuntime().ST_FULL?.[nw.st]) || `${nw.st}分隊`;
+    if (nw.k === 'veh') {
+      const crew = [
+        `新車交車！${stN}的 ${nw.cs}（${nw.n}）今天正式加入，學長說新車的味道要好好記住 #交車日`,
+        `${nw.cs} 到隊了，整個下午都在熟悉器材位置，晚上還要跑一次全車檢查 #消防日常`,
+        `新的${nw.n}停進車庫那一刻全分隊都跑出來拍照 XD`,
+      ];
+      const resi = [
+        `今天經過${stN}，看到一台全新的${nw.n}在洗車，亮到會反光欸`,
+        `我家巷口的${stN}好像換新車了，車號 ${nw.cs}，看起來好威`,
+      ];
+      const useCrew = opHash(`pnw_w|${nw.t}|${slot}`) % 2 === 0;
+      const pool = useCrew ? crew : resi;
+      const pair = useCrew
+        ? pickUser(CREW_USERS, `pnw_u|${nw.t}|${slot}`, usedUsers)
+        : opPickUserForCat('life', `pnw_r|${nw.t}|${slot}`, usedUsers);
+      cands.push(mk(pair, 'pos', pool[opHash(`pnwt|${nw.t}|${slot}`) % pool.length]));
+    } else if (nw.k === 'stn') {
+      const crew = [
+        `${stN}開幕第一天打卡！宿舍還有油漆味，但車庫終於是我們的了 #新分隊`,
+        `被調到新成立的${stN}，從整理器材到排勤務表都要從零開始，衝了`,
+      ];
+      const resi = [
+        `${stN}今天開幕，里長還辦了茶會，以後救護車終於不用從很遠的地方過來了`,
+        `我家附近的${stN}開了！帶小孩去看消防車，隊員還讓他坐駕駛座拍照 (´▽｀)`,
+        `打卡${stN}開幕～這區終於有自己的消防隊了`,
+      ];
+      const useCrew = opHash(`pns_w|${nw.t}|${slot}`) % 3 === 0;
+      const pool = useCrew ? crew : resi;
+      const pair = useCrew
+        ? pickUser(CREW_USERS, `pns_u|${nw.t}|${slot}`, usedUsers)
+        : opPickUserForCat('life', `pns_r|${nw.t}|${slot}`, usedUsers);
+      cands.push(mk(pair, 'pos', pool[opHash(`pnst|${nw.t}|${slot}`) % pool.length]));
+    }
+  }
   // 結訓
   const last = S.cert?.last;
   if (last && last.day === day && (last.grad || 0) > 0) {
@@ -251,6 +297,16 @@ export function opPlayerNews(
   const lo = S.cert?.lastOpen;
   if (lo && lo.n && typeof lo.day === 'number' && day - lo.day <= 1 && opHash(`pnl|${day}|${newsSlot}`) % 3 === 0) {
     return { tag: '地方', lv: 'good', text: `消防局新開「${lo.n}」訓練課程，首梯學員本週進訓`, playerPost: 1 };
+  }
+  const nw = S.opNew;
+  if (
+    nw &&
+    nw.k === 'veh' &&
+    typeof nw.day === 'number' &&
+    day - nw.day <= 1 &&
+    opHash(`pnn|${day}|${newsSlot}`) % 3 === 0
+  ) {
+    return { tag: '地方', lv: 'good', text: `${nw.st}分隊新增${nw.n}一輛，今日起投入勤務`, playerPost: 1 };
   }
   const mor = S.hr?.morale;
   if (typeof mor === 'number' && mor <= 45 && opHash(`pnm|${day}|${newsSlot}`) % 3 === 0) {

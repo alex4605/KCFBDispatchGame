@@ -69,8 +69,7 @@ function stepIncident(i, dt) {
       inc.work = Math.min(inc.dur, inc.work + (dt * inc.dur) / inc.phs.length / 9);
       if (inc.ph < inc.phs.length - 1) {
         inc.ph = inc.phs.length - 1;
-        if (!(typeof isEmsCase === 'function' && isEmsCase(inc)))
-          radio(inc, first ? first.cs : '現場', '進入「' + inc.phs[inc.ph] + '」階段。');
+        if (!(typeof isEmsCase === 'function' && isEmsCase(inc))) radioPhaseSay(inc, first, inc.phs[inc.ph]);
       }
     }
     stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH);
@@ -333,7 +332,7 @@ function stepGate(inc, dt, first, gm) {
     const key = 'g' + inc.ph;
     if (!inc.fl[key]) {
       inc.fl[key] = 1;
-      radio(inc, first.cs, '「' + inc.phs[inc.ph] + '」階段缺少' + gm.join('、') + '，作業暫停，請求支援。');
+      radio(inc, first.cs, '缺少' + gm.join('、') + '，無法' + inc.phs[inc.ph] + '，請求支援。');
       if (!inc.req) {
         const cc = codesFor([gm[0]])[0];
         if (cc)
@@ -464,11 +463,8 @@ function stepProgress(inc, dt, first, got, tot, cmd, bon, flow, wo, held, atH) {
       const emsQuiet = typeof isEmsCase === 'function' && isEmsCase(inc);
       if (!emsQuiet) {
         const urg = typeof radioUrgency === 'function' ? radioUrgency(inc) : 0;
-        radio(
-          inc,
-          first ? first.cs : '現場',
-          typeof radioPhaseLine === 'function' ? radioPhaseLine(inc, nm) : '進入「' + nm + '」階段。',
-        );
+        const extra = radioPhaseLine(inc, nm);
+        if (extra) radio(inc, first ? first.cs : '現場', extra);
         if (first && SC[nm]) {
           const tx = pickFit(SC[nm], inc);
           if (tx) {

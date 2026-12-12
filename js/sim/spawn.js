@@ -400,7 +400,7 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
     inc.addr = baseAddr;
     inc.addrKind = 'lmk';
     inc.addrCue = baseAddr;
-  } else if (z === 'hiway') {
+  } else if (z === 'hiway' && !(d.fire && !d.wild && !/car|truck|tank|tunnel|gasstn/.test(k))) {
     const dir = pick(['南下', '北上', '東向', '西向']),
       km = 10 + Math.floor(rng() * 360) + '.' + Math.floor(rng() * 10) + 'K';
     const cue = hwName(c[0], c[1]) + dir + ' ' + km;
@@ -635,7 +635,11 @@ function makeInc(k, c, a, z, bigOK, probe, ov) {
         d.fire
           ? d.wild
             ? '我看到山上火光很大，煙一直往這邊飄'
-            : '我看到火從屋頂竄出來，隔壁鄰居都跑出來了'
+            : o.pm.area >= 150
+              ? '我看到火從屋頂竄出來，隔壁鄰居都跑出來了'
+              : o.pm.area >= 80
+                ? '二樓窗戶一直冒黑煙，鄰居都跑出來了'
+                : '有一戶在冒煙，住戶好像都在外面了'
           : d.med || d.trap || d.carry || inc.pm.cc !== undefined || inc.pm.trap > 0
             ? '現場有人躺著，已經有人在幫忙了'
             : '現場還沒有人來處理，你們派人了嗎',

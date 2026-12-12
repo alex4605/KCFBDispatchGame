@@ -548,8 +548,10 @@ function tacCmdHTML(inc, B) {
       '</button>'
     );
   };
-  let h = '<div class="tgrps">',
+  let h = '',
     hid = 0;
+  /** @type {any[]} 本案顯示中的指令（依群組順序），供手機「常用」列挑選 */
+  const shown = [];
   for (const gp of TAC_GRP) {
     if (
       (gp[0] === '化災' && !hzOn) ||
@@ -561,6 +563,7 @@ function tacCmdHTML(inc, B) {
     const os = gp[1].filter((o) => TAC.allCmd || TAC.ord === o[0] || tacCmdRel(B, o[0]));
     hid += gp[1].length - os.length;
     if (!os.length) continue;
+    shown.push(...os);
     h += '<div class="tgrp"><span class="tgl">' + gp[0] + '</span>' + os.map(btn).join('') + '</div>';
   }
   if (hid || TAC.allCmd)
@@ -568,8 +571,59 @@ function tacCmdHTML(inc, B) {
       '<div class="tgrp"><button data-tall="1" class="tmore" title="本案用不到的指令（例如建物案件的化災、救助指令）預設隱藏">' +
       (TAC.allCmd ? '▴ 只顯示本案指令' : '▾ 全部指令（另有 ' + hid + ' 個）') +
       '</button></div>';
-  return '<div class="tinfo">' + tacCmdInfo(B, qs, why) + '</div>' + h + '</div>';
+  // 手機直式：抽屜預設只列 6 個常用指令（正在選的、SOP 建議的、可下達的優先），其餘收進「全部指令」
+  const sug = qs.length === 1 && typeof tacSuggest === 'function' ? tacSuggest(inc, B, qs[0]) : null;
+  const rank = (o) => {
+    const k = o[0];
+    if (TAC.ord === k) return -3;
+    if (sug && sug[0] === k) return -2;
+    const p = TAC_QUICK.indexOf(k);
+    return (why[k] ? 100 : 0) + (p < 0 ? 50 + shown.indexOf(o) : p);
+  };
+  const quick = shown
+    .slice()
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 6);
+  const more = shown.length - quick.length;
+  if (quick.length)
+    h +=
+      '<div class="tgrp tquick mob-only"><span class="tgl">常用</span>' +
+      quick.map(btn).join('') +
+      (more > 0 || TAC.mAll
+        ? '<button data-tmall="1" class="tmore">' + (TAC.mAll ? '▴ 收合' : '▾ 其他 ' + more + ' 個') + '</button>'
+        : '') +
+      '</div>';
+  return (
+    '<div class="tinfo">' +
+    tacCmdInfo(B, qs, why) +
+    '</div><div class="tgrps' +
+    (TAC.mAll ? '' : ' mfold') +
+    '">' +
+    h +
+    '</div>'
+  );
 }
+// 手機「常用」列的預設排序：最常下的指令在前
+const TAC_QUICK = [
+  'attack',
+  'search',
+  'force',
+  'vent',
+  'trans',
+  'ladder',
+  'care',
+  'extr',
+  'search2',
+  'ppv',
+  'move',
+  'exit',
+  'overhaul',
+  'confine',
+  'rit',
+  'stab',
+  'cover',
+  'sky',
+];
 // 指令是否和本案有關（無關的預設隱藏；正在執行的任務一定顯示）
 /** @param {TacticalState} B @param {string} k */
 function tacCmdRel(B, k) {

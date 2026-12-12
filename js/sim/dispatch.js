@@ -355,7 +355,12 @@ function reveal(inc, u) {
           '火警，燃燒面積約 ' +
           inc.pm.area +
           ' ㎡' +
-          (inc.pm.trap ? '，受困 ' + inc.pm.trap + ' 人' : '，暫無受困')
+          (inc.pm.trap ? '，受困 ' + inc.pm.trap + ' 人' : '，暫無受困') +
+          (inc.pm.claim === 'up'
+            ? '，現場比報案描述輕微'
+            : inc.pm.claim === 'down'
+              ? '，火勢比報案描述大，請求增援'
+              : '')
         : d.med
           ? '病患' +
             (inc.pm.ohca

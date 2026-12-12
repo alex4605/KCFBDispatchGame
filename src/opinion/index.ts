@@ -637,7 +637,7 @@ export function opinionComments(slotOverride?: number): OpComment[] {
     }
     if (!fireCards.length) {
       const plCmt = opPlayerComment(st, OPINION.hist, slot, usedUsers);
-      if (plCmt && opHash(`pl_gate|${slot}|${daySeed}`) % 2 === 0) fireCards.push(plCmt);
+      if (plCmt && (opHash(`pl_gate|${slot}|${daySeed}`) >>> 9) % 2 === 0) fireCards.push(plCmt);
     }
     if (!fireCards.length && slot % 3 === 0) {
       const wkCmt = opWeeklyComment(OPINION, daySeed, slot, usedUsers);
