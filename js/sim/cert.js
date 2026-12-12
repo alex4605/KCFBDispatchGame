@@ -139,6 +139,8 @@ function certOpen(id) {
   const C = certEnsure();
   C.open[id] = 1;
   if (C.tgt[id] === undefined) C.tgt[id] = 1;
+  // 輿情用：隊員會在社群分享新開辦的課程
+  C.lastOpen = { id, n: String(c.full || c.n).split('（')[0], day: S.day };
   certDirty();
   msg =
     '消防學校開辦「' +

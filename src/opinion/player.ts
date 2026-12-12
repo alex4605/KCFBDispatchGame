@@ -1,0 +1,268 @@
+// 輿情系統：跟玩家經營直接連動的貼文與新聞
+// 義消年輕人多 → #義消生活；開辦新課程／結訓 → 隊員分享；士氣高低 → 隊員貼文與匿名板抱怨；
+// 火場救出受困者、OHCA 救回（ROSC）→ 新聞與網友開心留言。全部以 opHash 決定，不耗用模擬 rng。
+
+import { opHash, opPickUserForCat } from './helpers';
+import {
+  opRuntime,
+  type OpComment,
+  type OpHeadline,
+  type OpHistEntry,
+  type OpStateAnalysis,
+  type OpUserPair,
+} from './types';
+
+/** 隊員自己的帳號（虛構） */
+const CREW_USERS: readonly OpUserPair[] = [
+  ['Instagram', 'firefighter.daily_tw'],
+  ['Instagram', '小隊員的值班日記'],
+  ['Threads', '水帶捲不完'],
+  ['Threads', '91 後車廂的人'],
+  ['Instagram', '分隊廚房今天煮什麼'],
+  ['Facebook', '消防小弟阿哲'],
+];
+/** 匿名抱怨板（虛構帳號） */
+const ANON_USERS: readonly OpUserPair[] = [
+  ['Dcard 消防板', '匿名・某分隊'],
+  ['PTT 消防版', 'tired_119'],
+  ['Threads', '匿名基層'],
+  ['Dcard 消防板', '匿名・救護組'],
+];
+/** 年輕義消帳號（虛構） */
+const VOL_YOUNG_USERS: readonly OpUserPair[] = [
+  ['Instagram', '下班後的義消'],
+  ['Threads', '大學生兼義消'],
+  ['Instagram', 'vol.ff_kao'],
+  ['TikTok', '義消小隊長的日常'],
+];
+
+const VOL_LIFE = [
+  '下班換上義消背心，今天又跟著出勤一趟，回家才想起晚餐還沒吃 #義消生活',
+  '分隊學長教我們捲水帶，捲了二十條手還在抖，但很爽 #義消生活 #消防日常',
+  '週末訓練：繩結考核過了！晚上大家一起吃鹹酥雞慶祝 #義消生活',
+  '朋友問我假日去哪，我說去分隊洗車擦器材，他們覺得我瘋了 #義消生活',
+  '第一次跟車協勤，看到正職學長處理現場的樣子，真的很想變得跟他們一樣 #義消生活',
+  '分隊冰箱貼著「義消請自取」的布丁，這就是愛吧 #義消生活',
+  '大學社團招新我都在推義消，有興趣的私訊，不用怕，學長很照顧人 #義消生活',
+  '颱風前幫忙堆沙包，腰快斷了，但看到里長阿伯一直說謝謝就值得了 #義消生活',
+];
+const VOL_YOUNG_NEWS = [
+  '年輕人投入義消人數成長，社群「#義消生活」話題帶動報名潮',
+  '大學生假日當義消，分隊：年輕人手腳快，學東西也快',
+];
+
+function pickUser(pool: readonly OpUserPair[], seed: string, usedUsers?: Set<string>): OpUserPair {
+  const base = opHash(seed) % pool.length;
+  for (let i = 0; i < pool.length; i++) {
+    const p = pool[(base + i) % pool.length];
+    if (!usedUsers || !usedUsers.has(p[1])) {
+      if (usedUsers) usedUsers.add(p[1]);
+      return p;
+    }
+  }
+  return pool[base];
+}
+
+/** 義消平均年輕比例（各板塊 youth 平均，0～100） */
+function volYouth(): number {
+  const secs = opRuntime().S?.civ?.sectors;
+  if (!secs) return 0;
+  let sum = 0;
+  let n = 0;
+  for (const k of Object.keys(secs)) {
+    const y = secs[k]?.youth;
+    if (typeof y === 'number') {
+      sum += y;
+      n++;
+    }
+  }
+  return n ? sum / n : 0;
+}
+
+/** 最近一筆符合條件的結案紀錄 */
+function recentHist(st: OpStateAnalysis, hist: readonly OpHistEntry[], fn: (h: OpHistEntry) => boolean, win: number) {
+  void st;
+  const now = opRuntime().S?.t || 0;
+  return hist.find((h) => h.type === 'close' && fn(h) && now - h.t <= win) || null;
+}
+
+const isFireRescue = (h: OpHistEntry) => h.kind === 'fire' && h.trap > 0 && !h.pen;
+
+/** 依玩家經營狀態產生一則社群貼文（沒有符合條件時回傳 null） */
+export function opPlayerComment(
+  st: OpStateAnalysis,
+  hist: readonly OpHistEntry[],
+  slot: number,
+  usedUsers?: Set<string>,
+): OpComment | null {
+  const S = opRuntime().S;
+  if (!S) return null;
+  const day = S.day || 1;
+  const cands: OpComment[] = [];
+  const mk = (pair: OpUserPair, mood: OpComment['mood'], text: string): OpComment => ({
+    src: pair[0],
+    user: pair[1],
+    mood,
+    text,
+    incId: 0,
+    playerPost: 1,
+  });
+
+  // ROSC：有人救回來，網友開心
+  const rosc = recentHist(st, hist, (h) => h.rosc, 300);
+  if (rosc) {
+    const pool = [
+      `${rosc.addr}那位倒地的阿伯聽說救回來了！！有心跳了，太好了 QQ`,
+      `剛剛${rosc.addr}有人 OHCA，鄰居說救護員壓到有心跳才上車，雞皮疙瘩都起來了`,
+      '今天在急診外面看到家屬一直跟救護員鞠躬，聽說病人恢復心跳了，好想哭',
+      '學過 CPR 真的有用，旁邊路人先壓、救護車到再電擊，人救回來了 (´▽｀)',
+    ];
+    cands.push(
+      mk(
+        opPickUserForCat('fire', `prosc_u|${rosc.t}|${slot}`, usedUsers),
+        'pos',
+        pool[opHash(`prosc|${rosc.t}|${slot}`) % pool.length],
+      ),
+    );
+  }
+  // 火場救出受困者
+  const fr = recentHist(st, hist, isFireRescue, 300);
+  if (fr) {
+    const pool = [
+      `${fr.addr}火警有人被消防員從煙裡背出來，現場大家都在拍手`,
+      `住${fr.addr}附近，剛剛看到消防員從窗口把人救出來，帥到不行`,
+      `${fr.addr}那場火，受困的 ${fr.trap} 個人都救出來了，消防員辛苦了！`,
+    ];
+    cands.push(
+      mk(
+        opPickUserForCat('fire', `pfr_u|${fr.t}|${slot}`, usedUsers),
+        'pos',
+        pool[opHash(`pfr|${fr.t}|${slot}`) % pool.length],
+      ),
+    );
+  }
+  // 義消年輕人多 → #義消生活
+  const youth = volYouth();
+  if (youth >= 52 && opHash(`pvy|${day}|${slot}`) % (youth >= 60 ? 2 : 4) === 0) {
+    cands.push(
+      mk(
+        pickUser(VOL_YOUNG_USERS, `pvy_u|${day}|${slot}`, usedUsers),
+        'pos',
+        VOL_LIFE[opHash(`pvyt|${day}|${slot}`) % VOL_LIFE.length],
+      ),
+    );
+  }
+  // 開辦新課程 → 隊員分享
+  const lo = S.cert?.lastOpen;
+  if (lo && lo.n && typeof lo.day === 'number' && day - lo.day <= 2) {
+    const pool = [
+      `局裡開了「${lo.n}」的課，我們分隊抽到第一梯，終於等到了！ #在職訓練`,
+      `被排去上「${lo.n}」，教官說考不過要重來，這週下班都在背書 QQ`,
+      `「${lo.n}」開課第一天，同梯都是各分隊的學長，壓力好大但很期待`,
+    ];
+    cands.push(
+      mk(
+        pickUser(CREW_USERS, `plo_u|${day}|${slot}`, usedUsers),
+        'pos',
+        pool[opHash(`plo|${day}|${slot}`) % pool.length],
+      ),
+    );
+  }
+  // 結訓
+  const last = S.cert?.last;
+  if (last && last.day === day && (last.grad || 0) > 0) {
+    const pool = [
+      '今天結訓拿到證照了！感謝教官跟同梯，回分隊要請學長喝飲料 #結訓',
+      '訓練結束回到分隊，第一件事是被抓去洗車，熟悉的感覺回來了 XD',
+    ];
+    cands.push(
+      mk(
+        pickUser(CREW_USERS, `pgr_u|${day}|${slot}`, usedUsers),
+        'pos',
+        pool[opHash(`pgr|${day}|${slot}`) % pool.length],
+      ),
+    );
+  }
+  // 士氣
+  const mor = S.hr?.morale;
+  if (typeof mor === 'number') {
+    if (mor >= 82 && opHash(`pmh|${day}|${slot}`) % 3 === 0) {
+      const pool = [
+        '今天分隊長請大家吃飯，出完勤回來大家一起收器材，這種團隊真的很難得',
+        '值班一整天跑了八趟，但學長們一直互相 cover，累歸累心是暖的',
+        '新來的學弟問我為什麼還留在消防，我說因為這群人啊 #消防日常',
+      ];
+      cands.push(
+        mk(
+          pickUser(CREW_USERS, `pmh_u|${day}|${slot}`, usedUsers),
+          'pos',
+          pool[opHash(`pmht|${day}|${slot}`) % pool.length],
+        ),
+      );
+    } else if (mor <= 50 && opHash(`pml|${day}|${slot}`) % 2 === 0) {
+      const pool = [
+        '連續超勤第三週，回家小孩都睡了，這樣還要撐多久',
+        '分隊又有人遞辭呈了，人越少案子越多，惡性循環',
+        '請假被打回來，說人力不足。我們也是人啊',
+        '同梯在討論要不要轉考別的公職，我也開始想了',
+      ];
+      cands.push(
+        mk(
+          pickUser(ANON_USERS, `pml_u|${day}|${slot}`, usedUsers),
+          'neg',
+          pool[opHash(`pmlt|${day}|${slot}`) % pool.length],
+        ),
+      );
+    }
+  }
+  if (!cands.length) return null;
+  return cands[opHash(`pcpick|${day}|${slot}`) % cands.length];
+}
+
+/** 依玩家經營狀態產生一則新聞（沒有符合條件時回傳 null）；hot 代表剛發生的事件，優先刊出 */
+export function opPlayerNews(
+  st: OpStateAnalysis,
+  hist: readonly OpHistEntry[],
+  newsSlot: number,
+): (OpHeadline & { hot?: boolean }) | null {
+  const S = opRuntime().S;
+  if (!S) return null;
+  const day = S.day || 1;
+  const rosc = recentHist(st, hist, (h) => h.rosc, 240);
+  if (rosc && opHash(`pnr|${rosc.t}|${newsSlot}`) % 2 === 0) {
+    return {
+      tag: '暖新聞',
+      lv: 'good',
+      text: `${rosc.addr}民眾倒地失去心跳，救護員急救後恢復心跳送醫`,
+      playerPost: 1,
+      hot: true,
+    };
+  }
+  const fr = recentHist(st, hist, isFireRescue, 240);
+  if (fr && opHash(`pnf|${fr.t}|${newsSlot}`) % 2 === 0) {
+    return {
+      tag: '火警',
+      lv: 'good',
+      text: `${fr.addr}火警，消防員入室救出 ${fr.trap} 名受困民眾`,
+      playerPost: 1,
+      hot: true,
+    };
+  }
+  const lo = S.cert?.lastOpen;
+  if (lo && lo.n && typeof lo.day === 'number' && day - lo.day <= 1 && opHash(`pnl|${day}|${newsSlot}`) % 3 === 0) {
+    return { tag: '地方', lv: 'good', text: `消防局新開「${lo.n}」訓練課程，首梯學員本週進訓`, playerPost: 1 };
+  }
+  const mor = S.hr?.morale;
+  if (typeof mor === 'number' && mor <= 45 && opHash(`pnm|${day}|${newsSlot}`) % 3 === 0) {
+    return { tag: '地方焦點', lv: 'warn', text: '消防基層超勤嚴重，工會呼籲補足人力、落實休假', playerPost: 1 };
+  }
+  if (volYouth() >= 58 && opHash(`pnv|${day}|${newsSlot}`) % 4 === 0) {
+    return {
+      tag: '地方',
+      lv: 'good',
+      text: VOL_YOUNG_NEWS[opHash(`pnvt|${day}`) % VOL_YOUNG_NEWS.length],
+      playerPost: 1,
+    };
+  }
+  return null;
+}

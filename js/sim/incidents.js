@@ -156,18 +156,19 @@ function isEmsCritical(inc) {
   if ((d.lv || 0) >= 1) return true;
   return inc.k === 'birth' || inc.k === 'choke' || inc.k === 'gyn' || inc.k === 'electro' || inc.k === 'overdose';
 }
-// 依危急個案病況決定醫院預先啟動團隊名稱
+// 依危急個案病況決定醫院預先啟動團隊名稱（無特定團隊時回傳空字串，通報只請醫院備急救室）
 function emsPrepTeam(inc, M) {
   const pm = (inc && inc.pm) || {};
   const txt = ((M && M.n + ' ' + M.f + ' ' + M.imp) || '') + ' ' + (inc.nm || '');
-  if (pm.ohca || pm.ohcaRosc) return '急救室（啟動 OHCA 急救小組）';
-  if (inc.k === 'birth' || /分娩|待產/.test(txt)) return '產科急診與新生兒急救小組';
-  if (/主動脈剝離/.test(txt)) return '急救室（啟動心臟血管外科團隊）';
-  if (/冠心|心肌|胸痛|胸悶|心電圖/.test(txt)) return '急救室（啟動心導管室團隊）';
-  if (/中風|無力|口齒|歪斜/.test(txt)) return '急救室（啟動急性腦中風團隊）';
-  if (inc.k === 'majortrauma' || /創傷|骨折|氣胸|墜落|大出血/.test(txt)) return '急救室（啟動重大創傷小組）';
-  if (inc.k === 'co' || inc.k === 'overdose' || /中毒|過量|過敏|硫化氫/.test(txt)) return '急救室（毒物／急救小組）';
-  return '急救室準備急救';
+  if (pm.ohca || pm.ohcaRosc) return '急救室與 OHCA 小組';
+  if (inc.k === 'birth' || /分娩|待產|產後|胎盤/.test(txt)) return '產房與新生兒小組';
+  if (/主動脈剝離/.test(txt)) return '心臟外科';
+  // 創傷先於心臟判斷：氣胸、骨折、腹內出血等描述裡常帶「胸痛」字樣
+  if (inc.k === 'majortrauma' || /創傷|骨折|氣胸|墜落|大出血|破裂|血腫/.test(txt)) return '創傷小組';
+  if (/冠心|心肌|STEMI|胸痛|胸悶/.test(txt)) return '心導管室';
+  if (/中風|無力|口齒|歪斜/.test(txt)) return '腦中風團隊';
+  if (inc.k === 'co' || inc.k === 'overdose' || /中毒|過量|硫化氫/.test(txt)) return '急救室與毒物諮詢';
+  return '';
 }
 // 分流護理師主動檢傷（TTAS 1-5 級）：篩出不緊急救護供衛教免派車或緩派，並對危急案提出早期預警
 function evalNurseTriage(inc) {
@@ -439,7 +440,7 @@ function addAddrExchange(L, inc, ask, fallback) {
   if (ak === 'pole') {
     add('台', ask || '附近有門牌，或電線桿、電箱編號嗎？');
     add('民', '這邊沒有門牌，我看到旁邊寫著「' + cue + '」。', { addrLine: 1 });
-    add('台', '收到，已用電力公司電力座標反查定位。');
+    add('台', '收到，已用電桿座標反查定位。');
     return;
   }
   if (ak === 'lamp') {

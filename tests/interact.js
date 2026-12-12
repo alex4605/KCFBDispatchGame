@@ -2277,12 +2277,12 @@ const emsPhase1Check = (() => {
     medReports(critInc, '初步評估', amb);
     medReports(critInc, '車內照護', amb);
     const critLogs = critInc.log.filter((e) => e.w === '場').map((e) => e.s);
-    const preLine = critLogs.find((s) => s.includes('危急個案通報')) || '';
+    const preLine = critLogs.find((s) => s.includes('危急個案：')) || '';
     const critPreOk =
       critLogs.length === critRevN + 1 &&
-      preLine.includes('生命徵象') &&
-      /預計 \\d+ 分鐘抵達/.test(preLine) &&
-      preLine.includes('準備');
+      preLine.includes('HR ') &&
+      /約 \\d+ 分鐘到/.test(preLine) &&
+      preLine.includes('請備');
 
     // 5) 分流護理師：自動篩檢 TTAS 4-5 級不緊急案件、衛教勸導免派車、次優先緩派、惡化複評與危急預警
     amb.inc = null; amb.st = 'idle'; amb.path = [];
@@ -3404,14 +3404,14 @@ const certCheck14 = (() => {
     const s1 = X.stress;
     emsXDaily();
     const psyOk = X.psy === 'pro' && s1 - X.stress >= 7;
-    // 8) 介面：訓練中心（證照科技樹）、會計人事室合併（心理支持、民意）、EMOC 協調員
+    // 8) 介面：訓練中心（證照科技樹）、會計人事合併（心理支持、民意）、EMOC 協調員
     CERT_SEL = 'nap';
     tcOpen();
     const ui1 = schoolHTML();
     hqTab = 'hr';
     const ui2 = hqHTML();
     const ui3 = hqEmocHTML();
-    const tabsOk = HQ_TABS.some((t) => t[2] === '會計人事室') && !HQ_TABS.some((t) => t[0] === 'hr' || t[0] === 'train');
+    const tabsOk = HQ_TABS.some((t) => t[2] === '會計人事') && !HQ_TABS.some((t) => t[0] === 'hr' || t[0] === 'train');
     const uiOk = tabsOk && sel === SCHOOL_ID && /NAP/.test(ui1) && ui1.includes('data-cert="sel:ff2"') && ui1.includes('INSARAG') && ui1.includes('data-tctab="lv"') &&
       ui2.includes('data-emsx="psy:pro"') && ui2.includes('民意輿情') && ui2.includes('data-hqtab="acct:acct"') && ui3.includes('data-emsx="coord:1"');
     return { ok: initOk && listOk && openOk && awayOk && gradOk && gateOk && openGate && torOk && iftOk && bundleOk && recOk && preOk && tpAwayOk && pubOk && handOk && stOk && morOk && psyOk && uiOk,
@@ -3419,7 +3419,7 @@ const certCheck14 = (() => {
   })()`);
 })();
 check(
-  '14. 訓練中心證照科技樹（七張畢業證照、送訓與特考、EMT-P 內含證照、持證比例、POCUS 醫囑門檻、TOR）、醫院拒收改送、急診壓床、心理負荷、民意輿情與議會回歸、會計人事室',
+  '14. 訓練中心證照科技樹（七張畢業證照、送訓與特考、EMT-P 內含證照、持證比例、POCUS 醫囑門檻、TOR）、醫院拒收改送、急診壓床、心理負荷、民意輿情與議會回歸、會計人事',
   certCheck14.ok,
   certCheck14,
 );

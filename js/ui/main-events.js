@@ -830,7 +830,12 @@ function handleIncidentClick(inc, D) {
         // 藏著的危急病況浮現（例如頭暈其實是小腦中風）：改判主訴
         const M0 = inc.pm.cc !== undefined ? MED[inc.pm.cc] : null;
         const hi = M0 && M0.hidTo && typeof medIdxByImp === 'function' ? medIdxByImp(M0.hidTo) : -1;
-        if (hi >= 0) inc.pm.cc = hi;
+        if (hi >= 0) {
+          inc.pm.cc = hi;
+          // 已量過的生命徵象跟著惡化，避免「過敏性休克」卻 BP 150
+          if (inc.pm.vs1) inc.pm.vs1 = vsOf(MED[hi], 0, 0);
+          if (inc.pm.vs2) inc.pm.vs2 = vsOf(MED[hi], 1, 0);
+        }
         const hidTxt = hi >= 0 ? '，疑似' + MED[hi].imp.replace(/^疑似/, '') : '';
         inc.log.push({
           w: '台',

@@ -54,6 +54,7 @@ export interface OpHistEntry {
   addr: string;
   lv: number;
   ohca: boolean;
+  rosc: boolean;
   trap: number;
   pio: number;
   leftRatio: number;
@@ -145,6 +146,7 @@ export interface OpIncidentLike {
   req?: { gate?: number; s?: string } | null;
   pm?: {
     ohca?: boolean | number;
+    ohcaRosc?: boolean | number;
     trap?: number;
     mci?: number;
     cc?: number;
@@ -218,6 +220,7 @@ export interface OpHeadline {
   followUp?: 1;
   weekly?: 1;
   dispatchIssue?: 1;
+  playerPost?: 1;
 }
 
 export interface OpComment {
@@ -249,6 +252,7 @@ export interface OpComment {
   sighting?: 1;
   dispatchIssue?: 1;
   weekly?: 1;
+  playerPost?: 1;
   style?: OpPostStyle;
 }
 
@@ -302,6 +306,11 @@ export interface OpGameStateLike {
     rel?: { med?: number };
   };
   pub?: { v?: number };
+  hr?: { morale?: number };
+  cert?: {
+    lastOpen?: { id?: string; n?: string; day?: number } | null;
+    last?: { day?: number; grad?: number } | null;
+  };
   civ?: {
     baseBuilt?: boolean | number;
     sectors?: Record<
@@ -309,6 +318,7 @@ export interface OpGameStateLike {
       {
         rel?: number;
         prof?: number;
+        youth?: number;
         specs?: { ems?: number; resc?: number; log?: number };
       }
     >;

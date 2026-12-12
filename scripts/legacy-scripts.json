@@ -172,6 +172,7 @@
   "js/tac/tac-draw-actors.js",
   "js/tac/tac-draw-floor.js",
   "js/tac/tac-draw-hud.js",
+  "js/tac/tac-chatter.js",
   "js/tac/tac-draw.js",
   "js/tac/tac-panel-bot.js",
   "js/tac/tac-panel.js",

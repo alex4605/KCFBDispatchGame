@@ -259,7 +259,7 @@ export const OP_CIVIC_NEWS: readonly OpCivicNewsItem[] = [
   {
     tag: '財經',
     cat: 'econ',
-    tod: 'day',
+    tod: 'morning',
     text: '週一早晨美式咖啡消耗量再創單週新高，上班族自首「目前血液裡有八成是深焙咖啡因」',
   },
   {
@@ -352,7 +352,7 @@ export const OP_CIVIC_NEWS: readonly OpCivicNewsItem[] = [
   {
     tag: '奇聞',
     cat: 'livelihood',
-    tod: 'evening',
+    tod: 'night',
     text: '宵夜族逛鹹酥雞攤總立誓「只夾一百塊就好」，結帳提著三大袋自首「我的夾子有自主意識」',
   },
   {

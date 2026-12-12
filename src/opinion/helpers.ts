@@ -27,13 +27,15 @@ export function opHash(s: unknown): number {
 
 /** 依模擬時鐘回傳當前生活時段（morning / day / evening / night） */
 export function opTimeOfDay(): OpTimeOfDay {
+  // 與 js/data/config.js 的 gameTod() 相同：開局 S.t=0 為清晨 06:00
   const rt = opRuntime();
   const dayLen = typeof rt.DAY_LEN === 'number' && rt.DAY_LEN > 0 ? rt.DAY_LEN : 360;
   const t = rt.S?.t || 0;
   const f = (((t % dayLen) + dayLen) % dayLen) / dayLen;
-  if (f < 0.22) return 'morning';
-  if (f < 0.5) return 'day';
-  if (f < 0.78) return 'evening';
+  const h = (6 + f * 24) % 24;
+  if (h >= 5 && h < 10) return 'morning';
+  if (h >= 10 && h < 16) return 'day';
+  if (h >= 16 && h < 20) return 'evening';
   return 'night';
 }
 

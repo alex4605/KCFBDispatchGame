@@ -1,7 +1,7 @@
 // 輿情系統：現場事件連動生成器（案件頭條、現場直擊、特殊日、重大災情、車輛目擊、過度派遣、急救先鋒、罕見特種裝備作業）
 
 import { opComposeIncidentText, opIsSerious, opStripKao } from './feed';
-import { opHash, opIncKind, opPickUserForCat, opShortAddr, opUnitLabel, opUnitRoad } from './helpers';
+import { opHash, opIncKind, opPickUserForCat, opShortAddr, opTimeOfDay, opUnitLabel, opUnitRoad } from './helpers';
 import {
   opRuntime,
   type OpActiveItem,
@@ -293,7 +293,7 @@ export function opIncidentComment(item: OpActiveItem, slot: number, idx: number,
   } else if (k === 'brawl' || k === 'armedfight' || k === 'drunk') {
     pool = [
       `${ad}外面有人喝太多吵起來還推擠，旁邊已經報警了，路過快繞免得掃到颱風尾 = =`,
-      `剛路過${ad}看到一排警車跟救護車，好像是有人起衝突，買宵夜差點嚇到 ><`,
+      `剛路過${ad}看到一排警車跟救護車，好像是有人起衝突，${{ morning: '買早餐', day: '買便當', evening: '買晚餐', night: '買宵夜' }[opTimeOfDay()]}差點嚇到 ><`,
     ];
     mood = k === 'armedfight' ? 'urg' : 'neu';
   } else if (k === 'cook' || k === 'cookodor') {
@@ -363,7 +363,7 @@ export function opIncidentComment(item: OpActiveItem, slot: number, idx: number,
     ];
   } else if (k === 'insp_fw') {
     pool = [
-      `半夜誰在${ad}放沖天炮吵到整條街狗都在叫，消防隊剛剛來勸導了 = =`,
+      `${opTimeOfDay() === 'night' ? '半夜' : '大白天'}誰在${ad}放沖天炮吵到整條街狗都在叫，消防隊剛剛來勸導了 = =`,
       `${ad}剛剛有人在巷口亂放鞭炮，差點嚇到路人，還好消防隊馬上來查察`,
     ];
   } else if (k === 'moto' || k === 'rtc' || k === 'pileup' || k === 'hiway' || k === 'buscrash') {
@@ -437,7 +437,7 @@ export function opIncidentComment(item: OpActiveItem, slot: number, idx: number,
   } else if (item.kind === 'util') {
     generic = true;
     pool = [
-      `${ad}這邊${nm}，車道堵一半，下班經過的注意`,
+      `${ad}這邊${nm}，車道堵一半，${{ morning: '上班', day: '路過', evening: '下班', night: '夜歸' }[opTimeOfDay()]}經過的注意`,
       `消防車停在${ad}，還以為出大事，結果是${nm}`,
       `${ad}那邊有狀況在處理，騎車經過記得減速閃一下`,
     ];

@@ -161,7 +161,7 @@ Object.assign(KIND, {
     close: '讓他坐著身體前傾，放鬆呼吸，有藥的話先用，救護車已經出發。',
     dlgm: [
       ['小朋友打球後一直喘，吸不到氣', '講話只能講一兩個字，有帶吸入劑'],
-      ['我先生半夜突然喘得很厲害', '一直咳，嘴唇有點發紫'],
+      ['我先生剛剛突然喘得很厲害', '一直咳，嘴唇有點發紫'],
     ],
   },
   hypogly: {
@@ -663,6 +663,8 @@ const kindNeedsBig = (k) => {
 };
 (function () {
   const keys = Object.keys(KIND);
+  // 港區、機場管制區沒有農地工廠：通用案類在這兩區排除
+  const NOZ = { port: ['farmfire'], airport: ['farmfire'] };
   for (const z of ZN) {
     POOL[z] = [];
     POOLB[z] = [];
@@ -672,6 +674,7 @@ const kindNeedsBig = (k) => {
       for (const k of keys) {
         const d = KIND[k];
         if (d.lv > lv || (d.z !== z && d.z !== 'any')) continue;
+        if (NOZ[z] && NOZ[z].includes(k)) continue;
         a.push(k);
         if (!kindNeedsBig(k)) b.push(k);
       }

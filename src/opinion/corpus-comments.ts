@@ -483,7 +483,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
   {
     cat: 'livelihood',
     mood: 'neu',
-    tod: 'day',
+    tod: 'all',
     text: '超商出香菜花生起司霜淇淋，到底哪位天才半夜肚子餓想出來的魔鬼配方 Σ( ° △ °|||)',
   },
   {
@@ -1079,7 +1079,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
   {
     cat: 'life',
     mood: 'neu',
-    tod: 'day',
+    tod: 'evening',
     text: '昨天剛花大錢去髮廊做護髮吹超順，今天下班騎車淋到兩滴毛毛雨直接打回毛躁原形，心在淌血 QAQ',
   },
   {
@@ -1183,7 +1183,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
   {
     cat: 'life',
     mood: 'neu',
-    tod: 'evening',
+    tod: 'night',
     text: '請問有人在夜市入口撿到一張寫著「今天絕對不買宵夜」的便條紙嗎？它從我口袋掉出來以後我手上就多了一杯木瓜牛奶跟雞排 = =',
   },
   {
@@ -1556,7 +1556,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
   {
     cat: 'life',
     mood: 'pos',
-    tod: 'morning',
+    tod: 'all',
     style: 'offering',
     text: '【祭品文】我剛洗完車，如果今天一整天港都沒下半滴雨，下班在巷口請大家 50 杯古早味紅茶 (ง •̀_•́)ง',
   },
@@ -1636,7 +1636,7 @@ export const OP_CIVIC_COMMENTS: readonly OpCivicCommentItem[] = [
   {
     cat: 'livelihood',
     mood: 'pos',
-    tod: 'evening',
+    tod: 'night',
     style: 'ad',
     text: '本來對巷口新開的這間深夜丼飯沒什麼期待，結果一吃驚為天人、肉量多到滿出來！純粹真心推薦非業配，報我名字還送溏心蛋喔',
   },
