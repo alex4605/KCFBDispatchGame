@@ -1216,51 +1216,75 @@ function tacLightClock() {
   return typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
 }
 // 車頂燈條閃爍序列：回傳每側各段（由內往外）亮滅、顏色與救護車車前燈狀態；t 為秒
+// 記法「左/右」：左側由外往內、右側由內往外讀（與從車後看燈條一致），閃＝亮、暗＝滅
 // 救護車（左右對稱）
 //   Lv.1：暗閃/閃暗 ↔ 閃暗/暗閃（內外段交替），車前 閃/閃 ↔ 暗/暗
 //   Lv.2：閃閃/暗暗 ↔ 暗暗/閃閃（左右交替），車前 閃/閃 ↔ 暗/暗
 //   Lv.3：閃閃/閃閃＋車前暗/暗 ↔ 暗暗/暗暗＋車前閃/閃
-//   爆閃：紅白 LED 閃閃/閃閃 ↔ 暗暗/暗暗（快速）
-// 消防車
-//   Lv.1：左右兩區交替（維持）
-//   Lv.2～3：暗暗閃/閃暗暗 → 暗閃暗/暗閃暗 → 閃暗暗/暗暗閃（×2）→ 閃閃閃/閃閃閃（×4）
-//   爆閃：純紅矩陣，左雙閃 → 全閃 → 右雙閃 → 全閃
+// 消防車（三段燈條）
+//   Lv.1：閃閃閃/暗暗暗（閃三次）↔ 暗暗暗/閃閃閃（閃三次）
+//   Lv.2：暗暗閃/閃暗暗 → 暗閃暗/暗閃暗 → 閃暗暗/暗暗閃（重複兩次）→ 閃閃閃/閃閃閃（閃四次），一輪約 2 秒
+//   Lv.3：閃閃暗/暗閃閃（閃三次）↔ 暗暗閃/閃暗暗（閃三次）
+// 升級爆閃燈：序列照舊，燈條加入白光（救護車外段、消防車中段改白色 LED），亮度與光暈提高
+/** 「暗暗閃/閃暗暗」→ { L, R }（各側由內往外） @param {string} s */
+function tacLightFrame(s) {
+  const [a, b] = s.split('/');
+  return { L: [...a].reverse().map((c) => c === '閃'), R: [...b].map((c) => c === '閃') };
+}
+/**
+ * 序列表：[記法, 秒數, 次數]；次數 > 1 表示「亮 秒數、滅 秒數」閃 N 次
+ * @type {Record<string, [string, number, number][]>}
+ */
+const TAC_LIGHT_SEQ = {
+  fire1: [
+    ['閃閃閃/暗暗暗', 0.07, 3],
+    ['暗暗暗/閃閃閃', 0.07, 3],
+  ],
+  fire2: [
+    ['暗暗閃/閃暗暗', 0.22, 1],
+    ['暗閃暗/暗閃暗', 0.22, 1],
+    ['閃暗暗/暗暗閃', 0.22, 1],
+    ['暗暗閃/閃暗暗', 0.22, 1],
+    ['暗閃暗/暗閃暗', 0.22, 1],
+    ['閃暗暗/暗暗閃', 0.22, 1],
+    ['閃閃閃/閃閃閃', 0.085, 4],
+  ],
+  fire3: [
+    ['閃閃暗/暗閃閃', 0.07, 3],
+    ['暗暗閃/閃暗暗', 0.07, 3],
+  ],
+};
+/** 依序列表取出 t 秒時的燈號 @param {[string, number, number][]} seq @param {number} t */
+function tacLightSeqAt(seq, t) {
+  let C = 0;
+  for (const st of seq) C += st[2] > 1 ? st[1] * 2 * st[2] : st[1];
+  let q = t - Math.floor(t / C) * C;
+  for (const st of seq) {
+    const d = st[2] > 1 ? st[1] * 2 * st[2] : st[1];
+    if (q < d) {
+      const f = tacLightFrame(st[0]);
+      if (st[2] > 1 && Math.floor(q / st[1]) % 2 === 1) return { L: f.L.map(() => false), R: f.R.map(() => false) };
+      return f;
+    }
+    q -= d;
+  }
+  return tacLightFrame(seq[0][0]);
+}
 function tacLightPat(ems, lv, strobe, t) {
   const R = '#ff2d26',
     Wc = '#ffffff',
     all = (n, v) => Array(n).fill(!!v);
+  const L = Math.max(1, lv);
   if (ems) {
-    if (strobe) {
-      const on = (t * 7) % 1 < 0.5;
-      return { n: 2, L: all(2, on), R: all(2, on), col: [Wc, '#ff1f1f'], front: on, core: true };
-    }
+    // 救護車：爆閃時外段改白色 LED，序列不變
+    const col = strobe ? [R, Wc] : [R, R];
     const on = (t * 2.6) % 1 < 0.5;
-    if (lv <= 1) return { n: 2, L: [on, !on], R: [on, !on], col: [R, R], front: on };
-    if (lv === 2) return { n: 2, L: all(2, on), R: all(2, !on), col: [R, R], front: on, core: true };
-    return { n: 2, L: all(2, on), R: all(2, on), col: [R, R], front: !on, core: true };
+    if (L <= 1) return { n: 2, L: [on, !on], R: [on, !on], col, front: on, core: strobe };
+    if (L === 2) return { n: 2, L: all(2, on), R: all(2, !on), col, front: on, core: true };
+    return { n: 2, L: all(2, on), R: all(2, on), col, front: !on, core: true };
   }
-  if (strobe) {
-    const p = t * 5.5 - Math.floor(t * 5.5);
-    const fL = p < 0.14 || (p > 0.2 && p < 0.34),
-      fR = p >= 0.5 && (p < 0.64 || (p > 0.7 && p < 0.84)),
-      fA = (p > 0.4 && p < 0.46) || (p > 0.9 && p < 0.96);
-    return { n: 3, L: all(3, fL || fA), R: all(3, fR || fA), col: ['#ff1f1f', '#ff1f1f', '#ff1f1f'], core: true };
-  }
-  if (lv <= 1) {
-    const on = (t * 2.6) % 1 < 0.5;
-    return { n: 1, L: [on], R: [!on], col: [R] };
-  }
-  const SW = 0.11,
-    FL = 0.06,
-    C = SW * 6 + FL * 8,
-    q = t - Math.floor(t / C) * C;
-  if (q < SW * 6) {
-    const k = Math.floor(q / SW) % 3,
-      a = [k === 0, k === 1, k === 2];
-    return { n: 3, L: a, R: a.slice(), col: [R, R, R], core: true };
-  }
-  const on = Math.floor((q - SW * 6) / FL) % 2 === 0;
-  return { n: 3, L: all(3, on), R: all(3, on), col: [R, R, R], core: true };
+  const f = tacLightSeqAt(TAC_LIGHT_SEQ['fire' + Math.min(3, L)], t);
+  return { n: 3, L: f.L, R: f.R, col: strobe ? [R, Wc, R] : [R, R, R], core: L >= 2 || strobe };
 }
 // 依 tacLightPat 繪製車頂燈條（傳統：深色燈座；爆閃：薄型透明燈罩）＋路面光暈
 function tacLightBar(g, bx, bw, hw, W, lp, off, strobe, lv) {

@@ -472,15 +472,35 @@ function mapVehSimple(g, u, t, L, W, mv, lightOn, afloat) {
     g.fillStyle = 'rgba(255,255,255,.26)';
     g.fillRect(-hl * 0.72, -hw * 0.68, L * 0.46, W * 0.68);
   }
-  // 車頂紅藍警示燈條
+  // 車頂警示燈條：與戰術畫面相同的閃爍序列（依燈具等級；爆閃加入白光）
   if (lightOn) {
-    const fl = ((t * 6) | 0) % 2;
     const lx = wsX - Math.max(1.6, L * 0.09);
-    g.fillStyle = fl ? '#ff2d26' : '#3b82f6';
-    g.fillRect(lx, -hw * 0.72, Math.max(1.8, L * 0.08), hw * 0.68);
-    g.fillStyle = fl ? '#3b82f6' : '#ff2d26';
-    g.fillRect(lx, hw * 0.04, Math.max(1.8, L * 0.08), hw * 0.68);
+    const lp = mapLightPat(u, st, performance.now() / 1000 + u.id * 0.37);
+    const sw = Math.max(1.8, L * 0.08),
+      sh = (hw * 0.68) / lp.n;
+    for (let k = 0; k < lp.n; k++) {
+      g.fillStyle = lp.L[k] ? lp.col[k] : '#5b1414';
+      g.fillRect(lx, -hw * 0.04 - (k + 1) * sh, sw, sh);
+      g.fillStyle = lp.R[k] ? lp.col[k] : '#5b1414';
+      g.fillRect(lx, hw * 0.04 + k * sh, sw, sh);
+    }
   }
+}
+/** 戰略地圖車輛的車頂燈號（沿用戰術畫面 tacLightPat；舊式旋轉燈以左右交替表示） */
+function mapLightPat(u, st, t) {
+  const lv = typeof tacVehLv === 'function' ? tacVehLv(u) : 1;
+  const cfg = u.cfg && u.cfg.body ? u.cfg.body : null;
+  const strobe = !!((u.vstats && u.vstats.strobe) || (cfg && cfg.light === 'strobe'));
+  if (typeof tacLightPat !== 'function' || (lv === 0 && !strobe)) {
+    const on = (t * 2.2) % 1 < 0.5;
+    return { n: 1, L: [on], R: [!on], col: ['#ff2d26'] };
+  }
+  return tacLightPat(st === 'amb' || st === 'bus', lv, strobe, t);
+}
+/** 已派遣但仍在自家分隊整裝倒數（尚未駛出車庫） @param {Unit} u */
+function mapInGarage(u) {
+  const sp = u.st === 'go' && u.turn > 0 && typeof SPOT !== 'undefined' ? SPOT[u.si] : null;
+  return !!(sp && sp.x && Math.abs(u.x - sp.x[0]) + Math.abs(u.y - sp.x[1]) < 1.5);
 }
 // 戰略地圖最底部真實比例尺（最放大現場模式下顯示於左下角，對齊 20m/格 與 3.4m 車道標線）
 function mapScaleBar(c) {
@@ -812,6 +832,8 @@ function draw() {
       continue;
     }
     if (hospDrawnU.has(u.id) || ST_TURN_U.has(u.id) || (fa >= 1 && liveU.has(u.id))) continue;
+    // 整裝出動中（分隊門口倒數未完）：車還在車庫裡，跑完出勤進度環才出現在馬路上
+    if (mapInGarage(u)) continue;
     const vis = mapUnitVisual(u, c);
     const cx = vis.cx,
       cy = vis.cy,
@@ -1178,6 +1200,7 @@ function mapUnitHit(x, y) {
     bd = 0.5;
   for (const u of S.units) {
     if (u.st === 'idle' || u.st === 'oos' || u.st === 'away') continue;
+    if (mapInGarage(u)) continue;
     const [ux, uy] = mapUnitPos(u, c);
     const d = Math.hypot(ux / c - x, uy / c - y);
     if (d < bd) {

@@ -457,3 +457,18 @@ header .chip-traffic:hover b{text-decoration:underline}
  #opinionBar .op-card.op-new{animation:none}
 }
 
+/* 派遣台下方：6 大關係溫度計（貼齊進線案件欄底部） */
+#calls{display:flex;flex-direction:column}
+#calls>*{flex-shrink:0}
+#calls .relg{margin:auto -8px -9px;position:sticky;bottom:-9px;padding:8px 10px 10px;background:var(--pnl-glass);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+#calls .relg-hd{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:6px}
+#calls .relg-hd span{font-size:10.5px;font-weight:400;color:var(--fg3)}
+#calls .relg-row{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+#calls .relg-g{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0 3px;background:none;border:1px solid transparent;border-radius:6px;cursor:pointer;color:var(--fg2);font:inherit}
+#calls .relg-g:hover{background:rgba(255,255,255,.05);border-color:var(--line)}
+#calls .relg-g b{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+#calls .relg-t{position:relative;display:block;width:8px;height:58px;border-radius:4px 4px 0 0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-bottom:0;overflow:hidden}
+#calls .relg-t i{position:absolute;left:0;right:0;bottom:0;transition:height .4s}
+#calls .relg-b{display:block;width:14px;height:14px;margin-top:-3px;border-radius:50%;border:1px solid rgba(255,255,255,.2)}
+#calls .relg-g em{font-style:normal;font-size:11px}
+@media (max-width:760px){#calls{display:block}#calls .relg{margin-top:10px}}

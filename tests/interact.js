@@ -577,12 +577,48 @@ function createAppSandbox(opts = {}) {
 // ============================================================
 const sb = createAppSandbox({ seed: 5 });
 sb.run('ui(); draw();');
+// 閃燈序列（記法：左側由外往內、右側由內往外）、爆閃加白光、整裝中不上路、6 大關係溫度計
+const lightChk = sb.run(`(() => {
+  const sym = (f) => f.L.slice().reverse().map((x) => (x ? '閃' : '暗')).join('') + '/' + f.R.map((x) => (x ? '閃' : '暗')).join('');
+  const seqOf = (lv, strobe) => {
+    const out = [];
+    for (let t = 0; t < 2.6; t += 0.01) {
+      const s = sym(tacLightPat(false, lv, strobe, t));
+      if (out[out.length - 1] !== s) out.push(s);
+    }
+    return out.filter((x) => x !== '暗暗暗/暗暗暗').filter((x, i, a) => x !== a[i - 1]);
+  };
+  const l1 = seqOf(1, false), l2 = seqOf(2, false), l3 = seqOf(3, false);
+  const seqOk =
+    l1.slice(0, 2).join() === '閃閃閃/暗暗暗,暗暗暗/閃閃閃' &&
+    l2.slice(0, 4).join() === '暗暗閃/閃暗暗,暗閃暗/暗閃暗,閃暗暗/暗暗閃,暗暗閃/閃暗暗' &&
+    l2.includes('閃閃閃/閃閃閃') &&
+    l3.slice(0, 2).join() === '閃閃暗/暗閃閃,暗暗閃/閃暗暗' &&
+    seqOf(2, true).join() === l2.join();
+  const strobeOk = tacLightPat(false, 2, true, 0).col.includes('#ffffff') && !tacLightPat(false, 2, false, 0).col.includes('#ffffff');
+  const u = S.units.find((x) => SPOT[x.si] && SPOT[x.si].x);
+  const sv = { st: u.st, turn: u.turn, x: u.x, y: u.y };
+  u.st = 'go'; u.turn = 4; u.x = SPOT[u.si].x[0]; u.y = SPOT[u.si].x[1];
+  const garA = mapInGarage(u);
+  u.turn = 0;
+  const garB = mapInGarage(u);
+  Object.assign(u, sv);
+  const rg = relGaugeHTML();
+  const gaugeOk = (rg.match(/data-hq=/g) || []).length === 6 && /民意/.test(rg) && /義消/.test(rg);
+  return { seqOk, strobeOk, garOk: garA && !garB, gaugeOk };
+})()`);
 check(
-  '1. 啟動載入、戰略地圖繪製與 HUD 同步無錯誤',
-  sb.canvasStats.draws > 50 && sb.elsById.get('hTraffic').textContent.length > 0,
+  '1. 啟動載入、戰略地圖繪製與 HUD 同步無錯誤（含閃燈序列、出車庫、關係溫度計）',
+  sb.canvasStats.draws > 50 &&
+    sb.elsById.get('hTraffic').textContent.length > 0 &&
+    lightChk.seqOk &&
+    lightChk.strobeOk &&
+    lightChk.garOk &&
+    lightChk.gaugeOk,
   {
     draws: sb.canvasStats.draws,
     trafficHud: sb.elsById.get('hTraffic').textContent,
+    ...lightChk,
   },
 );
 

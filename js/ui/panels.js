@@ -460,3 +460,60 @@ function rosterHTML() {
   }
   return h;
 }
+
+// 派遣台下方：6 大關係溫度計（民意、議會、媒體、士氣、評鑑、義消），點選開啟對應局處
+/** @type {[string, string, string, string][]} [鍵, 名稱, 開啟局處, 說明] */
+const REL_GAUGES = [
+  ['pub', '民意', 'sec', '市民對消防局的整體觀感，隨日常勤務表現變動；議會關係會慢慢回歸民意（秘書室可設發言人）'],
+  ['pol', '議會', 'acct', '利益團體＋延遲的民意，決定公務預算審議係數與員額核准（會計人事室）'],
+  ['med', '媒體', 'sec', '記者對本局說法的信任：低時壞消息放大、好消息打折（秘書室：發言人、聯訪）'],
+  ['mor', '士氣', 'acct', '基層士氣：影響作業效率、請假、給藥失誤與出勤車禍，低於 50 開始離職（會計人事室）'],
+  ['rep', '評鑑', 'insp', '帳面消防專業指標，決定預算評鑑係數並影響議會交代；歸零失去指揮權（督察室）'],
+  ['vol', '義消', 'civil', '義消幹部關係（民力關係），影響義消動員與預算民力係數（民力運用科）'],
+];
+/** 各關係目前值與溫度計刻度（0～100） @param {string} k */
+function relGaugeVal(k) {
+  const rel = S.hz && S.hz.rel ? S.hz.rel : null;
+  if (k === 'pub') return typeof pubGet === 'function' ? pubGet() : 60;
+  if (k === 'pol') return rel ? rel.pol : 50;
+  if (k === 'med') return rel ? rel.med : 50;
+  if (k === 'mor') return S.hr && typeof S.hr.morale === 'number' ? S.hr.morale : 70;
+  if (k === 'rep') return S.rep;
+  if (k === 'vol') return typeof civGlobalMetrics === 'function' && S.civ ? civGlobalMetrics().rel : 50;
+  return 50;
+}
+function relGaugeHTML() {
+  let h =
+    '<div class="relg" aria-label="六大關係溫度計"><div class="relg-hd">關係溫度計<span>點選開啟對應局處</span></div><div class="relg-row">';
+  for (const [k, n, tab, tip] of REL_GAUGES) {
+    const v = Math.round(relGaugeVal(k));
+    // 評鑑為累積制（100＝評鑑係數 ×1.0），刻度以 200 為滿；其餘 0～100
+    const pct = Math.max(0, Math.min(100, k === 'rep' ? v / 2 : v));
+    const hi = k === 'rep' ? 100 : 60,
+      lo = k === 'rep' ? 70 : 35;
+    const col = v >= hi ? 'var(--grn)' : v >= lo ? 'var(--amb)' : 'var(--red)';
+    h +=
+      '<button class="relg-g" data-hq="' +
+      tab +
+      '" title="' +
+      n +
+      ' ' +
+      v +
+      '：' +
+      tip +
+      '"><b style="color:' +
+      col +
+      '">' +
+      v +
+      '</b><span class="relg-t"><i style="height:' +
+      pct +
+      '%;background:' +
+      col +
+      '"></i></span><span class="relg-b" style="background:' +
+      col +
+      '"></span><em>' +
+      n +
+      '</em></button>';
+  }
+  return h + '</div></div>';
+}
