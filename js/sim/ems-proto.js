@@ -1,9 +1,9 @@
 // @ts-check
-// 緊急救護科核心模擬模組：EMOC 各院急診與急救室監控、預立醫療指導科技樹（Standing Orders）、救護案件五等品質評價
+// 緊急救護科核心模擬模組：EMOC 各院急診與急救室監控、預立醫囑科技樹（Standing Orders）、救護案件五等品質評價
 'use strict';
 
 /**
- * 港都市 5 家急救責任醫院分級與量能設定（對應 config.js HNAME / HSIZE）
+ * 港都市 7 家醫院（6 家急救責任醫院＋1 家精神專科）分級與量能設定（對應 config.js HNAME / HSIZE）
  * - 重度急救責任醫院：2 間急救室（可同時收治 2 名危急／OHCA 個案），具心導管／腦中風／重大創傷／ECPR 量能
  * - 中度急救責任醫院：1 間急救室，具一般急診／中度創傷／中風初評量能
  * - 一般級急救責任醫院：1 間急救室，以一般急診與初級處置為主
@@ -63,6 +63,28 @@ const EMOC_HOSP_META = [
     baseLoad: 0.58,
     phase: 4.5,
     caps: ['心導管 PCI', '腦中風', '重大創傷', 'ECPR'],
+  },
+  {
+    name: '張綜合醫院',
+    tier: 'mid',
+    tierLabel: '中度急救責任醫院',
+    tierShort: '中度',
+    resusCap: 1,
+    edBeds: 24,
+    baseLoad: 0.5,
+    phase: 5.3,
+    caps: ['一般急診', '中度創傷', '婦產科'],
+  },
+  {
+    name: '勝旋醫院',
+    tier: 'psych',
+    tierLabel: '精神專科醫院',
+    tierShort: '精神',
+    resusCap: 1,
+    edBeds: 10,
+    baseLoad: 0.42,
+    phase: 6.1,
+    caps: ['精神急診', '保護室'],
   },
 ];
 
@@ -227,7 +249,7 @@ function emocSnapshot() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 預立醫療指導科技樹（Prehospital Standing Orders Tech Tree）
+// 預立醫囑科技樹（Prehospital Standing Orders Tech Tree）
 // ═══════════════════════════════════════════════════════════════
 
 const EMS_PROTO_TIERS = [
@@ -242,7 +264,7 @@ const EMS_PROTO_TIERS = [
 ];
 
 /**
- * 預立醫療指導所需之救護車載硬體對照表（能力須車上配備對應器材方可於實戰發揮效力）
+ * 預立醫囑所需之救護車載硬體對照表（能力須車上配備對應器材方可於實戰發揮效力）
  * @type {Record<string, { label: string, short: string, check: (u: any) => boolean }>}
  */
 const EMS_EQUIP_REQS = {
@@ -1339,12 +1361,58 @@ function emsProtoEnsure() {
   if (!S.emsProto.unlocked || typeof S.emsProto.unlocked !== 'object') {
     S.emsProto.unlocked = {};
   }
+  const U = S.emsProto.unlocked;
+  // 舊存檔（單一層次）：已核定的一律視為第二層預立醫囑
+  if (!S.emsProto.lv2) {
+    for (const k in U) if (U[k]) U[k] = 2;
+    S.emsProto.lv2 = 1;
+  }
   for (const n of EMS_PROTO_TREE) {
-    if (n.defaultUnlocked && !S.emsProto.unlocked[n.id]) {
-      S.emsProto.unlocked[n.id] = 1;
-    }
+    if (n.defaultUnlocked && !U[n.id]) U[n.id] = 2;
   }
   return S.emsProto;
+}
+
+/**
+ * 須經線上醫療指導階段的醫囑：有現場給藥／處置（EMS_ORDER_IND），且不是到院前醫師制度本身或其後續項目
+ * （到院前醫師之後的重症項目由醫師在場或視訊授權，不受線上醫療指導影響）
+ * （EMS_ORDER_IND 在檔案後段定義，第一次用到時才計算）
+ * @returns {Set<string>}
+ */
+let EMS_OLMC_CACHE = /** @type {Set<string> | null} */ (null);
+function emsOlmcIds() {
+  if (EMS_OLMC_CACHE) return EMS_OLMC_CACHE;
+  const after = new Set(['prehosp_md']);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const n of EMS_PROTO_TREE)
+      if (!after.has(n.id) && n.prereqs.some((p) => after.has(p))) {
+        after.add(n.id);
+        grew = true;
+      }
+  }
+  const out = new Set();
+  for (const n of EMS_PROTO_TREE) if (EMS_ORDER_IND[n.id] && !after.has(n.id) && !n.defaultUnlocked) out.add(n.id);
+  EMS_OLMC_CACHE = out;
+  return out;
+}
+/** 由線上醫療指導升級為預立醫囑的費用比例（相對於首次核定費用） */
+const EMS_STANDING_COST = 0.6;
+
+/** 醫囑層次：0 未核定、1 線上醫療指導（現場 EMT-P 須電話請示醫師）、2 預立醫囑 @param {string} id */
+function emsProtoLv(id) {
+  const v = emsProtoEnsure().unlocked[id];
+  return v ? (v >= 2 || !emsOlmcIds().has(id) ? 2 : 1) : 0;
+}
+/** 下一階段的費用（已是預立醫囑回傳 0） @param {string} id */
+function emsProtoNextCost(id) {
+  const n = emsProtoNode(id);
+  if (!n) return 0;
+  const lv = emsProtoLv(id);
+  if (lv === 0) return n.cost;
+  if (lv === 1) return Math.max(10, Math.round((n.cost * EMS_STANDING_COST) / 10) * 10);
+  return 0;
 }
 
 /** 檢查指定預立醫療節點是否已解鎖 */
@@ -1356,7 +1424,10 @@ function emsProtoHas(id) {
 function emsProtoStatus(id) {
   const n = emsProtoNode(id);
   if (!n) return { state: 'missing', missing: [], canAfford: false };
-  if (emsProtoHas(id)) return { state: 'unlocked', missing: [], canAfford: true };
+  const lv = emsProtoLv(id);
+  if (lv === 2) return { state: 'unlocked', missing: [], canAfford: true };
+  // 已在線上醫療指導階段：可再升級為預立醫囑
+  if (lv === 1) return { state: 'olmc', missing: [], canAfford: S.money >= emsProtoNextCost(id) };
   const missing = n.prereqs.filter((pid) => !emsProtoHas(pid));
   const canAfford = S.money >= n.cost;
   if (missing.length) return { state: 'locked', missing, canAfford };
@@ -1365,12 +1436,22 @@ function emsProtoStatus(id) {
   return { state: 'available', missing: [], canAfford };
 }
 
-/** 解鎖預立醫療指導節點（驗證前置與經費，成功回傳空字串，否則回傳錯誤訊息） */
+/** 解鎖預立醫囑節點（驗證前置與經費，成功回傳空字串，否則回傳錯誤訊息） */
 function emsProtoUnlock(id) {
   const n = emsProtoNode(id);
-  if (!n) return '找不到指定的預立醫療指導項目';
+  if (!n) return '找不到指定的預立醫囑項目';
   const st = emsProtoStatus(id);
-  if (st.state === 'unlocked') return '此項目已核定解鎖';
+  if (st.state === 'unlocked') return '此項目已核定為預立醫囑';
+  if (st.state === 'olmc') {
+    const c2 = emsProtoNextCost(id);
+    if (S.money < c2) return '經費不足（需 ' + fmtMoney(c2) + '）';
+    S.money -= c2;
+    if (typeof acctLog === 'function') acctLog('gear', -c2);
+    emsProtoEnsure().unlocked[n.id] = 2;
+    msg = '「' + n.name + '」升級為預立醫囑：EMT-P 依標準流程直接執行，不再逐案電話請示醫師';
+    if (typeof uiToast === 'function') uiToast('預立醫囑上線', n.name + ' · 免線上請示', 'ok');
+    return '';
+  }
   if (st.state === 'locked' && st.cert)
     return '須先於訓練中心開辦「' + (CERT_BY[st.cert] ? CERT_BY[st.cert].full : st.cert) + '」課程';
   if (st.state === 'locked') {
@@ -1385,7 +1466,8 @@ function emsProtoUnlock(id) {
   if (S.money < n.cost) return '經費不足（需 ' + fmtMoney(n.cost) + '）';
   S.money -= n.cost;
   if (typeof acctLog === 'function') acctLog('gear', -n.cost);
-  emsProtoEnsure().unlocked[n.id] = 1;
+  const olmc = emsOlmcIds().has(n.id);
+  emsProtoEnsure().unlocked[n.id] = olmc ? 1 : 2;
   const eqNote =
     n.reqEquip && emsFleetEquipStats(n.reqEquip).ready === 0 && EMS_EQUIP_REQS[n.reqEquip]
       ? '（提醒：請至車輛改裝為救護車配賦「' + EMS_EQUIP_REQS[n.reqEquip].short + '」方可於現場啟動）'
@@ -1396,17 +1478,25 @@ function emsProtoUnlock(id) {
     rk && rk[1] > sk
       ? '（警告：全市 EMT-P 能力值 ' + Math.round(sk) + ' 低於本項建議門檻 ' + rk[1] + '，未加強教育訓練前容易出錯）'
       : '';
-  msg = '已核定預立醫療指導：「' + n.name + '」（' + n.dose + '）' + eqNote + skNote;
+  msg =
+    (olmc ? '已核定線上醫療指導：「' : '已核定預立醫囑：「') +
+    n.name +
+    '」（' +
+    n.dose +
+    '）' +
+    (olmc ? '；現場 EMT-P 須電話請示醫師後執行，可再升級為預立醫囑' : '') +
+    eqNote +
+    skNote;
   if (typeof uiToast === 'function')
     uiToast(
-      '預立醫療指導上線',
+      olmc ? '線上醫療指導上線' : '預立醫囑上線',
       n.name + (eqNote ? ' · 需車載' + EMS_EQUIP_REQS[n.reqEquip].short : ' · ' + n.effectLabel),
       'ok',
     );
   return '';
 }
 
-/** 統計已解鎖的預立醫療指導理論加總加成（預設 3 項基礎項均為 0，確保未研發時零飄移） */
+/** 統計已解鎖的預立醫囑理論加總加成（預設 3 項基礎項均為 0，確保未研發時零飄移） */
 function emsProtoEffects() {
   const u = emsProtoEnsure().unlocked;
   let spd = 0;
@@ -1565,6 +1655,10 @@ const EMS_ORDER_IND = {
   prehosp_md: { tags: ['crit'] },
 };
 
+/** 線上醫療指導：每項請示醫師造成的處置效率損失（現場等醫師回電） */
+const EMS_OLMC_SLOW = 0.03;
+/** 線上醫療指導：能力不足（低於建議門檻）時，醫師把關讓失誤率降為幾成 */
+const EMS_OLMC_ERR = 0.35;
 /** 單案預立醫囑處置加成上限、系統訓練加成上限與 ROSC 加成上限 */
 const EMS_ORDER_SPD_CAP = 0.25;
 const EMS_SYS_SPD_CAP = 0.15;
@@ -1695,6 +1789,8 @@ function emsAppliedOrders(inc, unitsOpt) {
   const missed = [];
   /** @type {Array<{ id: string, name: string, sev: number, why: string }>} */
   const ciGiven = [];
+  /** @type {string[]} 線上醫療指導：電話請示醫師後才執行的項目 */
+  const olmc = [];
 
   for (const n of EMS_PROTO_TREE) {
     const ind = EMS_ORDER_IND[n.id];
@@ -1732,7 +1828,13 @@ function emsAppliedOrders(inc, unitsOpt) {
     let prof = rk ? Math.max(0.3, Math.min(1.2, 0.5 + (skill - rk[1]) / 50)) : 1;
     // 證照：開放門檻證照依現場持證比例 0.5～1 倍；加成證照最多 +25%
     if (typeof certCaseF === 'function') prof *= certCaseF(n.cert || n.certB, units, !n.cert);
-    extra += emsOrderGain(n, matched) * prof;
+    // 線上醫療指導：等醫師回覆才執行，處置延後（效益打六折），每項再多花一些現場時間
+    let og = 1;
+    if (unlocked[n.id] === 1 && emsOlmcIds().has(n.id)) {
+      olmc.push(n.name);
+      og = 0.6;
+    }
+    extra += emsOrderGain(n, matched) * prof * og;
     if (ct.tags.has('ohca') && n.bonus && n.bonus.rosc) rosc += n.bonus.rosc * prof;
     qual += (n.bonus && n.bonus.qual) || 0;
   }
@@ -1777,7 +1879,11 @@ function emsAppliedOrders(inc, unitsOpt) {
     ids,
     missingEquip,
     noMedic,
-    mult: 1 + Math.min(EMS_SYS_SPD_CAP, sys) + Math.min(EMS_ORDER_SPD_CAP, extra),
+    mult: Math.max(
+      0.85,
+      1 + Math.min(EMS_SYS_SPD_CAP, sys) + Math.min(EMS_ORDER_SPD_CAP, extra) - olmc.length * EMS_OLMC_SLOW,
+    ),
+    olmc,
     rosc: Math.min(EMS_ROSC_CAP, rosc),
     qual,
     tags: Array.from(ct.tags),
@@ -1911,13 +2017,15 @@ function emsSkillOnHire() {
   P.skill = Math.round(((P.skill * (tot - 1) + 40) / tot) * 10) / 10;
 }
 
-/** 單一醫囑本案失誤機率（能力低於門檻越多越高；到院前醫師在場減半） */
-function emsOrderErrP(id, skill, withMd) {
+/** 單一醫囑本案失誤機率（能力低於門檻越多越高；到院前醫師在場減半；線上醫療指導在能力不足時降為三成半） */
+function emsOrderErrP(id, skill, withMd, olmc) {
   const r = EMS_ORDER_RISK[id];
   if (!r || !r[0]) return 0;
   const gap = r[1] - skill;
   let p = r[0] * 0.02 * (gap > 0 ? 1 + gap / 10 : Math.max(0.1, 1 + gap / 25));
   if (withMd) p *= 0.5;
+  // 線上醫療指導：超過能力時有醫師逐步把關，失誤率大幅下降（能力足夠時無差別）
+  if (olmc && gap > 0) p *= EMS_OLMC_ERR;
   if (typeof hrErrMult === 'function') p *= hrErrMult();
   return Math.min(0.6, p);
 }
@@ -1932,7 +2040,7 @@ function emsRollOrderErrors(ids) {
   /** @type {{ id: string, name: string, sev: number } | null} */
   let worst = null;
   for (const id of ids) {
-    const p = emsOrderErrP(id, P.skill, withMd);
+    const p = emsOrderErrP(id, P.skill, withMd, emsProtoLv(id) === 1);
     if (p <= 0 || rng() >= p) continue;
     const sev = EMS_ORDER_RISK[id][0];
     if (!worst || sev > worst.sev) {
@@ -2041,7 +2149,7 @@ function emsEvaluateCase(inc, ok, opt) {
 
   let hospName = '';
   if (typeof hospFor === 'function') {
-    const hf = hospFor(inc.ax, inc.ay);
+    const hf = hospFor(inc.ax, inc.ay, inc);
     if (hf && hf.h) hospName = hf.h.n;
   }
 
@@ -2118,8 +2226,10 @@ function emsEvaluateCase(inc, ok, opt) {
     // 對症套用預立醫囑：依病況等級給分（不因開出醫囑數量灌分）
     if (applied.orders.length) {
       score += applied.lv >= 2 ? 8 : applied.lv >= 1 ? 6 : 3;
-      factors.push('對症套用預立醫療指導：' + applied.orders.slice(0, 3).join('、'));
+      factors.push('對症套用預立醫囑：' + applied.orders.slice(0, 3).join('、'));
     }
+    if (applied.olmc && applied.olmc.length)
+      factors.push('線上醫療指導：EMT-P 電話請示醫師後執行「' + applied.olmc.slice(0, 2).join('、') + '」，處置較慢');
     if (applied.noMedic && applied.noMedic.length) {
       factors.push('已核定「' + applied.noMedic[0] + '」但現場無 EMT-P，依規定不得執行');
     }

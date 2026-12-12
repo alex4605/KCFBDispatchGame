@@ -1,5 +1,5 @@
 // @ts-check
-// 緊急救護科 UI（EMOC 醫院急診看板、預立醫療指導科技樹視窗、五等救護評鑑紀錄）與整合式人員裝備整備頁
+// 緊急救護科 UI（EMOC 醫院急診看板、預立醫囑科技樹視窗、五等救護評鑑紀錄）與整合式人員裝備整備頁
 'use strict';
 
 /** @type {'emoc' | 'ops' | 'eval'} */
@@ -383,7 +383,7 @@ function hqEmsSkillHTML() {
   return h;
 }
 
-/** 緊急救護科主視圖（取代原 hqEmsHTML，整合 EMOC、預立醫療指導科技樹入口、五等品質評鑑與車隊人員管理） */
+/** 緊急救護科主視圖（取代原 hqEmsHTML，整合 EMOC、預立醫囑科技樹入口、五等品質評鑑與車隊人員管理） */
 function hqEmsFullHTML() {
   const eff =
     typeof emsProtoEffects === 'function' ? emsProtoEffects() : { count: 3, total: 26, roscBonus: 0, spdMult: 1 };
@@ -394,7 +394,7 @@ function hqEmsFullHTML() {
 
   let h =
     '<button data-emstree="open" class="hqgarbtn ems-tree-launch">' +
-    '<span class="hqgar-t">🧬 預立醫療指導（Standing Orders 科技樹）</span>' +
+    '<span class="hqgar-t">🧬 預立醫囑（Standing Orders 科技樹）</span>' +
     '<span class="hqgar-s">已核定 <b class="mono">' +
     eff.count +
     ' / ' +
@@ -453,7 +453,7 @@ function hqEmsFullHTML() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 預立醫療指導科技樹互動視窗（#emsTreeModal）
+// 預立醫囑科技樹互動視窗（#emsTreeModal）
 // ═══════════════════════════════════════════════════════════════
 
 function emsTreeOpen(nodeId) {
@@ -575,14 +575,19 @@ function emsTreeRender() {
     const eqSpec = n.reqEquip && typeof EMS_EQUIP_REQS !== 'undefined' ? EMS_EQUIP_REQS[n.reqEquip] : null;
     const eqStat = n.reqEquip && typeof emsFleetEquipStats === 'function' ? emsFleetEquipStats(n.reqEquip) : null;
     const eqMissing = !!(st.state === 'unlocked' && eqStat && eqStat.ready === 0);
+    const two = emsOlmcIds().has(n.id);
     const stTxt =
       st.state === 'unlocked'
         ? eqMissing
           ? '已核定 · 缺器材'
-          : '已解鎖'
-        : st.state === 'available'
-          ? '可解鎖 · ' + fmtMoney(n.cost)
-          : '需前置 · ' + fmtMoney(n.cost);
+          : two
+            ? '預立醫囑'
+            : '已解鎖'
+        : st.state === 'olmc'
+          ? '線上醫療指導 · 升級 ' + fmtMoney(emsProtoNextCost(n.id))
+          : st.state === 'available'
+            ? (two ? '可核定線上指導 · ' : '可解鎖 · ') + fmtMoney(n.cost)
+            : '需前置 · ' + fmtMoney(n.cost);
     nodesHtml +=
       '<button type="button" class="ems-node ' +
       st.state +
@@ -663,13 +668,27 @@ function emsTreeRender() {
   }
 
   let actHtml;
-  if (selSt.state === 'unlocked') {
+  const selTwo = emsOlmcIds().has(selNode.id);
+  if (selSt.state === 'olmc') {
+    const c2 = emsProtoNextCost(selNode.id);
+    actHtml =
+      '<div class="ems-done-bar olmc">☎ 線上醫療指導中：現場 EMT-P 執行前須電話請示醫師，處置較慢，但超出能力時醫師把關、失誤率大幅降低</div>' +
+      '<button type="button" class="ems-unlock-btn" data-emsunlock="' +
+      selNode.id +
+      '"' +
+      (selSt.canAfford ? '' : ' disabled') +
+      '>' +
+      (selSt.canAfford ? '升級為預立醫囑（' + fmtMoney(c2) + '）' : '經費不足（需 ' + fmtMoney(c2) + '）') +
+      '</button>';
+  } else if (selSt.state === 'unlocked') {
     actHtml =
       selEqSpec && selEqStat && selEqStat.ready === 0
         ? '<div class="ems-done-bar warn">已核定上線 · 尚需為救護車裝配「' +
           emsEsc(selEqSpec.short) +
           '」方可發揮實戰效力</div>'
-        : '<div class="ems-done-bar">✓ 已由醫療指導委員會核定上線</div>';
+        : '<div class="ems-done-bar">✓ 已由醫療指導委員會核定' +
+          (selTwo ? '為預立醫囑：EMT-P 依標準流程直接執行' : '上線') +
+          '</div>';
   } else if (selSt.state === 'available') {
     actHtml =
       '<button type="button" class="ems-unlock-btn" data-emsunlock="' +
@@ -678,9 +697,12 @@ function emsTreeRender() {
       (selSt.canAfford ? '' : ' disabled') +
       '>' +
       (selSt.canAfford
-        ? '核定並上線此預立醫囑（' + fmtMoney(selNode.cost) + '）'
+        ? (selTwo ? '核定為線上醫療指導（' : '核定並上線此預立醫囑（') + fmtMoney(selNode.cost) + '）'
         : '經費不足（需 ' + fmtMoney(selNode.cost) + '）') +
-      '</button>';
+      '</button>' +
+      (selTwo
+        ? '<div class="sub" style="margin-top:4px">兩階段：先核定線上醫療指導（逐案電話請示醫師），之後可再升級為預立醫囑（直接執行）</div>'
+        : '');
   } else if (selSt.cert) {
     actHtml =
       '<button type="button" class="ems-unlock-btn" data-hqtab="train" data-cert="sel:' +
@@ -701,7 +723,7 @@ function emsTreeRender() {
   el.innerHTML =
     '<div class="ems-modal">' +
     '<div class="ems-mhd">' +
-    '<div><b>預立醫療指導（Prehospital Standing Orders）科技樹</b><span class="sub">港都市政府消防局醫療指導委員會 · 已核定 ' +
+    '<div><b>預立醫囑（Prehospital Standing Orders）科技樹</b><span class="sub">港都市政府消防局醫療指導委員會 · 已核定 ' +
     eff.count +
     ' / ' +
     eff.total +

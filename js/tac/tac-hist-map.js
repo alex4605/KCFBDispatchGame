@@ -409,7 +409,9 @@ function tacHistBuildHospExits(inc) {
           const dist = Math.hypot(dx, dy);
           const side = Math.abs(dx) > Math.abs(dy) ? (dx >= 0 ? 'e' : 'w') : dy >= 0 ? 's' : 'n';
           return { idx, n: h.n, dx, dy, dist, side };
-        }).sort((a, b) => a.dist - b.dist)
+        })
+          .filter((o) => typeof HPSY === 'undefined' || !HPSY.has(o.n)) // 大量傷患不送精神專科
+          .sort((a, b) => a.dist - b.dist)
       : [
           { idx: 0, n: '市立總醫院', dx: 0, dy: -12, dist: 12, side: 'n' },
           { idx: 1, n: '民生醫院', dx: 15, dy: 2, dist: 15, side: 'e' },

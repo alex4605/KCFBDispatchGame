@@ -2,7 +2,7 @@
 // 1) 案類權重 KIND_W：參照消防局實際勤務組成（救護約占七成以上，其中以車禍、跌倒、急病為大宗；
 //    一般火災、疑似火警、住警器與煮食不慎次之；大型災害、重大事故與恐攻極為罕見）。
 //    權重為「每千件進線約幾件」的相對值；案類組成不隨遊戲天數改變。
-// 2) 進線頻率：隨玩家成立分隊數（S.nst / 14）成比例上升；開局 14 分隊為基準 ×1.00，
+// 2) 進線頻率：隨玩家成立分隊數（S.nst / NST0）成比例上升；開局 16 分隊（含港務消防隊）為基準 ×1.00，
 //    特殊日期間的災害進線另由 sday.js 控制，背景進線維持基準頻率（×1.00）。
 'use strict';
 const KIND_W = {
@@ -21,6 +21,8 @@ const KIND_W = {
   stroke: 25,
   faint: 25,
   clinic: 15,
+  gynclinic: 2,
+  clinicana: 3,
   stairfall: 15,
   kidfever: 15,
   seizure: 15,
@@ -210,14 +212,15 @@ function pickKindW(pool, z) {
   }
   return ks[ks.length - 1];
 }
-// 進線頻率倍率：隨玩家目前成立分隊數（S.nst）相對於開局 14 個分隊成比例上升（S.nst / 14）
-// 開局 14 分隊 ×1.00（一天 360 秒約 9.5 件）、28 分隊 ×2.00（約 19 件）、全 51 分隊 ×3.64
+// 進線頻率倍率：隨玩家目前成立的一般分隊數相對於開局 14 隊成比例上升（港務等特殊分隊不計）
+// 開局 14 隊 ×1.00（一天 360 秒約 9.5 件）、28 隊 ×2.00（約 19 件）、全 51 隊 ×3.64
 // 特殊日期間不適用：背景進線維持基準頻率，由 sday.js 控制災害進線。
-const SPAWN_BASE_ST = 14;
+const SPAWN_PORT_N = typeof PORT_ROSTER !== 'undefined' ? PORT_ROSTER.length : 0;
+const SPAWN_BASE_ST = NST0 - SPAWN_PORT_N;
 function spawnFreq() {
   if (S.sday && S.sday.cur) return 1;
-  const nst = Math.max(SPAWN_BASE_ST, (typeof S !== 'undefined' && S && S.nst) || SPAWN_BASE_ST);
-  return nst / SPAWN_BASE_ST;
+  const gen = ((typeof S !== 'undefined' && S && S.nst) || NST0) - SPAWN_PORT_N;
+  return Math.max(SPAWN_BASE_ST, gen) / SPAWN_BASE_ST;
 }
 // 下一件一般進線的間隔（秒；基準平均約 38 秒，一天 DAY_LEN=360 秒約 9.5 件）
 function spawnGap() {

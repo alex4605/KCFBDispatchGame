@@ -228,7 +228,7 @@ function dMedRescue(inc, d) {
         v2 = inc.pm.vs2;
       const als = inc.pm.als || inc.need.some((gg) => gg.als);
       const hasALS = onScene(inc).some((u) => (u.st === 'work' || u.st === 'tx') && isAmb(u) && u.tp);
-      const hf = hospFor(inc.ax, inc.ay),
+      const hf = hospFor(inc.ax, inc.ay, inc),
         hb = hf.h;
       h += fh('vital', '生命徵象', 1);
       const row = (v, lb) =>
@@ -676,15 +676,16 @@ function dIndividual(inc) {
   let h = '';
   // 個別派遣
   const sg = suggested(inc),
-    apInc = isAirportInc(inc);
+    apInc = isAirportInc(inc),
+    portInc = isPortInc(inc);
   const idle = S.units
-    .filter((u) => u.st === 'idle')
+    .filter((u) => u.st === 'idle' && (u.lim !== 'port' || portInc))
     .map((u) => ({
       u,
       e: etaTo(u, inc),
       ok: sg.some((g) => match(g, u)),
       near: sg.some((g) => g.c.indexOf(u.code) >= 0),
-      ap: apInc && u.lim === 'arff' ? 1 : 0,
+      ap: (apInc && u.lim === 'arff') || (portInc && u.lim === 'port') ? 1 : 0,
     }))
     .sort((a, b) => b.ap - a.ap || b.ok - a.ok || (a.e === null ? 9999 : a.e) - (b.e === null ? 9999 : b.e));
   h += fh('indiv', '個別派遣 · 待命 ' + idle.length + ' 輛', 1) + '<div class="indivg">';

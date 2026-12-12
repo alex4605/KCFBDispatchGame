@@ -301,6 +301,23 @@ function unitHTML(u, inRoster) {
     '</div>';
   return h;
 }
+// 名冊選取車輛的移撥選單（拖曳車輛到其他分隊列也可移撥；手機無法拖曳時用這裡）
+/** @param {Unit} u */
+function rosterMoveHTML(u) {
+  let opts = '';
+  for (let si = 0; si < S.nst; si++)
+    if (!unitRehomeWhy(u, si))
+      opts += '<option value="' + si + '">' + esc(ST_FULL[SPOT[si].n] || SPOT[si].n + '分隊') + '</option>';
+  if (!opts)
+    return '<div class="rumv sub">' + esc(unitRehomeWhy(u, u.si === 0 ? 1 : 0) || '目前沒有可移撥的分隊') + '</div>';
+  return (
+    '<div class="rumv"><span class="sub">移撥至</span><select data-rmv="' +
+    u.id +
+    '"><option value="">選擇分隊…</option>' +
+    opts +
+    '</select><span class="sub">或直接把車輛拖到其他分隊列</span></div>'
+  );
+}
 // 名冊與即時車輛燈號（承接原左側車輛動態：含狀態篩選、EMT-P、訓中與跨縣市支援）
 function rosterHTML() {
   const own = (u) => !u.ma && !u.trainee && !u.gone;
@@ -312,7 +329,9 @@ function rosterHTML() {
     return (
       '<span class="' +
       (rosterSelU === u.id ? 'sel' : '') +
-      '" data-ru="' +
+      '"' +
+      (u.st === 'idle' && !u.hq && !u.brig && own(u) ? ' draggable="true"' : '') +
+      ' data-ru="' +
       u.id +
       '" title="' +
       esc(LB[u.code] + ' · ' + st[0] + (u.mode ? ' (' + u.mode + (u.volEms ? '·鳳凰協勤' : '') + ')' : '')) +
@@ -336,7 +355,9 @@ function rosterHTML() {
     if (rosterFilter !== 'all' && !vis.length) return '';
     const tp = si >= 0 ? '<span class="rp">P' + tpFree(si) + '/' + S.tp[si] + '</span>' : '';
     return (
-      '<div class="rs"><b><span>' +
+      '<div class="rs"' +
+      (si >= 0 ? ' data-rst="' + si + '"' : '') +
+      '><b><span>' +
       nm +
       ' <span class="sub">' +
       us.filter((u) => u.st === 'idle').length +
@@ -389,7 +410,7 @@ function rosterHTML() {
     '</div>';
   if (rosterSelU) {
     const su = S.units.find((x) => x.id === rosterSelU && !x.gone);
-    if (su) h += '<div class="rudet">' + unitHTML(su, true) + '</div>';
+    if (su) h += '<div class="rudet">' + unitHTML(su, true) + rosterMoveHTML(su) + '</div>';
   }
   const hq = S.units.filter((u) => own(u) && u.hq);
   const hqRow = row('局本部', hq, -1);
@@ -408,7 +429,7 @@ function rosterHTML() {
         '<div class="rg">特種搜救大隊 <span class="sub">平時不出動一般救災救護，呼叫特一、特二時派遣</span></div>' + sr;
   }
   const reg = [];
-  for (let i = 0; i < S.nst; i++) if (!/^特|^機場/.test(SPOT[i].n)) reg.push(i);
+  for (let i = 0; i < S.nst; i++) if (!/^特|^機場|^港務/.test(SPOT[i].n)) reg.push(i);
   const mcv = S.units.filter((u) => u.brig).sort((a, b) => a.brig - b.brig);
   if (!S.brigMap || Object.keys(S.brigMap).length !== reg.length) assignBrigades(Math.max(1, mcv.length));
   const grp = mcv.map(() => []);
@@ -440,6 +461,17 @@ function rosterHTML() {
       h +=
         '<div class="rg">機場消防隊 <span class="sub">民航局所屬，機場範圍內勤務優先出動，其餘於呼叫機場消防時協力</span></div>' +
         ar;
+  }
+  {
+    let pr = '';
+    for (const n of Object.keys(PORT_ABS)) {
+      const i = SNAME.indexOf(n);
+      if (i >= 0 && i < S.nst) pr += row(ST_FULL[n] || n, stUs(i), i);
+    }
+    if (pr)
+      h +=
+        '<div class="rg">港務消防隊 <span class="sub">港務公司獨立招考、不佔本局編制，只受理港區（碼頭、貨櫃場、化學品儲槽）勤務</span></div>' +
+        pr;
   }
   {
     const trUs = S.units.filter((u) => u.trainee && !u.gone);

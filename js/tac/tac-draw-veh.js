@@ -1145,7 +1145,7 @@ function tacVeh(g, u, T, L, W, mv) {
     }
   } else {
     // Lv.1～3 分段燈條與 LED 爆閃燈：依車種（消防／救護）套用各自的閃爍序列
-    const lp = tacLightPat(emsL, lv, strobe, LT + u.id * 0.37);
+    const lp = tacLightPat(emsL, lv, strobe, LT + u.id * 0.37, vehFlashMode(u));
     tacLightBar(g, bx, bw, hw, W, lp, lOff, strobe, lv);
     // 救護車車前（水箱罩）LED 燈：左右同步
     if (amb) {
@@ -1253,7 +1253,47 @@ const TAC_LIGHT_SEQ = {
     ['閃閃暗/暗閃閃', 0.07, 3],
     ['暗暗閃/閃暗暗', 0.07, 3],
   ],
+  // 改裝廠「閃燈模式」：棋盤交替、單向追逐、對角交替、方向導引（記法為燈條由左至右的實際位置）
+  checker: [
+    ['閃暗閃/暗閃暗', 0.08, 2],
+    ['暗閃暗/閃暗閃', 0.08, 2],
+  ],
+  chase: [
+    ['閃暗暗/暗暗暗', 0.07, 1],
+    ['暗閃暗/暗暗暗', 0.07, 1],
+    ['暗暗閃/暗暗暗', 0.07, 1],
+    ['暗暗暗/閃暗暗', 0.07, 1],
+    ['暗暗暗/暗閃暗', 0.07, 1],
+    ['暗暗暗/暗暗閃', 0.07, 1],
+    ['閃閃閃/閃閃閃', 0.08, 2],
+  ],
+  diag: [
+    ['閃暗暗/閃暗暗', 0.07, 3],
+    ['暗暗閃/暗暗閃', 0.07, 3],
+  ],
+  // 方向導引：由右往左逐格點亮成箭頭（台灣靠右停車作業，引導車流由左側繞過），全亮後熄一拍
+  guide: [
+    ['暗暗暗/暗暗閃', 0.11, 1],
+    ['暗暗暗/暗閃閃', 0.11, 1],
+    ['暗暗暗/閃閃閃', 0.11, 1],
+    ['暗暗閃/閃閃閃', 0.11, 1],
+    ['暗閃閃/閃閃閃', 0.11, 1],
+    ['閃閃閃/閃閃閃', 0.2, 1],
+    ['暗暗暗/暗暗暗', 0.2, 1],
+  ],
 };
+/**
+ * 車輛目前的閃燈模式：改裝廠設定（checker／chase／diag／guide）；
+ * 停車作業時，爆閃燈或設為方向導引的車輛自動切為方向導引；其餘回傳空字串（依警戒等級）
+ * @param {any} u
+ */
+function vehFlashMode(u) {
+  const b = u && u.cfg && u.cfg.body;
+  const m = (b && b.flash) || 'auto';
+  const strobe = !!((u && u.vstats && u.vstats.strobe) || (b && b.light === 'strobe'));
+  if (u && u.st === 'work' && (m === 'guide' || strobe)) return 'guide';
+  return m === 'checker' || m === 'chase' || m === 'diag' ? m : '';
+}
 /** 依序列表取出 t 秒時的燈號 @param {[string, number, number][]} seq @param {number} t */
 function tacLightSeqAt(seq, t) {
   let C = 0;
@@ -1270,11 +1310,29 @@ function tacLightSeqAt(seq, t) {
   }
   return tacLightFrame(seq[0][0]);
 }
-function tacLightPat(ems, lv, strobe, t) {
+/**
+ * @param {boolean} ems @param {number} lv @param {boolean} strobe @param {number} t
+ * @param {string} [mode] 閃燈模式（vehFlashMode）；空字串＝依警戒等級
+ */
+function tacLightPat(ems, lv, strobe, t, mode) {
   const R = '#ff2d26',
     Wc = '#ffffff',
     all = (n, v) => Array(n).fill(!!v);
   const L = Math.max(1, lv);
+  if (mode && TAC_LIGHT_SEQ[mode]) {
+    const f = tacLightSeqAt(TAC_LIGHT_SEQ[mode], t);
+    // 救護車兩段燈條：取內、外兩段
+    if (ems)
+      return {
+        n: 2,
+        L: [f.L[0], f.L[2]],
+        R: [f.R[0], f.R[2]],
+        col: strobe ? [R, Wc] : [R, R],
+        front: f.L[0] || f.R[0],
+        core: true,
+      };
+    return { n: 3, L: f.L, R: f.R, col: strobe ? [R, Wc, R] : [R, R, R], core: true };
+  }
   if (ems) {
     // 救護車：爆閃時外段改白色 LED，序列不變
     const col = strobe ? [R, Wc] : [R, R];

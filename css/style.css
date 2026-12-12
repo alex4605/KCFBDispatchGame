@@ -163,7 +163,9 @@ input:focus,select:focus{outline:none;border-color:var(--blu);background:var(--p
 .hqgarbtn{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 14px;margin:2px 0 6px;border-radius:8px;border:1.5px solid #4a7aa8;background:linear-gradient(180deg,rgba(34,56,78,.92) 0%,rgba(24,40,58,.92) 100%);color:#eef6ff;box-shadow:0 2px 8px rgba(0,0,0,.28)}
 .hqgarbtn:hover:not(:disabled){background:linear-gradient(180deg,rgba(44,72,102,.96) 0%,rgba(30,52,76,.96) 100%);border-color:#72a9dd}
 .hqgar-t{font-size:14.5px;font-weight:700;letter-spacing:.03em;color:#f2f8ff}
-.hqgar-s{font-size:11.5px;color:#b8d4f0;line-height:1.4}
+.hqgar-s{font-size:11.5px;color:#b8d4f0;line-height:1.4;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.hqgarbtn{white-space:normal;min-width:0;max-width:100%;box-sizing:border-box}
+.hqgar-t{white-space:normal;overflow-wrap:anywhere}
 .hqglist{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
 .hqgcard{background:var(--pnl2);border:1px solid var(--line);border-radius:7px;padding:7px 8px}
 .hqgh{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
@@ -472,3 +474,9 @@ header .chip-traffic:hover b{text-decoration:underline}
 #calls .relg-b{display:block;width:14px;height:14px;margin-top:-3px;border-radius:50%;border:1px solid rgba(255,255,255,.2)}
 #calls .relg-g em{font-style:normal;font-size:11px}
 @media (max-width:760px){#calls{display:block}#calls .relg{margin-top:10px}}
+/* 名冊拖曳移撥 */
+#roster .ru>span[draggable="true"]{cursor:grab}
+#roster.dragging .rs[data-rst]{outline:1px dashed rgba(125,179,232,.35);outline-offset:-1px}
+#roster .rs.dropok{outline:2px solid var(--blu);background:rgba(125,179,232,.12)}
+.rumv{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px}
+.rumv select{background:var(--bg2,#1b2230);color:inherit;border:1px solid var(--bd,#334);border-radius:4px;padding:2px 6px}

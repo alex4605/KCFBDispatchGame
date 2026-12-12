@@ -11,7 +11,7 @@ function emsPortraitCat(inc) {
   // 差分代碼優先：心肌梗塞的「梗塞」不可被當成呼吸道異物梗塞
   if (M && M.dx) return emsDxCat(M.dx);
   if (M && M.nu && M.lv === 0) return 'minor';
-  if (k === 'gyn') return 'gyn';
+  if (k === 'gyn' || k === 'gynclinic') return 'gyn';
   if (k === 'burn' || k === 'electro') return 'burn';
   if (
     k === 'co' ||

@@ -299,7 +299,7 @@ function civSectorOfInc(inc) {
   let best = null,
     bd = 1e9;
   for (const s of SPOT) {
-    if (!s || !s.p || /^特|^機場|^局本部/.test(s.n)) continue;
+    if (!s || !s.p || /^特|^機場|^港務|^局本部/.test(s.n)) continue;
     const d = Math.hypot(s.p[0] - inc.x, s.p[1] - inc.y);
     if (d < bd) {
       bd = d;
@@ -456,7 +456,7 @@ function civGlobalMetrics() {
 function civPhoenixLv(si) {
   if (si == null || si < 0 || typeof SPOT === 'undefined' || !SPOT[si]) return 0;
   const nm = SPOT[si].n;
-  if (/^特|^機場|^局本部/.test(nm)) return 0;
+  if (/^特|^機場|^港務|^局本部/.test(nm)) return 0;
   const c = civEnsure();
   const secKey = civSectorOfStation(nm);
   return (c.sectors[secKey] && c.sectors[secKey].specs && c.sectors[secKey].specs.ems) || 0;

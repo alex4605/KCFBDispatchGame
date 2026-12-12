@@ -101,7 +101,7 @@ function emsHospRefuse(u) {
   if (!snap) return false;
   const hi = emsXHospAt(Math.round(u.x), Math.round(u.y));
   const h = snap.hospitals[hi];
-  if (!h || h.tier === 'heavy') return false;
+  if (!h || h.tier === 'heavy' || h.tier === 'psych') return false;
   let p = 0;
   let why = '';
   if (h.edPct >= 95) {

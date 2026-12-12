@@ -555,7 +555,7 @@ function garageBodyHTML(cls, noCh, noGrid, readOnly) {
         '<div class="gopth"><b>' +
         t.n +
         '</b><span class="mono">' +
-        (t.cost ? fmtMoney(t.cost) : '出廠') +
+        (t.cost ? fmtMoney(t.cost) : t.free ? '免費' : '出廠') +
         '</span></div>' +
         '<div class="sub">' +
         (specParts.length ? specParts.join(' · ') + ' — ' : '') +

@@ -180,7 +180,7 @@ function lint() {
     for (const k of m[1].matchAll(/'([a-z0-9]+)'/g)) handled.add(k[1]);
   for (const m of all.matchAll(/closest\(\s*'([^']*)',?\s*\)/g))
     for (const k of m[1].matchAll(/\[data-([a-z0-9]+)\]/g)) handled.add(k[1]);
-  const SECONDARY = ['mode', 'wfs', 'wft']; // 搭配主要屬性一起使用，或不是按鈕
+  const SECONDARY = ['mode', 'wfs', 'wft', 'rmv']; // 搭配主要屬性一起使用，或不是按鈕（rmv 為名冊移撥下拉，走 change 事件）
   const miss = [...used].filter((k) => !handled.has(k) && !SECONDARY.includes(k));
   ok('按鈕屬性都有點擊處理', !miss.length, miss);
   const rnd = Object.keys(allSrcMap).filter((f) => f !== 'src/core/rng.ts' && /Math\.random\b/.test(allSrcMap[f]));
@@ -939,7 +939,7 @@ function lint() {
     );
     await p.close();
   }
-  // 大傷檢傷官：擴音呼叫可行走傷患、檢傷標記；車禍漏油：不必接肺力閥、止漏與木屑吸附（第八關種子 14 會漏油）
+  // 大傷檢傷官：擴音呼叫可行走傷患、檢傷標記；車禍漏油：不必接肺力閥、止漏與木屑吸附（第八關種子 20 會漏油；新增分隊等改動會改變亂數序列，必要時重找種子）
   if (which === 'all' || which === 'mci') {
     // 檢傷流程用單一分區的遊覽車車禍；客機迫降（機身區＋油池疏散區兩個分區）另驗收結案、不致評鑑歸零
     const MCI_RUN = (k) => {
@@ -1000,7 +1000,7 @@ function lint() {
       { ...ra, errs: pa.errs.slice(0, 3) },
     );
     await pa.p.close();
-    const q = await page(b, 14);
+    const q = await page(b, 20);
     const v = await q.p.evaluate(() => {
       TRAIN.pass = TRAIN.pass.map(() => 1);
       TRAIN.pass[7] = 0;
@@ -1805,11 +1805,12 @@ function lint() {
       const prevCur = S.sday.cur;
       const freqDuringSday = spawnFreq();
       S.sday.cur = null;
-      S.nst = 14;
+      // S.nst 含 2 個港務分隊；進線頻率只看一般分隊數（14／28／51）
+      S.nst = NST0;
       const freq14 = spawnFreq();
-      S.nst = 28;
+      S.nst = NST0 + 14;
       const freq28 = spawnFreq();
-      S.nst = 51;
+      S.nst = NST0 + 37;
       const freq51 = spawnFreq();
       S.nst = prevNst;
       S.sday.cur = prevCur;

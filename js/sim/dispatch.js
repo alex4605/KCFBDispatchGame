@@ -55,6 +55,14 @@ const isAirportInc = (inc) => {
     iy = Array.isArray(inc.x) ? inc.x[1] : inc.y;
   return ix >= AP.x0 && ix <= AP.x1 && iy >= AP.y0 && iy <= AP.y1;
 };
+// 港區勤務（貨櫃場、碼頭、化學品儲槽）：港務消防隊可派，且優先派遣
+const isPortInc = (inc) => {
+  if (!inc) return false;
+  if (inc.z === 'port') return true;
+  const ix = Array.isArray(inc.x) ? inc.x[0] : inc.x,
+    iy = Array.isArray(inc.x) ? inc.x[1] : inc.y;
+  return typeof ix === 'number' && zoneOf(ix, iy) === 'port';
+};
 function fill(inc, wk) {
   const r = inc.need.map(() => 0);
   let ex = 0;
@@ -523,6 +531,10 @@ function crewDown(u) {
   u.volEms = 0;
 }
 function send(inc, u, mode) {
+  if (u.lim === 'port' && !isPortInc(inc)) {
+    msg = u.cs + ' 為港務消防隊，只受理港區勤務';
+    return false;
+  }
   const p = pathTo(u, inc);
   if (!p) {
     msg =
@@ -584,16 +596,19 @@ function send(inc, u, mode) {
   if (typeof statsOnDispatch === 'function') statsOnDispatch(u);
   return true;
 }
-// 限定派遣：u.lim 為 'arff'（機場消防隊）或 'usar'（特一特二）的車，只在 opt.lim 相符、機場範圍內勤務（arff）或 USAR 需求時才派；opt.st 限定分隊
+// 限定派遣：u.lim 為 'arff'（機場消防隊）、'port'（港務消防隊，只派港區）或 'usar'（特一特二）的車，只在 opt.lim 相符、機場範圍內勤務（arff）或 USAR 需求時才派；opt.st 限定分隊
 function limOK(u, codes, opt, inc) {
   if (opt && opt.st && SPOT[u.si].n !== opt.st) return false;
   if (!u.lim) return true;
+  // 港務消防隊：不論編組或手動呼叫，一律只派港區勤務
+  if (u.lim === 'port') return isPortInc(inc);
   if (opt && opt.lim === u.lim) return true;
   if (u.lim === 'arff' && isAirportInc(inc)) return true;
   return u.lim === 'usar' && codes.indexOf('搜') >= 0;
 }
 function nearest(inc, codes, als, opt) {
   const apInc = isAirportInc(inc),
+    portInc = isPortInc(inc),
     mci = !!(inc && ((KIND[inc.k] && KIND[inc.k].mci) || (inc.tac && inc.tac.pts && inc.tac.pts.length >= 3)));
   let best = null,
     bd = INF,
@@ -610,8 +625,8 @@ function nearest(inc, codes, als, opt) {
     let e = etaTo(u, inc);
     if (e === null) continue;
     if (hc && hc.delay) e += hc.delay;
-    // 機場範圍內勤務優先派遣機場消防隊車輛；大量傷患優先派大傷巴士（95）
-    const apR = apInc && u.lim === 'arff' ? 0 : 1,
+    // 機場範圍內勤務優先派遣機場消防隊車輛、港區勤務優先派遣港務消防隊；大量傷患優先派大傷巴士（95）
+    const apR = (apInc && u.lim === 'arff') || (portInc && u.lim === 'port') ? 0 : 1,
       busR = mci && u.code === '95' ? 0 : 1;
     if (apR < bAp || (apR === bAp && (busR < bBus || (busR === bBus && e < bd)))) {
       bAp = apR;
@@ -828,26 +843,47 @@ function auto(inc) {
     reindex();
   }
 }
+// 精神專科可收的個案：精神／危機／自殺意念且無生命危險（有外傷、中毒或危急徵象一律送綜合醫院急診）
+const PSY_HOSP_K = new Set(['psych', 'crisis', 'suicall']);
+function psyHospOk(inc) {
+  if (!inc || !PSY_HOSP_K.has(inc.k)) return false;
+  const pm = inc.pm || {};
+  if (pm.dead || pm.ohca || pm.als) return false;
+  return !(typeof isEmsCritical === 'function' && isEmsCritical(inc));
+}
 // 後送醫院：取車程最短者；面板顯示與實際後送共用
-function hospFor(x, y) {
+// 精神專科（HPSY）只收 psyHospOk 個案，且車程在最近綜合醫院 1.5 倍內才優先送專科
+function hospFor(x, y, inc) {
+  const psyOk = psyHospOk(inc);
   let b = null,
-    bd = INF;
+    bd = INF,
+    pb = null,
+    pd = INF;
   const k = K(x, y);
   for (const h of HOSP) {
     const D = baseF(h, 0).D;
     let dd = D[k];
     if (dd === INF && HWL[k]) dd = D[NN + HLI[k]]; // 車在高架上：看高架層的距離
+    if (HPSY.has(h.n)) {
+      if (psyOk && dd < pd) {
+        pd = dd;
+        pb = h;
+      }
+      continue;
+    }
     if (dd < bd) {
       bd = dd;
       b = h;
     }
   }
+  if (pb && pd < INF && pd <= bd * 1.5) return { h: pb, d: pd };
   return { h: b, d: bd };
 }
 function toHosp(u) {
   // 醫院拒收後改送指定的重度級醫院
   const dh = typeof emsRedirDest === 'function' ? emsRedirDest(u) : null;
-  const h = dh || hospFor(Math.round(u.x), Math.round(u.y)).h;
+  const inc = !dh && u.inc != null ? S.inc.find((i) => i.id === u.inc) : null;
+  const h = dh || hospFor(Math.round(u.x), Math.round(u.y), inc).h;
   return { h, p: h ? chase(baseF(h, 0), u) : null };
 }
 function home(u) {

@@ -30,6 +30,8 @@
   };
 
   fill('stroke', '疑似急性腦中風');
+  fill('gynclinic', '產後大出血');
+  fill('clinicana', '過敏性休克');
   add(
     'stroke',
     '阿公突然整個右邊不能動，叫他也講不出話',

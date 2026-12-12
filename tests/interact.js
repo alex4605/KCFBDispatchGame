@@ -580,10 +580,10 @@ sb.run('ui(); draw();');
 // 閃燈序列（記法：左側由外往內、右側由內往外）、爆閃加白光、整裝中不上路、6 大關係溫度計
 const lightChk = sb.run(`(() => {
   const sym = (f) => f.L.slice().reverse().map((x) => (x ? '閃' : '暗')).join('') + '/' + f.R.map((x) => (x ? '閃' : '暗')).join('');
-  const seqOf = (lv, strobe) => {
+  const seqOf = (lv, strobe, mode) => {
     const out = [];
     for (let t = 0; t < 2.6; t += 0.01) {
-      const s = sym(tacLightPat(false, lv, strobe, t));
+      const s = sym(tacLightPat(false, lv, strobe, t, mode));
       if (out[out.length - 1] !== s) out.push(s);
     }
     return out.filter((x) => x !== '暗暗暗/暗暗暗').filter((x, i, a) => x !== a[i - 1]);
@@ -595,7 +595,17 @@ const lightChk = sb.run(`(() => {
     l2.includes('閃閃閃/閃閃閃') &&
     l3.slice(0, 2).join() === '閃閃暗/暗閃閃,暗暗閃/閃暗暗' &&
     seqOf(2, true).join() === l2.join();
-  const strobeOk = tacLightPat(false, 2, true, 0).col.includes('#ffffff') && !tacLightPat(false, 2, false, 0).col.includes('#ffffff');
+  // 閃燈模式：棋盤交替、單向追逐、對角交替、方向導引（停車作業自動）
+  const modeOk =
+    seqOf(1, false, 'checker').slice(0, 2).join() === '閃暗閃/暗閃暗,暗閃暗/閃暗閃' &&
+    seqOf(1, false, 'chase').slice(0, 6).join() === '閃暗暗/暗暗暗,暗閃暗/暗暗暗,暗暗閃/暗暗暗,暗暗暗/閃暗暗,暗暗暗/暗閃暗,暗暗暗/暗暗閃' &&
+    seqOf(1, false, 'diag').slice(0, 2).join() === '閃暗暗/閃暗暗,暗暗閃/暗暗閃' &&
+    seqOf(1, false, 'guide').slice(0, 3).join() === '暗暗暗/暗暗閃,暗暗暗/暗閃閃,暗暗暗/閃閃閃' &&
+    vehFlashMode({ st: 'work', cfg: { body: { light: 'strobe' } } }) === 'guide' &&
+    vehFlashMode({ st: 'go', cfg: { body: { light: 'strobe', flash: 'diag' } } }) === 'diag' &&
+    vehFlashMode({ st: 'work', cfg: { body: { light: 'std', flash: 'auto' } } }) === '' &&
+    VEH_CLASSES['11'].bodyKeys.includes('flash');
+  const strobeOk = modeOk && tacLightPat(false, 2, true, 0).col.includes('#ffffff') && !tacLightPat(false, 2, false, 0).col.includes('#ffffff');
   const u = S.units.find((x) => SPOT[x.si] && SPOT[x.si].x);
   const sv = { st: u.st, turn: u.turn, x: u.x, y: u.y };
   u.st = 'go'; u.turn = 4; u.x = SPOT[u.si].x[0]; u.y = SPOT[u.si].x[1];
@@ -605,7 +615,24 @@ const lightChk = sb.run(`(() => {
   Object.assign(u, sv);
   const rg = relGaugeHTML();
   const gaugeOk = (rg.match(/data-hq=/g) || []).length === 6 && /民意/.test(rg) && /義消/.test(rg);
-  return { seqOk, strobeOk, garOk: garA && !garB, gaugeOk };
+  // 港務消防隊：開局即成立、獨立招考（不計人事）、只派港區；舊存檔索引遷移
+  const pu = S.units.filter((x) => SPOT[x.si] && isPortSt(SPOT[x.si].n));
+  const pInc = { id: -9, k: 'fire', x: PORT_ABS['港務一'][0] + 1, y: PORT_ABS['港務一'][1], z: 'port' };
+  const cInc = { id: -8, k: 'fire', x: SPOT[13].p[0], y: SPOT[13].p[1], z: 'city' };
+  const mig = saveMigrate({ v: 1, s: { nst: 20, tp: Array(51).fill(1), hr: { st: Array(20).fill({ auth: 9, staff: 9 }), pipe: [{ si: 15, to: 3 }] } }, units: [{ si: 13 }, { si: 14 }] });
+  const portOk =
+    S.nst === NST0 && pu.length === 8 && pu.every((x) => x.lim === 'port' && !hrCounted(x)) &&
+    limOK(pu[0], ['11'], null, pInc) && !limOK(pu[0], ['11'], { lim: 'port' }, cInc) &&
+    !send(cInc, pu[0], null) && hrWant(SNAME.indexOf('港務一')) === 0 &&
+    mig.v === 2 && mig.s.nst === 22 && mig.s.tp.length === 53 && mig.s.tp[14] === 0 && mig.s.hr.st.length === 22 &&
+    mig.s.hr.pipe[0].si === 17 && mig.s.hr.pipe[0].to === 3 && mig.units[0].si === 13 && mig.units[1].si === 16;
+  // 名冊移撥：待命車輛改隸其他分隊、呼號重編；特殊編制與出勤中車輛不可移撥
+  const mvU = S.units.find((x) => SPOT[x.si].n === '前津' && x.code === '11' && x.st === 'idle');
+  const mvTo = SNAME.indexOf('小澳');
+  const mvBad = unitRehomeWhy(pu[0], mvTo) !== '' && unitRehomeWhy(S.units.find((x) => x.code === '機'), mvTo) !== '';
+  const mvRes = unitRehome(mvU, mvTo);
+  const moveOk = mvBad && mvRes === '' && mvU.si === mvTo && /^小澳/.test(mvU.cs) && S.ix.bySt[mvTo].includes(mvU);
+  return { seqOk, modeOk, strobeOk: strobeOk && portOk && moveOk, portOk, moveOk, garOk: garA && !garB, gaugeOk };
 })()`);
 check(
   '1. 啟動載入、戰略地圖繪製與 HUD 同步無錯誤（含閃燈序列、出車庫、關係溫度計）',
@@ -2531,12 +2558,12 @@ check(
 );
 
 // ============================================================
-// 測試 11：緊急救護科 Phase 2（EMOC 急救室看板、預立醫療指導科技樹、整合人員裝備條目、五等救護品質評價）
+// 測試 11：緊急救護科 Phase 2（EMOC 急救室看板、預立醫囑科技樹、整合人員裝備條目、五等救護品質評價）
 // ============================================================
 const emsPhase2Check = (() => {
   const s2 = createAppSandbox({ seed: 37 });
   return s2.run(`(() => {
-    // 1) EMOC 急診監控：5 家醫院、重度 2 急救室、中度/一般 1 急救室、即時後送連動且零 rng 消耗
+    // 1) EMOC 急診監控：7 家醫院（含精神專科）、重度 2 急救室、中度/一般 1 急救室、即時後送連動且零 rng 消耗
     const rngBefore = RNG_ST;
     const snap0 = emocSnapshot();
     const heavyOk = snap0.hospitals
@@ -2560,7 +2587,18 @@ const emsPhase2Check = (() => {
     const snap1 = emocSnapshot();
     const h0 = snap1.hospitals[0];
     const emocOk =
-      snap0.hospitals.length === 5 &&
+      snap0.hospitals.length === HNAME.length && HNAME.length === 7 &&
+      (() => {
+        // 勝旋醫院（精神專科）只收非危急精神個案；危急或一般個案改送綜合醫院
+        const P = HOSP.find((h) => HPSY.has(h.n));
+        const D = baseF(P, 0).D;
+        let q = [P.p[0], P.p[1]];
+        for (let r = 1; r < 6 && D[K(q[0], q[1])] === INF; r++)
+          for (const o of [[r, 0], [0, r], [-r, 0], [0, -r], [r, r]])
+            if (D[K(P.p[0] + o[0], P.p[1] + o[1])] < INF) q = [P.p[0] + o[0], P.p[1] + o[1]];
+        const at = (inc) => (hospFor(q[0], q[1], inc).h || { n: '' }).n;
+        return at({ k: 'psych', pm: {} }) === P.n && at({ k: 'psych', pm: { als: true } }) !== P.n && at(null) !== P.n;
+      })() &&
       heavyOk &&
       nonHeavyOk &&
       snap0.heavyResusCap === 6 &&
@@ -2569,7 +2607,7 @@ const emsPhase2Check = (() => {
       h0.resusUsed >= 1 &&
       RNG_ST === rngBefore;
 
-    // 2) 預立醫療指導科技樹：預設解鎖 3 項、含全部 43 節點與新支線、嚴格由左至右無重疊、硬體門檻驗證
+    // 2) 預立醫囑科技樹：預設解鎖 3 項、含全部 43 節點與新支線、嚴格由左至右無重疊、硬體門檻驗證
     emsProtoEnsure();
     const defaultOk =
       emsProtoHas('acls_recert') &&
@@ -2865,8 +2903,22 @@ const emsPhase2Check = (() => {
       evalHtml.includes('缺失') &&
       evalHtml.includes('國賠');
 
+    // 兩階段醫囑：首次核定為線上醫療指導（請示醫師：較慢、能力不足時失誤率降低），再升級為預立醫囑；
+    // 到院前醫師制度及其後續項目單一層次
+    S.money = 1e6;
+    const tid = [...emsOlmcIds()].find((id) => emsProtoLv(id) === 0 && emsProtoStatus(id).state === 'available');
+    const r1 = emsProtoUnlock(tid);
+    const lv1 = emsProtoLv(tid), st1 = emsProtoStatus(tid).state;
+    const rk = EMS_ORDER_RISK[tid] || [3, 60];
+    const pOl = emsOrderErrP(tid, rk[1] - 30, false, true), pSo = emsOrderErrP(tid, rk[1] - 30, false, false);
+    const pOkHi = emsOrderErrP(tid, rk[1] + 20, false, true) === emsOrderErrP(tid, rk[1] + 20, false, false);
+    const r2 = emsProtoUnlock(tid);
+    const twoOk =
+      r1 === '' && lv1 === 1 && st1 === 'olmc' && pOl < pSo && pOkHi && r2 === '' && emsProtoLv(tid) === 2 &&
+      !emsOlmcIds().has('prehosp_md') && !emsOlmcIds().has('ecpr') && emsOlmcIds().has('stemi_read');
     return {
       ok:
+        twoOk &&
         emocOk &&
         defaultOk &&
         allNodesPresent &&
@@ -2889,11 +2941,13 @@ const emsPhase2Check = (() => {
       modalClosedOk,
       gearUnifiedOk,
       evalOk,
+      twoOk,
+      tid,
     };
   })()`);
 })();
 check(
-  '11. 緊急救護科 Phase 2（EMOC 看板、擴充預立醫囑樹、救護車四項新裝備與硬體門檻、五等救護評價）',
+  '11. 緊急救護科 Phase 2（EMOC 看板、擴充預立醫囑樹與線上醫療指導兩階段、救護車四項新裝備與硬體門檻、五等救護評價）',
   emsPhase2Check.ok,
   emsPhase2Check,
 );
@@ -3323,7 +3377,7 @@ const certCheck14 = (() => {
     const evDecay = Math.abs(He.ev - -6.8) < 0.01;
     He.ev = 0;
     const evOk = tA - tB === 8 && evClamp && evDecay && He.evLog.some((e) => e.why === '同袍殉職') && typeof hrMoraleTarget().parts.pub === 'number';
-    const capOk = econBudgetCap(51) === ECON.dailyBudgetCap + 37 * ECON.capPerSt && econBudgetCap(14) === ECON.dailyBudgetCap;
+    const capOk = econBudgetCap(SPOT.length) === ECON.dailyBudgetCap + (SPOT.length - NST0) * ECON.capPerSt && econBudgetCap(NST0) === ECON.dailyBudgetCap;
     const econOk = virOk && polBudOk && repFaceOk && burdenOk && paidOk && lapseOk && evOk && capOk;
     const pub2Ok = winHit && transOk && rumOk && mediaOk && ampOk && referOk && secHtml.includes('data-pubspk="1"') && econOk;
     const pubOk = pubDown && pubUp && polUp && polDown && polMin1 && face0 && facePull && pub2Ok;

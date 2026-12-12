@@ -495,7 +495,7 @@ function mapLightPat(u, st, t) {
     const on = (t * 2.2) % 1 < 0.5;
     return { n: 1, L: [on], R: [!on], col: ['#ff2d26'] };
   }
-  return tacLightPat(st === 'amb' || st === 'bus', lv, strobe, t);
+  return tacLightPat(st === 'amb' || st === 'bus', lv, strobe, t, vehFlashMode(u));
 }
 /** 已派遣但仍在自家分隊整裝倒數（尚未駛出車庫） @param {Unit} u */
 function mapInGarage(u) {
@@ -645,7 +645,7 @@ function draw() {
         s.p[1],
         1,
         1,
-        s.n === '機場' ? '#b8902a' : '#a8431f',
+        s.n === '機場' ? '#b8902a' : isPortSt(s.n) ? '#1f7a8c' : '#a8431f',
         s.n,
         (s.cells ? '局本部 · ' : '') + '待 ' + (S.ix ? S.ix.idle[i] : 0),
         1,
