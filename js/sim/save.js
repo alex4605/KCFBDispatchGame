@@ -3,7 +3,7 @@
 // 每日結算時自動存檔；局本部「秘書室」可手動存檔、讀檔、匯出／匯入 JSON 檔
 'use strict';
 const SAVE_KEY = 'kcfb.save',
-  SAVE_VER = 1;
+  SAVE_VER = 2;
 // 只屬於當下進行狀態的欄位，不寫入存檔（讀檔後由新局重新產生）
 const SAVE_S_SKIP = new Set([
   'units',
@@ -88,9 +88,40 @@ function saveSnapshot() {
   return JSON.parse(JSON.stringify({ v: SAVE_VER, ts: Date.now(), seed: S.seed, uid, s, units }));
 }
 
+/**
+ * 第 1 版存檔 → 第 2 版：SNAME 在成德之後插入港務一、港務二（索引 14、15），
+ * 存檔中第 14 號以後的分隊索引一律往後移 2；港務消防隊車輛在讀檔後補上
+ * @param {any} snap
+ */
+function saveMigrate(snap) {
+  if (!snap || typeof snap !== 'object' || snap.v !== 1) return snap;
+  const AT = 14,
+    sh = (si) => (typeof si === 'number' && si >= AT ? si + 2 : si);
+  for (const u of snap.units || []) u.si = sh(u.si);
+  const s = snap.s || {};
+  if (typeof s.nst === 'number' && s.nst >= AT) s.nst += 2;
+  if (Array.isArray(s.tp) && s.tp.length >= AT) s.tp.splice(AT, 0, 0, 0);
+  const H = s.hr;
+  if (H && typeof H === 'object') {
+    if (Array.isArray(H.st) && H.st.length >= AT) H.st.splice(AT, 0, { auth: 0, staff: 0 }, { auth: 0, staff: 0 });
+    for (const k of ['pipe', 'tpPipe', 'napPipe'])
+      if (Array.isArray(H[k]))
+        for (const p of H[k])
+          if (p && typeof p === 'object') {
+            p.si = sh(p.si);
+            p.to = sh(p.to);
+          }
+  }
+  delete s.brigMap; // 大隊編組依新索引重算
+  snap.v = 2;
+  snap.portAdd = 1;
+  return snap;
+}
+
 /** 檢查存檔格式；回傳錯誤原因，沒問題回傳 '' */
 function saveCheck(snap) {
   if (!snap || typeof snap !== 'object') return '不是存檔格式';
+  saveMigrate(snap);
   if (snap.v !== SAVE_VER) return '存檔版本不符（' + snap.v + '，目前為 ' + SAVE_VER + '）';
   if (
     !Number.isFinite(snap.seed) ||
@@ -126,6 +157,9 @@ function saveApply(snap) {
     maxId = Math.max(maxId, u.id);
   }
   for (const k in snap.s) if (!SAVE_S_SKIP.has(k)) S[k] = snap.s[k];
+  // 舊版存檔沒有港務消防隊：依開局編制補上
+  if (snap.portAdd)
+    for (const [si, codes] of PORT_ROSTER) if (!S.units.some((u) => u.si === si)) for (const c of codes) addU(si, c);
   // 時間接在該日開頭；新的一日結算在本日結束時
   S.t = DAY_LEN * (S.day - 1);
   S.over = S.rep <= 0;

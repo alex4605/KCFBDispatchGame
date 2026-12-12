@@ -346,11 +346,14 @@ function tacHistAutoUpwind(inc, silent) {
       safe[0] || pool[0] || nonDown.find((s) => !exclude.includes(s)) || sides.find((s) => !exclude.includes(s)) || up
     );
   };
-  const stageS = pickOther([up], true);
-  const evacS = pickOther([stageS], true);
+  if (typeof tacHistAutoPlanMap === 'function') tacHistAutoPlanMap(inc, true);
+  // 自動劃設的後送道已決定往哪側醫院出口時，集結區避開該側，兩者才真正分流
+  H.evacSide = null;
+  const routeEvac = (typeof tacHistRouteEval === 'function' && tacHistRouteEval(inc) && H.evacSide) || null;
+  const stageS = pickOther(routeEvac ? [up, routeEvac] : [up], true);
+  const evacS = routeEvac && routeEvac !== stageS ? routeEvac : pickOther([stageS], true);
   const mediaS = nonDown.find((s) => s !== evacS) || up;
   const morgueS = pickOther([mediaS, up], false);
-  if (typeof tacHistAutoPlanMap === 'function') tacHistAutoPlanMap(inc, true);
   H.zones.icp = up;
   H.zones.treat = up;
   H.zones.rehab = up;

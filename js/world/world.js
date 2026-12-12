@@ -481,9 +481,11 @@ function build() {
       ? null
       : n === '機場' && AP
         ? [AP.x0 + AL.arff[0], AP.y0 + AL.arff[1]]
-        : SABS[n]
-          ? SABS[n].slice()
-          : [RC[SIDX[i][0]] + 1, RR[SIDX[i][1]] + 1],
+        : PORT_ABS[n]
+          ? PORT_ABS[n].slice()
+          : SABS[n]
+            ? SABS[n].slice()
+            : [RC[SIDX[i][0]] + 1, RR[SIDX[i][1]] + 1],
   }));
   HOSP = HNAME.map((n, i) => {
     // 醫院量體夾在兩條棋盤道路之間，不壓到下一條路
@@ -797,6 +799,39 @@ function unitCsNext(si, code) {
   while (S.units.some((u) => u.cs === mk(same))) same++;
   return mk(same);
 }
+// 名冊移撥：把待命中的車輛改隸其他分隊（呼號依新分隊重編）；回傳不能移撥的原因，可以移撥回傳 ''
+// 特搜、機場、港務消防隊各自獨立編制，不與一般分隊互相移撥；車種須是目標分隊可配置的車種
+/** @param {Unit} u @param {number} si */
+function unitRehomeWhy(u, si) {
+  if (!u || u.gone || u.ma || u.trainee || u.vol || u.temp) return '非本局常備車輛';
+  if (u.hq) return '局本部車輛不移撥';
+  if (u.brig) return '大隊行動指揮車隨大隊編組，不個別移撥';
+  if (!(si >= 0 && si < S.nst) || !SPOT[si]) return '目標分隊尚未成立';
+  if (si === u.si) return '已是該分隊車輛';
+  if (u.st !== 'idle') return '車輛須在隊待命才能移撥';
+  const to = SPOT[si].n,
+    toLim = /^特/.test(to) ? 'usar' : to === '機場' ? 'arff' : isPortSt(to) ? 'port' : null;
+  if ((u.lim || null) !== toLim) return '特搜、機場、港務消防隊為獨立編制，不與一般分隊互相移撥';
+  if (typeof econDonationStations === 'function' && !econDonationStations(u.code).includes(si) && !toLim)
+    return (ST_FULL[to] || to + '分隊') + '不配置' + (LB[u.code] || u.code);
+  return '';
+}
+/** @param {Unit} u @param {number} si */
+function unitRehome(u, si) {
+  const why = unitRehomeWhy(u, si);
+  if (why) return why;
+  const from = stName(u),
+    cs0 = u.cs;
+  u.cs = unitCsNext(si, u.code);
+  u.si = si;
+  u.x = SPOT[si].x[0];
+  u.y = SPOT[si].x[1];
+  u.path = [];
+  reindex();
+  if (typeof hrDirty === 'function') hrDirty();
+  msg = cs0 + '（' + LB[u.code] + '）由 ' + from + ' 移撥至 ' + stName(u) + '，新呼號 ' + u.cs;
+  return '';
+}
 function addU(si, code, useTpl) {
   const st = SPOT[si];
   // 機場消防隊的機場消防車呼號為「機消1、機消2…」
@@ -807,7 +842,7 @@ function addU(si, code, useTpl) {
       code,
       cs: unitCsNext(si, code),
       usar: /^特/.test(st.n) ? 1 : 0,
-      lim: /^特/.test(st.n) ? 'usar' : st.n === '機場' ? 'arff' : null,
+      lim: /^特/.test(st.n) ? 'usar' : st.n === '機場' ? 'arff' : isPortSt(st.n) ? 'port' : null,
       x: st.x[0],
       y: st.x[1],
       path: [],
@@ -851,7 +886,7 @@ function repGain(base) {
 const BRIG_N = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
 function assignBrigades(K) {
   const reg = [];
-  for (let i = 0; i < S.nst; i++) if (!/^特|^機場/.test(SPOT[i].n)) reg.push(i);
+  for (let i = 0; i < S.nst; i++) if (!/^特|^機場|^港務/.test(SPOT[i].n)) reg.push(i);
   const map = {};
   if (!reg.length) {
     S.brigMap = map;
@@ -911,7 +946,7 @@ function assignBrigades(K) {
 }
 function mcvBrigades() {
   const reg = [];
-  for (let i = 0; i < S.nst; i++) if (!/^特|^機場/.test(SPOT[i].n)) reg.push(i);
+  for (let i = 0; i < S.nst; i++) if (!/^特|^機場|^港務/.test(SPOT[i].n)) reg.push(i);
   const want = Math.min(BRIG_N.length, Math.max(1, Math.floor((reg.length + 1) / 5)));
   const grp = assignBrigades(want);
   const mcvs = S.units.filter((u) => u.brig).sort((a, b) => a.brig - b.brig);
@@ -965,7 +1000,14 @@ function mcvBrigades() {
   return created;
 }
 // 車輛所屬分隊名稱（跨縣市支援車隊用原單位分隊）
-const ST_FULL = { 特一: '第一特搜', 特二: '第二特搜', 機場: '機場消防隊', 成德: '成德分隊（局本部）' };
+const ST_FULL = {
+  特一: '第一特搜',
+  特二: '第二特搜',
+  機場: '機場消防隊',
+  成德: '成德分隊（局本部）',
+  港務一: '港務消防隊第一分隊',
+  港務二: '港務消防隊第二分隊',
+};
 const stName = (u) => u.stn || ST_FULL[SPOT[u.si].n] || SPOT[u.si].n;
 function tpFree(si) {
   let n = 0;
@@ -1029,7 +1071,7 @@ function reset(seed) {
       duties: [],
       spawn: 10,
       dspawn: 90,
-      nst: 14,
+      nst: NST0,
       over: false,
       hyd: [],
       tp: SPOT.map((s) => s.tp),
@@ -1096,6 +1138,8 @@ function reset(seed) {
     [11, '11', '16', '61', '91', '91', '警'],
     [12, '機', '機', '機', '機', '機', '71', '91', '警'],
     [13, '11', '11', '16', '91', '71', '41', '41', '指', '警', '警', '警', '警'],
+    // 港務消防隊：港區化學品碼頭與貨櫃場，配化學車、泡沫車與水庫車（save.js 舊存檔補車共用）
+    ...PORT_ROSTER.map((r) => [r[0], ...r[1]]),
   ];
   roster.forEach((r) => {
     const si = r[0];

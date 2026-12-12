@@ -268,21 +268,23 @@ interface PasskeySegment {
   f0: number;
   f1: number;
   atk: number;
+  /** 持平到全長的幾成才開始衰減 */
+  hold: number;
 }
 
-/** 救命器「咕－啾啾」聲學規格（整體長度約 0.365 秒，落在 0.35～0.5 秒內） */
+/** 救命器「咕（1 秒）－啾（0.5 秒）－啾（0.5 秒）」聲學規格，整體約 2 秒 */
 export const SFX_PASSKEY_SPEC = {
-  bloop: { start: 0.0, dur: 0.08, f0: 350, f1: 650, atk: 0.006 } as PasskeySegment,
-  gap1: 0.065,
-  chirp1: { start: 0.145, dur: 0.065, f0: 1620, f1: 1920, atk: 0.005 } as PasskeySegment,
+  bloop: { start: 0.0, dur: 0.95, f0: 350, f1: 650, atk: 0.03, hold: 0.9 } as PasskeySegment,
+  gap1: 0.05,
+  chirp1: { start: 1.0, dur: 0.45, f0: 1620, f1: 1920, atk: 0.01, hold: 0.72 } as PasskeySegment,
   gap2: 0.05,
-  chirp2: { start: 0.26, dur: 0.07, f0: 1760, f1: 2100, atk: 0.005 } as PasskeySegment,
-  totalDur: 0.365,
+  chirp2: { start: 1.5, dur: 0.5, f0: 1760, f1: 2100, atk: 0.01, hold: 0.72 } as PasskeySegment,
+  totalDur: 2.0,
 };
 
-/** 交 PASSKEY／SCBA 救命器開機自檢初始化聲（「咕－啾啾」） */
+/** 交 PASSKEY／SCBA 救命器開機自檢初始化聲（「咕－啾－啾」，共約 2 秒） */
 export function sfxPasskey(): void {
-  const ac = sfxReady('radio', 550, 'passkey');
+  const ac = sfxReady('radio', 2100, 'passkey');
   if (!ac) return;
   const S0 = SFX_PASSKEY_SPEC;
   const t0 = ac.currentTime + 0.008;
@@ -305,6 +307,7 @@ export function sfxPasskey(): void {
     osc.frequency.exponentialRampToValueAtTime(seg.f1, st + seg.dur);
     g.gain.setValueAtTime(0.0001, st);
     g.gain.linearRampToValueAtTime(gainPeak, st + seg.atk);
+    g.gain.setValueAtTime(gainPeak, st + seg.dur * seg.hold);
     g.gain.exponentialRampToValueAtTime(0.0001, st + seg.dur);
     osc.connect(g);
     g.connect(dest);

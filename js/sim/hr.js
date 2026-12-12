@@ -88,8 +88,21 @@ let HR_DEP = null;
 /** 是否計入本市分隊人力（跨縣市支援、訓練、臨時、義消車輛不計） */
 function hrCounted(u) {
   return (
-    !!u && !u.ma && !u.temp && !u.trainee && !u.vol && !u.gone && u.rsv !== 1 && typeof u.si === 'number' && u.si >= 0
+    !!u &&
+    !u.ma &&
+    !u.temp &&
+    !u.trainee &&
+    !u.vol &&
+    !u.gone &&
+    u.rsv !== 1 &&
+    typeof u.si === 'number' &&
+    u.si >= 0 &&
+    !hrPortSi(u.si)
   );
+}
+/** 港務消防隊：港務公司獨立招考，人員不佔本局編制，不受輪休與調派影響 @param {number} si */
+function hrPortSi(si) {
+  return !!(SPOT[si] && isPortSt(SPOT[si].n));
 }
 
 /** 出勤所需人數：救護車依編組模式（ALS 三人、大傷巴士多一人），其餘依車種 */
@@ -160,7 +173,7 @@ function hrEnsure() {
   if (!Array.isArray(H.evLog)) H.evLog = [];
   for (let si = 0; si < S.nst; si++) {
     if (H.st[si]) continue;
-    const auth = Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
+    const auth = hrWant(si);
     H.st[si] = { auth, staff: auth };
   }
   // 市府人事補助基準：開局（或舊存檔首次載入）的員額；超出部分由局內預算負擔
@@ -175,7 +188,7 @@ function hrEnsure() {
 /** 新設分隊：依配屬車輛核定編制，先到位六成，其餘由消防學校結訓分發 */
 function hrOnNewStation(si) {
   const H = hrEnsure();
-  const auth = Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
+  const auth = hrWant(si);
   H.st[si] = { auth, staff: Math.ceil(auth * 0.6) };
 }
 
@@ -543,6 +556,7 @@ function hrCrashMult() {
 
 /** 分隊依車輛座位推算的需求編制 */
 function hrWant(si) {
+  if (hrPortSi(si)) return 0;
   return Math.max(6, Math.ceil(hrStationSeats(si) * HR_AUTH_K));
 }
 

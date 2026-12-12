@@ -14,6 +14,8 @@ const MCMAP = {
   polrtc: [33, 34],
   sewer: [36],
   clinic: [37, 38, 39],
+  gynclinic: [37, 38],
+  clinicana: [37, 38],
   ltc: [40, 41, 42],
   forced: [43, 44],
   doa: [45],

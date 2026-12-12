@@ -63,7 +63,7 @@ interface Unit {
   /** 呼號（如「苓和11」、「機消1」） */
   cs: string;
   usar: number;
-  lim: 'usar' | 'arff' | null;
+  lim: 'usar' | 'arff' | 'port' | null;
   x: number;
   y: number;
   path: Array<[number, number] | [number, number, number]>;
@@ -1096,9 +1096,11 @@ interface GameState {
   lod?: LodState;
   /** 歷史性案件結案戰史紀錄（js/tac/tac-hist-ops.js） */
   histLog?: HistLogEntry[];
-  /** 緊急救護科預立醫療指導科技樹解鎖狀態（js/sim/ems-proto.js） */
+  /** 緊急救護科預立醫囑科技樹解鎖狀態（js/sim/ems-proto.js） */
   emsProto?: {
     unlocked: Record<string, number>;
+    /** 已遷移為兩階段（1＝線上醫療指導、2＝預立醫囑）的存檔標記 */
+    lv2?: number;
     skill?: number;
     train?: number;
     err?: { minor: number; mod: number; sev: number; paid: number };

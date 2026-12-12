@@ -47,7 +47,7 @@ const HQ_TABS = [
   ['sec', '秘書室（捐贈受理・存檔）', '秘書室'],
   ['acct', '會計人事室（公務預算・收支帳務・保險理賠・員額・勤休・士氣・心理支持）', '會計人事室'],
   ['rescue', '災害搶救科（車輛採購與改裝・全市人員裝備整備）', '災害搶救'],
-  ['ems', '緊急救護科（EMOC・預立醫療指導・救護評鑑）', '緊急救護'],
+  ['ems', '緊急救護科（EMOC・預立醫囑・救護評鑑）', '緊急救護'],
   ['mgmt', '災害管理科', '災害管理'],
   ['prev', '火災預防科（危險物品管理・火災調查・預防宣導）', '火災預防'],
   ['civil', '民力運用科（雙板塊義消治理・專責分科訓練・危機裁量）', '民力運用'],
@@ -856,7 +856,7 @@ function hqCivilHTML() {
   return '<div class="sub">民力運用科資料載入中…</div>';
 }
 
-// ③ 緊急救護科（EMOC 醫院急診看板、預立醫療指導科技樹、五等救護評鑑、車隊與 EMT-P）
+// ③ 緊急救護科（EMOC 醫院急診看板、預立醫囑科技樹、五等救護評鑑、車隊與 EMT-P）
 function hqEmsHTML() {
   if (typeof hqEmsFullHTML === 'function') return hqEmsFullHTML();
   return '<div class="sub">緊急救護科資料載入中…</div>';
@@ -926,7 +926,7 @@ function hqMgmtHTML() {
       ' 個分隊皆已成立完畢！</div>';
   }
   h += '<div class="shopg">規劃成立分隊進度</div><div class="hqstlist">';
-  for (let i = 14; i < SPOT.length; i++) {
+  for (let i = NST0; i < SPOT.length; i++) {
     const nm = SPOT[i].n,
       open = i < S.nst,
       next = i === S.nst;

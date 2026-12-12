@@ -1089,6 +1089,50 @@ const VEH_BODY = {
     },
     order: ['std', 'strobe'],
   },
+  // 閃燈模式：LED 燈條的閃爍程式（免費切換，不影響重量與電力）；停車作業時爆閃燈自動切為方向導引
+  flash: {
+    label: '閃燈模式',
+    tiers: {
+      auto: {
+        n: '依警戒等級',
+        short: '依等級',
+        w: 0,
+        p: 0,
+        cost: 0,
+        free: 1,
+        desc: '依車輛警戒等級（Lv.1～3）自動切換閃燈序列',
+      },
+      checker: {
+        n: '棋盤交替',
+        short: '棋盤',
+        w: 0,
+        p: 0,
+        cost: 0,
+        free: 1,
+        desc: '閃暗閃／暗閃暗 ↔ 暗閃暗／閃暗閃，整條燈條像棋盤格交錯',
+      },
+      chase: {
+        n: '單向追逐',
+        short: '追逐',
+        w: 0,
+        p: 0,
+        cost: 0,
+        free: 1,
+        desc: '光點由左往右逐格跑過整條燈條，跑完全亮閃兩下',
+      },
+      diag: { n: '對角交替', short: '對角', w: 0, p: 0, cost: 0, free: 1, desc: '左外＋右內 ↔ 左內＋右外，各閃三下' },
+      guide: {
+        n: '方向導引',
+        short: '導引',
+        w: 0,
+        p: 0,
+        cost: 0,
+        free: 1,
+        desc: '停車作業時燈條由右往左逐格點亮成箭頭，引導車流從左側繞過；行駛中依警戒等級',
+      },
+    },
+    order: ['auto', 'checker', 'chase', 'diag', 'guide'],
+  },
   safety_sm: {
     label: '行車安全輔助系統（降低出勤車禍風險）',
     tiers: {

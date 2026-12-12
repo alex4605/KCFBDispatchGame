@@ -16,7 +16,7 @@ function econPolFactor() {
 
 /** 每日市府預算上限：基本 2500，分隊每多一個再加 50 @param {number} [nst] */
 function econBudgetCap(nst) {
-  const n = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14);
+  const n = Math.max(0, ((nst != null ? nst : S.nst) | 0) - NST0);
   return ECON.dailyBudgetCap + n * (ECON.capPerSt || 0);
 }
 
@@ -24,7 +24,7 @@ function econDailyBudget(day, rep, nst) {
   const d = Math.max(1, day | 0);
   const rawBase = 320 + Math.min(d - 1, 15) * 35 + Math.max(0, d - 16) * 15;
   const base = Math.min(ECON.dailyBaseCap, rawBase);
-  const extraSt = Math.max(0, ((nst != null ? nst : S.nst) | 0) - 14);
+  const extraSt = Math.max(0, ((nst != null ? nst : S.nst) | 0) - NST0);
   const stBonus = extraSt * ECON.stBonus;
   const repFac = econRepFactor(rep != null ? rep : S.rep);
   const civFac = typeof civGlobalMetrics === 'function' ? civGlobalMetrics().budgetMul : 1;
@@ -145,13 +145,15 @@ function econDonationStations(code) {
       continue;
     }
     if (code === '機') {
-      if (nm === '機場' || !/^特/.test(nm)) out.push(i);
+      if (nm === '機場' || (!/^特/.test(nm) && !isPortSt(nm))) out.push(i);
       continue;
     }
     if (nm === '機場') {
       if (code === '95' || code === '91' || code === '71') out.push(i);
       continue;
     }
+    // 港務消防隊車輛由港務公司編列，不接受民間捐贈
+    if (isPortSt(nm)) continue;
     if (/^特/.test(nm)) {
       if (['11', '16', '71', '43', '履', '41', '75'].includes(code)) out.push(i);
       continue;

@@ -580,6 +580,16 @@ function handleHqClick(D) {
  * @param {HTMLElement} b
  * @returns {boolean} 是否已消費該點擊事件
  */
+/** 名冊移撥（拖曳或選單）：成功後重繪，失敗顯示原因 @param {number} id @param {number} si */
+function rosterRehome(id, si) {
+  const u = S.units.find((x) => x.id === id);
+  if (!u) return;
+  const why = unitRehome(u, si);
+  if (why) msg = (u.cs || '') + ' 無法移撥：' + why;
+  rsh = '';
+  dirty();
+  ui();
+}
 function handleRosterUnitClick(D, b) {
   if (D.rf) {
     rosterFilter = D.rf;
@@ -1081,5 +1091,39 @@ function bindMainClickRouter() {
       dh = '';
       ui();
     }
+    if (t.dataset && t.dataset.rmv && t.value !== '') rosterRehome(+t.dataset.rmv, +t.value);
   });
+  // 名冊拖曳移撥：把待命車輛拖到其他分隊列
+  const rp = $('roster');
+  if (rp) {
+    rp.addEventListener('dragstart', (e) => {
+      const c =
+        /** @type {HTMLElement} */ (e.target).closest && /** @type {HTMLElement} */ (e.target).closest('[data-ru]');
+      if (!c || !e.dataTransfer) return;
+      e.dataTransfer.setData('text/plain', c.getAttribute('data-ru') || '');
+      e.dataTransfer.effectAllowed = 'move';
+      rp.classList.add('dragging');
+    });
+    rp.addEventListener('dragend', () => {
+      rp.classList.remove('dragging');
+      for (const el of rp.querySelectorAll('.rs.dropok')) el.classList.remove('dropok');
+    });
+    rp.addEventListener('dragover', (e) => {
+      const r =
+        /** @type {HTMLElement} */ (e.target).closest && /** @type {HTMLElement} */ (e.target).closest('[data-rst]');
+      if (!r) return;
+      e.preventDefault();
+      for (const el of rp.querySelectorAll('.rs.dropok')) if (el !== r) el.classList.remove('dropok');
+      r.classList.add('dropok');
+    });
+    rp.addEventListener('drop', (e) => {
+      const r =
+        /** @type {HTMLElement} */ (e.target).closest && /** @type {HTMLElement} */ (e.target).closest('[data-rst]');
+      if (!r || !e.dataTransfer) return;
+      e.preventDefault();
+      r.classList.remove('dropok');
+      rp.classList.remove('dragging');
+      rosterRehome(+e.dataTransfer.getData('text/plain'), +(r.getAttribute('data-rst') || -1));
+    });
+  }
 }

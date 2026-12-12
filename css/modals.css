@@ -368,7 +368,7 @@ kbd{display:inline-block;padding:1px 6px;border-radius:4px;background:var(--pnl3
 .ems-eval-nm{font-size:12px;color:var(--fg)}
 .ems-eval-fac{font-size:11px;color:var(--fg2);line-height:1.45}
 
-/* 預立醫療指導科技樹視窗（#emsTreeModal） */
+/* 預立醫囑科技樹視窗（#emsTreeModal） */
 #emsTreeModal{position:fixed;inset:0;z-index:86;background:var(--scrim);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:16px}
 #emsTreeModal.open{display:flex}
 .ems-modal{width:min(1320px,97vw);height:min(840px,92vh);background:var(--pnl);border:1px solid var(--line2);border-radius:var(--r-xl);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden;animation:modalIn var(--dur-fast) var(--ease-out)}
@@ -446,3 +446,8 @@ kbd{display:inline-block;padding:1px 6px;border-radius:4px;background:var(--pnl3
 .crt-node.init{border-color:rgba(94,234,212,.35)}.crt-node.open{border-color:rgba(134,239,172,.45);background:rgba(134,239,172,.06)}.crt-node.lock{opacity:.55}.crt-node.sel{outline:2px solid #fbbf24}
 .crt-bar{display:block;width:100%;height:3px;background:rgba(255,255,255,.1);border-radius:2px}.crt-bar i{display:block;height:100%;background:#86efac;border-radius:2px}
 .crt-det{border:1px solid rgba(251,191,36,.35);border-radius:6px;padding:6px 8px;margin-top:6px;background:rgba(251,191,36,.04)}
+.emoc-tier.psych{color:#c084fc}
+/* 醫囑兩階段：線上醫療指導（請示醫師）→ 預立醫囑 */
+.ems-node.olmc{border-color:rgba(233,161,59,.7)!important;background:rgba(233,161,59,.1)!important}
+.ems-node.olmc .ems-node-st{color:var(--amb)}
+.ems-done-bar.olmc{color:var(--amb);border-color:rgba(233,161,59,.45);background:rgba(233,161,59,.08);margin-bottom:6px}

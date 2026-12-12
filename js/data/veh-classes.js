@@ -630,3 +630,8 @@ const VEH_CLASSES = {
 };
 
 const VEH_CLASS_CODES = Object.keys(VEH_CLASSES);
+// 有車頂警示燈的車種一律可選閃燈模式（緊接在警示燈之後）
+for (const c of Object.values(VEH_CLASSES)) {
+  const i = c.bodyKeys.indexOf('light');
+  if (i >= 0 && !c.bodyKeys.includes('flash')) c.bodyKeys.splice(i + 1, 0, 'flash');
+}

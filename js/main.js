@@ -111,7 +111,7 @@ function ui() {
       if (sb.hidden !== !t) sb.hidden = !t;
     }
   }
-  const b = callsHTML();
+  const b = callsHTML() + relGaugeHTML();
   if (b !== rh) {
     rh = b;
     morph($('calls'), b);
@@ -185,6 +185,13 @@ function selInc(id) {
   ui();
 }
 $('calls').addEventListener('pointerdown', (e) => {
+  const g = evEl(e).closest('[data-hq]');
+  if (g && e.button === 0) {
+    hqFocus(/** @type {HTMLElement} */ (g).dataset.hq);
+    if (isMob()) setMobTab('detail');
+    ui();
+    return;
+  }
   const b = evEl(e).closest('[data-sel]');
   if (!b || e.button !== 0) return;
   msg = '';
