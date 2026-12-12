@@ -818,7 +818,7 @@ Object.assign(KIND, {
     ],
   },
   kayak: {
-    n: '獨木舟翻覆',
+    n: '水上活動意外',
     ch: '舟',
     t: 170,
     col: '#8fb8d0',

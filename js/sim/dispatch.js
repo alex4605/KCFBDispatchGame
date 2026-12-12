@@ -351,16 +351,16 @@ function reveal(inc, u) {
     u.cs,
     '到達現場，' +
       (d.fire
-        ? '回報' +
-          ['', '一級', '二級', '三級', '四級'][inc.pm.lvl] +
-          '火警，火載量 ' +
-          inc.pm.load +
-          '、燃燒面積約 ' +
+        ? ['', '一級', '二級', '三級', '四級'][inc.pm.lvl] +
+          '火警，燃燒面積約 ' +
           inc.pm.area +
-          ' ㎡、受困 ' +
-          inc.pm.trap +
-          ' 人、結構穩定度 ' +
-          inc.pm.stab
+          ' ㎡' +
+          (inc.pm.trap ? '，受困 ' + inc.pm.trap + ' 人' : '，暫無受困') +
+          (inc.pm.claim === 'up'
+            ? '，現場比報案描述輕微'
+            : inc.pm.claim === 'down'
+              ? '，火勢比報案描述大，請求增援'
+              : '')
         : d.med
           ? '病患' +
             (inc.pm.ohca
@@ -369,12 +369,6 @@ function reveal(inc, u) {
                 ? '意識不清、呼吸窘迫，需高級救護處置'
                 : '意識清楚、生命徵象穩定')
           : '現場為' + (inc.nm || d.n)) +
-      '，需求 ' +
-      inc.need
-        .slice(0, 4)
-        .map((g) => g.l + ' ' + g.n)
-        .join('、') +
-      (inc.need.length > 4 ? ' 等 ' + inc.need.length + ' 項器材' : '') +
       '。',
   );
   if (d.fire && inc.pm.lvl < 3 && rng() < 0.3) {
@@ -1131,8 +1125,7 @@ function arrive(u) {
       radio(
         inc,
         u.cs,
-        (u.code === '95' ? '大傷巴士四人編組' : '三人編組') +
-          '（含鳳凰救護義消第三人協勤），自動升級 ALS 並採就地快速搬運（Scoop & Run）！',
+        (u.code === '95' ? '大傷巴士四人編組' : '三人編組') + '（含鳳凰義消），ALS 編組，就地快速搬運。',
       );
     else if (u.mode === 'ALS')
       radio(inc, u.cs, (u.code === '95' ? '大傷巴士四人編組' : '三人編組') + '，高級救護技術員在車，可執行高級處置。');

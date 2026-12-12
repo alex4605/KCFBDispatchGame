@@ -1074,6 +1074,7 @@ function drawTac() {
   tacDrawRoutesAndHoses(g, inc, B, G, TP, vf, t, T);
   tacDrawSquads(g, inc, B, G, TP, vf, t, T);
   tacDrawFloorSidebar(g, B, G, vf, T);
+  tacDrawChatter(g, inc, B, G);
   // 提示列（手機窄螢幕改為精簡標題，避免桌面鍵鼠提示文字溢出）
   const isMob = tW <= 680;
   g.font = (isMob ? '11px ' : '12px ') + FONT;

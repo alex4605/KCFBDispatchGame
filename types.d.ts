@@ -330,6 +330,7 @@ interface GameState {
   tp: number[];
   donations: any[];
   donDone: any[];
+  opNew?: { k: string; day: number; t: number; cs: string; n: string; st: string };
   crashLog: any[];
   fleetLast?: number;
   cert?: {
@@ -337,6 +338,7 @@ interface GameState {
     tgt: Record<string, number>;
     cnt: Record<string, number[]>;
     due?: Record<string, number>;
+    lastOpen?: { id: string; n: string; day: number };
     pipe: Array<{ id: string; si: number; day: number; rec?: number }>;
     last: { day: number; grad: number; sent: number; spend: number; pay: number; lapse: number; refresh?: number } | null;
   };
@@ -772,6 +774,7 @@ interface TacticalUIState {
   tab?: string;
   bmin?: boolean;
   allCmd?: boolean;
+  mAll?: boolean;
   off?: Array<{ u: Unit; [key: string]: any }>;
   wc?: Record<string, { t: number; w: string }>;
   cwhy?: Record<string, string>;

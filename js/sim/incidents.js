@@ -156,18 +156,19 @@ function isEmsCritical(inc) {
   if ((d.lv || 0) >= 1) return true;
   return inc.k === 'birth' || inc.k === 'choke' || inc.k === 'gyn' || inc.k === 'electro' || inc.k === 'overdose';
 }
-// 依危急個案病況決定醫院預先啟動團隊名稱
+// 依危急個案病況決定醫院預先啟動團隊名稱（無特定團隊時回傳空字串，通報只請醫院備急救室）
 function emsPrepTeam(inc, M) {
   const pm = (inc && inc.pm) || {};
   const txt = ((M && M.n + ' ' + M.f + ' ' + M.imp) || '') + ' ' + (inc.nm || '');
-  if (pm.ohca || pm.ohcaRosc) return '急救室（啟動 OHCA 急救小組）';
-  if (inc.k === 'birth' || /分娩|待產/.test(txt)) return '產科急診與新生兒急救小組';
-  if (/主動脈剝離/.test(txt)) return '急救室（啟動心臟血管外科團隊）';
-  if (/冠心|心肌|胸痛|胸悶|心電圖/.test(txt)) return '急救室（啟動心導管室團隊）';
-  if (/中風|無力|口齒|歪斜/.test(txt)) return '急救室（啟動急性腦中風團隊）';
-  if (inc.k === 'majortrauma' || /創傷|骨折|氣胸|墜落|大出血/.test(txt)) return '急救室（啟動重大創傷小組）';
-  if (inc.k === 'co' || inc.k === 'overdose' || /中毒|過量|過敏|硫化氫/.test(txt)) return '急救室（毒物／急救小組）';
-  return '急救室準備急救';
+  if (pm.ohca || pm.ohcaRosc) return '急救室與 OHCA 小組';
+  if (inc.k === 'birth' || /分娩|待產|產後|胎盤/.test(txt)) return '產房與新生兒小組';
+  if (/主動脈剝離/.test(txt)) return '心臟外科';
+  // 創傷先於心臟判斷：氣胸、骨折、腹內出血等描述裡常帶「胸痛」字樣
+  if (inc.k === 'majortrauma' || /創傷|骨折|氣胸|墜落|大出血|破裂|血腫/.test(txt)) return '創傷小組';
+  if (/冠心|心肌|STEMI|胸痛|胸悶/.test(txt)) return '心導管室';
+  if (/中風|無力|口齒|歪斜/.test(txt)) return '腦中風團隊';
+  if (inc.k === 'co' || inc.k === 'overdose' || /中毒|過量|硫化氫/.test(txt)) return '急救室與毒物諮詢';
+  return '';
 }
 // 分流護理師主動檢傷（TTAS 1-5 級）：篩出不緊急救護供衛教免派車或緩派，並對危急案提出早期預警
 function evalNurseTriage(inc) {
@@ -380,7 +381,8 @@ function calmPass(L, d, inc) {
     }
   }
   const V = key === 'fire' ? '消防車' : key === 'ems' ? '救護車' : key === 'rescue' ? '救援車隊' : '車輛';
-  const canSeePerson = !isDead && !isForced && (key === 'ems' || inc.pm.trap > 0 || inc.pm.cc !== undefined);
+  const canSeePerson =
+    !isDead && !isForced && (key === 'ems' || (inc.pm.trap > 0 && !d.fire) || inc.pm.cc !== undefined);
   const tense =
     canCalm &&
     !d.hoax &&
@@ -439,7 +441,7 @@ function addAddrExchange(L, inc, ask, fallback) {
   if (ak === 'pole') {
     add('台', ask || '附近有門牌，或電線桿、電箱編號嗎？');
     add('民', '這邊沒有門牌，我看到旁邊寫著「' + cue + '」。', { addrLine: 1 });
-    add('台', '收到，已用電力公司電力座標反查定位。');
+    add('台', '收到，已用電桿座標反查定位。');
     return;
   }
   if (ak === 'lamp') {
@@ -472,25 +474,41 @@ function mkLog(k, d, inc) {
     return calmPass(L, d, inc);
   }
   if (d.fire) {
+    // 報案人不一定講得準：約一成五誇大（慌張、說整棟在燒、說還有人），少數輕描淡寫（人在遠處看不清楚）
+    // 以案件編號雜湊決定，不耗 rng；到場回報會說出實際狀況，讓派遣量是否恰當成為判斷題
+    const ch = typeof emsIdHash === 'function' ? emsIdHash(inc.id, 77) : 0.5;
+    const claim = d.wild ? '' : ch < 0.15 ? 'up' : ch > 0.93 ? 'down' : '';
+    if (claim) p.claim = claim;
+    const realT = p.area < 80 ? 0 : p.area < 180 ? 1 : 2;
+    const tier = Math.max(0, Math.min(2, realT + (claim === 'up' ? 1 : claim === 'down' ? -1 : 0)));
+    const sayTrap = claim === 'up' ? Math.max(2, p.trap + 2) : claim === 'down' ? 0 : p.trap;
     add(
       '民',
-      pick(
-        d.hi
-          ? ['大樓高層一直冒煙，警報器響個不停', '樓上在燒，樓梯間都是煙下不去']
-          : d.wild
-            ? ['山上有一片濃煙，看起來越燒越大', '產業道路旁邊的雜木林在燒，風很大']
-            : d.fac
-              ? ['鐵皮工廠在燒，旁邊堆了很多桶子', '工業區傳出爆炸聲，黑煙很大']
-              : [
-                  '隔壁在燒，火從窗戶竄出來',
-                  '二樓一直冒白煙，聞到很重的燒焦味',
-                  '頂樓加蓋那邊有火光，整片都紅的',
-                  '我家廚房油鍋起火，我拿鍋蓋蓋不住',
-                  '神明廳的香爐倒了，桌布整個燒起來',
-                  '客廳沙發起火，整個房間都是黑煙',
-                  '臥室電線走火，門外都聞得到焦味',
-                ],
-      ),
+      (claim === 'up' ? '快點快點！' : '') +
+        pick(
+          d.hi
+            ? tier >= 2
+              ? ['大樓好幾層都在冒煙，警報器響個不停', '樓上整層都是火，樓梯間都是煙下不去']
+              : ['大樓高層有一戶在冒煙，警報器一直響', '樓上好像在燒，樓梯間有煙味']
+            : d.wild
+              ? ['山上有一片濃煙，看起來越燒越大', '產業道路旁邊的雜木林在燒，風很大']
+              : d.fac
+                ? tier >= 1
+                  ? ['鐵皮工廠在燒，旁邊堆了很多桶子', '工業區傳出爆炸聲，黑煙很大']
+                  : ['工廠裡面冒煙，有燒焦味', '鐵皮廠房角落有火光']
+                : claim === 'down'
+                  ? ['我在對面，好像有一點煙，不知道是不是在燒', '那邊有燒東西的味道，我看不太清楚']
+                  : tier === 0
+                    ? [
+                        '我家廚房油鍋起火，我拿鍋蓋蓋不住',
+                        '神明廳的香爐倒了，桌布整個燒起來',
+                        '客廳沙發起火，整個房間都是黑煙',
+                        '臥室電線走火，門外都聞得到焦味',
+                      ]
+                    : tier === 1
+                      ? ['隔壁在燒，火從窗戶竄出來', '二樓一直冒白煙，聞到很重的燒焦味', '樓上那戶整層都是煙']
+                      : ['整棟都在燒，火從好幾個窗戶衝出來', '頂樓加蓋那邊有火光，整片都紅的'],
+        ),
     );
     addAddrExchange(
       L,
@@ -507,15 +525,19 @@ function mkLog(k, d, inc) {
         ? p.trap >= 1
           ? '有一個人還在上面沒下來，電話打不通'
           : '沒看到人，附近的人都離開了'
-        : p.trap >= 3
-          ? '裡面應該還有好幾個人沒出來，我聽到有人在喊'
-          : p.trap === 2
-            ? '好像還有兩個人在裡面'
-            : p.trap === 1
-              ? '有一個人還沒看到出來，不確定'
-              : '人都跑出來了，都在外面等',
+        : claim === 'down'
+          ? '應該都出來了吧，我不是住這裡的'
+          : sayTrap >= 3
+            ? '裡面應該還有好幾個人沒出來，我聽到有人在喊'
+            : sayTrap === 2
+              ? claim === 'up'
+                ? '裡面一定還有人啦，我剛剛好像有聽到'
+                : '好像還有兩個人在裡面'
+              : sayTrap === 1
+                ? '有一個人還沒看到出來，不確定'
+                : '人都跑出來了，都在外面等',
     );
-    add('台', '火燒多大、燒到哪裡了？');
+    add('台', claim === 'down' ? '你看得到火嗎？煙是什麼顏色？' : '火燒多大、燒到哪裡了？');
     add(
       '民',
       d.wild
@@ -524,11 +546,19 @@ function mkLog(k, d, inc) {
           : p.area < 180
             ? '燒了一大片，一直往上坡燒'
             : '整面山坡都在燒，風一吹又更大'
-        : p.area < 80
-          ? '看起來一個房間在燒'
-          : p.area < 180
-            ? '整層都是火，窗戶都破了'
-            : '一整棟都在燒，隔壁也快燒到了',
+        : claim === 'down'
+          ? realT >= 1
+            ? '煙是黑的，而且越來越多'
+            : '灰灰的，看不太到火'
+          : tier === 0
+            ? '看起來一個房間在燒'
+            : tier === 1
+              ? claim === 'up'
+                ? '火超大的啦，整層都是火'
+                : '整層都是火，窗戶都破了'
+              : claim === 'up'
+                ? '全部都燒起來了啦，快點來！'
+                : '一整棟都在燒，隔壁也快燒到了',
     );
     if (p.stab !== '高' && !d.wild)
       add('民', '剛剛有東西掉下來，' + (p.stab === '低' ? '牆壁看起來快垮了' : '感覺結構有點怪'));

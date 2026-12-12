@@ -503,6 +503,11 @@ const KITEM = {
   lift: { rescue: ['電梯開門器材', '破壞器材組'], manpower: ['人力編組', 'LED 充電式泛光工作燈'] },
   bee: { rescue: ['防蜂衣', '捕蜂網具與伸縮桿'] },
   animal: { rescue: ['捕蛇夾與捕犬網', '運輸籠'] },
+  snake: { rescue: ['捕蛇夾與捕犬網', '運輸籠'] },
+  ringstuck: { rescue: ['破壞器材組'] },
+  drainfall: { rescue: ['繩索與三腳架', 'SKED 軟式擔架', '五用氣體偵測器'] },
+  fishing: { rescue: ['繩索與三腳架', 'SKED 軟式擔架', '擴音器'] },
+  diveacc: { rescue: ['繩索與三腳架', 'SKED 軟式擔架'] },
   tree: { rescue: ['鏈鋸', '繩索與三腳架'], manpower: ['人力編組', '交通錐與閃燈'] },
   search: {
     rescue: ['擴音器', '繩索與三腳架', 'TIC 熱顯像儀'],

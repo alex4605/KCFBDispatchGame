@@ -460,7 +460,7 @@ header .chip-traffic:hover b{text-decoration:underline}
 }
 
 /* 派遣台下方：6 大關係溫度計（貼齊進線案件欄底部） */
-#calls{display:flex;flex-direction:column}
+@media (min-width:821px){#calls{display:flex;flex-direction:column}}
 #calls>*{flex-shrink:0}
 #calls .relg{margin:auto -8px -9px;position:sticky;bottom:-9px;padding:8px 10px 10px;background:var(--pnl-glass);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
 #calls .relg-hd{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:6px}
@@ -470,13 +470,39 @@ header .chip-traffic:hover b{text-decoration:underline}
 #calls .relg-g:hover{background:rgba(255,255,255,.05);border-color:var(--line)}
 #calls .relg-g b{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
 #calls .relg-t{position:relative;display:block;width:8px;height:58px;border-radius:4px 4px 0 0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-bottom:0;overflow:hidden}
-#calls .relg-t i{position:absolute;left:0;right:0;bottom:0;transition:height .4s}
+#calls .relg-t i{position:absolute;left:0;right:0;bottom:0;height:var(--v);transition:height .4s,width .4s}
 #calls .relg-b{display:block;width:14px;height:14px;margin-top:-3px;border-radius:50%;border:1px solid rgba(255,255,255,.2)}
 #calls .relg-g em{font-style:normal;font-size:11px}
-@media (max-width:760px){#calls{display:block}#calls .relg{margin-top:10px}}
+/* 平板／手機／矮螢幕：溫度計改為一列緊湊橫條（約 40px），不再蓋住案件列 */
+@media (max-width:1024px),(max-height:760px){
+ #calls .relg{padding:5px 8px 6px}
+ #calls .relg-hd{display:none}
+ #calls .relg-g{display:grid;grid-template-columns:auto auto;grid-template-areas:"n v" "t t";justify-content:space-between;align-items:baseline;gap:2px 4px;padding:3px 5px}
+ #calls .relg-g em{grid-area:n;font-size:11px}
+ #calls .relg-g b{grid-area:v;font-size:11.5px}
+ #calls .relg-t{grid-area:t;width:100%;height:5px;border-radius:3px;border:1px solid rgba(255,255,255,.14)}
+ #calls .relg-t i{top:0;right:auto;width:var(--v);height:auto}
+ #calls .relg-b{display:none}
+}
+@media (max-width:820px){
+ #app[data-mobtab="calls"] #calls{display:flex;flex-direction:column}
+ #calls .relg{margin:auto -10px -14px;bottom:-14px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:420px){
+ #calls .relg-row{grid-template-columns:repeat(3,1fr);gap:2px 6px}
+}
 /* 名冊拖曳移撥 */
 #roster .ru>span[draggable="true"]{cursor:grab}
 #roster.dragging .rs[data-rst]{outline:1px dashed rgba(125,179,232,.35);outline-offset:-1px}
 #roster .rs.dropok{outline:2px solid var(--blu);background:rgba(125,179,232,.12)}
 .rumv{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px}
 .rumv select{background:var(--bg2,#1b2230);color:inherit;border:1px solid var(--bd,#334);border-radius:4px;padding:2px 6px}
+/* 手機橫向（矮螢幕）：輿情區只留跑馬燈、底部導覽改單列，把高度讓給地圖與戰術畫面 */
+@media (max-width:1024px) and (max-height:520px){
+ #opinionBar .op-feed-wrap{display:none}
+ #mobNav{padding-top:2px;padding-bottom:calc(2px + env(safe-area-inset-bottom))}
+ #mobNav button{flex-direction:row;min-height:36px;gap:6px}
+ #mobNav button i{font-size:15px}
+ header{min-height:40px;padding-top:max(3px,env(safe-area-inset-top));padding-bottom:3px}
+ header button{min-height:30px}
+}

@@ -60,7 +60,7 @@ function ui() {
   if (hs !== hud) {
     hud = hs;
     $('hDay').textContent = S.day;
-    $('hClock').textContent = fmt(S.t);
+    $('hClock').textContent = gameClock();
     $('hMoney').textContent = fmtMoney(S.money);
     $('hRep').textContent =
       Math.round(S.rep) + (S.repLast && S.t - S.repLast.t < 4 ? ' +' + S.repLast.g.toFixed(1) : '');

@@ -679,6 +679,7 @@ function tacClick(inc, B, hit, e, x, y) {
 const TAC_CLICK = [
   'tdec',
   'tall',
+  'tmall',
   'tpow',
   'tdcm',
   'tdcs',
@@ -943,6 +944,10 @@ document.getElementById('tac').addEventListener('click', (e) => {
     }
     if (D.tdw) tacDwSet(ic, B, D.tdw);
     if (D.tdec !== undefined) tacDecPick(ic, B, +D.tdec);
+    if (D.tmall) {
+      TAC.mAll = !TAC.mAll;
+      tBotH = '';
+    }
     if (D.tall) {
       TAC.allCmd = !TAC.allCmd;
       tBotH = '';

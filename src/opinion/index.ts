@@ -69,6 +69,7 @@ import {
   opPickVolComment,
   opPickVolNews,
 } from './social';
+import { opPlayerComment, opPlayerNews } from './player';
 import {
   opEsc,
   opRuntime,
@@ -183,6 +184,7 @@ export function opinionEvent(
   const pen = extra && typeof extra.pen === 'number' ? extra.pen : 0;
   const rg = extra && typeof extra.rg === 'number' ? extra.rg : 0;
   const ohca = Boolean(inc.pm?.ohca);
+  const rosc = Boolean(inc.pm?.ohcaRosc);
   const evtType = String(type || 'close');
   const goodClose =
     evtType === 'close' &&
@@ -201,6 +203,7 @@ export function opinionEvent(
     addr: opShortAddr(inc.addr, false),
     lv: Kd.lv || 0,
     ohca,
+    rosc,
     trap,
     pio,
     leftRatio,
@@ -465,13 +468,18 @@ export function opinionHeadlines(): OpHeadline[] {
     });
   } else if (!fireItems.length || (st.mode === 'local' && fireItems.length < 2)) {
     const donItem = opDonationNews(st, newsSlot);
-    if (donItem) {
+    const plItem = opPlayerNews(st, OPINION.hist, newsSlot);
+    if (plItem && plItem.hot) {
+      delete plItem.hot;
+      fireItems.push(plItem);
+    } else if (donItem) {
       fireItems.push(donItem);
     } else {
       const posPool = [
         opNewStationNews(st, newsSlot),
         opPickMediaGoodNews(st, newsSlot),
         opPickVolNews(st, newsSlot),
+        plItem,
       ].filter((x): x is OpHeadline => Boolean(x));
       if (posPool.length) {
         fireItems.push(posPool[(newsSlot + (S.day || 1)) % posPool.length]);
@@ -611,6 +619,10 @@ export function opinionComments(slotOverride?: number): OpComment[] {
       fireCards.push(opIncidentComment(picks[i], slot, i, usedUsers));
     }
     if (fireCards.length < 2) {
+      const plCmt = opPlayerComment(st, OPINION.hist, slot, usedUsers);
+      if (plCmt) fireCards.push(plCmt);
+    }
+    if (fireCards.length < 2) {
       const busyCmt = opBusyCrewComment(slot, usedUsers);
       if (busyCmt) fireCards.push(busyCmt);
     }
@@ -622,6 +634,10 @@ export function opinionComments(slotOverride?: number): OpComment[] {
     if (st.recentGoodClose) {
       const fthx = opFamilyThanksComment(st.recentGoodClose, slot, usedUsers);
       if (fthx) fireCards.push(fthx);
+    }
+    if (!fireCards.length) {
+      const plCmt = opPlayerComment(st, OPINION.hist, slot, usedUsers);
+      if (plCmt && (opHash(`pl_gate|${slot}|${daySeed}`) >>> 9) % 2 === 0) fireCards.push(plCmt);
     }
     if (!fireCards.length && slot % 3 === 0) {
       const wkCmt = opWeeklyComment(OPINION, daySeed, slot, usedUsers);

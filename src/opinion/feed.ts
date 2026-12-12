@@ -69,7 +69,7 @@ function closers(kind: OpIncKind, wet: boolean, night: boolean): readonly string
     fire: ['，希望沒有人受傷', '，經過的別停下來看', '，住附近的記得關窗'],
     ohca: ['，拜託救回來', '，希望人沒事'],
     ems: ['，希望人沒事', '，經過的慢一點'],
-    util: ['，經過的慢一點', '，下班的記得繞路'],
+    util: ['，經過的慢一點', night ? '，夜歸的騎慢一點' : '，趕時間的記得繞路'],
     rescue: ['，路過的別停下來拍', '，希望順利'],
     chem: ['，住附近的先關窗', '，下風處的先離遠一點'],
   };

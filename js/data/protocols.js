@@ -1390,6 +1390,8 @@ const EV = {
 function phasesFor(k, d) {
   if (PHX[k]) return PHX[k];
   if (d.dlgm) return PH.med;
+  // 惡作劇／謊報偽裝成救護案：照救護流程，不會出現「破壞脫困」
+  if (d.prank && !d.pol) return PH.med;
   if (MCMAP[k]) return PH.med;
   if (k === 'drown') return PH.water;
   if (k === 'mrescue') return PH.mount;

@@ -17,6 +17,28 @@ const N = 200,
   MF = 104 / 63;
 let OX = 0,
   OY = 0;
+// 遊戲內時刻：每 DAY_LEN 秒為一天，開局（S.t=0）為清晨 06:00，與路況時段（清晨→早尖峰→日間→晚尖峰→夜間）、
+// 現場晝夜（dayNF）一致。無線電、輿情、報案對話中的「早上／中午／晚上／半夜」都以此為準。
+const GAME_DAY_START_MIN = 6 * 60;
+/** 遊戲內一天中的分鐘數（0～1439） @param {number} [t] */
+function gameMinOfDay(t) {
+  const st = typeof t === 'number' ? t : typeof S !== 'undefined' && S ? S.t : 0;
+  const f = (((st % DAY_LEN) + DAY_LEN) % DAY_LEN) / DAY_LEN;
+  return Math.floor(GAME_DAY_START_MIN + f * 1440) % 1440;
+}
+/** 遊戲內時刻字串 HH:MM @param {number} [t] */
+function gameClock(t) {
+  const m = gameMinOfDay(t);
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+/** 時段：morning 05–10、day 10–16、evening 16–20、night 20–05 @param {number} [t] @returns {'morning'|'day'|'evening'|'night'} */
+function gameTod(t) {
+  const h = gameMinOfDay(t) / 60;
+  if (h >= 5 && h < 10) return 'morning';
+  if (h >= 10 && h < 16) return 'day';
+  if (h >= 16 && h < 20) return 'evening';
+  return 'night';
+}
 const FONT = '"Noto Sans TC","PingFang TC",system-ui,sans-serif';
 // 0 無路 1 巷弄 2 一般 3 主幹 4 國道 5 山區產業道路 6 橋 7 交流道
 const RCOL = ['', '#2b2b27', '#37372f', '#43433a', '#514c43', '#31322a', '#46463c', '#5a5348'];
